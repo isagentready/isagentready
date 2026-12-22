@@ -12,7 +12,9 @@ import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
+import { BatchConflict } from "@isagentready/db/Errors";
 import { Monitoring } from "@isagentready/db/Monitoring";
+import { MonitoringAccessFlows } from "@isagentready/db/MonitoringAccessFlows";
 import {
   authorizeSession,
   authorizeSessionId,
@@ -362,8 +364,42 @@ describe("Conflict of two accounts", () => {
     const site = yield* siteSession("conflict.example.com");
     yield* sql`INSERT INTO monitoring_memberships (id, account_id, monitored_site_id, role, inserted_at, updated_at)
       VALUES (${uuidV4Unsafe()}, ${foreign.accountId}, ${site.siteId}, 'owner', 1, 1)`;
-    return { site, conflict: `${owner.accountId}:${site.siteId}` };
+    return { owner, site, conflict: `${owner.accountId}:${site.siteId}` };
   });
+
+  it.effect("gives no actor to an account with the access e-mail but without the site", () =>
+    Effect.gen(function* () {
+      const { owner, site } = yield* conflictedSite;
+      expect(
+        yield* Effect.flip(sessionActor({ sessionId: owner.id, siteId: site.siteId })),
+      ).toMatchObject(notAuthorized);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("reports no conflict when the write fails for the account of the site", () =>
+    Effect.gen(function* () {
+      const flows = yield* MonitoringAccessFlows;
+      const { siteId } = yield* accountSession("no-conflict.example.com");
+      const link = Effect.gen(function* () {
+        return yield* sendLink(
+          yield* requestSetup(setupInput("no-conflict.example.com", "owner@example.com")),
+        );
+      });
+      const session = yield* consumeRequest({ token: yield* link, locale: "en" });
+      const token = yield* link;
+      const conflict = () => Effect.fail(new BatchConflict({ operation: "test" }));
+      const failing = { ...flows, consume: conflict, saveSiteToWorkspace: conflict };
+      yield* Effect.gen(function* () {
+        expect(yield* Effect.flip(consumeRequest({ token, locale: "en" }))).toMatchObject({
+          reason: "invalid_or_expired",
+        });
+        const id = yield* sessionId(session.sessionToken);
+        expect(yield* Effect.flip(saveSiteToWorkspace(id))).toMatchObject(notAuthorized);
+      }).pipe(Effect.provideService(MonitoringAccessFlows, failing));
+      expect(session.destination).toEqual({ kind: "site", id: siteId });
+      expect(yield* Ref.get((yield* Harness).conflicts)).toEqual([]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
 
   it.effect("refuses and reports a workspace save", () =>
     Effect.gen(function* () {
@@ -470,6 +506,42 @@ describe("Proof method of a setup", () => {
       expect(yield* refused(id)).toMatchObject({ reason: "expired" });
     }).pipe(Effect.provide(flowLayer)),
   );
+
+  it.effect("shows no challenge again for a setup that ended or has another purpose", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* TestClock.setTime(START);
+      const consumed = yield* setupSession("ended-setup.example.com");
+      const id = yield* sessionId(consumed.sessionToken);
+      const select = selectProofMethod({ sessionId: id, method: "file" });
+      yield* select;
+      const [setup] = yield* sql<{ expires_at: number }>`SELECT expires_at
+        FROM monitoring_pending_setups`;
+      const expiresAt = setup?.expires_at ?? 0;
+      const reason = (fields: {
+        readonly cancelled?: number;
+        readonly consumed?: number;
+        readonly expires?: number;
+        readonly purpose?: string;
+      }) =>
+        Effect.gen(function* () {
+          yield* sql`UPDATE monitoring_pending_setups SET cancelled_at = ${fields.cancelled ?? null},
+            consumed_at = ${fields.consumed ?? null}, expires_at = ${fields.expires ?? expiresAt},
+            purpose = ${fields.purpose ?? "setup"}`;
+          return yield* Effect.match(select, {
+            onFailure: (error) => ("reason" in error ? error.reason : tag(error)),
+            onSuccess: () => "selected",
+          });
+        });
+      expect(yield* reason({ cancelled: START })).toBe("expired");
+      expect(yield* reason({ consumed: START })).toBe("expired");
+      expect(yield* reason({ expires: START })).toBe("expired");
+      expect(yield* reason({ expires: START - 1 })).toBe("expired");
+      expect(yield* reason({ purpose: "access" })).toBe("not_authorized");
+      expect(yield* reason({ purpose: "recovery" })).toBe("selected");
+      expect(yield* reason({})).toBe("selected");
+    }).pipe(Effect.provide(flowLayer)),
+  );
 });
 
 describe("New ownership proof of a site", () => {
@@ -532,6 +604,22 @@ describe("New ownership proof of a site", () => {
         recordName: "_isagentready.proof-keep.example.com",
       });
       expect(dns.instructions.challenge).not.toBe(second.instructions.challenge);
+      // A challenge that ended some time ago is not shown again.
+      yield* TestClock.adjust(2 * DAY);
+      const last = yield* select("dns");
+      expect(last.instructions.challenge).not.toBe(dns.instructions.challenge);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("offers only the file for a domain that is too long for the record name", () =>
+    Effect.gen(function* () {
+      const labels = Arr.map(["a", "b", "c"], Str.repeat(63));
+      const { actor, siteId } = yield* expiredSite(Arr.join([...labels, Str.repeat(48)("d")], "."));
+      expect(
+        yield* Effect.flip(selectSiteProofMethod({ actor, siteId, method: "dns" })),
+      ).toMatchObject(notAuthorized);
+      const file = yield* selectSiteProofMethod({ actor, siteId, method: "file" });
+      expect(file.instructions.method).toBe("file");
     }).pipe(Effect.provide(flowLayer)),
   );
 

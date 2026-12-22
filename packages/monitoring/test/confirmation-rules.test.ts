@@ -71,15 +71,33 @@ describe("Retry of a confirmation e-mail", () => {
       const [mail] = yield* sentMail;
       expect(mail?.idempotencyKey).toBe(message.outboxId);
       expect(mail?.text).toContain("https://isagentready.test/en/");
+      expect(mail?.html).toContain("1970");
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("sends the Dutch body again for a Dutch site", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const message = yield* queuedConfirmation("confirm-dutch.example.com");
+      yield* sql`UPDATE monitored_sites SET locale = 'nl'`;
+      yield* failFirst(message);
+      expect(yield* deliverChannelEmail(message)).toBe("sent");
+      const [mail] = yield* sentMail;
+      expect(mail?.text).toContain("https://isagentready.test/nl/");
     }).pipe(Effect.provide(flowLayer)),
   );
 
   it.effect("sends nothing when the link of the first attempt expired", () =>
     Effect.gen(function* () {
-      const message = yield* queuedConfirmation("confirm-late.example.com");
-      yield* failFirst(message);
-      yield* TestClock.adjust(CHANNEL_LINK_LIFETIME_MS);
-      expect(yield* deliverChannelEmail(message)).toBe("stale");
+      for (const [domain, late] of [
+        ["confirm-end.example.com", 0],
+        ["confirm-late.example.com", DAY],
+      ] as const) {
+        const message = yield* queuedConfirmation(domain);
+        yield* failFirst(message);
+        yield* TestClock.adjust(CHANNEL_LINK_LIFETIME_MS + late);
+        expect([domain, yield* deliverChannelEmail(message)]).toEqual([domain, "stale"]);
+      }
       expect(yield* sentMail).toEqual([]);
     }).pipe(Effect.provide(flowLayer)),
   );
