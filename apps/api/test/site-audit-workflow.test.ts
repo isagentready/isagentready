@@ -5,6 +5,7 @@
  * chosen answers with a runner failure or a hostile answer.
  */
 import { describe, expect, it } from "@effect/vitest";
+import { DatabaseError } from "@isagentready/db/Errors";
 import type { SiteAuditRunRow } from "@isagentready/db/Rows";
 import { SiteAudits } from "@isagentready/db/SiteAudits";
 import type { AuditRunnerAnswer } from "@isagentready/scan-runner/audit-protocol";
@@ -749,6 +750,40 @@ describe("review findings of the audit workflow", () => {
         yield* execute(restarted[0] ?? startPayload(run));
         const after = Option.getOrThrow(yield* (yield* SiteAudits).getRunWithOrder(run.id)).run;
         expect(after.status).toBe("completed");
+      }),
+    ),
+  );
+
+  it.effect("frees the slot and the runner of a failed run when the answer of D1 gets lost", () =>
+    withWorkflow(
+      Effect.gen(function* () {
+        const run = yield* paidRun();
+        const audits = yield* SiteAudits;
+        const gateway = yield* makeGateway([]);
+        yield* Effect.forEach([1, 2, 3], (attempt) => claimAuditRun(run.id, attempt, 0));
+        yield* TestClock.adjust("66 minutes");
+        const now = yield* Clock.currentTimeMillis;
+        const policy = { capacity: 1, leaseMs: 60_000, staleMs: 60_000, maxQueued: 10 };
+        const place = { scanId: run.id, attempt: 3, policy, resume: false, now };
+        const queue = yield* Ref.make(admit(emptyAdmissionState, place).state);
+        yield* rescueAudits.pipe(
+          Effect.provideService(
+            SiteAudits,
+            SiteAudits.of({
+              ...audits,
+              finishRun: (...finish) =>
+                Effect.andThen(
+                  audits.finishRun(...finish),
+                  Effect.fail(new DatabaseError({ operation: "test", message: "lost" })),
+                ),
+            }),
+          ),
+          Effect.provide(Layer.merge(gateway.layer, memoryAdmission(queue))),
+        );
+        const after = Option.getOrThrow(yield* audits.getRunWithOrder(run.id)).run;
+        expect(after.status).toBe("failed");
+        expect(yield* Ref.get(queue)).toEqual(emptyAdmissionState);
+        expect(yield* Ref.get(gateway.stopped)).toEqual([run.id]);
       }),
     ),
   );

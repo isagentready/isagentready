@@ -231,9 +231,7 @@ export const claimAuditRun = (
     );
     if (reason === "retry_limit") {
       // All attempts are used, so the last one is the attempt of the run.
-      yield* Effect.ignore(
-        failAuditRun({ runId, generation, attempt: MAX_ATTEMPTS }, "retry_limit"),
-      );
+      yield* failAuditRun({ runId, generation, attempt: MAX_ATTEMPTS }, "retry_limit");
     }
     return { kind: "stop", reason };
   });
@@ -381,7 +379,7 @@ export const skipAuditPage = (
     }
     const { run, urls } = loaded;
     if (run.crawl_position === 0) {
-      yield* Effect.ignore(failAuditRun(claimed, reason));
+      yield* failAuditRun(claimed, reason);
       return { kind: "finished", status: "failed" };
     }
     return yield* pageStep(run, urls, (input) => Effect.succeed(skipNextPage(input.crawl, reason)));
@@ -411,7 +409,7 @@ const firstStep = (
       if (prepared.failure._tag === "@isagentready/site-audits/AuditEngineUnavailable") {
         return yield* prepared.failure;
       }
-      yield* Effect.ignore(failAuditRun(claimOf(run), "invalid_audit_url"));
+      yield* failAuditRun(claimOf(run), "invalid_audit_url");
       return { kind: "finished", status: "failed" };
     }
     return prepared.success.kind === "failed"
@@ -431,7 +429,7 @@ const pageStep = <E, R>(
   Effect.gen(function* () {
     const stored = decodeStored(run.crawl_state);
     if (Option.isNone(stored)) {
-      yield* Effect.ignore(failAuditRun(claimOf(run), "invalid_crawl_state"));
+      yield* failAuditRun(claimOf(run), "invalid_crawl_state");
       return { kind: "finished", status: "failed" };
     }
     const context = stored.value.context;
@@ -446,19 +444,27 @@ const pageStep = <E, R>(
     return yield* finishWithReport(run, yield* finishAudit({ context, crawl: step.crawl, pages }));
   });
 
-/** `fail_run/3`: fails a running run with the message of its reason, only for the attempt that runs it. */
+/**
+ * `fail_run/3`: fails a running run with the message of its reason, only for
+ * the attempt that runs it. Returns `false` when the run already ended or
+ * another attempt runs it. A database error goes to the caller, which must try
+ * again: the write can be missing. A second try changes nothing when it is not.
+ */
 export const failAuditRun = (
   { runId, ...claim }: ClaimedRun,
   reason: string,
-): Effect.Effect<void, BatchError, SiteAudits> =>
+): Effect.Effect<boolean, QueryError, SiteAudits> =>
   Effect.flatMap(Effect.service(SiteAudits), (audits) =>
-    Effect.asVoid(
-      audits.finishRun(
+    audits
+      .finishRun(
         runId,
         { status: "failed", error: failureMessage(reason), reportSha256: null },
         claim,
+      )
+      .pipe(
+        Effect.as(true),
+        Effect.catchTag("@isagentready/db/BatchConflict", () => Effect.succeed(false)),
       ),
-    ),
   );
 
 /** `@audit_rescue_after`: a running audit without a stored step for this long is abandoned. */
@@ -469,11 +475,28 @@ export const unclaimedAfterMillis = 5 * 60_000;
 
 /** The result of a rescue pass. */
 export interface Rescue {
-  /** Runs that the rescue pass failed, because their attempts are spent. */
+  /** Abandoned runs whose attempts are spent: the caller frees the slot and the container of each. */
+  readonly abandoned: ReadonlyArray<string>;
+  /** The abandoned runs that D1 confirmed as failed. */
   readonly failed: ReadonlyArray<string>;
   /** Runs to start again: the caller starts one workflow instance for each start. */
   readonly restart: ReadonlyArray<WorkflowStart>;
 }
+
+/**
+ * Fails an abandoned run. A database error only logs, so the pass continues.
+ * When the write did not commit, the next pass tries again if the run is still
+ * without progress.
+ */
+const failAbandoned = (run: SiteAuditRunRow): Effect.Effect<boolean, never, SiteAudits> =>
+  failAuditRun(claimOf(run), "abandoned").pipe(
+    Effect.catch((error) =>
+      Effect.logWarning("Failure of an abandoned audit not confirmed").pipe(
+        Effect.annotateLogs({ runId: run.id, error: error._tag }),
+        Effect.as(false),
+      ),
+    ),
+  );
 
 /**
  * `Lifeline.rescue_jobs/1`: a running run without progress for 65 minutes
@@ -484,14 +507,17 @@ export const rescueAuditRuns: Effect.Effect<Rescue, QueryError, SiteAudits> = Ef
   function* () {
     const audits = yield* SiteAudits;
     const now = yield* Clock.currentTimeMillis;
+    const abandoned: Array<string> = [];
     const failed: Array<string> = [];
     const restart: Array<WorkflowStart> = [];
     for (const run of yield* audits.unfinishedRuns) {
       const idle = now - run.updated_at;
       if (run.status === "running" && idle >= abandonedAfterMillis) {
         if (run.attempts >= MAX_ATTEMPTS) {
-          yield* Effect.ignore(failAuditRun(claimOf(run), "abandoned"));
-          failed.push(run.id);
+          abandoned.push(run.id);
+          if (yield* failAbandoned(run)) {
+            failed.push(run.id);
+          }
         } else {
           restart.push(workflowStart(run));
         }
@@ -499,6 +525,6 @@ export const rescueAuditRuns: Effect.Effect<Rescue, QueryError, SiteAudits> = Ef
         restart.push(workflowStart(run));
       }
     }
-    return { failed, restart };
+    return { abandoned, failed, restart };
   },
 );
