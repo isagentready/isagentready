@@ -38,6 +38,7 @@ import {
 } from "../src/DnsOwnership.ts";
 import {
   checkProofResponse,
+  deriveChallenge,
   ownershipEpisodeKey,
   recheckChange,
   siteChallenge,
@@ -66,10 +67,11 @@ describe("Proof file", () => {
       readonly headers?: Readonly<Record<string, string>>;
       readonly status?: number;
       readonly domain?: string;
+      readonly expiresAt?: number;
     } = {},
   ) =>
     checkProofResponse({
-      challengeExpiresAt: 100,
+      challengeExpiresAt: input.expiresAt ?? 100,
       domain: input.domain ?? "proof.example.com",
       response: {
         status: input.status ?? 200,
@@ -97,6 +99,27 @@ describe("Proof file", () => {
     expect(check({ domain: "not a host" })).toBe("cross_host_redirect");
     expect(check({ status: 204 })).toBe("invalid_status");
   });
+
+  it("refuses a correct file from the expiry of its challenge on", () => {
+    expect(Arr.map([100, 99, 98, 0], (expiresAt) => check({ expiresAt }))).toEqual([
+      undefined,
+      "challenge_expired",
+      "challenge_expired",
+      "challenge_expired",
+    ]);
+  });
+
+  it.effect("derives the same challenge as before, so a published file stays valid", () =>
+    Effect.gen(function* () {
+      const derive = (kind: "site" | "pending_setup") =>
+        deriveChallenge(testSecrets.challengeKey, { kind, id: "s", version: 1 });
+      // HMAC-SHA256 of "s:1" and of "pending:s:1" with 32 bytes of value 3.
+      expect([yield* derive("site"), yield* derive("pending_setup")]).toEqual([
+        "isagentready-domain-verification=Yo_HI6WkYncrKv2AFTWz9IoZFR_HyD2_cGRqVG0hDb4",
+        "isagentready-domain-verification=ml4YTJ26DubGm4-xrdtnNB-roYsRyYmrMo4FnYrUgow",
+      ]);
+    }),
+  );
 
   it("trims all white space at both ends of a proof and none inside it", () => {
     expect(unicodeTrim("\u2003\n a \u00a0 b\t\u3000 ")).toBe("a \u00a0 b");
