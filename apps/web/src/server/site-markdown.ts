@@ -121,9 +121,9 @@ webbeveiligingshygiëne staan apart en veranderen de score niet. Een site die de
 scanner een botcontrole, een blokkade of een foutpagina geeft, is niet meetbaar:
 de site krijgt geen score en geen cijfer.
 
-Elke scan geeft een score van 0 tot 100, een cijfer van A tot F, drie
-doelprofielen en aanbevelingen per checkpoint. Gewichten en cijferbanden zijn
-beleidskeuzes per versie.
+Een volledige scan van een meetbare site geeft een score van 0 tot 100, een cijfer
+van A tot F, drie doelprofielen en aanbevelingen per checkpoint. Gewichten en
+cijferbanden zijn beleidskeuzes per versie.
 
 ${index(base, "nl")}
 
@@ -155,9 +155,9 @@ appear separately and do not change the score. A site that answers the scanner w
 a bot challenge, a block, or an error page is not measurable: it gets no score and
 no grade.
 
-Each scan returns a score from 0 to 100, a grade from A to F, three purpose
-profiles, and per-checkpoint recommendations. Weights and grade bands are
-versioned policy choices.
+A complete scan of a measurable site returns a score from 0 to 100, a grade from A
+to F, three purpose profiles, and per-checkpoint recommendations. Weights and grade
+bands are versioned policy choices.
 
 ${index(base, "en")}
 
