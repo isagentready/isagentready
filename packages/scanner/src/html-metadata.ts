@@ -104,6 +104,10 @@ const applyContext = (context: JsonValue | undefined, inherited: boolean): boole
 export const isSchemaContext = (context: JsonValue | undefined): boolean =>
   applyContext(context, false);
 
+/** Whether a node inside a Schema.org node keeps the Schema.org vocabulary with its own context. */
+export const keepsSchemaContext = (context: JsonValue | undefined): boolean =>
+  applyContext(context, true);
+
 interface ScopedValue {
   readonly value: JsonValue;
   readonly inherited: boolean;

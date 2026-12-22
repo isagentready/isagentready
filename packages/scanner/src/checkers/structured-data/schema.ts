@@ -5,10 +5,6 @@
  */
 import * as Arr from "effect/Array";
 import * as Rec from "effect/Record";
-import * as Str from "effect/String";
-import { downcase, trim } from "../../elixir.ts";
-import { parseUri } from "../../uri.ts";
-import { pushReversed } from "../../stack.ts";
 import { type Checkpoint, type CheckpointReference, reasonCode } from "../../checkpoint.ts";
 import { flattenEntities, flattenSchemaEntities } from "../../html-metadata.ts";
 import { isJsonArray, isJsonObject, type JsonValue } from "../../json.ts";
@@ -16,9 +12,9 @@ import {
   getTypes,
   hasProp,
   type JsonObject,
-  objectSize,
   prop,
   uniq,
+  usableSchemaValue,
   usableText,
 } from "./json-ld.ts";
 import {
@@ -28,7 +24,7 @@ import {
   primarySchema,
   schemaValidation,
 } from "./definitions.ts";
-import { isOrganizationType } from "./organization-types.ts";
+import { isSiteIdentityType, siteIdentityNodes } from "./identity-nodes.ts";
 import { type PageSurface, surfaceLabel, typesOf } from "./page-surface.ts";
 import { limitList, limitText } from "../../site-values.ts";
 
@@ -243,23 +239,6 @@ export const organizationCheckpoint = (
 };
 
 // ── 2.3 ─────────────────────────────────────────────────────────────────
-
-/** `usable_schema_value?/1`. */
-// Each required property of a primary type is `name`, `headline` or
-// `address`, so no input reaches this rule today, in Elixir either. It stays
-// for a change of the required properties.
-const usableSchemaValue = (value: JsonValue | undefined): boolean => {
-  if (typeof value === "string") {
-    return usableText(value);
-  }
-  if (isJsonArray(value)) {
-    return value.length > 0;
-  }
-  if (isJsonObject(value)) {
-    return objectSize(value) > 0;
-  }
-  return value !== undefined && value !== null;
-};
 
 const addressProperties: ReadonlyArray<string> = [
   "streetAddress",
@@ -740,9 +719,7 @@ export const siteIdentityCheckpoint = (
   pageUrl: string,
 ): Checkpoint => {
   const jsonLd = jsonLdPresentCheckpoint(blocks, domain);
-  const nodes = Arr.filter(nestedNodes(entities), (node) =>
-    Arr.some(getTypes(node), isSiteIdentityType),
-  );
+  const { nodes, own } = siteIdentityNodes(entities, domain, pageUrl);
   const identity = organizationCheckpoint(nodes, domain, isSiteIdentityType);
   const base = {
     id: siteIdentity.id,
@@ -754,7 +731,7 @@ export const siteIdentityCheckpoint = (
   if (jsonLd.status === "fail") {
     return { ...jsonLd, ...base, score: 0 };
   }
-  if (identity.status === "pass" && hasOwnIdentity(nodes, domain, pageUrl)) {
+  if (identity.status === "pass" && own) {
     return { ...identity, ...base, score: siteIdentity.maxScore };
   }
   return identity.status === "pass"
@@ -805,64 +782,3 @@ const withMissingProperty = (
   const missing = named ? "url" : "name";
   return { ...identity, ...missingPropertyTexts[missing] };
 };
-
-const withoutWww = (host: string): string =>
-  Str.startsWith(host, "www.") ? Str.slice(host, 4) : host;
-
-/** `WebSite`, `Organization`, or a schema.org subtype of `Organization`. */
-const isSiteIdentityType = (type: string): boolean =>
-  type === "WebSite" || isOrganizationType(type);
-
-/**
- * Each entity and each object in its property values, at any depth, in
- * document order. A publisher or a brand node inside a page node is then an
- * identity node too.
- */
-const nestedNodes = (entities: ReadonlyArray<JsonObject>): ReadonlyArray<JsonObject> => {
-  const nodes: Array<JsonObject> = [];
-  const stack: Array<JsonValue> = [];
-  pushReversed(stack, entities);
-  while (stack.length > 0) {
-    const value = stack.pop();
-    if (isJsonArray(value)) {
-      pushReversed(stack, value);
-    } else if (isJsonObject(value)) {
-      nodes.push(value);
-      pushReversed(stack, Rec.values(value));
-    }
-  }
-  return nodes;
-};
-
-/**
- * The host of a `url` value. A path that starts with "/" is on the host of the
- * page. Another relative value, such as a placeholder "x", has no host.
- */
-const urlHost = (url: JsonValue | undefined, pageUrl: string): string | undefined => {
-  if (typeof url !== "string") {
-    return undefined;
-  }
-  const value = trim(url);
-  const host = parseUri(value).host;
-  return host === undefined && Str.startsWith(value, "/") ? parseUri(pageUrl).host : host;
-};
-
-/**
- * An identity node with a `name` and a `url` on the host of the site (a
- * leading `www.` aside): the identity belongs to the site, not to a
- * placeholder or another origin.
- */
-const hasOwnIdentity = (
-  nodes: ReadonlyArray<JsonObject>,
-  domain: string,
-  pageUrl: string,
-): boolean =>
-  Arr.some(nodes, (entity) => {
-    const host = urlHost(prop(entity, "url"), pageUrl);
-    return (
-      Arr.some(getTypes(entity), isSiteIdentityType) &&
-      hasProp(entity, "name") &&
-      host !== undefined &&
-      withoutWww(downcase(host)) === withoutWww(downcase(domain))
-    );
-  });

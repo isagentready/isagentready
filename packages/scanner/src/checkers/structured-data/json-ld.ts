@@ -45,6 +45,23 @@ export const hasProp = (entity: JsonValue | undefined, key: string): boolean => 
 export const usableText = (value: JsonValue | undefined): boolean =>
   typeof value === "string" && trim(value) !== "";
 
+/** `usable_schema_value?/1`. */
+// Each required property of a primary type is `name`, `headline` or
+// `address`, so no input reaches this rule today, in Elixir either. It stays
+// for a change of the required properties.
+export const usableSchemaValue = (value: JsonValue | undefined): boolean => {
+  if (typeof value === "string") {
+    return usableText(value);
+  }
+  if (isJsonArray(value)) {
+    return value.length > 0;
+  }
+  if (isJsonObject(value)) {
+    return objectSize(value) > 0;
+  }
+  return value !== undefined && value !== null;
+};
+
 /** `Enum.uniq/1` for strings, in first-occurrence order. */
 export const uniq = (values: ReadonlyArray<string>): ReadonlyArray<string> => [...new Set(values)];
 
