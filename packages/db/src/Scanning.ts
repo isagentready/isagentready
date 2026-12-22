@@ -533,6 +533,12 @@ const make = Effect.gen(function* () {
       Option.match({ onNone: () => 0, onSome: (row) => row.n }),
     );
 
+  // The status condition first lets the planner use the partial index
+  // `scans_active_index`, so a sweep does not read the finished scans.
+  const staleCondition = (cutoff: number) =>
+    sql`status IN ('pending', 'running') AND ((status = 'pending' AND inserted_at < ${cutoff})
+      OR (status = 'running' AND coalesce(started_at, updated_at) < ${cutoff}))`;
+
   /**
    * The candidates of the stale scan cleanup, oldest first. The caller checks
    * the Workflow status of each candidate. Port of `stale_scan_query/1`
@@ -557,10 +563,7 @@ const make = Effect.gen(function* () {
       return yield* db.all(
         "scanning.staleScans",
         ScanRow,
-        sql`SELECT * FROM scans
-            WHERE ((status = 'pending' AND inserted_at < ${cutoff})
-              OR (status = 'running' AND coalesce(started_at, updated_at) < ${cutoff}))
-              AND ${after}
+        sql`SELECT * FROM scans WHERE ${staleCondition(cutoff)} AND ${after}
             ORDER BY updated_at, id LIMIT ${options.limit ?? 100}`,
       );
     });
@@ -575,15 +578,12 @@ const make = Effect.gen(function* () {
   ): Effect.Effect<Option.Option<ScanRow>, QueryError> =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
-      const cutoff = now - timeoutMs;
       return yield* db.first(
         "scanning.failStaleScan",
         ScanRow,
         sql`UPDATE scans SET status = 'failed', error_message = ${STALE_MESSAGE},
               completed_at = ${now}, updated_at = ${now}
-            WHERE id = ${scanId} AND ((status = 'pending' AND inserted_at < ${cutoff})
-              OR (status = 'running' AND coalesce(started_at, updated_at) < ${cutoff}))
-            RETURNING *`,
+            WHERE id = ${scanId} AND ${staleCondition(now - timeoutMs)} RETURNING *`,
       );
     });
 

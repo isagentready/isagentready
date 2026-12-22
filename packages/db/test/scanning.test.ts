@@ -4,12 +4,15 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
 import { Leads } from "../src/Leads.ts";
 import { Scanning } from "../src/Scanning.ts";
 import { completedScan, pendingScan, rankedWebsite, website } from "./support/fixtures.ts";
 import { withDatabase } from "./support/layers.ts";
+import { type RecordedStatement, recordingSqliteTestLayer } from "./support/sqlite-client.ts";
 import * as Layer from "effect/Layer";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 
 const layer = withDatabase(Layer.merge(Scanning.layer, Leads.layer));
 const version = { methodologyVersion: "2026-10-30" };
@@ -591,5 +594,33 @@ describe("Scanning reports", () => {
       );
       expect(yield* scanning.claimReportEmail(request.id)).toBe(false);
     }).pipe(Effect.provide(layer)),
+  );
+});
+
+describe("Scanning query plans", () => {
+  const log: Array<RecordedStatement> = [];
+  const recordingLayer = Scanning.layer.pipe(
+    Layer.provideMerge(Layer.merge(recordingSqliteTestLayer(log), SecureRandom.layerWebCrypto)),
+  );
+
+  // The cron sweep reads only the active scans, not the stored history.
+  it.effect("reads stale scans from the partial index of active scans", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const sql = yield* SqlClient.SqlClient;
+      yield* scanning.staleScans();
+      yield* scanning.staleScans({ after: { updatedAt: 1, id: "scan" } });
+      const sweeps = Arr.filter(log, (entry) => Str.startsWith("SELECT * FROM scans")(entry.sql));
+      expect(sweeps).toHaveLength(2);
+      for (const sweep of sweeps) {
+        const plan = yield* sql.unsafe<{ readonly detail: string }>(
+          `EXPLAIN QUERY PLAN ${sweep.sql}`,
+          sweep.params,
+        );
+        const details = Arr.map(plan, (step) => step.detail);
+        expect(details).toContainEqual(expect.stringContaining("scans_active_index"));
+        expect(details).not.toContainEqual(expect.stringContaining("scans_updated_at_index"));
+      }
+    }).pipe(Effect.provide(recordingLayer)),
   );
 });
