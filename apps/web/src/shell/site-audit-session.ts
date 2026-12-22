@@ -14,7 +14,10 @@ import {
   ownerToken,
   parseCookies,
 } from "../server/site-audits.ts";
+import type { Notice } from "../pages/site-audit.tsx";
 import { siteBaseUrl, sites, type Site } from "./site.ts";
+
+const accessLimited = "access_limited" satisfies Notice;
 
 const auditPath = /^\/(en|nl)\/audits(?:\/|$)/;
 
@@ -33,13 +36,16 @@ export const auditHeaders: ReadonlyArray<readonly [string, string]> = [
 
 /**
  * The WebMCP brand sells no audit: its acquisition page and its checkout
- * redirect to the acquisition page of IsAgentReady before any payment.
+ * redirect to the acquisition page of IsAgentReady before any payment. An
+ * access link opens on both brands, so its notice for the limit goes along.
  */
-export const brandRedirect = (site: Site, pathname: string): string | null => {
-  const match = /^\/(en|nl)\/audits(\/checkout)?\/?$/.exec(pathname);
-  return site.key === "webmcpaudit" && match !== null
-    ? `${siteBaseUrl(sites.isagentready)}/${match[1] ?? "en"}/audits`
-    : null;
+export const brandRedirect = (site: Site, url: URL): string | null => {
+  const match = /^\/(en|nl)\/audits(\/checkout)?\/?$/.exec(url.pathname);
+  if (site.key !== "webmcpaudit" || match === null) {
+    return null;
+  }
+  const query = url.searchParams.get("notice") === accessLimited ? `?notice=${accessLimited}` : "";
+  return `${siteBaseUrl(sites.isagentready)}/${match[1] ?? "en"}/audits${query}`;
 };
 
 /**

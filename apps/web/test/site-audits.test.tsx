@@ -110,6 +110,18 @@ describe("the audit pipeline", () => {
       "https://isagentready.com/nl/audits",
     ]);
     expect(checkout.headers.get("location")).toBe("https://isagentready.com/en/audits");
+    // An access link opens on both brands, so its notice goes along. Another query does not.
+    const queries = [
+      ["?notice=access_limited", "?notice=access_limited"],
+      ["?notice=bogus&token=secret", ""],
+    ] as const;
+    for (const [query, kept] of queries) {
+      const noticed = await handleRequest(
+        new Request(`https://webmcpaudit.com/nl/audits${query}`),
+        dependencies,
+      );
+      expect(noticed.headers.get("location")).toBe(`https://isagentready.com/nl/audits${kept}`);
+    }
     expect(pages).toEqual([]);
     const order = await handleRequest(
       new Request(`https://webmcpaudit.com/en/audits/${orderId}`),
@@ -270,6 +282,10 @@ describe("the acquisition page", () => {
 });
 
 describe("the order page", () => {
+  afterEach(() => {
+    overwriteGetLocale(() => "en");
+  });
+
   it("renders values of the audited site as text and links only http references", () => {
     const base = `/en/audits/${orderId}`;
     const html = renderToString(
@@ -371,11 +387,74 @@ describe("the order page", () => {
   });
 
   it("renders audit notices inline with alert role instead of a fixed toast behind the header", () => {
-    const html = renderToString(<NoticeFlash notice="checkout_unavailable" />);
+    const html = renderToString(<NoticeFlash page="order" notice="checkout_unavailable" />);
     expect(html).toContain('role="alert"');
     expect(html).toContain("This checkout is no longer available.");
     expect(html).not.toContain("toast-top");
     expect(html).toContain("border-score-low");
+  });
+
+  it.each([
+    [
+      "en",
+      "checkout_limited",
+      "Checkout limit reached",
+      "Too many checkout attempts in a short time. No payment was started. Try again later.",
+    ],
+    [
+      "nl",
+      "checkout_limited",
+      "Limiet voor afrekenen bereikt",
+      "Te vaak geprobeerd af te rekenen in korte tijd. Er is geen betaling gestart. Probeer het later opnieuw.",
+    ],
+    [
+      "en",
+      "access_limited",
+      "Private link not opened",
+      "The limit for opening private links is reached. Open your link again later.",
+    ],
+    [
+      "nl",
+      "access_limited",
+      "Privélink niet geopend",
+      "De limiet voor het openen van privélinks is bereikt. Open je link later opnieuw.",
+    ],
+  ] as const)(
+    "tells a limited visitor to come back later (%s, %s)",
+    (locale, value, title, text) => {
+      overwriteGetLocale(() => locale);
+      const html = renderToString(<NoticeFlash page="acquisition" notice={value} />);
+      expect(html).toContain('role="alert"');
+      expect(html).toContain(title);
+      expect(html).toContain(text);
+      // A second try at once gets the same refusal, so the notice has no link to the form.
+      expect(html).not.toContain("#audit-checkout");
+    },
+  );
+
+  it("links a failed checkout to the form", () => {
+    expect(renderToString(<NoticeFlash page="acquisition" notice="checkout_failed" />)).toContain(
+      "#audit-checkout",
+    );
+  });
+
+  // The router keeps the raw query value of a notice, so each value can reach the component.
+  it.each([undefined, "bogus", "toString", ["checkout_limited"], { a: 1 }])(
+    "shows nothing for the unknown notice %j",
+    (notice) => {
+      expect(renderToString(<NoticeFlash page="acquisition" notice={notice} />)).toBe("");
+      expect(renderToString(<NoticeFlash page="order" notice={notice} />)).toBe("");
+    },
+  );
+
+  it.each([
+    ["order", "checkout_failed"],
+    ["order", "checkout_limited"],
+    ["order", "access_limited"],
+    ["acquisition", "checkout_unavailable"],
+    ["acquisition", "run_refused"],
+  ] as const)("shows nothing on the %s page for a notice of the other page, %s", (page, notice) => {
+    expect(renderToString(<NoticeFlash page={page} notice={notice} />)).toBe("");
   });
 
   it("uses h2 headings for top-level order and report cards and shows the action links as buttons", () => {
@@ -496,9 +575,14 @@ describe("the audit server routes", () => {
     const back = await routes.checkout(refused.api, formPost("/nl/audits/checkout", form), "nl");
     expect(back.headers.get("location")).toBe("/nl/audits?notice=checkout_failed");
     const limited = fakeApi(() => Response.json({ error: "rate_limited" }, { status: 429 }));
-    expect(
-      (await routes.checkout(limited.api, formPost("/en/audits/checkout", form), "en")).status,
-    ).toBe(429);
+    for (const locale of ["en", "nl"]) {
+      const path = `/${locale}/audits/checkout`;
+      const later = await routes.checkout(limited.api, formPost(path, form), locale);
+      expect([later.status, later.headers.get("location")]).toEqual([
+        303,
+        `/${locale}/audits?notice=checkout_limited`,
+      ]);
+    }
 
     const crossSite = await routes.checkout(
       ok.api,
@@ -560,15 +644,13 @@ describe("the audit server routes", () => {
       "resume",
     );
     expect(gone.headers.get("location")).toBe(`${path}?notice=checkout_unavailable`);
+    // The order page answers 404, so Back does not ask to send the form again.
     const missing = fakeApi(() => Response.json({ error: "not_found" }, { status: 404 }));
-    const notFound = await routes.orderPost(
-      missing.api,
-      formPost(`${path}/retry`, ""),
-      "en",
-      orderId,
-      "retry",
-    );
-    expect([notFound.status, await notFound.text()]).toEqual([404, "Report not found"]);
+    for (const action of ["recheck", "retry", "resume"] as const) {
+      const post = formPost(`${path}/${action}`, "");
+      const notFound = await routes.orderPost(missing.api, post, "en", orderId, action);
+      expect([notFound.status, notFound.headers.get("location")]).toEqual([303, path]);
+    }
   });
 
   it("opens an order from a valid access link and refuses another", async () => {
@@ -596,6 +678,18 @@ describe("the audit server routes", () => {
     expect([refusedLink.status, await refusedLink.text()]).toEqual([404, "Report not found"]);
     const empty = await routes.access(valid.api, new Request(`${site}/en/audits/access`), "en");
     expect(empty.status).toBe(404);
+    const limited = fakeApi(() => Response.json({ error: "rate_limited" }, { status: 429 }));
+    const later = await routes.access(
+      limited.api,
+      new Request(`${site}/nl/audits/access?token=${token}`),
+      "nl",
+    );
+    // The URL of the notice page does not hold the token.
+    expect([later.status, later.headers.get("location")]).toEqual([
+      303,
+      "/nl/audits?notice=access_limited",
+    ]);
+    expect(later.headers.get("set-cookie")).toBeNull();
   });
 
   it("serves the access link as a private text file", async () => {
