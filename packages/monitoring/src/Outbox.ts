@@ -85,8 +85,8 @@ export const outboxItem = (row: MonitoringOutboxRow): OutboxItem | null => {
 
 /**
  * Runs the send of an outbox row once: claim, send, then mark the row sent,
- * or free it after a failed send. `skipped` means the row is sent or another
- * sender holds it.
+ * or free it after a failed send. `skipped` means the row is sent, another
+ * sender holds it, or a confirmation e-mail had its last attempt.
  */
 export const sendOnce = <A, E, R>(
   outboxId: string,

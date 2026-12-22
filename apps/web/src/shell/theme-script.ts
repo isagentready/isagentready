@@ -57,6 +57,10 @@ const body = `
   // Another page can have changed the choice since then. The browser can send that storage event
   // after pageshow, or not at all, so the script shows the stored choice before the next paint.
   window.addEventListener("pageshow", (e) => { if (e.persisted) showStored(); });
+  // The animation of the last theme transition. Chromium 159 can crash when the back/forward cache
+  // restores a page with this animation and the visitor then changes the theme again.
+  let reveal = null;
+  window.addEventListener("pagehide", () => { if (reveal) reveal.cancel(); reveal = null; });
   const animateTheme = (choice, origin) => {
     if (!document.startViewTransition || !origin || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       applyTheme(choice);
@@ -78,7 +82,7 @@ const body = `
       applyTheme(choice);
     });
     transition.ready.then(() => {
-      html.animate(
+      reveal = html.animate(
         { clipPath: ["circle(0px at var(--theme-x) var(--theme-y))", "circle(var(--theme-r) at var(--theme-x) var(--theme-y))"] },
         { duration: 500, easing: "cubic-bezier(0.16, 1, 0.3, 1)", pseudoElement: "::view-transition-new(root)" }
       );

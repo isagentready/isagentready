@@ -26,7 +26,9 @@ export const storedSurfaces = (scan: StoredScan): ReadonlyArray<string> => {
 };
 
 /** The checkpoints of a stored scan by id, across all categories; the last row wins. */
-export const storedCheckpoints = (scan: StoredScan): ReadonlyMap<string, StoredCheckpoint> =>
+export const storedCheckpoints = (
+  scan: Pick<StoredScan, "categories">,
+): ReadonlyMap<string, StoredCheckpoint> =>
   new Map(
     Arr.flatMap(scan.categories, (category) =>
       Arr.map(
@@ -38,7 +40,7 @@ export const storedCheckpoints = (scan: StoredScan): ReadonlyMap<string, StoredC
 
 /** The evidence categories of a stored scan, in the shape that the scoring reads. */
 export const storedEvidence = (
-  scan: StoredScan,
+  scan: Pick<StoredScan, "categories">,
 ): ReadonlyArray<Readonly<Record<string, unknown>>> =>
   Arr.map(scan.categories, (category) => ({
     category: category.category,

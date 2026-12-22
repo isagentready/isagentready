@@ -25,6 +25,9 @@ Labels in this document: "measured" is a value from a run of a command on this b
 | `presenter.ts` | `ResultPresenter` | `present` |
 | `checkpoint-query.ts` | `PublicReport.CheckpointQuery` | `listCheckpoints`, `getCheckpoint`, `methodologyDocument`, `checkpointStats`, `CheckpointQueryFailed` |
 | `next/report-v4.ts` | none (new) | `ReportV4`, `RankingRowV4` and their parts |
+| `parts-v4.ts` | none (new) | The checkpoints, panels and issues that a site report and a page report share |
+| `page/page-report.ts`, `page/build.ts` | none (new) | `PageReport`, `buildPageReport`: the report of a page scan. See [page-scans.md](page-scans.md) |
+| `page/stored-page-scan.ts` | none (new) | `StoredPageScan`, `decodeStoredPageScan`, `StoredPageScanInvalid` |
 
 `taxonomy.ex` already lives in the scanner (`@isagentready/scanner/taxonomy`). The report reads the category labels from it. `IsagentreadyWeb.Mcp.Scorecard` is a static HTML resource that renders every value with `textContent`; it belongs to the MCP route of the Worker and has no report logic to port.
 

@@ -35,6 +35,7 @@ import {
 } from "./live-fetcher.ts";
 import { siteValueLimits, truncationMarker } from "../../../src/site-values.ts";
 import { expectLinearTimeEffect, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { reasonMessage } from "../../../src/reason-messages.ts";
 
 const base = "https://example.com";
 const fixed = { invalidMethod: Effect.succeed("isagentready/invalid-fixed") };
@@ -911,6 +912,7 @@ describe("4.20 Live MCP verification", () => {
       expect(checkpoint.status).toBe("fail");
       expect(evidence(checkpoint, "skip_reason")).toBe(":invalid_sse_response");
       expect(checkpoint.reason_code).toBe("mcp_live_invalid_sse_response");
+      expect(reasonMessage("mcp_live_invalid_sse_response")).toBeDefined();
       expect(live.methods()).toEqual(["server/discover"]);
     }),
   );

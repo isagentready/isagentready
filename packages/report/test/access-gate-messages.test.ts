@@ -9,7 +9,16 @@ import * as Order from "effect/Order";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 import scannerCatalog from "../../i18n/catalog/scanner.json";
-import { blockerMessages, pageFailureMessages, remedyMessages } from "../src/access-gate.ts";
+import {
+  blockerMessages,
+  pageFailureMessages as siteFailureMessages,
+  remedyMessages,
+} from "../src/access-gate.ts";
+import {
+  pageBlockerMessages,
+  pageFailureMessages,
+  pageRemedyMessages,
+} from "../src/page/access-gate.ts";
 
 const byId = new Map(Arr.map(scannerCatalog.messages, (message) => [message.id, message] as const));
 
@@ -28,10 +37,30 @@ const messages = [
     Rec.toEntries(remedyMessages),
     ([name, message]) => [`remedy ${name}`, message] as const,
   ),
-  ...Arr.flatMap(Rec.toEntries(pageFailureMessages), ([cause, { blocker, remedy }]) => [
-    [`blocker of ${cause}`, blocker] as const,
-    [`remedy of ${cause}`, remedy] as const,
-  ]),
+  ...Arr.map(
+    Rec.toEntries(pageBlockerMessages),
+    ([name, message]) => [`page blocker ${name}`, message] as const,
+  ),
+  ...Arr.map(
+    Rec.toEntries(pageRemedyMessages),
+    ([name, message]) => [`page remedy ${name}`, message] as const,
+  ),
+  ...Arr.flatMap(
+    Rec.toEntries(siteFailureMessages),
+    ([name, { blocker, remedy }]) =>
+      [
+        [`site failure blocker ${name}`, blocker],
+        [`site failure remedy ${name}`, remedy],
+      ] as const,
+  ),
+  ...Arr.flatMap(
+    [...pageFailureMessages],
+    ([name, { blocker, remedy }]) =>
+      [
+        [`page failure blocker ${name}`, blocker],
+        [`page failure remedy ${name}`, remedy],
+      ] as const,
+  ),
 ];
 
 describe("the messages of the access gate", () => {

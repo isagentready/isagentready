@@ -38,6 +38,7 @@ import { Activity, DurableClock, Workflow, type WorkflowEngine } from "effect/wo
 import type { AdmissionPolicy, Admission } from "../scans/admission.ts";
 import { AdmitOutcome, waitInQueue, withInfraRetry } from "../workflow/steps.ts";
 import {
+  type AuditAttempt,
   AuditRunnerGateway,
   defaultStepLimits,
   remoteAuditEngine,
@@ -49,11 +50,12 @@ export class AuditAdmission extends Context.Service<
   AuditAdmission,
   {
     readonly acquire: (
-      runId: string,
+      run: AuditAttempt,
       policy: AdmissionPolicy,
       resume: boolean,
     ) => Effect.Effect<Admission>;
-    readonly release: (runId: string) => Effect.Effect<void>;
+    /** Frees the place of a run, unless a later attempt asked for it. */
+    readonly release: (run: AuditAttempt) => Effect.Effect<void>;
     /** `true` while a live workflow of the run holds a slot or a fresh queue entry. */
     readonly holds: (runId: string, staleMs: number) => Effect.Effect<boolean>;
     /** The place of a queued run in the audit queue (1 is next), or `null`. */
@@ -134,6 +136,9 @@ export const AuditWorkflow = Workflow.make("SiteAudit", {
 
 type AuditWorkflowPayload = typeof AuditWorkflow.payloadSchema.Type;
 
+/** The attempt that the instance runs, without the other fields of its payload. */
+const attemptOf = ({ runId, attempt }: AuditWorkflowPayload): AuditAttempt => ({ runId, attempt });
+
 /** A `BatchConflict` of a fail means that another writer finished the run first. */
 const asQueryError = <A, R>(
   effect: Effect.Effect<A, BatchError, R>,
@@ -148,31 +153,27 @@ const isActive = (runId: string) =>
       (found.value.run.status === "queued" || found.value.run.status === "running"),
   );
 
-const admitStep = (runId: string, tick: number) =>
+const admitStep = (run: AuditAttempt, tick: number) =>
   Activity.make({
     name: `admit/${tick}`,
     success: AdmitOutcome,
     error: InfraError,
     execute: Effect.gen(function* () {
       const admission = yield* AuditAdmission;
-      if (!(yield* isActive(runId))) {
-        yield* admission.release(runId);
+      if (!(yield* isActive(run.runId))) {
+        yield* admission.release(run);
         return { _tag: "Inactive" as const };
       }
-      return yield* admission.acquire(
-        runId,
-        auditAdmissionPolicy(yield* AuditPipelineConfig),
-        false,
-      );
+      return yield* admission.acquire(run, auditAdmissionPolicy(yield* AuditPipelineConfig), false);
     }),
   });
 
 /** Waits in the audit queue until the run has a slot. `Busy`: the longest wait ended or the queue is full. */
-const waitForSlot = (runId: string) =>
+const waitForSlot = (run: AuditAttempt) =>
   Effect.gen(function* () {
     const settings = yield* AuditPipelineConfig;
     return yield* waitInQueue({
-      ask: (tick) => withInfraRetry(admitStep(runId, tick), `admit/${tick}/retry`),
+      ask: (tick) => withInfraRetry(admitStep(run, tick), `admit/${tick}/retry`),
       label: "",
       pollMs: settings.queuePollMs,
       maxWaitMs: settings.maxQueueWaitMs,
@@ -209,6 +210,8 @@ const StepResult = Schema.Union([
 ]);
 type StepResult = typeof StepResult.Type;
 
+const attemptReplaced = { _tag: "Stop", reason: "attempt_replaced" } as const;
+
 /** The hard stop of the audit: the run fails when its time since the claim passed the deadline. */
 const pastDeadline = (runId: string, deadlineMs: number) =>
   Effect.gen(function* () {
@@ -236,18 +239,23 @@ const outcomeOf = (outcome: Effect.Success<ReturnType<typeof auditStep>>): StepR
 };
 
 /** One audit step. It renews the slot of the run first. */
-const runStep = (runId: string, name: string, generation: number) =>
+const runStep = (payload: AuditWorkflowPayload, name: string) =>
   Activity.make({
     name,
     success: StepResult,
     error: InfraError,
     execute: Effect.gen(function* () {
+      const { runId, generation } = payload;
+      const run = attemptOf(payload);
       const settings = yield* AuditPipelineConfig;
       const slot = yield* (yield* AuditAdmission).acquire(
-        runId,
+        run,
         auditAdmissionPolicy(settings),
         true,
       );
+      if (slot._tag === "Inactive") {
+        return attemptReplaced;
+      }
       if (slot._tag !== "Granted") {
         return { _tag: "Requeue" as const };
       }
@@ -259,14 +267,16 @@ const runStep = (runId: string, name: string, generation: number) =>
         Effect.map(outcomeOf),
         Effect.catchTags({
           "@isagentready/site-audits/AuditEngineUnavailable": (error) =>
-            Effect.succeed<StepResult>({
-              _tag: "RunnerLost",
-              notReady: error.reason === "not_ready",
-            }),
+            Effect.succeed<StepResult>(
+              // The run belongs to a later attempt: this one ends and does not fail the run.
+              error.reason === "replaced"
+                ? attemptReplaced
+                : { _tag: "RunnerLost", notReady: error.reason === "not_ready" },
+            ),
           // Another instance wrote this step first: the next step reads the crawl again.
           "@isagentready/db/BatchConflict": () => Effect.succeed<StepResult>({ _tag: "Continue" }),
         }),
-        Effect.provide(remoteAuditEngine(runId, settings.limits)),
+        Effect.provide(remoteAuditEngine(run, settings.limits)),
       );
     }),
   });
@@ -291,19 +301,29 @@ const failStep = (runId: string, reason: string, generation: number) =>
     execute: Effect.asVoid(asQueryError(failAuditRun(runId, reason, generation))),
   });
 
-/** Frees the slot and stops the container. A failure only logs: the lease frees the slot later. */
-const endStep = (runId: string) =>
-  Activity.make({
-    name: "end",
-    execute: Effect.gen(function* () {
-      yield* (yield* AuditAdmission).release(runId);
-      yield* (yield* AuditRunnerGateway).stop(runId);
-    }).pipe(
+/**
+ * Frees the slot and stops the container. A later attempt can already use them: it keeps them.
+ * A failure only logs, and does not keep the other call back: the lease frees the slot later.
+ */
+export const endAttempt = (
+  run: AuditAttempt,
+): Effect.Effect<void, never, AuditAdmission | AuditRunnerGateway> =>
+  Effect.gen(function* () {
+    const admission = yield* AuditAdmission;
+    const gateway = yield* AuditRunnerGateway;
+    yield* Effect.forEach(
+      // A lookup of an object can fail before it gives an effect.
+      [Effect.suspend(() => admission.release(run)), Effect.suspend(() => gateway.stop(run))],
       Effect.catchCause((cause) =>
-        Effect.logWarning("Audit end failed").pipe(Effect.annotateLogs({ runId, cause })),
+        Effect.logWarning("Audit end failed").pipe(
+          Effect.annotateLogs({ runId: run.runId, cause }),
+        ),
       ),
-    ),
+      { discard: true },
+    );
   });
+
+const endStep = (run: AuditAttempt) => Activity.make({ name: "end", execute: endAttempt(run) });
 
 type StepServices = SiteAudits | ReportStore | AuditRunnerGateway | AuditAdmission;
 
@@ -397,7 +417,7 @@ const moves: Readonly<
       ),
     ),
   requeue: (context) =>
-    Effect.map(waitForSlot(context.payload.runId), (slot): TryEnd => {
+    Effect.map(waitForSlot(attemptOf(context.payload)), (slot): TryEnd => {
       if (slot === "Granted") {
         return "retry";
       }
@@ -417,10 +437,7 @@ const tryStep = (payload: AuditWorkflowPayload, index: number, budget: { notRead
     let stops = 0;
     for (let attempt = 0; ; attempt += 1) {
       const name = `step/${index}/${attempt}`;
-      const result = yield* withInfraRetry(
-        runStep(payload.runId, name, payload.generation),
-        `${name}/retry`,
-      );
+      const result = yield* withInfraRetry(runStep(payload, name), `${name}/retry`);
       const move = nextMove(result, stops, budget.notReady, settings.maxNotReadyTries);
       stops += move === "again" ? 1 : 0;
       const outcome = yield* moves[move]({ payload, index, attempt, budget, settings });
@@ -456,7 +473,7 @@ export const auditPipeline = (
   StepServices | WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
 > =>
   Effect.gen(function* () {
-    const slot = yield* waitForSlot(payload.runId);
+    const slot = yield* waitForSlot(attemptOf(payload));
     if (slot === "Inactive") {
       return;
     }
@@ -464,10 +481,10 @@ export const auditPipeline = (
     // suspends the workflow with an interrupt: that is no end, so `end` does not run then.
     yield* claimAndRun(payload, slot).pipe(
       Effect.onError((cause) =>
-        Cause.hasInterruptsOnly(cause) ? Effect.void : endStep(payload.runId),
+        Cause.hasInterruptsOnly(cause) ? Effect.void : endStep(attemptOf(payload)),
       ),
     );
-    yield* endStep(payload.runId);
+    yield* endStep(attemptOf(payload));
   });
 
 const claimAndRun = (payload: AuditWorkflowPayload, slot: "Granted" | "Busy") =>

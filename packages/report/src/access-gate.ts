@@ -12,6 +12,7 @@
  * Each blocker and each remedy is a message of the `scanner` catalog with
  * bindings. A test checks that each message has an English and a Dutch text.
  */
+import type { ScanTarget } from "@isagentready/scanner/checker";
 import type { CheckpointResult as CatalogResult } from "@isagentready/scanner/checkpoint-catalog/result";
 import * as Arr from "effect/Array";
 import * as Rec from "effect/Record";
@@ -89,7 +90,7 @@ interface PageFailureMessages {
  * without its own texts ("other"), and a scan from before the cause existed,
  * keep the general messages.
  */
-export const pageFailureMessages: Readonly<Record<string, PageFailureMessages>> = {
+export const pageFailureMessages = {
   body_too_large: {
     blocker: {
       id: "scanner_a_response_for_the_homepage_the_eb8bd4f0",
@@ -171,18 +172,26 @@ export const pageFailureMessages: Readonly<Record<string, PageFailureMessages>> 
         "Serve the homepage at its own address without a redirect to %{host}. If that page asks for a login, make the homepage public. If it asks for consent, show that step on the homepage itself. Then scan the site again.",
     },
   },
-};
+} as const satisfies Readonly<Record<string, PageFailureMessages>>;
 
 const fieldOf = (value: unknown, key: string): unknown =>
   typeof value === "object" && value !== null && !Arr.isArray(value)
     ? Reflect.get(value, key)
     : undefined;
 
+const failureMessages: Readonly<Record<string, PageFailureMessages>> = pageFailureMessages;
+
+/** The cause of a page that the scanner did not receive, or `undefined` for another failure. */
+export const pageFailureCause = (checkpoint: StoredCheckpoint): string | undefined => {
+  const failure = fieldOf(checkpoint.observed, "page_failure");
+  return typeof failure === "string" ? failure : undefined;
+};
+
 /** The texts of the page failure of a failed gate, or `undefined` for another failure. */
 const pageFailureOf = (checkpoint: StoredCheckpoint): PageFailureMessages | undefined => {
-  const failure = fieldOf(checkpoint.observed, "page_failure");
-  return typeof failure === "string" && Rec.has(pageFailureMessages, failure)
-    ? pageFailureMessages[failure]
+  const failure = pageFailureCause(checkpoint);
+  return failure !== undefined && Rec.has(failureMessages, failure)
+    ? failureMessages[failure]
     : undefined;
 };
 
@@ -190,7 +199,7 @@ const pageFailureOf = (checkpoint: StoredCheckpoint): PageFailureMessages | unde
 const failureBindingNames = ["limit", "host"] as const;
 
 /** The bindings of a page failure message: the stored value of each name in the message. */
-const failureBindings = (
+export const failureBindings = (
   checkpoint: StoredCheckpoint,
   message: GateMessage,
 ): Readonly<Record<string, string>> =>
@@ -217,7 +226,10 @@ export const remedyMessageOf = (
 };
 
 /** The expected state of 1.8 for a page before the site. That page itself answers with HTTP 200. */
-const interstitialExpected = "The home page of the site, without a redirect to another site";
+const interstitialExpected: Readonly<Record<ScanTarget, string>> = {
+  site: "The home page of the site, without a redirect to another site",
+  page: "This page, without a redirect to another site",
+};
 
 /**
  * The catalog result of 1.8 for a page before the site. The catalog tells how
@@ -228,6 +240,7 @@ export const withInterstitialFix = (
   result: CatalogResult | null,
   reasonCode: unknown,
   advice: string | null,
+  target: ScanTarget = "site",
 ): CatalogResult | null =>
   result === null || reasonCode !== "homepage_interstitial"
     ? result
@@ -235,7 +248,9 @@ export const withInterstitialFix = (
         ...result,
         fix: { ...result.fix, summary: advice ?? "", steps: [] },
         failure:
-          result.failure === null ? null : { ...result.failure, expected: interstitialExpected },
+          result.failure === null
+            ? null
+            : { ...result.failure, expected: interstitialExpected[target] },
       };
 
 const remedies: Readonly<Record<GateReason, GateRemedy>> = {
@@ -254,7 +269,8 @@ export interface GateBlocker {
   readonly remedy: GateRemedy;
 }
 
-const statusOf = (checkpoint: StoredCheckpoint): number | null => {
+/** The HTTP status that the gate checkpoint recorded; 0 when the scanner received no page. */
+export const gateStatus = (checkpoint: StoredCheckpoint): number | null => {
   const observed = checkpoint.observed;
   const status: unknown =
     typeof observed === "object" && observed !== null && !Arr.isArray(observed)
@@ -282,7 +298,7 @@ const messageOf = (reason: GateReason, status: number | null): GateMessage => {
 
 /** The blocker of a failed gate with its outcome reason. */
 export const gateBlocker = (checkpoint: StoredCheckpoint, reason: GateReason): GateBlocker => {
-  const status = statusOf(checkpoint);
+  const status = gateStatus(checkpoint);
   const failure = reason === "access_error" ? pageFailureOf(checkpoint) : undefined;
   const message = failure?.blocker ?? messageOf(reason, status);
   return {
