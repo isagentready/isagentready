@@ -5938,34 +5938,6 @@
       }
     },
     {
-      "id": "scanner_the_homepage_is_larger_than_the_5efc8718",
-      "context": null,
-      "msgid": "The homepage is larger than the scanner limit of %{limit} bytes, so the scanner did not read it.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "De homepage is groter dan de limiet van de scanner van %{limit} bytes, dus de scanner heeft de pagina niet gelezen."
-        ]
-      }
-    },
-    {
-      "id": "scanner_make_the_html_of_the_homepage_dab47bb9",
-      "context": null,
-      "msgid": "Make the HTML of the homepage smaller than %{limit} bytes, for example with inline data, styles and scripts in separate files.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "Maak de HTML van de homepage kleiner dan %{limit} bytes, bijvoorbeeld door inline data, stijlen en scripts in aparte bestanden te zetten."
-        ]
-      }
-    },
-    {
       "id": "scanner_the_homepage_redirects_from_https_to_d9e72537",
       "context": null,
       "msgid": "The homepage redirects from HTTPS to HTTP. The scanner does not follow a redirect to an insecure URL.",
@@ -6050,58 +6022,86 @@
       }
     },
     {
-      "id": "scanner_the_server_closed_the_connection_before_18a37db6",
+      "id": "scanner_a_response_for_the_homepage_the_eb8bd4f0",
       "context": null,
-      "msgid": "The server closed the connection before it sent the page.",
+      "msgid": "A response for the homepage (the page or a redirect) is larger than the scanner limit of %{limit} bytes, so the scanner did not read it.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "De server heeft de verbinding gesloten voordat hij de pagina stuurde."
+          "Een antwoord voor de homepage (de pagina of een redirect) is groter dan de limiet van de scanner van %{limit} bytes, dus de scanner heeft het niet gelezen."
         ]
       }
     },
     {
-      "id": "scanner_check_that_the_server_cdn_or_528350dd",
+      "id": "scanner_make_each_response_for_the_homepage_3276a315",
       "context": null,
-      "msgid": "Check that the server, CDN or firewall does not close connections from automated clients.",
+      "msgid": "Make each response for the homepage, redirects included, smaller than %{limit} bytes. Move large inline data, styles and scripts to separate files.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "Controleer dat de server, het CDN of de firewall verbindingen van geautomatiseerde clients niet sluit."
+          "Maak elk antwoord voor de homepage, ook een redirect, kleiner dan %{limit} bytes. Zet grote inline data, styles en scripts in aparte bestanden."
         ]
       }
     },
     {
-      "id": "scanner_the_server_sent_a_response_that_93e7556b",
+      "id": "scanner_the_server_closed_the_connection_before_f7183482",
       "context": null,
-      "msgid": "The server sent a response that the scanner cannot read: an invalid length or an unsupported content encoding.",
+      "msgid": "The server closed the connection before the scanner received the complete page.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "De server stuurde een antwoord dat de scanner niet kan lezen: een ongeldige lengte of een niet-ondersteunde contentcodering."
+          "De server sloot de verbinding voordat de scanner de volledige pagina had ontvangen."
         ]
       }
     },
     {
-      "id": "scanner_send_a_valid_content_length_and_11fb52f2",
+      "id": "scanner_check_that_the_server_sends_the_fd764c67",
       "context": null,
-      "msgid": "Send a valid Content-Length, and follow the Accept-Encoding header of the request: send the body without a content encoding or with gzip.",
+      "msgid": "Check that the server sends the complete page, and that the server, CDN or firewall does not close connections from automated clients.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "Stuur een geldige Content-Length en volg de Accept-Encoding-header van het verzoek: stuur de body zonder contentcodering of met gzip."
+          "Controleer dat de server de volledige pagina verstuurt, en dat de server, het CDN of de firewall geen verbindingen van geautomatiseerde clients sluit."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_sent_a_response_that_b879c8ec",
+      "context": null,
+      "msgid": "The server sent a response that the scanner cannot read: an invalid Content-Length, an unsupported content encoding, or a compressed body that does not decode.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De server stuurde een antwoord dat de scanner niet kan lezen: een ongeldige Content-Length, een niet-ondersteunde content encoding, of een gecomprimeerde body die niet te decoderen is."
+        ]
+      }
+    },
+    {
+      "id": "scanner_send_a_valid_content_length_the_69a4d90c",
+      "context": null,
+      "msgid": "Send a valid Content-Length. The scanner asks for a body without compression (Accept-Encoding: identity), so send the body without a content encoding.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Stuur een geldige Content-Length. De scanner vraagt om een body zonder compressie (Accept-Encoding: identity), dus stuur de body zonder content encoding."
         ]
       }
     }

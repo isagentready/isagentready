@@ -88,6 +88,15 @@ describe("the gate names the cause of a failed homepage fetch", () => {
         new InvalidResponse({ reason: "unsupported_content_encoding" }),
       );
       expect(gate?.observed).toMatchObject({ page_failure: "unreadable_response" });
+      const broken = yield* gateUnder(
+        "2027-01",
+        new InvalidResponse({ reason: "invalid_content_encoding" }),
+      );
+      expect(broken?.observed).toMatchObject({ page_failure: "unreadable_response" });
+      // The transport asks for `Accept-Encoding: identity`, so the advice does not allow gzip.
+      expect(broken?.details).toContain("does not decode");
+      expect(broken?.recommendation).toContain("identity");
+      expect(broken?.recommendation).not.toContain("gzip");
     }),
   );
 

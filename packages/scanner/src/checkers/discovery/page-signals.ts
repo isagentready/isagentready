@@ -415,9 +415,9 @@ const unreachableTexts: Readonly<
 > = {
   body_too_large: {
     details:
-      "The homepage is larger than the scanner limit of %{limit} bytes, so the scanner did not read it.",
+      "A response for the homepage (the page or a redirect) is larger than the scanner limit of %{limit} bytes, so the scanner did not read it.",
     recommendation:
-      "Make the HTML of the homepage smaller than %{limit} bytes, for example with inline data, styles and scripts in separate files.",
+      "Make each response for the homepage, redirects included, smaller than %{limit} bytes. Move large inline data, styles and scripts to separate files.",
     blocked: false,
   },
   redirect_downgrade: {
@@ -439,16 +439,16 @@ const unreachableTexts: Readonly<
     blocked: false,
   },
   connection_closed: {
-    details: "The server closed the connection before it sent the page.",
+    details: "The server closed the connection before the scanner received the complete page.",
     recommendation:
-      "Check that the server, CDN or firewall does not close connections from automated clients.",
+      "Check that the server sends the complete page, and that the server, CDN or firewall does not close connections from automated clients.",
     blocked: true,
   },
   unreadable_response: {
     details:
-      "The server sent a response that the scanner cannot read: an invalid length or an unsupported content encoding.",
+      "The server sent a response that the scanner cannot read: an invalid Content-Length, an unsupported content encoding, or a compressed body that does not decode.",
     recommendation:
-      "Send a valid Content-Length, and follow the Accept-Encoding header of the request: send the body without a content encoding or with gzip.",
+      "Send a valid Content-Length. The scanner asks for a body without compression (Accept-Encoding: identity), so send the body without a content encoding.",
     blocked: false,
   },
   other: {

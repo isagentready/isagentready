@@ -13,6 +13,7 @@
  * bindings. A test checks that each message has an English and a Dutch text.
  */
 import * as Arr from "effect/Array";
+import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { version202701 } from "@isagentready/scanner/methodology-2027-01";
@@ -72,6 +73,69 @@ export const remedyMessages = {
     msgid: "Make the homepage answer bot requests with HTTP 200. Then scan the site again.",
   },
 } as const satisfies Readonly<Record<GateRemedy, GateMessage>>;
+
+/**
+ * The advice of checkpoint 1.8 for a homepage that the scanner did not
+ * receive, by the cause in `observed.page_failure`. A cause without its own
+ * advice ("other") keeps the message of the remedy.
+ */
+const pageFailureMessages: Readonly<Record<string, GateMessage>> = {
+  body_too_large: {
+    id: "scanner_make_each_response_for_the_homepage_3276a315",
+    msgid:
+      "Make each response for the homepage, redirects included, smaller than %{limit} bytes. Move large inline data, styles and scripts to separate files.",
+  },
+  redirect_downgrade: {
+    id: "scanner_redirect_https_requests_to_an_https_dba399fa",
+    msgid: "Redirect HTTPS requests to an HTTPS URL.",
+  },
+  redirect_limit: {
+    id: "scanner_make_the_homepage_answer_after_at_3db8ee91",
+    msgid: "Make the homepage answer after at most a few redirects, without a loop.",
+  },
+  tls_error: {
+    id: "scanner_check_the_tls_certificate_valid_not_2c14daff",
+    msgid:
+      "Check the TLS certificate (valid, not expired, complete chain) and the TLS configuration of the server.",
+  },
+  connection_closed: {
+    id: "scanner_check_that_the_server_sends_the_fd764c67",
+    msgid:
+      "Check that the server sends the complete page, and that the server, CDN or firewall does not close connections from automated clients.",
+  },
+  unreadable_response: {
+    id: "scanner_send_a_valid_content_length_the_69a4d90c",
+    msgid:
+      "Send a valid Content-Length. The scanner asks for a body without compression (Accept-Encoding: identity), so send the body without a content encoding.",
+  },
+};
+
+const fieldOf = (value: unknown, key: string): unknown =>
+  typeof value === "object" && value !== null && !Arr.isArray(value)
+    ? Reflect.get(value, key)
+    : undefined;
+
+/** The remedy message of a failed gate and its bindings. */
+export const remedyMessageOf = (
+  checkpoint: StoredCheckpoint,
+  remedy: GateRemedy,
+): { readonly message: GateMessage; readonly bindings: Readonly<Record<string, string>> } => {
+  const failure = fieldOf(checkpoint.observed, "page_failure");
+  const message =
+    typeof failure === "string" && Rec.has(pageFailureMessages, failure)
+      ? pageFailureMessages[failure]
+      : undefined;
+  if (message === undefined) {
+    return { message: remedyMessages[remedy], bindings: {} };
+  }
+  const limit =
+    fieldOf(checkpoint.recommendation_bindings, "limit") ??
+    fieldOf(checkpoint.details_bindings, "limit");
+  return {
+    message,
+    bindings: Str.includes("%{limit}")(message.msgid) && typeof limit === "string" ? { limit } : {},
+  };
+};
 
 const remedies: Readonly<Record<GateReason, GateRemedy>> = {
   access_challenge: "allow_verified_agents",

@@ -401,3 +401,38 @@ describe("the other outputs of a not-measurable scan", () => {
     }
   });
 });
+
+describe("the remedy of a homepage that the scanner did not receive", () => {
+  const unreachable = (pageFailure: string | undefined): StoredScan =>
+    scan2027({
+      "1.8": {
+        status: "fail",
+        reason: "page_unreachable",
+        observed:
+          pageFailure === undefined
+            ? { http_status: 0 }
+            : { http_status: 0, page_failure: pageFailure },
+        bindings: { limit: "2000000" },
+      },
+    });
+
+  it("gives the advice of the cause, not an advice to answer with HTTP 200", () => {
+    for (const locale of ["en", "nl"] as const) {
+      const remedy = v4(unreachable("body_too_large"), locale).access_gate.remedy;
+      expect(remedy?.id).toBe("serve_homepage");
+      expect(remedy?.message.bindings).toEqual({ limit: "2000000" });
+      expect(remedy?.message.text).toContain("2000000");
+      expect(remedy?.message.text).not.toContain("HTTP 200");
+    }
+    const tls = v4(unreachable("tls_error")).access_gate.remedy;
+    expect(tls?.message.text).toContain("TLS");
+    expect(Result.isSuccess(decode(v4(unreachable("body_too_large"))))).toBe(true);
+  });
+
+  it("keeps the HTTP 200 advice without a known cause", () => {
+    for (const cause of [undefined, "other"]) {
+      const remedy = v4(unreachable(cause)).access_gate.remedy;
+      expect(remedy?.message.text).toContain("HTTP 200");
+    }
+  });
+});
