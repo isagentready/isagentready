@@ -153,13 +153,26 @@ const soft404Probe = (
   }
 };
 
+/**
+ * The page that robots.txt and the probes belong to: the final page. When a
+ * page of another site stands before the scanned URL, it is the scanned URL,
+ * and the links of the other page do not count.
+ */
+const ownPage = (input: CheckerInput): { readonly url: string; readonly html: string } =>
+  input.rules.discoveryOrigin === "requested" ||
+  interstitialHost(input.requestedUrl, input.finalUrl) === undefined
+    ? { url: input.finalUrl, html: input.html }
+    : { url: input.url, html: "" };
+
 /** The paths that the 1.2 rule reads, or `null` when the rule of the version reads none. */
 const crawlerPathsOf = (input: CheckerInput): ReadonlyArray<string> | null => {
   switch (input.rules.crawlerPaths) {
     case "any_restriction":
       return null;
-    case "linked_paths":
-      return linkedPaths(input.html, input.finalUrl, input.target);
+    case "linked_paths": {
+      const page = ownPage(input);
+      return linkedPaths(page.html, page.url, input.target);
+    }
     default: {
       const exhaustive: never = input.rules.crawlerPaths;
       return exhaustive;
@@ -173,7 +186,7 @@ const discoveryUrl = (input: CheckerInput): string => {
     case "requested":
       return input.url;
     case "homepage":
-      return input.finalUrl;
+      return ownPage(input).url;
     default: {
       const exhaustive: never = input.rules.discoveryOrigin;
       return exhaustive;
@@ -246,7 +259,7 @@ const checkPage = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
         crawlerPathsOf(input),
         rules.robotsTxt,
         rules.robotsEvidence,
-        Arr.dedupe([robotMatchTarget(url), robotMatchTarget(finalUrl)]),
+        Arr.dedupe([robotMatchTarget(url), robotMatchTarget(ownPage(input).url)]),
       ),
       probedCheckpoint(rules, "1.7", okValue(negotiation)),
       checkMetaRobots(html, headers),
@@ -258,7 +271,8 @@ const checkPage = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
 const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetcher> =>
   Effect.gen(function* () {
     const { url, html, headers, finalUrl } = input;
-    const homepageBaseUrl = extractBaseUrl(finalUrl);
+    const own = ownPage(input);
+    const homepageBaseUrl = extractBaseUrl(own.url);
     const probedUrl = discoveryUrl(input);
     const baseUrl = extractBaseUrl(probedUrl);
     const domain = extractDomain(url);
@@ -306,7 +320,7 @@ const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
         [checkLlmsTxt(homepageBaseUrl, sitemapDomain), "1.4"],
         [checkContentNegotiation(finalUrl, html, headers, exampleUrl), "1.7"],
         [checkAgentsMd(baseUrl, probedDomain), "1.11"],
-        [checkContentContracts(baseUrl, html), "1.12"],
+        [checkContentContracts(baseUrl, own.html), "1.12"],
         // 1.13 probes a root-level path: that is what agents hit, and a locale
         // catch-all that answers 404 under /.well-known/ can still soft-404 at the root.
         [
@@ -316,7 +330,7 @@ const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
           "1.13",
         ],
         [checkDnsAid(domain), "1.14"],
-        [checkPricingPage(homepageBaseUrl, html), "1.15"],
+        [checkPricingPage(homepageBaseUrl, own.html), "1.15"],
       ],
       Effect.map(
         verifyMissingPath(baseUrl, html, {

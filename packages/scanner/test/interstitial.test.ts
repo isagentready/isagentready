@@ -180,6 +180,10 @@ describe("the host of an interstitial page", () => {
       "a subdomain that holds a step name",
       "https://consent-blog.new.test/?back=https://example.com/",
     ],
+    [
+      "a return through more than three steps",
+      `https://new.test/login?next=${encodeURIComponent(`/a?next=${encodeURIComponent(`/b?next=${encodeURIComponent(`/c?next=${encodeURIComponent(`/d?next=${back}`)}`)}`)}`)}`,
+    ],
     ["a brand with a step name", "https://consent.test/home?back=https://example.com/"],
     ["the host as user name", "https://new.test/login?next=https://example.com:443@other.test/"],
     ["a port that does not exist", "https://new.test/login?next=https://example.com:99999/"],

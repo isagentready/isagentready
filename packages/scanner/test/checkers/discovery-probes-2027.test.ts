@@ -84,6 +84,30 @@ describe("the origin of the discovery probes", () => {
   );
 });
 
+describe("the discovery probes of a homepage that ends on a login page of another site", () => {
+  const login = `https://host.test/login?next=${encodeURIComponent(`${site}/`)}`;
+
+  it.effect.each(["site", "page"] as const)("read robots.txt of the scanned host (%s)", (target) =>
+    Effect.gen(function* () {
+      const { result, mock } = yield* runCheckWith(
+        site,
+        '<a href="/signup">Sign up</a><a href="/pricing">Pricing</a>',
+        {},
+        {
+          [`${site}/robots.txt`]: text("User-agent: *\nDisallow: /signup\nDisallow: /login"),
+          "https://host.test/robots.txt": text("User-agent: *\nDisallow: /"),
+        },
+        { finalUrl: login, token: "fixed", rules: checkerRules202701, target },
+      );
+      expect(checkpoint(result, "1.8").reason_code).toBe("homepage_interstitial");
+      expect(checkpoint(result, "1.2").status).toBe("pass");
+      for (const path of ["/robots.txt", "/sitemap.xml", "/llms.txt", "/pricing"]) {
+        expect(mock.count(`https://host.test${path}`)).toBe(0);
+      }
+    }),
+  );
+});
+
 describe("1.3: the sitemap candidates", () => {
   const declared = `${site}/maps/`;
   const emptyChild = {
