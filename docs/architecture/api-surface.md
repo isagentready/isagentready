@@ -20,7 +20,7 @@ A new group is one file in `http/groups/`, one `.add` line in `Api.ts`, and one 
 
 ## The contract
 
-The Worker produces the public contract (`/openapi.json`) from its `HttpApi` definition. `apps/api/contract/openapi.json` is the baseline: the document that the Phoenix application published. The Worker document must not break the baseline. `pnpm api:contract` compares the two documents with a pinned `oasdiff` (1.41.0, SHA-256 checked):
+The Worker produces the public contract (`/openapi.json`) from its `HttpApi` definition. `apps/api/contract/openapi.json` is the baseline: the document that the Phoenix application published, with one correction. Each nullable `enum` of the baseline lists `null` (#372). The Worker document must not break the baseline. `pnpm api:contract` compares the two documents with a pinned `oasdiff` (1.41.0, SHA-256 checked):
 
 1. `oasdiff breaking` from the contract to the produced document reports nothing, also no warning.
 2. `oasdiff diff` lists each difference in both directions. Each difference must be in `apps/api/contract/accepted-differences.json` with its reason, and each listed difference must still occur.
@@ -31,7 +31,8 @@ Rules of the definition:
 
 - The outputs are Effect schemas. A handler encodes its response with the schema of the endpoint where the endpoint is ported.
 - The inputs are documented with Effect schemas (`operation()` in `contract/operation.ts`), but a handler reads them leniently, as the Phoenix controller does: a wrong query value means the default, a missing parameter gets the problem document of the controller. A strict decoder would answer with the error body of Effect instead.
-- Effect writes OpenAPI 3.1. `toOpenApi30` converts the document: a `null` branch becomes `nullable`, `examples` becomes `example`, and the markers of `contract/jsonSchema.ts` (`open`, `rawJsonSchema`, `x-one-of`, `x-untyped`, `x-ref-type`) become the keywords that the contract states.
+- Effect writes OpenAPI 3.1. `toOpenApi30` converts the document: a `null` branch becomes `nullable`, and the `enum` of the other branch gets `null`. `examples` becomes `example`, and the markers of `contract/jsonSchema.ts` (`open`, `rawJsonSchema`, `x-one-of`, `x-untyped`, `x-ref-type`) become the keywords that the contract states.
+- A nullable schema with an `enum` lists `null` in the `enum`. OpenAPI 3.0.3 refuses a `null` value without it. A test in `apps/api/test/contract.test.ts` checks the produced document and the baseline.
 
 ## The request frame
 

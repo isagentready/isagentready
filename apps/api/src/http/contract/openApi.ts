@@ -3,9 +3,9 @@
  *
  * Effect writes OpenAPI 3.1. The published contract (`/openapi.json`) is
  * OpenAPI 3.0.3, which its consumers read today. `toOpenApi30` converts the
- * 3.1 document: a `null` branch becomes `nullable`, `examples` becomes
- * `example`, and the `x-` annotations of `jsonSchema.ts` become the
- * keywords that they stand for.
+ * 3.1 document: a `null` branch becomes `nullable` and gives `null` in the
+ * `enum`, `examples` becomes `example`, and the `x-` annotations of
+ * `jsonSchema.ts` become the keywords that they stand for.
  */
 import * as Arr from "effect/Array";
 import type * as OpenApi from "effect/http-api/OpenApi";
@@ -38,7 +38,38 @@ const unionKey = (node: Json): "anyOf" | "oneOf" | undefined => {
   return Arr.isArray(node["oneOf"]) ? "oneOf" : undefined;
 };
 
-/** `anyOf: [X, {type: "null"}]` to X with `nullable: true`. */
+/**
+ * Adds `null` to an `enum`. OpenAPI 3.0.3 refuses a `null` value that the
+ * `enum` does not list, also when the schema is `nullable`.
+ */
+const listNull = (node: Json): Json => {
+  const values = node["enum"];
+  return Arr.isArray(values) && !Arr.contains(values, null)
+    ? { ...node, enum: Arr.append(values, null) }
+    : node;
+};
+
+/** Whether the `type` and the `enum` of a 3.1 schema permit `null`. An absent keyword does. */
+const permitsNull = (node: Json): boolean => {
+  const { type, enum: values } = node;
+  const typePermits =
+    type === undefined || type === "null" || (Arr.isArray(type) && Arr.contains(type, "null"));
+  return typePermits && (!Arr.isArray(values) || Arr.contains(values, null));
+};
+
+/** Moves the only branch besides `null` into the schema that holds the union. */
+const mergeBranch = (branch: unknown, outer: Json): Json => {
+  if (!Predicate.isObject(branch)) {
+    return outer;
+  }
+  return "$ref" in branch ? { ...outer, allOf: [branch] } : { ...branch, ...outer };
+};
+
+/**
+ * `anyOf: [X, {type: "null"}]` to X with `nullable: true`, and `null` in the
+ * `enum` of X. The keywords next to `anyOf` also apply: when they exclude
+ * `null`, the result is not nullable.
+ */
 const liftNullable = (node: Json): Json => {
   const key = unionKey(node);
   const members = key === undefined ? [] : node[key];
@@ -47,19 +78,15 @@ const liftNullable = (node: Json): Json => {
   }
   const rest = Arr.filter(members, (member) => !isNullSchema(member));
   const { [key]: _members, ...outer } = node;
-  const [only] = rest;
-  if (rest.length !== 1) {
-    return { ...outer, [key]: rest, nullable: true };
+  const merged = rest.length === 1 ? mergeBranch(rest[0], outer) : { ...outer, [key]: rest };
+  if (permitsNull(outer)) {
+    return listNull({ ...merged, nullable: true });
   }
-  if (!Predicate.isObject(only)) {
-    return { ...outer, nullable: true };
-  }
-  return "$ref" in only
-    ? { ...outer, allOf: [only], nullable: true }
-    : { ...only, ...outer, nullable: true };
+  const { nullable: _nullable, ...notNullable } = merged;
+  return notNullable;
 };
 
-/** `type: ["string", "null"]` to `type: "string"` with `nullable: true`. */
+/** `type: ["string", "null"]` to `type: "string"`, with `nullable: true` when `null` is permitted. */
 const liftTypeArray = (node: Json): Json => {
   const type = node["type"];
   if (!Arr.isArray(type)) {
@@ -69,7 +96,7 @@ const liftTypeArray = (node: Json): Json => {
   return {
     ...node,
     type: rest.length === 1 ? rest[0] : rest,
-    ...(rest.length < type.length ? { nullable: true } : {}),
+    ...(permitsNull(node) ? { nullable: true } : {}),
   };
 };
 

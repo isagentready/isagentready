@@ -172,6 +172,15 @@ const withDeprecatedProbeFields = (elixir: unknown): unknown => {
   };
 };
 
+/** Elixir left `null` out of a nullable enum. OpenAPI 3.0.3 needs it in the list (#372). */
+const withNullInEnums = (elixir: unknown): unknown =>
+  mapJson(elixir, (node) => {
+    const values = node["enum"];
+    return node["nullable"] === true && Arr.isArray(values) && !Arr.contains(values, null)
+      ? { ...node, enum: Arr.append(values, null) }
+      : node;
+  });
+
 const fieldsOrEmpty = (value: unknown): Fields => (isFields(value) ? value : {});
 
 const decodesAs = <S extends Schema.Top & { readonly DecodingServices: never }>(
@@ -422,7 +431,9 @@ describe("published JSON Schema", () => {
 
   it("gives the OpenAPI ScanResult of API v1", () => {
     expect(sortSets(scanResultOpenApi())).toEqual(
-      sortSets(withDeprecatedProbeFields(reference.schemas["openapi_scan_result"])),
+      sortSets(
+        withNullInEnums(withDeprecatedProbeFields(reference.schemas["openapi_scan_result"])),
+      ),
     );
     const properties = fieldOf(scanResultOpenApi(), "properties");
     for (const name of ["browser_tasks", "browser_journeys"]) {
