@@ -15,6 +15,11 @@
     "tooling/oxlint/*.ts",
     "apps/web/scripts/*.ts",
     "tooling/rendering/embed-fonts.ts",
+    "packages/mcp-app/scripts/build.ts",
+    "packages/mcp-app/src/scorecard/main.ts",
+    "packages/mcp-app/src/scorecard/style.css",
+    "packages/mcp-app/fake-host/host.ts",
+    "packages/mcp-app/test/support/probe-view.ts",
     "tooling/transport/image-trust.ts",
     "tooling/transport/image-ja4.ts",
     "tooling/content-check/src/main.ts",
@@ -77,6 +82,10 @@
         "patterns": ["packages/rendering/**"]
       },
       {
+        "name": "mcp-app",
+        "patterns": ["packages/mcp-app/**"]
+      },
+      {
         "name": "design-tokens",
         "patterns": ["packages/ui/src/tokens/**"]
       },
@@ -127,6 +136,10 @@
         "allow": ["scanner", "report", "design-tokens"]
       },
       {
+        "from": "mcp-app",
+        "allow": ["packages"]
+      },
+      {
         "from": "packages",
         "allow": ["lib", "scanner", "design-tokens"]
       },
@@ -143,6 +156,7 @@
           "packages",
           "monitoring",
           "scan-page",
+          "mcp-app",
           "lib",
           "design-tokens"
         ],
@@ -158,6 +172,7 @@
           "packages",
           "monitoring",
           "scan-page",
+          "mcp-app",
           "lib",
           "design-tokens"
         ]

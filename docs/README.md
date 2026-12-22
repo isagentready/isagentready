@@ -6,6 +6,7 @@ Architecture, feature specifications, development guides, and operations documen
 
 - [API surface](architecture/api-surface.md)
 - [D1 data model](architecture/d1-data-model.md)
+- [MCP App views](architecture/mcp-app-views.md)
 - [Methodology 2027-01](architecture/methodology-2027-01.md)
 - [Monitoring domain](architecture/monitoring-domain.md)
 - [Monitoring pages](architecture/monitoring-pages.md)

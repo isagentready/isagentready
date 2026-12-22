@@ -140,6 +140,7 @@ describe("inventoryScope", () => {
       "apps/api/src/worker.ts": Arr.join(
         [
           'import "../../../packages/rendering/src/font-data.ts";',
+          'import "../../../packages/mcp-app/src/views.json";',
           'import "../../../packages/i18n/src/paraglide/messages.js";',
           'import data from "./data.json";',
           "export default data;",
@@ -151,6 +152,7 @@ describe("inventoryScope", () => {
     const scope = Effect.runSync(inventoryScope(tracked, read, parseSync));
     expect(scope.files).toContain("apps/api/src/worker.ts");
     expect(scope.files).not.toContain("packages/rendering/src/font-data.ts");
+    expect(scope.files).not.toContain("packages/mcp-app/src/views.json");
     expect(scope.files).not.toContain("apps/api/src/data.json");
   });
 
