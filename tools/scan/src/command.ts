@@ -1,6 +1,6 @@
 /**
  * The command of
- * `pnpm scan <url> [--json] [--out file] [--methodology version] [--min-grade grade]`:
+ * `pnpm scan <url> [--page] [--json] [--out file] [--methodology version] [--min-grade grade]`:
  * one scan with the local scanner code, the replacement of
  * `mix isagentready.scan_url`. It needs no database and no queue, and it
  * stores nothing.
@@ -11,6 +11,9 @@
  * refuses private and loopback addresses, so the command cannot scan a local
  * site.
  *
+ * With `--page`, the command scans the URL as one page and prints the page
+ * score, a proposal (docs/architecture/page-scans.md).
+ *
  * With `--min-grade`, the command exits with code 1 when the score of the
  * site is below the minimum score of that grade. The weekly self-scan in CI
  * uses it.
@@ -19,7 +22,14 @@ import { OutboundTransport as PinnedTransport } from "@isagentready/outbound-tra
 import { nodeOutboundTransportLayer } from "@isagentready/outbound-transport/node";
 import { scannerTransportLayer } from "@isagentready/scan-runner/transport-adapter";
 import { type Fetcher, fetcherLayer } from "@isagentready/scanner/fetcher";
-import { scan, type ScanResult } from "@isagentready/scanner/scanner";
+import { currentMethodologyVersion } from "@isagentready/scanner/current-version";
+import { validatePageVersion } from "@isagentready/scanner/methodology-registry";
+import {
+  type PageScanResult,
+  scan,
+  scanPage,
+  type ScanResult,
+} from "@isagentready/scanner/scanner";
 import * as Arr from "effect/Array";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
@@ -30,10 +40,10 @@ import type * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 import { Argument, Command, Flag } from "effect/cli";
 import { gradeShortfall, type MinimumGradeInput, minimumGradeChoices } from "./minimumGrade.ts";
-import { summaryLines } from "./summary.ts";
+import { pageSummaryLines, summaryLines, withoutQuery } from "./summary.ts";
 
 /** A scan that ended without a result, with the reason that the Mix task prints. */
-class ScanCommandError extends Schema.TaggedError<ScanCommandError>()(
+export class ScanCommandError extends Schema.TaggedError<ScanCommandError>()(
   "@isagentready/scan-tool/ScanCommandError",
   { message: Schema.String },
 ) {}
@@ -80,7 +90,8 @@ const refuseUnsafeUrl = (url: string, transportLayer: Layer.Layer<PinnedTranspor
 
 /** `report/2` of the Mix task: the JSON, or the summary and the path of the JSON file. */
 const report = (
-  result: ScanResult,
+  result: ScanResult | PageScanResult,
+  summary: ReadonlyArray<string>,
   options: { readonly json: boolean; readonly out: Option.Option<string> },
 ) =>
   Effect.gen(function* () {
@@ -94,7 +105,7 @@ const report = (
       const fs = yield* FileSystem.FileSystem;
       yield* fs.writeFileString(options.out.value, json);
     }
-    yield* Console.log(Arr.join(summaryLines(result), "\n"));
+    yield* Console.log(Arr.join(summary, "\n"));
     if (Option.isSome(options.out)) {
       yield* Console.log(`Full result: ${options.out.value}`);
     }
@@ -115,11 +126,71 @@ export const enforceMinimumGrade = (
 
 interface ScanCommandInput {
   readonly url: string;
+  readonly page: boolean;
   readonly json: boolean;
   readonly out: Option.Option<string>;
   readonly methodology: Option.Option<string>;
   readonly minGrade: Option.Option<number>;
 }
+
+/** The methodology option of a scan. Without `--methodology`, the scanner uses the current version. */
+const methodologyOf = (options: ScanCommandInput): { readonly methodologyVersion?: string } =>
+  Option.match(options.methodology, {
+    onNone: () => ({}),
+    onSome: (methodologyVersion) => ({ methodologyVersion }),
+  });
+
+/** Runs a scan on `transport`, with the failure text of the Mix task. */
+const scanned = <A, E extends { readonly _tag: string }>(
+  url: string,
+  effect: Effect.Effect<A, E, Fetcher>,
+  transport: Layer.Layer<PinnedTransport>,
+): Effect.Effect<A, ScanCommandError> =>
+  effect.pipe(
+    Effect.provide(scanFetcher(transport)),
+    Effect.mapError(
+      (failure) =>
+        new ScanCommandError({
+          message: `Scan failed for ${withoutQuery(url)}: ${failureText(failure)}`,
+        }),
+    ),
+  );
+
+const runSite = (options: ScanCommandInput, transport: Layer.Layer<PinnedTransport>) =>
+  Effect.gen(function* () {
+    yield* refuseUnsafeUrl(options.url, transport);
+    const result = yield* scanned(
+      options.url,
+      scan(options.url, methodologyOf(options)),
+      transport,
+    );
+    yield* report(result, summaryLines(result), options);
+    yield* enforceMinimumGrade(result, options.minGrade);
+  });
+
+const runPage = (options: ScanCommandInput, transport: Layer.Layer<PinnedTransport>) =>
+  Effect.gen(function* () {
+    if (Option.isSome(options.minGrade)) {
+      return yield* new ScanCommandError({
+        message: "A page score has no grade, so --page does not accept --min-grade.",
+      });
+    }
+    yield* Effect.fromResult(
+      validatePageVersion(Option.getOrElse(options.methodology, () => currentMethodologyVersion)),
+    ).pipe(
+      Effect.mapError(
+        ({ version }) =>
+          new ScanCommandError({ message: `Methodology ${version} has no page score.` }),
+      ),
+    );
+    yield* refuseUnsafeUrl(options.url, transport);
+    const result = yield* scanned(
+      options.url,
+      scanPage(options.url, methodologyOf(options)),
+      transport,
+    );
+    yield* report(result, pageSummaryLines(result), options);
+  });
 
 /** Builds the scan command on `transport`. */
 export const scanCommand = (
@@ -135,6 +206,10 @@ export const scanCommand = (
     "scan",
     {
       url: Argument.String("url").pipe(Argument.withDescription("The URL to scan.")),
+      page: Flag.Boolean("page").pipe(
+        Flag.withDescription("Scan the URL as one page and print the page score (a proposal)."),
+        Flag.withDefault(false),
+      ),
       json: Flag.Boolean("json").pipe(
         Flag.withDescription("Print the full result as JSON."),
         Flag.withDefault(false),
@@ -154,26 +229,7 @@ export const scanCommand = (
         Flag.optional,
       ),
     },
-    (options) =>
-      Effect.gen(function* () {
-        yield* refuseUnsafeUrl(options.url, transport);
-        const result = yield* scan(options.url, {
-          ...Option.match(options.methodology, {
-            onNone: () => ({}),
-            onSome: (methodologyVersion) => ({ methodologyVersion }),
-          }),
-        }).pipe(
-          Effect.provide(scanFetcher(transport)),
-          Effect.mapError(
-            (failure) =>
-              new ScanCommandError({
-                message: `Scan failed for ${options.url}: ${failureText(failure)}`,
-              }),
-          ),
-        );
-        yield* report(result, options);
-        yield* enforceMinimumGrade(result, options.minGrade);
-      }),
+    (options) => (options.page ? runPage(options, transport) : runSite(options, transport)),
   );
 
 /** The scan command on the Node transport of the scan runner. */
