@@ -5,6 +5,8 @@
  */
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
+import * as Str from "effect/String";
+import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
 import { elixirCheckerRules } from "../../src/checker-rules.ts";
 import { checkSemantics } from "../../src/checkers/semantics.ts";
 import { checkerRules202701 } from "../../src/methodology-2027-01.ts";
@@ -24,6 +26,7 @@ describe("3.5 image alt text", () => {
     ["a bare alt attribute", '<img src="a.png" alt>', "fail", "pass"],
     ["an unquoted value", '<img src="a.png" alt=Logo>', "fail", "pass"],
     ["no alt attribute", '<img src="a.png">', "fail", "fail"],
+    ["an image in a template", '<template><img src="a.png"></template>', "fail", "skip"],
     ["an image in a script text", `<script>x = '<img src="a.png">'</script>`, "fail", "skip"],
   ])("reads %s", (_name, html, old, next) => {
     expect(status("3.5", body(html))).toEqual([old, next]);
@@ -49,6 +52,29 @@ describe("3.12 document title", () => {
     expect(status("3.12", html)).toEqual(["partial", "pass"]);
     // The report decodes the title, so the stored title stays as the page has it.
     expect(statusOf("3.12", html)[1]).toEqual({ title: long, length: 69 });
+  });
+
+  it("reads the title of the document, not a title in a comment, a script or an SVG", () => {
+    const title = "<title>Welcome to Amsterdam</title>";
+    for (const before of [
+      "<!--<title>&nbsp;</title>-->",
+      "<script>const x = '<title>x</title>'</script>",
+      "<template><title>x</title></template>",
+    ]) {
+      expect(statusOf("3.12", `<html><head>${before}${title}</head></html>`)).toEqual([
+        "pass",
+        { title: "Welcome to Amsterdam", length: 20 },
+      ]);
+    }
+    expect(statusOf("3.12", body("<svg><title>Menu of the page</title></svg>"))[0]).toBe("fail");
+  });
+
+  it("counts a run of white space as one character", () => {
+    const html = "<html><head><title>Paris&#32;&#32;&#32;&#32;XY</title></head></html>";
+    expect(statusOf("3.12", html)).toEqual([
+      "partial",
+      { title: "Paris&#32;&#32;&#32;&#32;XY", length: 8 },
+    ]);
   });
 
   it("finds an empty title behind a character reference", () => {
@@ -92,11 +118,18 @@ describe("3.14 aria-hidden misuse", () => {
     ["a link out of the tab order", '<a href="/x" tabindex="-1">x</a>', "pass"],
     ["a hidden input", '<input type="hidden" name="a">', "pass"],
     ["a disabled button", "<button disabled>x</button>", "pass"],
+    ["a disabled fieldset", "<fieldset disabled><button>x</button></fieldset>", "pass"],
     ["a container with the hidden attribute", '<p hidden><a href="/x">x</a></p>', "pass"],
     ["a container that is not displayed", '<p style="display:none"><a href="/x">x</a></p>', "pass"],
     ["a link", '<a href="/x">x</a>', "partial"],
     ["a button", "<button>x</button>", "partial"],
     ["an element with tabindex 0", '<span tabindex="0">x</span>', "partial"],
+    ["an editable element", '<input type="hidden"><p contenteditable>x</p>', "partial"],
+    [
+      "a button in the legend of a disabled fieldset",
+      "<fieldset disabled><legend><button>x</button></legend></fieldset>",
+      "partial",
+    ],
     ["a link in an element", '<p><span><a href="/x">x</a></span></p>', "partial"],
   ])("judges %s", (_name, content, next) => {
     expect(status("3.14", hidden(content))).toEqual(["partial", next]);
@@ -107,6 +140,25 @@ describe("3.14 aria-hidden misuse", () => {
       focusable_hidden: 1,
     });
   });
+
+  it(
+    "reads the attributes of a container one time, not for each child",
+    () => {
+      const page = (count: number): string => {
+        const attributes = Arr.join(
+          Arr.makeBy(count, (index) => `d${index}`),
+          " ",
+        );
+        const buttons = Str.repeat(count)("<button>x</button>");
+        return body(
+          `<p aria-hidden="true"><button>x</button></p><div ${attributes} aria-hidden="true">${buttons}</div>`,
+        );
+      };
+      expect(statusOf("3.14", page(10))[1]).toMatchObject({ focusable_hidden: 11 });
+      expectLinearTime(2_000, page, (html) => checkSemantics(html, checkerRules202701));
+    },
+    heavyTestTimeout,
+  );
 
   it("adds no page that the source pattern did not find", () => {
     const menu = '<ul><li>Menu</li></ul></div><div><a href="/x">x</a>';
@@ -122,6 +174,10 @@ describe("3.15 dynamic widget state", () => {
   it("does not ask for ARIA state on native elements", () => {
     expect(status("3.15", body(details))).toEqual(["fail", "skip"]);
     expect(status("3.15", body("<dialog>Hello</dialog>"))).toEqual(["fail", "skip"]);
+    expect(status("3.15", body('<dialog role="dialog" open>Hi</dialog>'))).toEqual([
+      "fail",
+      "skip",
+    ]);
   });
 
   it("still counts a custom widget beside a native one", () => {
@@ -134,5 +190,17 @@ describe("3.15 dynamic widget state", () => {
   it("counts an output element as a live region", () => {
     const button = '<button aria-expanded="false">Menu</button>';
     expect(status("3.15", body(`${button}<output></output>`))).toEqual(["partial", "pass"]);
+  });
+
+  it.each([
+    ["<output hidden></output>", 0],
+    ["<template><output></output></template>", 0],
+    ['<output aria-live="off"></output>', 0],
+    ['<output aria-live="polite"></output>', 1],
+    ['<output role="status"></output>', 1],
+    ["<output></output>", 1],
+  ])("counts the live regions of %s", (html, regions) => {
+    const tab = '<div role="tab">One</div>';
+    expect(statusOf("3.15", body(tab + html))[1]).toMatchObject({ live_regions: regions });
   });
 });

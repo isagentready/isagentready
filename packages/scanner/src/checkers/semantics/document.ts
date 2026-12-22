@@ -17,6 +17,8 @@ import { getAttribute, isElement } from "../../html/query.ts";
 import { asciiSpace, endAnchor } from "../../regex.ts";
 import { hasVisibleCharacter, splitWords } from "./text.ts";
 
+type Container = "template" | "svg";
+
 /** One element with the values of its context. */
 export interface ElementInfo {
   readonly element: HtmlElement;
@@ -29,6 +31,13 @@ export interface ElementInfo {
   readonly nonRendered: boolean;
   /** `node_hidden?/1`: the `hidden` attribute, `aria-hidden="true"` or a hiding style. */
   readonly nodeHidden: boolean;
+  /** The page does not show the element: `nonRendered`, `hidden` or a hiding style, also of an ancestor. */
+  readonly notShown: boolean;
+  /**
+   * The outermost `template` or `svg` around the element. The content of a
+   * `template` is no part of the document. A `title` in an `svg` names a drawing.
+   */
+  readonly container: Container | undefined;
   /** An ancestor is `article`, `aside`, `main`, `nav` or `section`. */
   readonly inSectioningElement: boolean;
   /** The words of `aria-labelledby` (`attribute_tokens/2`). */
@@ -58,6 +67,10 @@ export interface PageTree {
 }
 
 const nonRenderedTags = new Set(["script", "style", "template", "noscript"]);
+const containers: ReadonlyMap<string, Container> = new Map([
+  ["template", "template"],
+  ["svg", "svg"],
+]);
 const sectioningTags = new Set(["article", "aside", "main", "nav", "section"]);
 const headingTags = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
 const labelableTags = new Set(["button", "meter", "output", "progress", "select", "textarea"]);
@@ -86,14 +99,6 @@ const isHiddenForAll = (element: HtmlElement): boolean => {
   return hasAttribute(element, "hidden") || (style !== undefined && hidingStyle.test(style));
 };
 
-/** Whether the page does not show the element itself, apart from its ancestors. */
-export const isNotRendered = (info: ElementInfo): boolean =>
-  info.nonRendered || isHiddenForAll(info.element);
-
-/** `node_hidden?/1`. */
-const isNodeHidden = (element: HtmlElement): boolean =>
-  isHiddenForAll(element) || isAriaHidden({ element });
-
 /** `html_labelable_element?/1`. */
 const isLabelable = (element: HtmlElement): boolean =>
   element.tag === "input"
@@ -105,19 +110,31 @@ interface Pending {
   readonly parent: MutableInfo | undefined;
 }
 
+/** The context of an element without a parent. */
+const rootContext = {
+  tag: "",
+  hidden: false,
+  notShown: false,
+  container: undefined,
+  inSectioningElement: false,
+} satisfies Partial<ElementInfo>;
+
 const createInfo = (node: HtmlElement, parent: MutableInfo | undefined): MutableInfo => {
+  const outer = parent ?? rootContext;
   const nonRendered = nonRenderedTags.has(node.tag);
-  const nodeHidden = isNodeHidden(node);
+  const hiddenForAll = isHiddenForAll(node);
+  const nodeHidden = hiddenForAll || isAriaHidden({ element: node });
   return {
     element: node,
     tag: node.tag,
     parent,
     children: [],
-    hidden: (parent?.hidden ?? false) || nonRendered || nodeHidden,
+    hidden: outer.hidden || nonRendered || nodeHidden,
     nonRendered,
     nodeHidden,
-    inSectioningElement:
-      parent !== undefined && (parent.inSectioningElement || sectioningTags.has(parent.tag)),
+    notShown: outer.notShown || nonRendered || hiddenForAll,
+    container: outer.container ?? containers.get(outer.tag),
+    inSectioningElement: outer.inSectioningElement || sectioningTags.has(outer.tag),
     labelledbyTokens: splitWords(attributeText(node, "aria-labelledby")),
     id: attributeText(node, "id"),
     hasExposedText: false,

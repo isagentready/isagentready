@@ -27,7 +27,7 @@ import {
   openTags,
   roleButtonElements,
 } from "./markup.ts";
-import { attributeText, type ElementInfo, isAriaHidden, isNotRendered } from "./document.ts";
+import { attributeText, type ElementInfo, isAriaHidden } from "./document.ts";
 import { withoutInertSubtrees } from "./inert.ts";
 import type { SemanticsPage } from "./page.ts";
 import { type Award, type CoverageInputs, coverageAward, rules, skipped } from "./rules.ts";
@@ -343,11 +343,16 @@ const disableableTags = new Set(["button", "input", "select", "textarea"]);
 const hasAttribute = (info: ElementInfo, name: string): boolean =>
   getAttribute(info.element, name) !== undefined;
 
-/** Whether the keyboard reaches the element: a link, a control or a `tabindex` of 0 or more. */
+const editableValues = new Set(["", "true", "plaintext-only"]);
+
+/** An element that takes focus without a `tabindex`: a control, a link or an editable element. */
+const isNativeTabStop = (info: ElementInfo): boolean =>
+  disableableTags.has(info.tag) ||
+  ((info.tag === "a" || info.tag === "area") && hasAttribute(info, "href")) ||
+  editableValues.has(downcase(getAttribute(info.element, "contenteditable") ?? "false"));
+
+/** Whether the keyboard reaches an enabled element, from its type and `tabindex`. */
 const isTabStop = (info: ElementInfo): boolean => {
-  if (disableableTags.has(info.tag) && hasAttribute(info, "disabled")) {
-    return false;
-  }
   if (info.tag === "input" && downcase(attributeText(info.element, "type")) === "hidden") {
     return false;
   }
@@ -355,18 +360,30 @@ const isTabStop = (info: ElementInfo): boolean => {
   if (!Number.isNaN(tabindex)) {
     return tabindex >= 0;
   }
-  return disableableTags.has(info.tag) || (info.tag === "a" && hasAttribute(info, "href"));
+  return isNativeTabStop(info);
 };
 
 /** The state of an element for 3.14, from its ancestors and itself. */
 interface HiddenState {
   /** An ancestor has `aria-hidden="true"`. */
   readonly below: boolean;
-  /** The element or an ancestor is not rendered, or is inert: no key reaches it. */
-  readonly unreachable: boolean;
+  /** The element or an ancestor has `aria-hidden="true"`. */
+  readonly ariaHidden: boolean;
+  /** The element or an ancestor is `inert`: no key reaches it. */
+  readonly inert: boolean;
+  /** An ancestor is a disabled `fieldset`, which disables its controls. */
+  readonly inDisabledFieldset: boolean;
+  /** The value of `inDisabledFieldset` for the children. */
+  readonly disablesChildren: boolean;
 }
 
-const rootState: HiddenState = { below: false, unreachable: false };
+const rootState: HiddenState = {
+  below: false,
+  ariaHidden: false,
+  inert: false,
+  inDisabledFieldset: false,
+  disablesChildren: false,
+};
 
 const hiddenState = (
   info: ElementInfo,
@@ -374,11 +391,22 @@ const hiddenState = (
 ): HiddenState => {
   const { parent } = info;
   const outer = parent === undefined ? rootState : (states.get(parent) ?? rootState);
+  // The controls in the legend at the start of a disabled fieldset stay enabled.
+  const inLegend = info.tag === "legend" && parent?.children[0] === info;
+  const inDisabledFieldset = inLegend ? outer.inDisabledFieldset : outer.disablesChildren;
   return {
-    below: outer.below || (parent !== undefined && isAriaHidden(parent)),
-    unreachable: outer.unreachable || isNotRendered(info) || hasAttribute(info, "inert"),
+    below: outer.ariaHidden,
+    ariaHidden: outer.ariaHidden || isAriaHidden(info),
+    inert: outer.inert || hasAttribute(info, "inert"),
+    inDisabledFieldset,
+    disablesChildren:
+      inDisabledFieldset || (info.tag === "fieldset" && hasAttribute(info, "disabled")),
   };
 };
+
+/** Whether the element or a fieldset around it disables the control. */
+const isDisabled = (info: ElementInfo, state: HiddenState): boolean =>
+  disableableTags.has(info.tag) && (state.inDisabledFieldset || hasAttribute(info, "disabled"));
 
 /**
  * The tab stops inside `aria-hidden="true"` elements (3.14 under the
@@ -395,7 +423,9 @@ const hiddenFocusableCount = (page: SemanticsPage): number => {
   }
   return Arr.filter(page.tree.elements, (info) => {
     const state = states.get(info) ?? rootState;
-    return state.below && !state.unreachable && isTabStop(info);
+    return (
+      state.below && !state.inert && !info.notShown && !isDisabled(info, state) && isTabStop(info)
+    );
   }).length;
 };
 
@@ -543,15 +573,31 @@ const widgetRole = (flags: string): RegExp =>
 const stateAttributes =
   "aria-expanded|aria-selected|aria-checked|aria-current|aria-pressed|aria-controls|aria-activedescendant|aria-modal";
 
+/** A native dialog with its own role as attribute: the pattern counts it as a custom widget. */
+const isDialogWithRole = (info: ElementInfo): boolean =>
+  info.tag === "dialog" && dialogRoles.has(downcase(trim(attributeText(info.element, "role"))));
+const dialogRoles = new Set(["dialog", "alertdialog"]);
+
+/**
+ * An `output` element has the role `status` without an attribute. The patterns
+ * already count an `output` with a `role` or `aria-live` attribute.
+ */
+const isOutputRegion = (info: ElementInfo): boolean =>
+  info.tag === "output" &&
+  !info.hidden &&
+  !hasAttribute(info, "role") &&
+  !hasAttribute(info, "aria-live");
+
 /** `count_dynamic_widgets/1`: widget roles, native disclosure elements and disclosure triggers. */
 const widgetCount = (page: SemanticsPage): number => {
   const inTag = widgetRole("i");
   // A browser exposes the state of `details`, `summary` and `dialog` itself.
   const native =
-    page.reading === "document" ? 0 : countMatches(/<(?:details|dialog|summary)\b/gi, page.html);
+    page.reading === "document"
+      ? -Arr.filter(page.tree.elements, isDialogWithRole).length
+      : countMatches(/<(?:details|dialog|summary)\b/gi, page.html);
   return (
-    countMatches(widgetRole("gi"), page.html) +
-    native +
+    Math.max(countMatches(widgetRole("gi"), page.html) + native, 0) +
     Arr.filter(ariaExpandedTags(page.markup), (tag) => !inTag.test(tag)).length
   );
 };
@@ -587,13 +633,7 @@ export const measureWidgetState = (page: SemanticsPage): WidgetStateInputs => {
     liveRegions:
       countMatches(pattern(`\\baria-live${ws}*=${ws}*["'](?:polite|assertive)["']`), html) +
       countMatches(pattern(`\\brole${ws}*=${ws}*["'](?:status|alert|log|progressbar)["']`), html) +
-      // An `output` element has the role `status` without the attribute.
-      (page.reading === "document"
-        ? Arr.filter(
-            page.tree.elements,
-            (info) => info.tag === "output" && !hasAttribute(info, "role"),
-          ).length
-        : 0),
+      (page.reading === "document" ? Arr.filter(page.tree.elements, isOutputRegion).length : 0),
   };
 };
 

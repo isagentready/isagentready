@@ -7,6 +7,7 @@
  * builds the checkpoint with its messages.
  */
 import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import { downcase, length, trim } from "../../elixir.ts";
 import { type Checkpoint, reasonCode } from "../../checkpoint.ts";
@@ -16,6 +17,7 @@ import { getAttribute } from "../../html/query.ts";
 import { asciiSpace, endAnchor } from "../../regex.ts";
 import { limitText } from "../../site-values.ts";
 import { elementBlocks } from "../../text-scan.ts";
+import type { ElementInfo } from "./document.ts";
 import { htmlLangValue, openTags } from "./markup.ts";
 import type { SemanticsPage } from "./page.ts";
 import { type Award, ratioAward, rules, skipped } from "./rules.ts";
@@ -143,7 +145,10 @@ export interface ImageAltInputs {
 export const measureImageAlt = (page: SemanticsPage): ImageAltInputs => {
   if (page.reading === "document") {
     // `<img alt>` is the same as `<img alt="">`: the image is decorative.
-    const elements = Arr.filter(page.tree.elements, (info) => info.tag === "img");
+    const elements = Arr.filter(
+      page.tree.elements,
+      (info) => info.tag === "img" && info.container !== "template",
+    );
     return {
       images: elements.length,
       withAlt: Arr.filter(elements, (info) => getAttribute(info.element, "alt") !== undefined)
@@ -332,20 +337,66 @@ export const checkLanguageAttribute = (page: SemanticsPage): Checkpoint => {
 export interface TitleInputs {
   /** The trimmed raw content of the first `<title[^>]*>(.*?)<\/title>` block. */
   readonly title: string | undefined;
-  /** The title that the decision reads. The `document` rule decodes its character references. */
+  /** The title that the decision reads. The `document` rule reads it from the parsed page. */
   readonly text: string;
   /** Grapheme clusters of `text`. */
   readonly length: number;
 }
 
+/** The text of a `title`, with each run of white space as one space, as `document.title` gives it. */
+const collapsed = (value: string): string => trim(Str.replace(value, whitespaceRun, " "));
+const whitespaceRun = new RegExp(`${asciiSpace}+`, "g");
+
+/** The first `title` element of the document. A `title` in an SVG names a drawing. */
+const documentTitle = (page: SemanticsPage): ElementInfo | undefined =>
+  Option.getOrUndefined(
+    Arr.findFirst(
+      page.tree.elements,
+      (info) => info.tag === "title" && info.container === undefined,
+    ),
+  );
+
+/** At most this number of `title` blocks are compared with the title of the document. */
+const maxTitleBlocks = 20;
+
+/**
+ * The title of the parsed document. `title` keeps the source text, because the
+ * report decodes it. A block in a comment or a script has another text.
+ */
+const readDocumentTitle = (page: SemanticsPage): TitleInputs => {
+  const element = documentTitle(page);
+  if (element === undefined) {
+    return { title: undefined, text: "", length: 0 };
+  }
+  const text = collapsed(
+    Arr.join(
+      Arr.filter(element.element.children, (child) => typeof child === "string"),
+      "",
+    ),
+  );
+  const source = Arr.findFirst(
+    Arr.map(Arr.take(elementBlocks(page.html, "title"), maxTitleBlocks), (block) =>
+      trim(Str.slice(page.html, block.contentStart, block.contentEnd)),
+    ),
+    (raw) => collapsed(titleText(raw)) === text,
+  );
+  return {
+    title: Option.getOrElse(source, () => Str.replace(text, /&/g, "&amp;")),
+    text,
+    length: length(text),
+  };
+};
+
 export const measureTitle = (page: SemanticsPage): TitleInputs => {
+  if (page.reading === "document") {
+    return readDocumentTitle(page);
+  }
   const [block] = elementBlocks(page.html, "title");
   const title =
     block === undefined
       ? undefined
       : trim(Str.slice(page.html, block.contentStart, block.contentEnd));
-  const text =
-    title !== undefined && page.reading === "document" ? trim(titleText(title)) : (title ?? "");
+  const text = title ?? "";
   return { title, text, length: length(text) };
 };
 

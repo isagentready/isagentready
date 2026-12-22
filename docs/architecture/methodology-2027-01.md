@@ -50,10 +50,10 @@ A fatal page fetch error (timeout, DNS failure, refused connection, an open port
 | --- | --- | --- | --- | --- | --- | --- |
 | 3.1 | `ia.server-rendered-content` | kept | 20 | always | Same rule. | P |
 | 3.2 | `ia.heading-hierarchy` | kept | 10 | always | Same rule. The documents lose the unsourced citation claim. | P |
-| 3.12 | `ia.document-title` | changed | 10 | always | Same limits. The length counts the characters that a browser shows, so `&amp;` is one character. | P |
+| 3.12 | `ia.document-title` | changed | 10 | always | Same limits. The scanner reads the first `title` element of the parsed page, outside a `template` or an `svg`. The length counts the characters that a browser shows: `&amp;` is one character, and a run of white space is one character. | P |
 | 3.6 | `ia.lang-attribute` | changed | 5 | always | The value comes from the parsed `html` element, so a value without quotes counts. | P |
 | `ia.semantic-structure` | `ia.semantic-structure` | merged from 3.3 and 3.4 | 15 | always | An element with `role="main"` counts as a main region. Share = two thirds of the share of 3.3 (semantic element coverage) plus one third of an ARIA part: 1 when every repeated landmark has a distinct accessible label, 1/2 when one does not, 0 without any landmark. The count of landmark types (the pass condition of 3.4) is not in the ARIA part, because 3.3 already counts the regions: a landmark element counts one time. | P, O for the exact ARIA part. |
-| 3.5 | `ia.image-alt` | changed | 10 | when the page has images | An `img` element with an `alt` attribute counts as described, also with a bare `alt` (the same as an empty value) or a value without quotes. An image in a script text or a comment does not count. | P |
+| 3.5 | `ia.image-alt` | changed | 10 | when the page has images | An `img` element with an `alt` attribute counts as described, also with a bare `alt` (the same as an empty value) or a value without quotes. An image in a script text, a comment or a `template` does not count. An image in a `noscript` element counts, because the scanner runs no script. | P |
 | 3.7 | `ia.link-text` | kept | 5 | when the page has links | Same rule. | P |
 | `ia.site-identity-schema` | `ia.site-identity-schema` | merged from 2.1 and 2.2 | 15 | always | Pass: valid schema.org JSON-LD with an `Organization` or `WebSite` node that has `name` and a `url` on the host of the site (`www.` ignored). Partial (share 1/2): valid JSON-LD without that node, or a node whose `url` is on another host or is not a URL (`site_identity_other_origin`). Fail: no valid JSON-LD. | P, O for the host match. Evidence: a placeholder node `{"name":"x","url":"x"}` passed 15 points (review finding 15). |
 | 2.3 | `ia.high-value-schema` | kept | 10 | editorial, product, local business or service pages (checker skip) | Same rule. | P |
@@ -72,11 +72,11 @@ The proposal rule has one consequence that the scoring invariants of the brief d
 | Id | Stable id | Fate | Points | Applicability | Rule |
 | --- | --- | --- | --- | --- | --- |
 | 3.13 | `ia.button-names` | kept | 10 | when the page has buttons | Same rule. |
-| 3.14 | `ia.aria-hidden` | changed | 10 | when the category applies | An element counts only when the keyboard can reach it: not with a negative `tabindex`, `disabled` or `type="hidden"`, and not in a container that is hidden or `inert`. |
+| 3.14 | `ia.aria-hidden` | changed | 10 | when the category applies | An element counts only when the keyboard can reach it: not with a negative `tabindex`, `disabled` or `type="hidden"`, not in a disabled `fieldset`, and not in a container that is hidden or `inert`. |
 | 3.9 | `ia.form-labels` | kept | 10 | when the page has form fields | Same rule. |
-| 3.10 | `ia.form-autocomplete` | changed | 5 | when applicable fields exist | Same limits. A hidden field without a valid purpose does not count as missing, because it can be a trap for bots. |
+| 3.10 | `ia.form-autocomplete` | changed | 5 | when applicable fields exist | Same limits. A hidden field without a valid purpose does not count as missing, because it can be a trap for bots. A field in an `aria-hidden` container is hidden too: such a trap often uses only a style sheet and `aria-hidden`. |
 | 3.11 | `ia.keyboard-navigation` | kept | 5 | when interactive elements exist | Same rule. |
-| 3.15 | `ia.widget-state` | changed | 5 | when widgets or live regions exist | Native `details`, `summary` and `dialog` elements do not count as widgets, because a browser exposes their state. An `output` element counts as a live region. |
+| 3.15 | `ia.widget-state` | changed | 5 | when widgets or live regions exist | Native `details`, `summary` and `dialog` elements do not count as widgets, because a browser exposes their state. A visible `output` element counts as a live region. |
 
 ### 1.6 Agent interfaces (headline, weight 15, conditional)
 
