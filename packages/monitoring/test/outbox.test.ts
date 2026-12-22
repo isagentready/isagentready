@@ -180,6 +180,32 @@ describe("Outbox of the confirmation e-mail", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
+  it.effect("saves a confirmation that fills the payload", () =>
+    Effect.gen(function* () {
+      const harness = yield* Harness;
+      const sql = yield* SqlClient.SqlClient;
+      const { message, outboxId } = yield* queuedConfirmation("outbox-size.example.com");
+      const stored = sql<{ readonly size: number; readonly count: number | null }>`
+        SELECT length(payload) AS size, json_extract(payload, '$.snapshot_attempts') AS count
+        FROM monitoring_outbox WHERE id = ${outboxId}`;
+      yield* Ref.set(harness.mailFailures, 2);
+      yield* Effect.flip(deliverChannelEmail(message));
+      const [saved] = yield* stored;
+      expect(saved?.count).toBeNull();
+      // The same row again, with a filler for the rest of the 1024 characters.
+      const space = 1024 - (saved?.size ?? 0) - ',"filler":""'.length;
+      yield* sql`UPDATE monitoring_outbox SET attempts = 0,
+          payload = json_set(json_remove(payload, '$.confirmation'), '$.filler',
+            printf('%.*c', ${space}, 'x'))
+        WHERE id = ${outboxId}`;
+      expect((yield* Effect.flip(deliverChannelEmail(message)))._tag).toBe(
+        "@isagentready/monitoring/MailFailed",
+      );
+      expect((yield* stored)[0]?.size).toBe(1024);
+      expect(yield* deliverChannelEmail(message)).toBe("sent");
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("writes no row for a replay or a webhook channel", () =>
     Effect.gen(function* () {
       const { site, token } = yield* verifiedSite("outbox-replay.example.com");

@@ -1389,7 +1389,8 @@ const make = Effect.gen(function* () {
    * `snapshot_attempts` counts the attempts of the senders that save the
    * confirmation before they send. The claim removes a count that is not equal
    * to `attempts`: an older sender had the row. A payload without space for the
-   * count stays the same.
+   * count stays the same. The limit of 1000 characters leaves space for a
+   * longer token version.
    */
   const claimOutbox = (id: string): Effect.Effect<Option.Option<MonitoringOutboxRow>, QueryError> =>
     Effect.gen(function* () {
@@ -1399,7 +1400,7 @@ const make = Effect.gen(function* () {
         sql`UPDATE monitoring_outbox SET attempts = attempts + 1, claimed_at = ${now}, updated_at = ${now},
               payload = CASE
                 WHEN kind <> 'channel_email' THEN payload
-                WHEN length(json_set(payload, '$.snapshot_attempts', attempts + 1)) <= 1024
+                WHEN length(json_set(payload, '$.snapshot_attempts', attempts + 1)) <= 1000
                   AND (json_extract(payload, '$.snapshot_attempts') = attempts
                       AND json_type(payload, '$.snapshot_attempts') = 'integer'
                     OR attempts = 0 AND json_type(payload, '$.snapshot_attempts') IS NULL)
@@ -1413,7 +1414,11 @@ const make = Effect.gen(function* () {
       return Arr.head(yield* db.decodeAll("monitoring.claimOutbox", MonitoringOutboxRow, rows));
     });
 
-  /** Saves the unsigned confirmation before the first provider call for this claim. */
+  /**
+   * Saves the unsigned confirmation before the first provider call for this
+   * claim. The saved digest protects each later attempt, so the count of the
+   * attempts goes away.
+   */
   const saveConfirmation = (
     row: MonitoringOutboxRow,
     confirmation: unknown,
@@ -1422,7 +1427,8 @@ const make = Effect.gen(function* () {
       const encoded = yield* db.json(confirmation);
       const rows = yield* db.run(
         "monitoring.saveConfirmation",
-        sql`UPDATE monitoring_outbox SET payload = json_insert(payload, '$.confirmation', json(${encoded}))
+        sql`UPDATE monitoring_outbox SET payload = json_insert(
+              json_remove(payload, '$.snapshot_attempts'), '$.confirmation', json(${encoded}))
             WHERE id = ${row.id} AND kind = 'channel_email' AND attempts = ${row.attempts}
               AND claimed_at IS NOT NULL AND sent_at IS NULL AND json_type(payload, '$.confirmation') IS NULL
             RETURNING id`,
