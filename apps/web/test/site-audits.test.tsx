@@ -110,6 +110,18 @@ describe("the audit pipeline", () => {
       "https://isagentready.com/nl/audits",
     ]);
     expect(checkout.headers.get("location")).toBe("https://isagentready.com/en/audits");
+    // An access link opens on both brands, so its notice goes along. Another query does not.
+    const queries = [
+      ["?notice=access_limited", "?notice=access_limited"],
+      ["?notice=bogus&token=secret", ""],
+    ] as const;
+    for (const [query, kept] of queries) {
+      const noticed = await handleRequest(
+        new Request(`https://webmcpaudit.com/nl/audits${query}`),
+        dependencies,
+      );
+      expect(noticed.headers.get("location")).toBe(`https://isagentready.com/nl/audits${kept}`);
+    }
     expect(pages).toEqual([]);
     const order = await handleRequest(
       new Request(`https://webmcpaudit.com/en/audits/${orderId}`),
