@@ -414,8 +414,9 @@ describe("the monitoring queue consumer", () => {
         event: null,
       });
       const id = channel.outboxId ?? "";
-      yield* monitoring.claimOutbox(id);
-      yield* monitoring.finishOutbox(id, "failed");
+      // The claim of an older version: it counts the attempt and nothing more.
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE monitoring_outbox SET attempts = attempts + 1 WHERE id = ${id}`;
       yield* run(
         {
           _tag: "ChannelEmail",

@@ -1383,13 +1383,23 @@ const make = Effect.gen(function* () {
       );
     });
 
-  /** Claims an unsent outbox row for one sender. `None` when it is sent or held. */
+  /**
+   * Claims an unsent outbox row for one sender. `None` when it is sent or held.
+   * For a confirmation e-mail, `snapshot_attempts` counts the attempts of the
+   * senders that save the confirmation before they send. It stays behind
+   * `attempts` for good after one attempt of an older sender.
+   */
   const claimOutbox = (id: string): Effect.Effect<Option.Option<MonitoringOutboxRow>, QueryError> =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
       const rows = yield* db.run(
         "monitoring.claimOutbox",
-        sql`UPDATE monitoring_outbox SET attempts = attempts + 1, claimed_at = ${now}, updated_at = ${now}
+        sql`UPDATE monitoring_outbox SET attempts = attempts + 1, claimed_at = ${now}, updated_at = ${now},
+              payload = CASE
+                WHEN kind = 'channel_email'
+                  AND COALESCE(json_extract(payload, '$.snapshot_attempts'), 0) = attempts
+                THEN json_set(payload, '$.snapshot_attempts', attempts + 1)
+                ELSE payload END
             WHERE id = ${id} AND sent_at IS NULL
               AND (claimed_at IS NULL OR claimed_at <= ${now - OUTBOX_LEASE_MS})
             RETURNING *`,

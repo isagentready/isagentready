@@ -215,7 +215,7 @@ The outbox contract (`Outbox.ts`):
 
 1. The batch that commits the state writes the outbox row.
 2. The sender claims the row. A sent row, or a row that another sender holds (2 minutes), gives `skipped`.
-3. A successful send marks the row sent. A failed send frees it. A stale confirmation ends only at the token version that the sender read (`retireOutbox`). When a recovery moved the row, the sender decides again.
+3. A successful send marks the row sent. A failed send frees it. A stale confirmation ends only at the token version that the sender read (`retireOutbox`). When a recovery moved the row, the sender decides again. A confirmation without a saved body goes out only when each earlier attempt came from a sender that saves the body first (`snapshot_attempts` in the payload is equal to `attempts`).
 4. `outboxMessages` (a Cron Trigger every 5 minutes) gives each row again that is unsent 10 minutes after its batch, at most 5 attempts. A row with 5 attempts stays for an operator.
 
 ## Conversion requirements

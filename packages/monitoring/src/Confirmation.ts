@@ -23,7 +23,10 @@ const Confirmation = Schema.Struct({
   locale: Schema.Literals(["en", "nl"]),
   digest: Schema.String,
 });
-const Payload = Schema.Struct({ confirmation: Schema.optional(Confirmation) });
+const Payload = Schema.Struct({
+  confirmation: Schema.optional(Confirmation),
+  snapshot_attempts: Schema.optional(Schema.Int),
+});
 
 /** SHA-256 of the UTF-8 request body that the Resend adapter sends. */
 const bodyDigest = (email: OutgoingEmail): Effect.Effect<string> =>
@@ -58,8 +61,9 @@ export const preparedVerificationEmail = (input: {
     const payload = Schema.decodeUnknownOption(Payload)(input.row.payload);
     if (Option.isNone(payload)) return null;
     const saved = payload.value.confirmation;
-    // An older consumer could already have sent a different body under this key.
-    if (saved === undefined && input.row.attempts > 1) return null;
+    // An attempt of an older sender could already have sent a different body under this key.
+    // Without such an attempt, no saved confirmation means that no attempt came to its send.
+    if (saved === undefined && payload.value.snapshot_attempts !== input.row.attempts) return null;
     const settings = saved ?? {
       keyId: Arr.headNonEmpty(ring.keys).id,
       issuedAt: input.now,

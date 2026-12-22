@@ -6,7 +6,10 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Ref from "effect/Ref";
+import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
+import { DatabaseError } from "@isagentready/db/Errors";
+import { Monitoring } from "@isagentready/db/Monitoring";
 import { createChannel, deliverChannelEmail } from "../src/Channels.ts";
 import { lateSiteAlarms, outboxMessages, runSiteAlarm, startScan } from "../src/Jobs.ts";
 import { OUTBOX_RESEND_AFTER_MS } from "../src/Outbox.ts";
@@ -16,7 +19,68 @@ import { flowLayer, Harness } from "./support.ts";
 
 const MINUTE = 60_000;
 
+/** A new e-mail channel of a verified site, and the message of its confirmation. */
+const queuedConfirmation = (domain: string) =>
+  Effect.gen(function* () {
+    const { site, token } = yield* verifiedSite(domain);
+    yield* TestClock.setTime(10 * DAY);
+    const { actor } = yield* authorizeManagementToken({
+      siteId: site.id,
+      token,
+      requirement: "current",
+    });
+    const body = {
+      request_id: "9a1d2e3f-4a5b-4c6d-8e7f-a1b2c3d4e5f6",
+      kind: "email",
+      target: "alerts@example.com",
+    };
+    const { email } = yield* createChannel({ actor, siteId: site.id, body });
+    return email === null || email.outboxId === null
+      ? yield* Effect.die("no confirmation message")
+      : { message: email, outboxId: email.outboxId };
+  });
+
+/** Runs the send with a database whose first read of the site fails. */
+const sendWithFailedRead = (message: Parameters<typeof deliverChannelEmail>[0]) =>
+  Effect.gen(function* () {
+    const monitoring = yield* Monitoring;
+    const failure = new DatabaseError({ operation: "monitoring.getSite", message: "lost" });
+    return yield* deliverChannelEmail(message).pipe(
+      Effect.provideService(Monitoring, { ...monitoring, getSite: () => Effect.fail(failure) }),
+      Effect.flip,
+    );
+  });
+
 describe("Outbox of the confirmation e-mail", () => {
+  it.effect("sends the e-mail after attempts that failed before the first send", () =>
+    Effect.gen(function* () {
+      const harness = yield* Harness;
+      const { message, outboxId } = yield* queuedConfirmation("outbox-read.example.com");
+      expect((yield* sendWithFailedRead(message))._tag).toBe("@isagentready/db/DatabaseError");
+      // The second sender stops after its claim, and its lease ends.
+      yield* (yield* Monitoring).claimOutbox(outboxId);
+      yield* TestClock.adjust(OUTBOX_RESEND_AFTER_MS);
+      expect(yield* outboxMessages()).toEqual([{ kind: "channel_email", message }]);
+      expect(yield* deliverChannelEmail(message)).toBe("sent");
+      expect(yield* deliverChannelEmail(message)).toBe("skipped");
+      expect(yield* Ref.get(harness.mail)).toHaveLength(1);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("sends nothing after an attempt of a sender that saves no confirmation", () =>
+    Effect.gen(function* () {
+      const harness = yield* Harness;
+      const sql = yield* SqlClient.SqlClient;
+      const { message, outboxId } = yield* queuedConfirmation("outbox-older.example.com");
+      yield* sendWithFailedRead(message);
+      // An older version claims the row, and its answer from the provider is lost.
+      yield* sql`UPDATE monitoring_outbox SET attempts = attempts + 1 WHERE id = ${outboxId}`;
+      expect((yield* sendWithFailedRead(message))._tag).toBe("@isagentready/db/DatabaseError");
+      expect(yield* deliverChannelEmail(message)).toBe("stale");
+      expect(yield* Ref.get(harness.mail)).toEqual([]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("sends the e-mail again after a failed send, once for two sweeps", () =>
     Effect.gen(function* () {
       const harness = yield* Harness;
