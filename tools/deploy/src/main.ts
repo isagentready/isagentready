@@ -26,6 +26,9 @@
  * bundle loads the init only with a dynamic import, and `/health/detailed` of the Website Worker
  * gives 200 `{"status":"ok"}`. The deploy fails when a check fails.
  *
+ * Before the deploy, the script removes the bundle chunks of earlier deploys from the build folders
+ * of the runner images (`imageContexts.ts`).
+ *
  * Before each step, the script refuses a stage that does not match `ISAGENTREADY_ENV`
  * (`stages.ts`): the production stage `prd` deploys only with the production values.
  *
@@ -63,6 +66,7 @@ import {
   type DeployPlan,
 } from "./plan.ts";
 import { deployTarget, type ResolvedTarget } from "./check.ts";
+import { clearImageContexts } from "./imageContexts.ts";
 import { inventoryScope, trackedPaths } from "./inventory.ts";
 import { loadParser } from "./parser.ts";
 import { entryArguments, run, runEntry } from "./run.ts";
@@ -226,6 +230,7 @@ const program = Effect.gen(function* () {
     return;
   }
   const resolved = yield* resolveTarget(target);
+  yield* clearImageContexts(resolved);
   if (plan._tag === "WithoutCoverage") {
     const startedAt = yield* DateTime.now;
     yield* run("alchemy", ["deploy", ...deployArgs], {});
