@@ -47,7 +47,7 @@ describe("the render versions", () => {
           Arr.flatMap(reportFonts, (font) => [font.family, font.weight, font.woff2Base64]),
         ),
       }).toEqual({
-        version: 6,
+        version: 7,
         fonts: "c08dcbe12bf251e6bdf294b04b9be2885ff5b12ce79907ba9f4a8adfc3ec5056",
       });
     }),

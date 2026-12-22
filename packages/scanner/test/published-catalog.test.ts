@@ -4,6 +4,7 @@ import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 import { catalogVersions, makeCheckpointCatalog } from "../src/checkpoint-catalog.ts";
 import { publishedCatalog } from "../src/checkpoint-catalog-2027-01.ts";
+import { scannerUserAgent } from "../src/identity.ts";
 import { toAggregate } from "../src/checkpoint-catalog/aggregate.ts";
 
 const rates = toAggregate("isagentready.com", "2027-01", { denominator: 1000, rates: {} });
@@ -38,6 +39,26 @@ describe("the published catalog of 2027-01", () => {
     expect(definitionOf("ia.training-crawler-blocking").verify.command).not.toContain("__usage");
     expect(definitionOf("ia.agent-auth-metadata").fix.steps[1]?.code_example).toContain("S256");
     expect(definitionOf("ia.semantic-structure").fix.steps[0]?.code_example).toContain("<h1>");
+  });
+
+  it("gives the revised checkpoints the conditions of the 2027-01 checkers", () => {
+    const definitionOf = (id: string) => Result.getOrThrow(catalog.lookup(id));
+    const access = definitionOf("ia.agent-task-access");
+    expect(access.expected).not.toContain("CLI");
+    expect(
+      Arr.join(
+        Arr.map(access.fix.steps, (step) => step.code_example ?? ""),
+        "",
+      ),
+    ).toContain('"readOnlyHint": false');
+    const openApi = definitionOf("ia.openapi");
+    expect(openApi.verify.command).toContain('(.value | type == "object")');
+    expect(openApi.fix.steps[0]?.code_example).toContain('"responses"');
+    expect(definitionOf("ia.bot-accessibility").verify.command).toContain(
+      `-A '${scannerUserAgent}'`,
+    );
+    const older = Result.getOrThrow(catalog.lookup("ia.bot-accessibility", "2026-10-30"));
+    expect(older.verify.command).toContain("GPTBot/1.0");
   });
 
   it("requests only the scanned site in a verify command, never a URL from a response", () => {
