@@ -1383,14 +1383,6 @@ const make = Effect.gen(function* () {
       );
     });
 
-  /** An outbox row by id. A sender reads its row again when the site changed after the claim. */
-  const outboxRow = (id: string): Effect.Effect<Option.Option<MonitoringOutboxRow>, QueryError> =>
-    db.first(
-      "monitoring.outboxRow",
-      MonitoringOutboxRow,
-      sql`SELECT * FROM monitoring_outbox WHERE id = ${id}`,
-    );
-
   /** Claims an unsent outbox row for one sender. `None` when it is sent or held. */
   const claimOutbox = (id: string): Effect.Effect<Option.Option<MonitoringOutboxRow>, QueryError> =>
     Effect.gen(function* () {
@@ -1420,6 +1412,32 @@ const make = Effect.gen(function* () {
             RETURNING id`,
       );
       return changed(rows) === 1;
+    });
+
+  /**
+   * Ends a claimed confirmation e-mail that is stale at the given token
+   * version. When a recovery moved the row to another version after the read,
+   * the row stays open, and the sender gets it to decide again. `None` means
+   * that the row ended or that another sender has it.
+   */
+  const retireOutbox = (
+    row: MonitoringOutboxRow,
+    version: number,
+  ): Effect.Effect<Option.Option<MonitoringOutboxRow>, QueryError> =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      yield* db.run(
+        "monitoring.retireOutbox",
+        sql`UPDATE monitoring_outbox SET claimed_at = NULL, updated_at = ${now}, sent_at = ${now}
+            WHERE id = ${row.id} AND sent_at IS NULL AND attempts = ${row.attempts}
+              AND json_extract(payload, '$.ownership_token_version') = ${version}`,
+      );
+      return yield* db.first(
+        "monitoring.retireOutbox",
+        MonitoringOutboxRow,
+        sql`SELECT * FROM monitoring_outbox
+            WHERE id = ${row.id} AND sent_at IS NULL AND attempts = ${row.attempts}`,
+      );
     });
 
   /** Marks a claimed row sent (`sent`), or frees it for the sweep after a failed send. */
@@ -1506,9 +1524,9 @@ const make = Effect.gen(function* () {
     unsentDeliveriesOfRun,
     unsentDeliveries,
     unsentOutbox,
-    outboxRow,
     claimOutbox,
     saveConfirmation,
+    retireOutbox,
     finishOutbox,
     lateSites,
   } as const;

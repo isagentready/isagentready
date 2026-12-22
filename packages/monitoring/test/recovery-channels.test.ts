@@ -184,6 +184,71 @@ describe("browser recovery", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
+  it.effect("sends the confirmation when the recovery runs before the message is retired", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* verifiedSite("retired.example.com");
+      yield* TestClock.setTime(10 * DAY);
+      const owner = yield* recover("retired.example.com", "new@example.com");
+      const created = yield* addEmail(owner, "alerts@example.com");
+      if (created.email === null) {
+        return yield* Effect.die("no channel e-mail");
+      }
+      // The ownership ends, so the sender finds the message stale.
+      yield* sql`UPDATE monitored_sites SET ownership_expires_at = ${10 * DAY}
+        WHERE id = ${owner.site.id}`;
+      yield* TestClock.adjust(60_000);
+      const context = yield* Effect.context<Layer.Success<typeof flowLayer>>();
+      const monitoring = yield* Monitoring;
+      const retired = yield* Ref.make(0);
+      const recovery = recover("retired.example.com", "new@example.com").pipe(
+        Effect.provideContext(context),
+        Effect.orDie,
+      );
+      const sent = yield* deliverChannelEmail(created.email).pipe(
+        Effect.provideService(Monitoring, {
+          ...monitoring,
+          retireOutbox: (row, version) =>
+            Effect.flatMap(
+              Ref.getAndUpdate(retired, (count) => count + 1),
+              (count) =>
+                Effect.andThen(
+                  count === 0 ? recovery : Effect.void,
+                  monitoring.retireOutbox(row, version),
+                ),
+            ),
+        }),
+      );
+      expect(sent).toBe("sent");
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("leaves a message stale when it was behind the site before the recovery", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const harness = yield* Harness;
+      yield* verifiedSite("behind.example.com");
+      yield* TestClock.setTime(10 * DAY);
+      const owner = yield* recover("behind.example.com", "new@example.com");
+      const created = yield* addEmail(owner, "alerts@example.com");
+      if (created.email === null) {
+        return yield* Effect.die("no channel e-mail");
+      }
+      yield* sql`UPDATE monitored_sites SET ownership_token_version = ownership_token_version + 1
+        WHERE id = ${owner.site.id}`;
+      yield* TestClock.adjust(60_000);
+      yield* recover("behind.example.com", "new@example.com");
+      const [row] = yield* sql<{ readonly version: number }>`
+        SELECT json_extract(payload, '$.ownership_token_version') AS version
+        FROM monitoring_outbox WHERE id = ${created.email.outboxId}`;
+      expect(row?.version).toBe(created.email.ownershipTokenVersion);
+      yield* Ref.set(harness.mail, []);
+      expect(yield* deliverChannelEmail(created.email)).toBe("stale");
+      expect(yield* deliverChannelEmail(created.email)).toBe("skipped");
+      expect(yield* Ref.get(harness.mail)).toEqual([]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("sends the queued confirmation after a token recovery", () =>
     Effect.gen(function* () {
       yield* verifiedSite("token.example.com");
