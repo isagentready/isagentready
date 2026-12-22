@@ -44,7 +44,7 @@ export const rescueAudits: Effect.Effect<
     Effect.map(admission.holds(start.run.id, staleMs), (held) => !held),
   );
   yield* Effect.forEach(lost, (start) => workflows.restart(start.run, now), { discard: true });
-  if (rescue.abandoned.length > 0 || lost.length > 0) {
+  if (rescue.abandoned.length + rescue.completed.length + lost.length > 0) {
     yield* Effect.logInfo("Stale audits").pipe(
       Effect.annotateLogs({
         completed: rescue.completed.length,

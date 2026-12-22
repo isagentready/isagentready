@@ -8,12 +8,16 @@
  */
 import { Benchmarks } from "@isagentready/db/Benchmarks";
 import { type QueryError, ScanDocumentError } from "@isagentready/db/Errors";
-import { ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
+import type { PageScanRow } from "@isagentready/db/Rows";
+import { PageScanDocumentStore, ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
 import { Scanning } from "@isagentready/db/Scanning";
 import { makeReportBuilder, type ReportBuilder } from "@isagentready/report/build";
 import { buildPageReport } from "@isagentready/report/page/build";
 import type { PageReport } from "@isagentready/report/page/page-report";
-import type { StoredPageScan } from "@isagentready/report/page/stored-page-scan";
+import {
+  decodeStoredPageScan,
+  type StoredPageScan,
+} from "@isagentready/report/page/stored-page-scan";
 import type { Locale } from "@isagentready/report/routes";
 import { Grade } from "@isagentready/report/schema";
 import { decodeStoredScan, type StoredScan } from "@isagentready/report/stored-scan";
@@ -124,6 +128,40 @@ export const pageReport = (
         }),
       }),
     });
+  });
+
+/**
+ * The report of a completed page scan. `None`: the document is missing in R2,
+ * or the page report cannot read it. The error of the decoder can quote the
+ * path of the page, so the log has only the scan and the reason.
+ */
+export const loadPageReport = (
+  scan: PageScanRow,
+  locale: Locale,
+): Effect.Effect<
+  Option.Option<PageReport>,
+  QueryError,
+  Benchmarks | Scanning | PageScanDocumentStore
+> =>
+  Effect.gen(function* () {
+    const store = yield* PageScanDocumentStore;
+    const document =
+      scan.document_sha256 === null
+        ? Result.fail("missing")
+        : Result.mapError(
+            yield* Effect.result(store.get(scan.id, scan.document_sha256)),
+            ({ reason }) => reason,
+          );
+    const stored = Result.flatMap(document, (raw) =>
+      Result.mapError(decodeStoredPageScan(raw), () => "invalid"),
+    );
+    if (Result.isFailure(stored)) {
+      yield* Effect.logError("Completed page scan without a readable document").pipe(
+        Effect.annotateLogs({ scan: scan.id, reason: stored.failure }),
+      );
+      return Option.none();
+    }
+    return Option.some(yield* pageReport(stored.success, locale));
   });
 
 /** A completed scan with the fields that only API v1 reads. */

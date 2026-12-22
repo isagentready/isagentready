@@ -6,7 +6,6 @@ import * as Exit from "effect/Exit";
 import * as Scope from "effect/Scope";
 import Stack from "../../alchemy.run.ts";
 import { startGate } from "./support/gate.ts";
-import { internalHeaders } from "./support/internal.ts";
 import {
   cancelScan,
   getScan,
@@ -19,9 +18,8 @@ import {
 
 /**
  * The pipeline of a page scan, from the start to the stored document, in local
- * workerd and Docker. No public endpoint starts a page scan yet, so the lane
- * uses the test routes of `apps/api/src/scans/pageTestRoutes.ts`. The cancel
- * and the progress use the public endpoints.
+ * workerd and Docker, through the public endpoints. The lane sets
+ * `PAGE_SCANS_ENABLED`.
  */
 const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
   providers: Cloudflare.providers(),
@@ -49,23 +47,22 @@ const stringField = (body: Readonly<Record<string, unknown>>, key: string): stri
 
 const startPageScan = (apiUrl: string, url: string) =>
   Effect.gen(function* () {
-    const headers = yield* internalHeaders;
-    const created = yield* postJson(`${apiUrl}/internal/test/page-scans`, { url }, headers);
-    expect(created).toMatchObject({ status: 200, body: { state: "created" } });
+    const created = yield* postJson(`${apiUrl}/api/v2/page-scans`, { url });
+    expect(created).toMatchObject({ status: 202, body: { status: "pending" } });
     return {
       id: stringField(created.body, "id"),
       token: stringField(created.body, "cancel_token"),
     };
   });
 
-/** The last progress state of a page scan, and its row with the document. */
+/** The last progress state of a page scan, and its public answer. */
 const pageScanEnd = (apiUrl: string, id: string) =>
   Effect.gen(function* () {
     const progress = yield* recordProgress(apiUrl, id);
     const last = yield* progress.finished;
     yield* progress.close;
-    const headers = yield* internalHeaders;
-    const { body } = yield* request("GET", `${apiUrl}/internal/test/page-scans/${id}`, headers);
+    const { body, status } = yield* request("GET", `${apiUrl}/api/v2/page-scans/${id}`);
+    expect(status).toBe(200);
     return { last, body };
   });
 
@@ -77,14 +74,25 @@ test(
     const { body, last } = yield* pageScanEnd(apiUrl, id);
     expect(last).toMatchObject({ phase: "completed", error: null });
     expect(body).toMatchObject({
+      schema_version: "page-1",
+      id,
       status: "completed",
-      outcome: "scored",
-      document: {
-        schema: "page-scan-document/1",
-        scan: { id, url: "http://docs.fixture.test/docs/start", path: "/docs/start" },
+      target: {
+        url: "http://docs.fixture.test/docs/start",
+        domain: "docs.fixture.test",
+        path: "/docs/start",
       },
+      outcome: { status: "scored" },
+      page_score: null,
+      site: null,
     });
-    expect(body["page_score"]).toBeTypeOf("number");
+    const query = `url=${encodeURIComponent("http://docs.fixture.test/docs/start")}`;
+    const newest = yield* request("GET", `${apiUrl}/api/v2/page-scans/latest?${query}`);
+    expect(newest).toMatchObject({ status: 200, body: { id } });
+    const recent = yield* postJson(`${apiUrl}/api/v2/page-scans`, {
+      url: "http://docs.fixture.test/docs/start",
+    });
+    expect(recent).toMatchObject({ status: 200, body: { id, status: "completed" } });
     expect((yield* getScan(apiUrl, "docs.fixture.test")).status).toBe(404);
     const rankings = yield* request("GET", `${apiUrl}/api/v2/rankings?search=docs.fixture.test`);
     expect(rankings).toMatchObject({ status: 200, body: { total: 0 } });
@@ -99,7 +107,7 @@ test(
     const { body } = yield* pageScanEnd(apiUrl, id);
     expect(body).toMatchObject({
       status: "completed",
-      outcome: "not_measurable",
+      outcome: { status: "not_measurable" },
       page_score: null,
     });
   }),
@@ -115,7 +123,10 @@ test(
       phase: "failed",
       error: "Domain not found. Check if the URL is correct.",
     });
-    expect(body).toMatchObject({ status: "failed", document: null });
+    expect(body).toMatchObject({
+      status: "failed",
+      message: "Domain not found. Check if the URL is correct.",
+    });
   }),
 );
 
@@ -143,7 +154,7 @@ test(
     expect((yield* cancelScan(apiUrl, id, token)).status).toBe(409);
     const { body, last } = yield* pageScanEnd(apiUrl, id);
     expect(last.phase).toBe("canceled");
-    expect(body).toMatchObject({ status: "canceled", document: null });
+    expect(body).toMatchObject({ id, status: "canceled" });
   }),
 );
 
@@ -165,6 +176,6 @@ test(
     );
     expect(result).toMatchObject({ status: 200, body: { id: site.body["id"] } });
     expect(result.body["overall_score"]).toBeTypeOf("number");
-    expect(end.body).toMatchObject({ status: "completed", outcome: "scored" });
+    expect(end.body).toMatchObject({ status: "completed", outcome: { status: "scored" } });
   }),
 );

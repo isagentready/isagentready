@@ -6,7 +6,13 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import type { BatchError, QueryError } from "./Errors.ts";
-import { SiteAuditOrderRow, SiteAuditPageRow, SiteAuditRunRow, SiteAuditUrlRow } from "./Rows.ts";
+import {
+  SiteAuditOrderRow,
+  SiteAuditPageRow,
+  SiteAuditRescueRow,
+  SiteAuditRunRow,
+  SiteAuditUrlRow,
+} from "./Rows.ts";
 import { changed, makeDatabase, type DatabaseServices } from "./Sql.ts";
 
 /** The recheck window after the first completed run. Port of `@recheck_seconds`. */
@@ -14,6 +20,9 @@ export const RECHECK_MS = 14 * 86_400_000;
 
 /** The attempt limit of a run. Port of `@max_attempts`. */
 export const MAX_ATTEMPTS = 3;
+
+/** The most failed runs that one pass of the rescue looks at. */
+export const MAX_FAILED_RUNS = 20;
 
 /** A verified Stripe event, reduced to what the database needs. */
 export type PaymentEvent =
@@ -410,6 +419,13 @@ const make = Effect.gen(function* () {
   const crawlAt = (position: number | undefined) =>
     position === undefined ? sql`1 = 1` : sql`crawl_position = ${position}`;
 
+  /** Opens the recheck window of the order when its first run is completed. An open window stays. */
+  const openRecheck = (runId: string, now: number) =>
+    sql`UPDATE site_audit_orders SET recheck_deadline = ${now + RECHECK_MS}, updated_at = ${now}
+            WHERE id = (SELECT order_id FROM site_audit_runs WHERE id = ${runId}
+                AND sequence = 1 AND status = 'completed')
+              AND recheck_deadline IS NULL`;
+
   /**
    * Finishes a running run. The Workflow writes the report to R2 first. A
    * completed first run opens the recheck window once. A stale claim or a run
@@ -438,14 +454,41 @@ const make = Effect.gen(function* () {
             WHERE id = ${runId} AND status = 'running'
               AND ${claimedBy(claim)} AND ${crawlAt(position)}`,
         db.assertChanged,
-        sql`UPDATE site_audit_orders SET recheck_deadline = ${now + RECHECK_MS}, updated_at = ${now}
-            WHERE id = (SELECT order_id FROM site_audit_runs WHERE id = ${runId}
-                AND sequence = 1 AND status = 'completed')
-              AND recheck_deadline IS NULL`,
+        openRecheck(runId, now),
         sql`SELECT * FROM site_audit_runs WHERE id = ${runId}`,
       ]);
       return yield* db.decodeOne("siteAudits.finishRun", SiteAuditRunRow, results[3]);
     });
+
+  /**
+   * Completes a failed run with the report that its attempt stored. An instance
+   * can store the report while another one fails the run. The conditions keep a
+   * run without a change that has a report, that another attempt or a retry of
+   * the owner took over, or whose order is not paid. `None` means no change. The
+   * recheck window opens as in `finishRun`: one time.
+   */
+  const completeFailedRun = (
+    runId: string,
+    reportSha256: Uint8Array,
+    claim: RunClaim,
+  ): Effect.Effect<Option.Option<SiteAuditRunRow>, QueryError> =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      const results = yield* db.checkedBatch("siteAudits.completeFailedRun", [
+        sql`UPDATE site_audit_runs SET status = 'completed', report_sha256 = ${reportSha256},
+              error = NULL, completed_at = ${now}, updated_at = ${now}
+            WHERE id = ${runId} AND status = 'failed' AND report_sha256 IS NULL
+              AND ${claimedBy(claim)}
+              AND EXISTS (SELECT 1 FROM site_audit_orders
+                WHERE id = site_audit_runs.order_id AND status = 'paid')`,
+        db.assertChanged,
+        openRecheck(runId, now),
+        sql`SELECT * FROM site_audit_runs WHERE id = ${runId}`,
+      ]);
+      return Option.some(
+        yield* db.decodeOne("siteAudits.completeFailedRun", SiteAuditRunRow, results[3]),
+      );
+    }).pipe(Effect.catchTag("@isagentready/db/BatchConflict", () => Effect.succeedNone));
 
   /**
    * The run and the discovered URLs of its current generation, in discovery
@@ -527,15 +570,34 @@ const make = Effect.gen(function* () {
       (rows) => Arr.map(rows, (row) => row.page),
     );
 
-  /** Runs that wait for work, for the sweeper. Port of the scope of `Lifeline.rescue_jobs/0`. */
-  const unfinishedRuns: Effect.Effect<ReadonlyArray<SiteAuditRunRow>, QueryError> = db.all(
-    "siteAudits.unfinishedRuns",
-    SiteAuditRunRow,
-    // A queued run of an order that is not paid (a refund before the claim) never starts.
-    sql`SELECT r.* FROM site_audit_runs AS r JOIN site_audit_orders AS o ON o.id = r.order_id
-        WHERE r.status = 'running' OR (r.status = 'queued' AND o.status = 'paid')
-        ORDER BY r.updated_at, r.id`,
-  );
+  /**
+   * The runs that the rescue looks at, the oldest write first: each running or
+   * queued run, and the runs that failed after `failedSince` without a report.
+   * Of the failed runs, it gives one group of `MAX_FAILED_RUNS`. Each `pass`
+   * takes the next group, so many failed runs do not hide one run. The query
+   * reads the full table one time: there is no index on the status.
+   */
+  const rescueRuns = (
+    failedSince: number,
+    pass: number,
+  ): Effect.Effect<ReadonlyArray<SiteAuditRescueRow>, QueryError> =>
+    db.all(
+      "siteAudits.rescueRuns",
+      SiteAuditRescueRow,
+      // D1 binds a number as REAL, so a division needs a cast.
+      // A queued run of an order that is not paid (a refund before the claim) never starts, and a
+      // failed run of such an order stays failed.
+      sql`SELECT * FROM (
+            SELECT r.*, (r.attempts < ${MAX_ATTEMPTS} AND o.status = 'paid') AS can_start,
+              row_number() OVER (PARTITION BY r.status ORDER BY r.updated_at, r.id) - 1 AS place,
+              count(*) OVER (PARTITION BY r.status) AS total
+            FROM site_audit_runs AS r JOIN site_audit_orders AS o ON o.id = r.order_id
+            WHERE r.status = 'running' OR (o.status = 'paid' AND (r.status = 'queued'
+              OR (r.status = 'failed' AND r.report_sha256 IS NULL AND r.updated_at >= ${failedSince})))
+          ) WHERE status <> 'failed' OR CAST(place / ${MAX_FAILED_RUNS} AS INTEGER)
+              = ${pass} % CAST((total + ${MAX_FAILED_RUNS - 1}) / ${MAX_FAILED_RUNS} AS INTEGER)
+          ORDER BY updated_at, id`,
+    );
 
   /**
    * Marks an access link as exchanged. The answer is `true` only for the
@@ -573,7 +635,8 @@ const make = Effect.gen(function* () {
     getRunWithOrder,
     updateProgress,
     finishRun,
-    unfinishedRuns,
+    completeFailedRun,
+    rescueRuns,
     runs,
     loadCrawl,
     saveCrawlStep,

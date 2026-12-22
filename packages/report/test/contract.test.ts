@@ -7,6 +7,7 @@ import {
 } from "@isagentready/scanner/checkpoint-catalog";
 import { methodologyVersion } from "@isagentready/scanner/methodology";
 import * as Arr from "effect/Array";
+import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
@@ -299,6 +300,32 @@ describe("build v3 checkpoint contract", () => {
       reason_code: "robots_missing",
       observed: { http_status: 404 },
     });
+  });
+
+  it("gives a scan under 2027-01 the texts of its own rules, in the same shape", () => {
+    const gateOf = (methodology_version: string) => {
+      const scan = withCheckpoints(contractScan({ methodology_version }), [
+        checkpoint({ checkpoint_id: "1.8", name: "Bots", status: "fail", details: "Blocked." }),
+      ]);
+      const report = Result.getOrThrow(
+        builder.buildV3(scan, "example.com", { includeContract: true }),
+      );
+      expect(validates(report)).toBe(true);
+      return checkpointOf(report, "1.8");
+    };
+    const next = gateOf("2027-01");
+    const old = gateOf("2026-10-30");
+    expect(old.verify?.command).toContain("GPTBot/1.0");
+    expect(next.verify?.command).toContain("IsAgentReady/1.0");
+    expect(next.contract?.verify.command).toBe(next.verify?.command);
+    expect(old.failure?.expected).toBe("HTTP 2xx for the home page");
+    expect(next.failure?.expected).toBe(
+      "HTTP 2xx with the content of the home page, not a bot challenge",
+    );
+    const keysOf = (value: object): ReadonlyArray<string> => Rec.keys({ ...value });
+    const shape = (gate: typeof next) => [keysOf(gate), keysOf(gate.contract ?? {})];
+    expect(shape(next)).toEqual(shape(old));
+    expect([next.status, next.score]).toEqual([old.status, old.score]);
   });
 
   it("leaves a diagnostic checkpoint without contract fields", () => {

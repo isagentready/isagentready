@@ -30,8 +30,11 @@ import { defaultScanLimits } from "../../src/scans/quota.ts";
 import { noTestRoutes, type TestRoutes } from "../../src/config/testLane.ts";
 import { memoryStore, type TestServices } from "./harness.ts";
 
-const appLayerOf = (testRoutes: TestRoutes, mcpApp = false) =>
-  workerRoutes({ limits: defaultScanLimits, startGraceMs: 60_000, mcpApp }, testRoutes).pipe(
+const appLayerOf = (testRoutes: TestRoutes, mcpApp = false, pageScans = false) =>
+  workerRoutes(
+    { limits: defaultScanLimits, startGraceMs: 60_000, mcpApp, pageScans },
+    testRoutes,
+  ).pipe(
     Layer.provide([HttpPlatform.layer, Etag.layer]),
     // The Worker has no file system. `HttpPlatform` asks for one only to serve files.
     Layer.provide([FileSystem.layerNoop({}), Path.layer]),
@@ -93,10 +96,11 @@ export const serve = (
   request: Request,
   testRoutes: TestRoutes = noTestRoutes,
   mcpApp = false,
+  pageScans = false,
 ): Effect.Effect<Response, HttpServerError.HttpServerError, AppServices> =>
   Effect.scoped(
     Effect.gen(function* () {
-      const app = yield* HttpRouter.toHttpEffect(appLayerOf(testRoutes, mcpApp)).pipe(
+      const app = yield* HttpRouter.toHttpEffect(appLayerOf(testRoutes, mcpApp, pageScans)).pipe(
         Effect.provideService(HttpRouter.RouterConfig, workerRouterConfig),
       );
       const response = yield* frame(app).pipe(

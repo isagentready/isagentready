@@ -23,6 +23,10 @@ const pageTexts: ReadonlyMap<string, string> = new Map([
     "HTTP 2xx with the content of the page, not a bot challenge",
   ],
   [
+    "HTTP 2xx met de inhoud van de homepage, geen bot-challenge",
+    "HTTP 2xx met de inhoud van de pagina, geen bot-challenge",
+  ],
+  [
     "Add a Link header to the home page response that points to your API description.",
     "Add a Link header to the page response that points to your API description.",
   ],
@@ -34,28 +38,6 @@ const pageTexts: ReadonlyMap<string, string> = new Map([
 
 /** A catalog text for a page. A text that does not name the home page stays. */
 export const pageText = (text: string): string => pageTexts.get(text) ?? text;
-
-/**
- * The Dutch text of each expected value of a failed page checkpoint. The
- * catalog has these values in English only. A test fails for a page
- * checkpoint whose value has no Dutch text.
- */
-const dutchExpected: ReadonlyMap<string, string> = new Map([
-  [
-    "HTTP 2xx with the content of the page, not a bot challenge",
-    "HTTP 2xx met de inhoud van de pagina, geen bot-challenge",
-  ],
-  [
-    "Meaningful text content in the initial HTML response",
-    "Betekenisvolle tekst in het eerste HTML-antwoord",
-  ],
-]);
-
-/** The expected value of a failed checkpoint, for a page and in the locale of the report. */
-export const pageExpected = (text: string, locale: Locale): string => {
-  const expected = pageText(text);
-  return locale === "nl" ? (dutchExpected.get(expected) ?? expected) : expected;
-};
 
 /** The crawlers of 1.2 whose access counts, with the group of all other agents. */
 const crawlers =

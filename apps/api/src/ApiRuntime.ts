@@ -461,7 +461,7 @@ export const apiRuntime = Effect.gen(function* () {
     const renderBindings = yield* bindRendering;
     const rendering = renderRoutes(renderBindings, reports, reportWorkflow);
     const app = Layer.mergeAll(
-      workerRoutes({ ...initiation, mcpApp }, testRoutes),
+      workerRoutes({ ...initiation, mcpApp, pageScans: pageScansEnabled }, testRoutes),
       progressSocket,
       rendering,
       ...outboundTestRouteLayers(outboundBindings),

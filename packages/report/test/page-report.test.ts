@@ -574,14 +574,15 @@ describe("pageReportOpenApi", () => {
     expect(pageReportOpenApi()["required"]).toEqual(Rec.keys(PageReport.fields));
   });
 
-  it("allows null in each nullable enum, and has no null type", () => {
+  it("lists null one time in each nullable enum, and has no null type", () => {
     const enums = Arr.filter(
       objectsIn(pageReportOpenApi()),
       (schema) => schema["nullable"] === true && Arr.isArray(schema["enum"]),
     );
     expect(enums.length).toBeGreaterThan(3);
     for (const schema of enums) {
-      expect(schema["enum"]).toContain(null);
+      const values = Arr.isArray(schema["enum"]) ? schema["enum"] : [];
+      expect(Arr.filter(values, (value) => value === null)).toEqual([null]);
     }
     const isNullType = (schema: object) => Reflect.get(schema, "type") === "null";
     expect(Arr.filter(objectsIn(pageReportOpenApi()), isNullType)).toEqual([]);

@@ -9,6 +9,7 @@
  */
 import { currentMethodologyVersion } from "@isagentready/scanner/current-version";
 import * as Str from "effect/String";
+import { noFeatures, type ServerFeatures } from "../config/features.ts";
 import {
   scannerSummary,
   scoringPolicy,
@@ -315,7 +316,10 @@ const SERVER_DESCRIPTION =
   "AI readiness scanning, comparisons, rankings, and owner-authorized monitoring results.";
 
 /** `build_mcp/1`: the MCP discovery document, with the legacy `mcpServers` map. */
-export const mcpDocument = (site: Site, app = false): Record<string, unknown> => {
+export const mcpDocument = (
+  site: Site,
+  features: ServerFeatures = noFeatures,
+): Record<string, unknown> => {
   const baseUrl = baseUrlOf(site);
   return {
     $schema:
@@ -349,8 +353,8 @@ export const mcpDocument = (site: Site, app = false): Record<string, unknown> =>
     supportedVersions,
     endpoints: [{ url: `${baseUrl}/mcp`, transport: "streamable-http" }],
     capabilities,
-    tools: tools("mcp", app),
-    resources: uiResources(baseUrl, app),
+    tools: tools("mcp", features),
+    resources: uiResources(baseUrl, features.mcpApp),
     documentation: `${baseUrl}/openapi.json`,
     homepage: baseUrl,
     mcpServers: {
@@ -364,7 +368,7 @@ export const mcpDocument = (site: Site, app = false): Record<string, unknown> =>
 };
 
 /** `build_agents_md/1`: the agent guide. */
-export const agentsMarkdown = (site: Site, app = false): string => {
+export const agentsMarkdown = (site: Site, features: ServerFeatures = noFeatures): string => {
   const baseUrl = baseUrlOf(site);
   return `# ${site.name}: Agent Guide
 
@@ -375,7 +379,11 @@ a bearer management token.
 ## What you can do here
 
 - Scan any public website for AI agent readiness (0-100 score and letter grade)
-- Retrieve cached scan results for a domain
+- Retrieve cached scan results for a domain${
+    features.pageScans
+      ? "\n- Scan one page of a website, without a change of the website result"
+      : ""
+  }
 - Read the public rankings of scanned sites
 - Review owner-authorized readiness regressions and standards updates
 
@@ -409,7 +417,7 @@ Stored scans of older methodology versions keep their own categories, weights an
 
 ## Tools
 
-${toolsMarkdown(app)}
+${toolsMarkdown(features)}
 
 ## Current scanner output
 

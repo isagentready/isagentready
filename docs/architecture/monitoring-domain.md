@@ -137,6 +137,7 @@ The jitter never changes `scheduled_for`. The Durable Object belongs to the app.
 - The challenge binds the subject id and its version. The record or file of an earlier owner or version never matches. The domain never caches an answer.
 - A recheck counts only an exact failure (a missing file, a missing record, a wrong value). A status, a timeout, a content type or a redirect only moves the check time.
 - The owner can ask for a recheck at each moment, and the check always runs. After a counted failure, a new exact failure counts only when `ownership_failed_at`, the time of the last counted failure, is 5 minutes old or more. A failure before that time writes nothing, so quick rechecks cannot end the ownership. An outcome that does not count, for example a timeout, does not move `ownership_failed_at`. A passed proof always counts at once and clears it.
+- Two checks of one site can write at the same moment. When a valid proof loses its write, the check reads the site again and stores the proof, at most 3 more times. It stores the proof only when the token version, the method and the challenge are the ones that it checked, the challenge has not expired, the site has not lost its ownership, and no other proof passed in the meantime. Otherwise the answer is `changed`, and the proof does not count.
 
 ## Webhooks and MCP callbacks
 

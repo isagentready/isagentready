@@ -216,7 +216,7 @@ describe("/openapi.json (review finding 7)", () => {
       Effect.gen(function* () {
         const response = yield* get("/openapi.json");
         expect(response.status).toBe(200);
-        expect(yield* json(response)).toEqual(contractDocument());
+        expect(yield* json(response)).toEqual(contractDocument(false));
       }),
     ),
   );

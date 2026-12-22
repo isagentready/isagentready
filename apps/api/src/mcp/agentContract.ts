@@ -12,7 +12,9 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
+import { noFeatures, type ServerFeatures } from "../config/features.ts";
 import { APP_URI } from "./appView.ts";
+import { pageOutputSchemas } from "./pageToolSchemas.ts";
 import { SCORECARD_TOOL_URI } from "./scorecard.ts";
 
 /** The scoring policy of every new scan (methodology 2027-01), in the words of the documents. */
@@ -465,13 +467,62 @@ const allTools = (): ReadonlyArray<ToolDefinition> => [
 
 const TOOLS = allTools();
 
+const buildPageTools = (): ReadonlyArray<ToolDefinition> => {
+  const output = pageOutputSchemas();
+  const url = urlSchema(
+    "Full URL of the page, including http or https. The query and the fragment are ignored.",
+  );
+  return [
+    {
+      ...tool(
+        "scan_page",
+        "Start a scan of one page of a website (returns the cached report during cooldown). It judges only that page and does not change the site result. Use scan_website for the site. Read the report with get_page_results.",
+        objectSchema({ url, locale: localeSchema }, ["url"]),
+        "none",
+        "scans",
+        hostMeta("Scanning the page", "Scan requested", false),
+        mutationAnnotations,
+        ["mcp"],
+      ),
+      outputSchema: output.scanPage,
+    },
+    {
+      ...tool(
+        "get_page_results",
+        "Read the newest report of one page without starting a scan. Default locale=en, only_failing=false. Set only_failing=true for a smaller fix list.",
+        objectSchema(
+          {
+            url,
+            only_failing: {
+              type: "boolean",
+              description:
+                "When true, each category and each panel lists only the checkpoints with the status fail or partial.",
+            },
+            locale: localeSchema,
+          },
+          ["url"],
+        ),
+        "none",
+        "scans",
+        hostMeta("Reading the report", "Report ready", false),
+        readAnnotations,
+        ["mcp"],
+      ),
+      outputSchema: output.getPageResults,
+    },
+  ];
+};
+
+/** The page scan tools. The first request that lists them builds their output schemas. */
+let pageToolCache: ReadonlyArray<ToolDefinition> | undefined;
+const pageTools = (): ReadonlyArray<ToolDefinition> => (pageToolCache ??= buildPageTools());
+
 /** Per-caller scoping options for `/mcp`. */
 export interface McpScope {
   readonly hasBearer: boolean;
   readonly readOnly: boolean;
   readonly toolsets: ReadonlyArray<Toolset> | undefined;
-  /** Whether the server has the app view (`MCP_APP_ENABLED`). */
-  readonly app: boolean;
+  readonly features: ServerFeatures;
 }
 
 const VALID_TOOLSETS: ReadonlyArray<Toolset> = ["scans", "checkpoints", "monitoring", "app"];
@@ -499,15 +550,19 @@ export const isToolInQueryScope = (definition: ToolDefinition, scope: McpScope):
   return true;
 };
 
-/** `tools/1`: the tools of one delivery channel. `app` adds the entry tools of the app view. */
-export const tools = (channel: Channel, app = false): ReadonlyArray<ToolDefinition> =>
-  Arr.filter(app ? [...TOOLS, ...APP_TOOLS] : TOOLS, (definition) =>
-    Arr.contains(definition._meta["io.isagentready/channels"], channel),
+/** `tools/1`: the tools of one delivery channel. `features` adds the tools of each switch. */
+export const tools = (
+  channel: Channel,
+  features: ServerFeatures = noFeatures,
+): ReadonlyArray<ToolDefinition> =>
+  Arr.filter(
+    [...TOOLS, ...(features.pageScans ? pageTools() : []), ...(features.mcpApp ? APP_TOOLS : [])],
+    (definition) => Arr.contains(definition._meta["io.isagentready/channels"], channel),
   );
 
 /** The MCP tools visible to a caller after bearer, `read_only`, and `toolsets` scoping. */
 export const scopedMcpTools = (scope: McpScope): ReadonlyArray<ToolDefinition> =>
-  Arr.filter(tools("mcp", scope.app), (definition) => {
+  Arr.filter(tools("mcp", scope.features), (definition) => {
     if (definition._meta["io.isagentready/auth"] === "owner_bearer" && !scope.hasBearer) {
       return false;
     }
@@ -531,6 +586,11 @@ export const mcpInstructions = (enabled: ReadonlyArray<ToolDefinition>): string 
     );
   } else if (names.has("scan_website")) {
     parts.push("Start a fresh scan with scan_website.");
+  }
+  if (names.has("scan_page") && names.has("get_page_results")) {
+    parts.push("For one page of a site, use scan_page, then poll with get_page_results.");
+  } else if (names.has("get_page_results")) {
+    parts.push("Read the report of one page with get_page_results.");
   }
   if (names.has("list_checkpoints") && names.has("get_checkpoint")) {
     parts.push(
@@ -558,15 +618,23 @@ export const mcpInstructions = (enabled: ReadonlyArray<ToolDefinition>): string 
 export const toolOf = (
   name: string,
   channel: Channel,
-  app = false,
+  features: ServerFeatures = noFeatures,
 ): Option.Option<ToolDefinition> =>
-  Arr.findFirst(tools(channel, app), (definition) => definition.name === name);
+  Arr.findFirst(tools(channel, features), (definition) => definition.name === name);
 
 interface Skill {
   readonly name: string;
   readonly description: string;
   readonly body: string;
+  /** The text of the section "Contract". Without it, the skill has the contract of the site reports. */
+  readonly contract?: string;
 }
+
+const SITE_CONTRACT = `${scoringPolicy}
+
+Request \`contract_version: "4.0"\` for the report of this methodology. The default contract 3.2 lists the five evidence categories without a grade per category. A stored scan of an older methodology version keeps its own categories, weights and grade bands.
+
+Each checkpoint has a stable id (\`checkpoint_id\`, for example \`ia.robots-txt\`) and keeps its legacy \`id\`. The checkpoint contract adds the AR practice ids, the stage (find, read or act), the strength, the evidence type, fix steps, a read-only verify command and aggregate rates. Definitions: \`/api/v2/checkpoints\`. Methodology and changelog: \`/api/v2/methodology\`.`;
 
 const SKILLS: ReadonlyArray<Skill> = [
   {
@@ -655,6 +723,30 @@ Start with \`get_monitoring_status\`. Use \`get_monitoring_diff\` for the full c
   },
 ];
 
+/** The skill of the page scan tools. The index has it only when page scans are on. */
+const PAGE_SKILL: Skill = {
+  name: "scan-page",
+  description: "Scan one page of a public website and explain what to fix on that page.",
+  body: `Use this skill when a user asks about one page, for example a documentation page or a product page. Use \`scan_website\` for the website.
+
+## Workflow
+
+1. Call \`scan_page\` with the full URL of the page.
+2. If the response state is \`started\`, wait briefly and call \`get_page_results\` with the same URL.
+3. Explain the outcome first. When \`access_gate\` is not null, fix that problem first.
+4. Then explain the issues. They are in priority order. Each issue has \`checkpoint_id\`, \`fix\` and \`verify\`.
+5. Then read the panels. A checkpoint of a panel that failed is not in the issues. It has its own \`fix\` and \`verify\`.
+
+A page report has no letter grade. \`page_score\` is null when the report does not show a score. A page scan runs only the checkpoints that judge a page, so do not compare it with the score of a website. \`site\` holds the newest result of the website, or null.
+`,
+  contract: `The report has its own contract, \`schema_version: "page-1"\`. The page tools take no \`contract_version\`.
+
+Each checkpoint has a stable id (\`checkpoint_id\`, for example \`ia.https\`). The page report has the fix steps and the verify command of each failed checkpoint, in the issues, the categories and the panels. \`get_checkpoint\` gives the steps for the website, not for the page.`,
+};
+
+const skillsOf = (features: ServerFeatures): ReadonlyArray<Skill> =>
+  features.pageScans ? [...SKILLS, PAGE_SKILL] : SKILLS;
+
 /** `humanize/1`: each word with its first letter in upper case. */
 const humanize = (name: string): string =>
   Arr.join(
@@ -676,11 +768,7 @@ ${Str.trim(skill.body)}
 
 ## Contract
 
-${scoringPolicy}
-
-Request \`contract_version: "4.0"\` for the report of this methodology. The default contract 3.2 lists the five evidence categories without a grade per category. A stored scan of an older methodology version keeps its own categories, weights and grade bands.
-
-Each checkpoint has a stable id (\`checkpoint_id\`, for example \`ia.robots-txt\`) and keeps its legacy \`id\`. The checkpoint contract adds the AR practice ids, the stage (find, read or act), the strength, the evidence type, fix steps, a read-only verify command and aggregate rates. Definitions: \`/api/v2/checkpoints\`. Methodology and changelog: \`/api/v2/methodology\`.
+${skill.contract ?? SITE_CONTRACT}
 
 MCP endpoint: \`/mcp\`
 `;
@@ -692,10 +780,13 @@ const LEGACY_SKILL_ALIASES: Readonly<Record<string, string>> = {
 };
 
 /** `skill_markdown/1`: the skill file of a name or a documented alias. */
-export const skillMarkdown = (name: string): Option.Option<string> => {
+export const skillMarkdown = (
+  name: string,
+  features: ServerFeatures = noFeatures,
+): Option.Option<string> => {
   const canonical = LEGACY_SKILL_ALIASES[name] ?? name;
   return Option.map(
-    Arr.findFirst(SKILLS, (skill) => skill.name === canonical),
+    Arr.findFirst(skillsOf(features), (skill) => skill.name === canonical),
     renderSkill,
   );
 };
@@ -709,9 +800,9 @@ const hex = (bytes: ArrayBuffer): string =>
   );
 
 /** `skills_index/1`: the Agent Skills discovery index with the digest of each file. */
-export const skillsIndex = (baseUrl: string): Effect.Effect<JsonObject> =>
+export const skillsIndex = (baseUrl: string, features: ServerFeatures): Effect.Effect<JsonObject> =>
   Effect.map(
-    Effect.forEach(SKILLS, (skill) => {
+    Effect.forEach(skillsOf(features), (skill) => {
       const markdown = renderSkill(skill);
       return Effect.map(
         Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(markdown))),
@@ -728,10 +819,10 @@ export const skillsIndex = (baseUrl: string): Effect.Effect<JsonObject> =>
   );
 
 /** `tools_markdown/0`: one line per MCP tool. */
-export const toolsMarkdown = (app = false): string =>
+export const toolsMarkdown = (features: ServerFeatures = noFeatures): string =>
   Arr.join(
     Arr.map(
-      tools("mcp", app),
+      tools("mcp", features),
       (definition) => `- \`${definition.name}\`: ${definition.description}`,
     ),
     "\n",

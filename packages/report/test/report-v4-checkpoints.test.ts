@@ -177,11 +177,30 @@ describe("report 4.0: the checkpoints", () => {
     }
   });
 
-  it("gives a failure the expected result of the 2027-01 catalog", () => {
-    const report = build(scan2027({ "1.8": { status: "fail" } }));
-    expect(report.access_gate.checkpoint?.failure?.expected).toBe(
+  it("gives a failure the expected result of the 2027-01 catalog, in both locales", () => {
+    const expectedIn = (locale: "en" | "nl"): string | null | undefined =>
+      Result.getOrThrow(
+        buildV4(
+          builder,
+          { texts: catalogTexts, catalog },
+          scan2027({ "1.8": { status: "fail" } }),
+          "example.com",
+          { locale },
+        ),
+      ).access_gate.checkpoint?.failure?.expected;
+    expect(expectedIn("en")).toBe(
       "HTTP 2xx with the content of the home page, not a bot challenge",
     );
+    expect(expectedIn("nl")).toBe("HTTP 2xx met de inhoud van de homepage, geen bot-challenge");
+  });
+
+  it("has a Dutch text for each expected result of the 2027-01 catalog", () => {
+    expect(
+      Arr.filter(
+        Arr.flatMap(definitions202701(catalog), ({ expected }) => Arr.fromNullishOr(expected)),
+        (expected) => !catalogTexts.lookup("scanner", "nl", expected),
+      ),
+    ).toEqual([]);
   });
 
   it("keeps a valid catalog reference, stage and step language, and drops the others", () => {
