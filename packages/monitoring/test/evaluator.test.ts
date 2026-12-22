@@ -172,6 +172,8 @@ describe("Evaluator", () => {
         exception_expires_at: "2026-08-14T12:00:00Z",
       },
     ]);
+    expect(evaluated(NOW + 86_400_000 - 1).conclusion).toBe("success");
+    expect(evaluated(NOW + 86_400_000).conclusion).toBe("failure");
     const after = evaluated(NOW + 86_401_000);
     expect([after.conclusion, after.severity]).toEqual(["failure", "critical"]);
   });
@@ -269,6 +271,23 @@ describe("Evaluator", () => {
       NOW + 123,
     );
     expect(result.result["evaluated_at"]).toBe("2026-08-13T12:00:00.123000Z");
+  });
+
+  it("rates a required check by its status and accepts one above its minimum", () => {
+    const verdict = (minimum: string, status: string) => {
+      const { conclusion, severity } = evaluate(
+        policy({ requiredChecks: [{ id: "1.1", minimum_status: minimum }] }),
+        scan("baseline", "completed", 80, [["1.1", minimum]]),
+        scan("current", "completed", 80, [["1.1", status]]),
+        NOW,
+      );
+      return [conclusion, severity];
+    };
+    expect(verdict("pass", "partial")).toEqual(["failure", "warning"]);
+    expect(verdict("pass", "fail")).toEqual(["failure", "critical"]);
+    expect(verdict("pass", "skip")).toEqual(["failure", "critical"]);
+    expect(verdict("partial", "pass")).toEqual(["success", "none"]);
+    expect(verdict("fail", "partial")).toEqual(["success", "none"]);
   });
 
   it("rates drops of 10 and 20 points and a worse optional check", () => {

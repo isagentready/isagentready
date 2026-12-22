@@ -5,6 +5,7 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
+import { DatabaseError } from "@isagentready/db/Errors";
 import { Monitoring } from "@isagentready/db/Monitoring";
 import { Scanning } from "@isagentready/db/Scanning";
 import { evaluateRun } from "../src/Evaluation.ts";
@@ -77,6 +78,54 @@ describe("Site alarm", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
+  it.effect("gives the quota unit back when the run joins a scan that just started", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const harness = yield* Harness;
+      const setup = yield* verifiedSite("alarm-join.example.com");
+      yield* TestClock.setTime(2 * DAY);
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`INSERT INTO scans (id, website_id, status, methodology_version, inserted_at, updated_at)
+        VALUES ('started', ${setup.website.id}, 'pending', '2026-10-30', 1, 1)`;
+      const { slot } = yield* runSiteAlarm(setup.site.id).pipe(
+        // The alarm looked for a scan before that scan started.
+        Effect.provideService(Scanning, {
+          ...scanning,
+          activeOrRecentScan: () => Effect.succeedNone,
+        }),
+      );
+      expect(slot).toMatchObject({
+        kind: "scheduled",
+        scanCreated: false,
+        run: { scan_id: "started" },
+      });
+      expect(yield* Ref.get(harness.quota)).toMatchObject({ reserved: 0, confirmed: 0 });
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("defers the slot and gives the quota unit back when the batch fails", () =>
+    Effect.gen(function* () {
+      const monitoring = yield* Monitoring;
+      const harness = yield* Harness;
+      const { site } = yield* verifiedSite("alarm-failed.example.com");
+      yield* TestClock.setTime(2 * DAY);
+      const { slot } = yield* runSiteAlarm(site.id).pipe(
+        Effect.provideService(Monitoring, {
+          ...monitoring,
+          scheduleSite: () =>
+            Effect.fail(new DatabaseError({ operation: "monitoring.scheduleSite", message: "x" })),
+        }),
+      );
+      expect(slot).toEqual({ kind: "deferred", reason: "failure" });
+      const deferred = Option.getOrThrow(yield* monitoring.getSite(site.id));
+      expect([deferred.deferred_scheduled_for, deferred.next_run_at]).toEqual([
+        2 * DAY,
+        2 * DAY + 5 * MINUTE,
+      ]);
+      expect(yield* Ref.get(harness.quota)).toMatchObject({ reserved: 0, confirmed: 0 });
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("asks for a recheck only inside the last 7 days of the ownership", () =>
     Effect.gen(function* () {
       const { site } = yield* verifiedSite("alarm-recheck.example.com", { schedule: null });
@@ -90,6 +139,8 @@ describe("Site alarm", () => {
         recheck: true,
         nextAlarmAt: 93 * DAY + 5 * MINUTE,
       });
+      yield* TestClock.setTime(100 * DAY);
+      expect(yield* runSiteAlarm(site.id)).toMatchObject({ recheck: false, nextAlarmAt: null });
     }).pipe(Effect.provide(flowLayer)),
   );
 });

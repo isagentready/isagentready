@@ -484,6 +484,10 @@ describe("Dashboard history", () => {
       ["check_frequency_changed", { frequency: "every_day" }],
     ]);
     expect(one("schedule_updated", { schedule: "hourly" })).toEqual([]);
+    // The page reads the frequency for this body text only.
+    expect(items({ events: [event("schedule_updated", { schedule: "daily" })] })).toMatchObject([
+      { bodyKey: "future_checks_use_selected_frequency" },
+    ]);
     const alerts = (action: string, method: string) =>
       one("alerts_updated", { action, delivery_method: method });
     expect(alerts("removed", "email")).toEqual([

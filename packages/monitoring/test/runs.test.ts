@@ -76,6 +76,12 @@ describe("Evaluation", () => {
         kind: "waiting",
         reason: "scan_active",
       });
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE scans SET status = 'running' WHERE id = ${early.scan_id}`;
+      expect(yield* evaluateRun({ siteId: setup.site.id, runId: early.id })).toEqual({
+        kind: "waiting",
+        reason: "scan_active",
+      });
       yield* (yield* Scanning).failScan(early.scan_id, "boom");
       expect(yield* waitingRunMessages()).toEqual([{ siteId: setup.site.id, runId: early.id }]);
       const late = yield* runWithScan(setup, 3 * DAY, [["1.1", "pass"]]);
@@ -90,6 +96,26 @@ describe("Evaluation", () => {
       expect((yield* evaluateRun({ siteId: setup.site.id, runId: late.id })).kind).toBe(
         "evaluated",
       );
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("evaluates a run once for two workers and knows no unknown run", () =>
+    Effect.gen(function* () {
+      const monitoring = yield* Monitoring;
+      const setup = yield* verifiedSite("two-workers.example.com");
+      const run = yield* runWithScan(setup, 2 * DAY, [["1.1", "fail"]]);
+      const input = { siteId: setup.site.id, runId: run.id };
+      expect((yield* evaluateRun(input)).kind).toBe("evaluated");
+      // The second worker read the run before the first one stored its result.
+      const second = evaluateRun(input).pipe(
+        Effect.provideService(Monitoring, {
+          ...monitoring,
+          getRun: () => Effect.succeedSome(run),
+        }),
+      );
+      expect(yield* second).toEqual({ kind: "waiting", reason: "changed" });
+      expect(yield* monitoring.alertsForRuns(setup.site.id, [run.id])).toHaveLength(1);
+      expect(yield* evaluateRun({ ...input, runId: setup.site.id })).toEqual({ kind: "missing" });
     }).pipe(Effect.provide(flowLayer)),
   );
 
@@ -296,6 +322,8 @@ describe("Site alarm", () => {
         checkpoints: [["1.1", "pass"]],
       });
       yield* TestClock.setTime(2 * DAY);
+      // The reuse needs no unit, so a full quota does not stop it.
+      yield* Ref.update(harness.quota, (quota) => ({ ...quota, allow: false }));
       const outcome = yield* runSiteAlarm(setup.site.id);
       expect(
         outcome.slot.kind === "scheduled"

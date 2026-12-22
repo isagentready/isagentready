@@ -6,10 +6,12 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Ref from "effect/Ref";
+import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
 import { createChannel, deliverChannelEmail } from "../src/Channels.ts";
 import { lateSiteAlarms, outboxMessages, runSiteAlarm, startScan } from "../src/Jobs.ts";
 import { OUTBOX_RESEND_AFTER_MS } from "../src/Outbox.ts";
+import { alarmJitterMs } from "../src/Schedule.ts";
 import { authorizeManagementToken } from "../src/Sites.ts";
 import { DAY, verifiedSite } from "./fixtures.ts";
 import { flowLayer, Harness } from "./support.ts";
@@ -120,6 +122,25 @@ describe("Outbox of the scan start", () => {
   );
 });
 
+describe("Outbox rows out of shape", () => {
+  it.effect("skips a row that it cannot read and still lists the next one", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const { site } = yield* verifiedSite("broken-row.example.com");
+      const add = (id: string, kind: string, payload: string) =>
+        sql`INSERT INTO monitoring_outbox (id, monitored_site_id, kind, payload, inserted_at, updated_at)
+          VALUES (${id}, ${site.id}, ${kind}, ${payload}, 1, 1)`;
+      yield* add("a", "channel_email", '{"purpose":"recovery"}');
+      yield* add("b", "scan_start", "{}");
+      yield* add("c", "scan_start", '{"scan_id":"scan","run_id":"run"}');
+      yield* TestClock.setTime(DAY);
+      expect(yield* outboxMessages()).toEqual([
+        { kind: "scan_start", outboxId: "c", siteId: site.id, scanId: "scan" },
+      ]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+});
+
 describe("Late site alarms", () => {
   it.effect("lists a site whose slot is 10 minutes late", () =>
     Effect.gen(function* () {
@@ -128,6 +149,11 @@ describe("Late site alarms", () => {
       // the slot, no alarm is 10 minutes late; at 16 minutes, every alarm is.
       yield* TestClock.setTime(2 * DAY + 9 * MINUTE);
       expect(yield* lateSiteAlarms()).toEqual([]);
+      const late = 2 * DAY + alarmJitterMs(site.id) + 10 * MINUTE;
+      yield* TestClock.setTime(late - 1);
+      expect(yield* lateSiteAlarms()).toEqual([]);
+      yield* TestClock.setTime(late);
+      expect(yield* lateSiteAlarms()).toEqual([site.id]);
       yield* TestClock.setTime(2 * DAY + 16 * MINUTE);
       expect(yield* lateSiteAlarms()).toEqual([site.id]);
       // The alarm runs the slot, and the site is no longer late.
