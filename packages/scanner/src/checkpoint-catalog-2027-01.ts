@@ -33,7 +33,7 @@ export const changelog202701: ChangelogEntry = {
   version: methodology202701,
   date: "2027-01-01",
   summary:
-    "Four headline categories (Access and discovery, Readable content, Interaction, Agent interfaces), an access gate, five grade bands, and security headers in a hygiene panel. Three merges and six retirements. A timeout of a probe is not measured.",
+    "Four headline categories (Access and discovery, Readable content, Interaction, Agent interfaces), an access gate, five grade bands, and security headers in a hygiene panel. Three merges and six retirements. A timeout of a probe is not measured. Correction of 2026-12-23: the scanner reads robots.txt, sitemaps, structured data, forms, images and API descriptions, among others, more accurately. A consent or login page before the site gets no score. The score of a site can change, although the site and this version stay the same.",
   introduced: [
     "ia.site-identity-schema",
     "ia.semantic-structure",
@@ -88,7 +88,7 @@ export const changelog202701: ChangelogEntry = {
   i18n: {
     nl: {
       summary:
-        "Vier hoofdcategorieën (Toegang en vindbaarheid, Leesbare inhoud, Interactie, Agentinterfaces), een toegangspoort, vijf cijferbanden en beveiligingsheaders in een hygiënepaneel. Drie samenvoegingen en zes beëindigingen. Een time-out van een probe is niet gemeten.",
+        "Vier hoofdcategorieën (Toegang en vindbaarheid, Leesbare inhoud, Interactie, Agentinterfaces), een toegangspoort, vijf cijferbanden en beveiligingsheaders in een hygiënepaneel. Drie samenvoegingen en zes beëindigingen. Een time-out van een probe is niet gemeten. Correctie van 2026-12-23: de scanner leest onder andere robots.txt, sitemaps, gestructureerde data, formulieren, afbeeldingen en API-beschrijvingen nauwkeuriger. Een toestemmings- of inlogpagina vóór de site krijgt geen score. De score van een site kan veranderen, terwijl de site en deze versie gelijk blijven.",
     },
   },
 };
