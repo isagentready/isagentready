@@ -24,13 +24,13 @@ The stack lane (`pnpm test:stack`) does not run this folder.
 
 `test/stack/ui-properties/spec/specification.ts` exports the properties and one action generator. Bombadil runs the module in its own runtime and runs each extractor in the page. Thus the module imports only `@antithesishq/bombadil`, `./site.ts` and `./routes.ts`, and the Effect lint rules do not apply to it.
 
-A click can open a page of another site, for example when the layout moves and an external link gets the click. Bombadil then only goes back. The properties do not check that page, and the error properties ignore the errors of its scripts (`spec/site.ts`). An error page of the browser for a URL of the website is still checked.
+A click can open a page of another origin, for example when the layout moves and an external link gets the click. Bombadil then only goes back. The properties do not check that page (`elsewhere`), and the error properties ignore an error when all its scripts have another origin (`spec/site.ts`). An error without a known script origin counts for the website. An error page of the browser for a URL of the website is still checked.
 
 The properties:
 
 | Property                                                                     | Rule                                                                                                                          |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `startsOnSite` | The first page is a page of the local stack (`localhost`). For another host, the other properties would check nothing. |
+| `startsOnSite` | The first page has an `http` or `https` origin. The other properties take it as the origin of the website. |
 | `noUncaughtExceptions`, `noUnhandledPromiseRejections`, `noConsoleErrors` | The rules of the defaults of Bombadil, for the errors of the website only. A React hydration error is an uncaught exception. |
 | `noUnexpectedHttpStatus` | No page answers with a status of 400 or more. Allowed: a `422` with a field error, a `429` on a scan, compare, tool or site audit page or on `/api`, and the `404` of `/<locale>/scan`. |
 | `noHorizontalOverflow`                                                       | No page is wider than the viewport. The `culprit` value names the element that sticks out.                                    |

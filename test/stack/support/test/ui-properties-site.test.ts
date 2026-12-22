@@ -1,78 +1,50 @@
 /**
  * The Bombadil specification checks only the pages and the errors of the website
- * (`ui-properties/spec/site.ts`). These tests cover the decision; `pnpm test:ui-properties` runs the
- * specification.
+ * (`ui-properties/spec/site.ts`). These tests cover the decisions; `pnpm test:ui-properties` runs
+ * the specification.
  */
 import { describe, expect, it } from "@effect/vitest";
-import { isElsewhere, isSiteError } from "../../ui-properties/spec/site.ts";
+import * as Arr from "effect/Array";
+import { isSiteError, originOf } from "../../ui-properties/spec/site.ts";
 
-const site = "http://localhost:1338/en/blog";
-const other = "https://docs.example.com/changelog";
+const site = "http://localhost:1338";
+const script = `${site}/assets/app.js`;
+const other = "https://docs.example.com/app.js";
 
 describe("the pages of the Bombadil specification", () => {
   it.each([
-    { url: site, elsewhere: false },
-    { url: other, elsewhere: true },
-    { url: "http://127.0.0.1:1338/en", elsewhere: true },
-    { url: "https://localhost.example.com/", elsewhere: true },
-    { url: "about:blank", elsewhere: false },
-    { url: "chrome-error://chromewebdata/", elsewhere: false },
-    { url: "", elsewhere: false },
-  ])("takes $url as a page of another site: $elsewhere", ({ url, elsewhere }) => {
-    expect(isElsewhere(url)).toBe(elsewhere);
+    { url: `${site}/en/blog?tag=mcp#top`, origin: site },
+    { url: "http://localhost:1337/health", origin: "http://localhost:1337" },
+    { url: "https://localhost:1338/", origin: "https://localhost:1338" },
+    { url: "about:blank", origin: null },
+    { url: "chrome-error://chromewebdata/", origin: null },
+    { url: "", origin: null },
+  ])("takes the origin of $url", ({ url, origin }) => {
+    expect(originOf(url)).toBe(origin);
   });
 
   it.each([
+    { name: "a script of the website", scripts: [script], counts: true },
+    { name: "a script of another origin", scripts: [other], counts: false },
     {
-      name: "a script of the website on its page",
-      stack: site,
-      script: null,
-      page: site,
-      own: true,
+      name: "another port of the same host",
+      scripts: ["http://localhost:1337/a.js"],
+      counts: false,
     },
+    { name: "a frame without a URL before the website", scripts: ["", script], counts: true },
     {
-      name: "a script of the website after a click to another site",
-      stack: site,
-      script: null,
-      page: other,
-      own: true,
+      name: "a script of another origin that the website calls",
+      scripts: [other, script],
+      counts: true,
     },
-    {
-      name: "a script of another site after a Back",
-      stack: other,
-      script: null,
-      page: site,
-      own: false,
-    },
-    {
-      name: "a script URL of another site without a stack",
-      stack: null,
-      script: other,
-      page: site,
-      own: false,
-    },
-    {
-      name: "no script on a page of the website",
-      stack: null,
-      script: null,
-      page: site,
-      own: true,
-    },
-    {
-      name: "an empty script URL on a page of the website",
-      stack: "",
-      script: "",
-      page: site,
-      own: true,
-    },
-    {
-      name: "no script on a page of another site",
-      stack: null,
-      script: null,
-      page: other,
-      own: false,
-    },
-  ])("counts an error for the website ($own): $name", ({ stack, script, page, own }) => {
-    expect(isSiteError(stack === null ? null : [{ url: stack }], script, page)).toBe(own);
+    { name: "a frame without a URL before another origin", scripts: ["", other], counts: false },
+    { name: "no script", scripts: [], counts: true },
+    { name: "only a frame without a URL", scripts: [""], counts: true },
+  ])("counts an error for the website ($counts): $name", ({ scripts, counts }) => {
+    expect(isSiteError(Arr.map(scripts, originOf), site)).toBe(counts);
+  });
+
+  it("counts each error while the origin of the website is not known", () => {
+    expect(isSiteError([originOf(other)], null)).toBe(true);
   });
 });
