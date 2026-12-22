@@ -965,6 +965,37 @@ describe("scan workflow with the scanner queue", () => {
     ),
   );
 
+  it.effect("a scan runs after 10 seconds when the renewal hangs", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const admission = yield* ScanAdmission;
+        const hanging = Layer.succeed(ScanAdmission, {
+          ...admission,
+          acquire: (scanId, policy, resume) =>
+            resume ? Effect.never : admission.acquire(scanId, policy, resume),
+        });
+        const start = yield* Clock.currentTimeMillis;
+        const startedAt = yield* Ref.make<number | undefined>(undefined);
+        const run = Effect.gen(function* () {
+          yield* Ref.set(startedAt, (yield* Clock.currentTimeMillis) - start);
+          return { _tag: "Completed", result: result(10) } as const;
+        });
+        const fiber = yield* Effect.forkChild(
+          runScan(recorder, [run], undefined, single).pipe(Effect.provide(hanging)),
+        );
+        yield* TestClock.adjust("1 second").pipe(
+          Effect.andThen(TestClock.withLive(Effect.sleep("5 millis"))),
+          Effect.repeat({ until: () => fiber.pollUnsafe() !== undefined, times: 100 }),
+        );
+        expect((yield* Fiber.join(fiber)).scan?.status).toBe("completed");
+        const waited = yield* Ref.get(startedAt);
+        expect(waited).toBeGreaterThanOrEqual(10_000);
+        // The clock moves in steps of one second, also before the renewal starts.
+        expect(waited).toBeLessThan(60_000);
+      }),
+    ),
+  );
+
   it.live("a lost slot does not use a try to get a container", () =>
     withPipeline((recorder) =>
       Effect.gen(function* () {

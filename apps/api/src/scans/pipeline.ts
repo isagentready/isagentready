@@ -290,6 +290,9 @@ const startStep = (scanId: string) =>
     }),
   });
 
+/** The longest time of one renewal, with its tries. */
+const RENEWAL_LIMIT = "10 seconds";
+
 /**
  * Renews the slot of the scan before a run. The run step can run five times
  * after D1 or R2 errors, and one lease does not cover five slow runs. Without a
@@ -300,7 +303,8 @@ const startStep = (scanId: string) =>
  * that would take the slot again, so this function then frees it.
  *
  * A queue that does not answer does not stop the scan: after two more tries on
- * a new stub, the scan runs on the lease that it has.
+ * a new stub, or after 10 seconds, the scan runs on the lease that it has. The
+ * limit keeps the renewal short: the lease must still cover the run.
  */
 const renewSlot = (scanId: string) =>
   Effect.gen(function* () {
@@ -321,6 +325,16 @@ const renewSlot = (scanId: string) =>
         while: (cause) => !Cause.hasInterrupts(cause),
       }),
       Effect.catch(logged("Scanner queue renewal failed")),
+      Effect.timeoutOrElse({
+        duration: RENEWAL_LIMIT,
+        orElse: () =>
+          Effect.as(
+            Effect.logWarning("Scanner queue renewal timed out").pipe(
+              Effect.annotateLogs({ scanId }),
+            ),
+            undefined,
+          ),
+      }),
     );
     if (!(yield* (yield* Scanning).isRunning(scanId))) {
       yield* admission
