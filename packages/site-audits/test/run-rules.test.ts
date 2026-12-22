@@ -949,6 +949,31 @@ describe("a report that is stored while another instance fails the run", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  it.effect("completes the run in the rescue when the two instances stopped", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* lastAttempt;
+      yield* endAuditRun(last(runId), "timeout");
+      yield* put(last(runId), 1);
+      yield* TestClock.adjust("59 minutes");
+      const rescue = yield* rescueAuditRuns;
+      expect([rescue.completed, rescue.abandoned, rescue.restart]).toEqual([[runId], [], []]);
+      expect(yield* state(runId)).toEqual(["completed", null, true]);
+      expect((yield* rescueAuditRuns).completed).toEqual([]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("does not look at a run that failed more than an hour ago, or without a report", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* lastAttempt;
+      yield* endAuditRun(last(runId), "timeout");
+      expect((yield* rescueAuditRuns).completed).toEqual([]);
+      yield* put(last(runId), 1);
+      yield* TestClock.adjust("61 minutes");
+      expect((yield* rescueAuditRuns).completed).toEqual([]);
+      expect(yield* state(runId)).toEqual(failed);
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("keeps the failure for a report without a scanned page", () =>
     Effect.gen(function* () {
       const { runId } = yield* lastAttempt;

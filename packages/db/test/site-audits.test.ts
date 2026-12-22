@@ -6,6 +6,7 @@ import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
 import {
   claimRefusal,
+  MAX_FAILED_RUNS,
   RECHECK_MS,
   recheckRefusal,
   retryRefusal,
@@ -240,7 +241,7 @@ describe("SiteAudits runs", () => {
         );
         expect(stale._tag).toBe("@isagentready/db/BatchConflict");
       }
-      expect(Arr.map(yield* audits.unfinishedRuns, (row) => row.id)).toEqual([run.id]);
+      expect(Arr.map(yield* audits.rescueRuns(0), (row) => row.id)).toEqual([run.id]);
     }).pipe(Effect.provide(layer)),
   );
 
@@ -361,6 +362,36 @@ describe("SiteAudits completeFailedRun", () => {
     Effect.gen(function* () {
       const { audits, run } = yield* failedRun(report);
       expect(yield* audits.completeFailedRun(run.id, report, claim)).toEqual(Option.none());
+    }).pipe(Effect.provide(layer)),
+  );
+});
+
+describe("SiteAudits rescueRuns", () => {
+  it.effect("gives the open runs, and the first failed runs without a report", () =>
+    Effect.gen(function* () {
+      const audits = yield* SiteAudits;
+      const ids: Array<string> = [];
+      for (let index = 0; index < MAX_FAILED_RUNS + 3; index += 1) {
+        yield* TestClock.setTime(index);
+        const { run } = yield* paidOrder(`cs_${index}`, `pi_${index}`);
+        yield* audits.claimRun(run.id, 1, 0);
+        ids.push(run.id);
+      }
+      const [running, withReport, ...failed] = ids;
+      yield* audits.finishRun(withReport ?? "", {
+        status: "failed",
+        error: "x",
+        reportSha256: report,
+      });
+      for (const [index, id] of failed.entries()) {
+        yield* TestClock.setTime(1_000 + index);
+        yield* audits.finishRun(id, { status: "failed", error: "x", reportSha256: null });
+      }
+      const idsSince = (since: number) =>
+        Effect.map(audits.rescueRuns(since), (rows) => Arr.map(rows, (row) => row.id));
+      expect(yield* idsSince(1_000)).toEqual([running, ...Arr.take(failed, MAX_FAILED_RUNS)]);
+      expect(yield* idsSince(1_001)).toEqual([running, ...Arr.drop(failed, 1)]);
+      expect(yield* idsSince(5_000)).toEqual([running]);
     }).pipe(Effect.provide(layer)),
   );
 });

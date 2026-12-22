@@ -15,6 +15,9 @@ export const RECHECK_MS = 14 * 86_400_000;
 /** The attempt limit of a run. Port of `@max_attempts`. */
 export const MAX_ATTEMPTS = 3;
 
+/** The most failed runs that one pass of the rescue looks at. */
+export const MAX_FAILED_RUNS = 20;
+
 /** A verified Stripe event, reduced to what the database needs. */
 export type PaymentEvent =
   | {
@@ -561,15 +564,28 @@ const make = Effect.gen(function* () {
       (rows) => Arr.map(rows, (row) => row.page),
     );
 
-  /** Runs that wait for work, for the sweeper. Port of the scope of `Lifeline.rescue_jobs/0`. */
-  const unfinishedRuns: Effect.Effect<ReadonlyArray<SiteAuditRunRow>, QueryError> = db.all(
-    "siteAudits.unfinishedRuns",
-    SiteAuditRunRow,
-    // A queued run of an order that is not paid (a refund before the claim) never starts.
-    sql`SELECT r.* FROM site_audit_runs AS r JOIN site_audit_orders AS o ON o.id = r.order_id
-        WHERE r.status = 'running' OR (r.status = 'queued' AND o.status = 'paid')
-        ORDER BY r.updated_at, r.id`,
-  );
+  /**
+   * The runs that the rescue looks at, the oldest write first: each running or
+   * queued run, and the runs that failed after `failedSince` without a report.
+   * Of the failed runs, it gives the first `MAX_FAILED_RUNS`. The query reads
+   * the full table one time: there is no index on the status.
+   */
+  const rescueRuns = (
+    failedSince: number,
+  ): Effect.Effect<ReadonlyArray<SiteAuditRunRow>, QueryError> =>
+    db.all(
+      "siteAudits.rescueRuns",
+      SiteAuditRunRow,
+      // A queued run of an order that is not paid (a refund before the claim) never starts, and a
+      // failed run of such an order stays failed.
+      sql`SELECT * FROM (
+            SELECT r.*, row_number() OVER (PARTITION BY r.status ORDER BY r.updated_at, r.id) AS place
+            FROM site_audit_runs AS r JOIN site_audit_orders AS o ON o.id = r.order_id
+            WHERE r.status = 'running' OR (o.status = 'paid' AND (r.status = 'queued'
+              OR (r.status = 'failed' AND r.report_sha256 IS NULL AND r.updated_at >= ${failedSince})))
+          ) WHERE status <> 'failed' OR place <= ${MAX_FAILED_RUNS}
+          ORDER BY updated_at, id`,
+    );
 
   /**
    * Marks an access link as exchanged. The answer is `true` only for the
@@ -608,7 +624,7 @@ const make = Effect.gen(function* () {
     updateProgress,
     finishRun,
     completeFailedRun,
-    unfinishedRuns,
+    rescueRuns,
     runs,
     loadCrawl,
     saveCrawlStep,

@@ -263,7 +263,7 @@ One independent review read the diff and the Elixir sources. Each finding was re
 | Medium | The `end` step did not run when a step failed after its retries | Fixed: `end` also on a failure; the trigger frees the slot and the container of a run that it fails |
 | Low | The order server function had no private headers | Fixed: the pipeline gives a marked answer the private headers |
 | Low | Bare URLs and the text of a finding stayed active in the Markdown export | Fixed: code spans and wider escaping |
-| Low | A queued run of a refunded order was started every 5 minutes | Fixed: `unfinishedRuns` returns a queued run only for a paid order |
+| Low | A queued run of a refunded order was started every 5 minutes | Fixed: `rescueRuns` returns a queued run only for a paid order |
 | Low | The web redirected to a URL from the API without a check | Fixed: only `checkout.stripe.com` |
 | Low | A form body without a length was read in full | Fixed: the read stops at the limit. The test also passes on the earlier code, which refused the body after the full read. |
 | Gap | The bound check compared only the number of robots rules | Fixed: each rule is compared |

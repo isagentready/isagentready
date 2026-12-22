@@ -173,7 +173,7 @@ describe("the Stripe webhook", () => {
         expect(Arr.map(answers, (answer) => answer.status)).toEqual([200, 200, 200]);
         expect((yield* Ref.get(recorder.started)).length).toBe(1);
         const audits = yield* SiteAudits;
-        expect((yield* audits.unfinishedRuns).length).toBe(1);
+        expect((yield* audits.rescueRuns(0)).length).toBe(1);
       }).pipe(Effect.provide(auditServices(recorder)));
     }),
   );
