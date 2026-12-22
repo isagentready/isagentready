@@ -88,7 +88,11 @@ const refuseUnsafeUrl = (url: string, transportLayer: Layer.Layer<PinnedTranspor
     );
   }).pipe(Effect.provide(transportLayer));
 
-/** `report/2` of the Mix task: the JSON, or the summary and the path of the JSON file. */
+/**
+ * `report/2` of the Mix task: the JSON, or the summary and the path of the
+ * JSON file. With `--json` and `--out`, the command writes the file and
+ * prints only the JSON, so a program can read the output.
+ */
 const report = (
   result: ScanResult | PageScanResult,
   summary: ReadonlyArray<string>,
@@ -98,12 +102,12 @@ const report = (
     const json = yield* encodeResult(result).pipe(
       Effect.mapError(() => new ScanCommandError({ message: "The result has no JSON form." })),
     );
-    if (options.json) {
-      return yield* Console.log(json);
-    }
     if (Option.isSome(options.out)) {
       const fs = yield* FileSystem.FileSystem;
       yield* fs.writeFileString(options.out.value, json);
+    }
+    if (options.json) {
+      return yield* Console.log(json);
     }
     yield* Console.log(Arr.join(summary, "\n"));
     if (Option.isSome(options.out)) {
