@@ -27,7 +27,7 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import { type Checkpoint, type CheckpointReference, reasonCode } from "../../checkpoint.ts";
-import { length, round, takeBytes, trim } from "../../elixir.ts";
+import { byteSize, length, round, takeBytes, trim } from "../../elixir.ts";
 import { Fetcher } from "../../fetcher.ts";
 import {
   detectActionButtons,
@@ -49,6 +49,9 @@ import type { Probe } from "./module.ts";
 import { skipCheckpoint } from "./support.ts";
 
 const maxExternalScripts = 5;
+
+/** The longest script source, base URL or resolved script URL that 4.1 reads. */
+const maxScriptUrlBytes = 2_048;
 const maxJsCheckBytes = 500_000;
 const priorityScriptPattern = /webmcp|modelcontext/i;
 
@@ -545,18 +548,24 @@ export const scriptUrls = (html: string, baseUrl: string): ReadonlyArray<string>
 
 /**
  * A URL attribute against a base URL, as a browser reads it: without
- * leading and trailing whitespace, and `undefined` when it is empty or does
- * not resolve. A value with a scheme stays as it is.
+ * leading and trailing whitespace. A value with a scheme stays as it is.
+ * `undefined` when the value is empty, does not resolve, or is longer than
+ * `maxScriptUrlBytes` before or after the resolution. The limit keeps the
+ * cost of each script linear in its own source.
  */
 const resolveAttribute = (value: string, baseUrl: string): string | undefined => {
   const trimmed = trim(value);
-  if (trimmed === "") {
+  if (trimmed === "" || byteSize(trimmed) > maxScriptUrlBytes) {
     return undefined;
   }
-  return parseUri(trimmed).scheme === undefined ? resolveUrl(baseUrl, trimmed) : trimmed;
+  const url = parseUri(trimmed).scheme === undefined ? resolveUrl(baseUrl, trimmed) : trimmed;
+  return url === undefined || byteSize(url) > maxScriptUrlBytes ? undefined : url;
 };
 
-/** The base URL of the page: the first `<base href>`, else the page URL. */
+/**
+ * The base URL of the page: the first `<base href>`, else the page URL. A
+ * base URL that does not resolve or is too long counts as absent.
+ */
 const documentBaseUrl = (doc: HtmlDocument, pageUrl: string): string =>
   Option.getOrElse(
     Option.flatMap(Arr.head(find(doc, "base[href]")), (base) =>
@@ -573,11 +582,16 @@ const documentBaseUrl = (doc: HtmlDocument, pageUrl: string): string =>
  */
 export const documentScriptUrls = (doc: HtmlDocument, pageUrl: string): ReadonlyArray<string> => {
   const baseUrl = documentBaseUrl(doc, pageUrl);
-  const urls = Arr.filterMap(find(doc, "script[src]"), (script) => {
+  const seen = new Set<string>();
+  const urls: Array<string> = [];
+  for (const script of find(doc, "script[src]")) {
     const url = resolveAttribute(getAttribute(script, "src") ?? "", baseUrl);
-    return url === undefined ? Result.failVoid : Result.succeed(url);
-  });
-  return firstScripts(Arr.dedupe(Arr.filter(urls, (url) => sameOrigin(url, pageUrl))));
+    if (url !== undefined && !seen.has(url) && sameOrigin(url, pageUrl)) {
+      seen.add(url);
+      urls.push(url);
+    }
+  }
+  return firstScripts(urls);
 };
 
 /** The classification after one more script: `current` ends the scan. */

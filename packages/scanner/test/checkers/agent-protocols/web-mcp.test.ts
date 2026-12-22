@@ -898,6 +898,28 @@ describe("same-origin script selection from the parsed page", () => {
     expect(urlsOf('<script data-src="tools.js"></script>')).toEqual([]);
   });
 
+  it("ignores a base URL and a source above the URL limit", () => {
+    const long = repeat("a", 2_100);
+    expect(urlsOf(`<base href="/${long}/"><script src="app.js"></script>`)).toEqual([
+      "https://example.com/shop/app.js",
+    ]);
+    expect(urlsOf(`<script src="/${long}.js"></script><script src="/ok.js"></script>`)).toEqual([
+      "https://example.com/ok.js",
+    ]);
+  });
+
+  it(
+    "reads a page with a large base element and many scripts in linear time",
+    () => {
+      const page = (size: number) => {
+        const scripts = Arr.makeBy(size, (index) => `<script src="s${index}.js"></script>`);
+        return parseHtml(`<base href="/${repeat("b", size * 50)}/">${Arr.join(scripts, "")}`) ?? [];
+      };
+      expectLinearTime(2_000, page, (doc) => documentScriptUrls(doc, "https://example.com/"));
+    },
+    heavyTestTimeout,
+  );
+
   it("trims an absolute source and decodes character references", () => {
     const html =
       '<script src=" https://example.com/app.js "></script><script src="/q.js?a=1&amp;b=2"></script>';
