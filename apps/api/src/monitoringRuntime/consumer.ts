@@ -145,7 +145,7 @@ const siteAlarm = (siteId: string) =>
       ...(slot.kind === "scheduled"
         ? [after({ _tag: "Evaluate", siteId, runId: slot.run.id }, FIRST_EVALUATION_DELAY_SECONDS)]
         : []),
-      ...(outcome.recheck ? [now({ _tag: "Recheck", siteId, attempt: 1 })] : []),
+      ...(outcome.recheck ? [now({ _tag: "Recheck", siteId, attempt: 1, ifDue: true })] : []),
     ]);
     yield* (yield* SiteClocks).arm(siteId, outcome.nextAlarmAt);
   });
@@ -168,10 +168,14 @@ const evaluate = (siteId: string, runId: string) =>
     }
   });
 
-const recheck = (siteId: string, attempt: number) =>
+const recheck = ({
+  siteId,
+  attempt,
+  ifDue = false,
+}: Extract<MonitoringMessage, { readonly _tag: "Recheck" }>) =>
   Effect.gen(function* () {
-    const result = yield* recheckOwnership(siteId);
-    if (result.kind === "missing") {
+    const result = yield* recheckOwnership(siteId, { ifDue });
+    if (result.kind === "missing" || result.kind === "not_due") {
       return;
     }
     yield* send([
@@ -231,7 +235,7 @@ export const handleMessage = (
     case "Evaluate":
       return evaluate(message.siteId, message.runId);
     case "Recheck":
-      return recheck(message.siteId, message.attempt);
+      return recheck(message);
     case "EmailDelivery":
       return Effect.flatMap(deliverEmail(message.deliveryId), (step) =>
         send(deliveryFollowUp(step, message)),

@@ -49,6 +49,7 @@ import {
   siteChallenge,
   transportProofFailure,
 } from "./Ownership.ts";
+import { ownershipRecheckAt } from "./Schedule.ts";
 import { MonitoringSecrets } from "./Secrets.ts";
 import { issueToken } from "./Tokens.ts";
 import { newBrowserSession } from "./SessionPolicy.ts";
@@ -88,6 +89,8 @@ const fileProof = (input: {
 /** The outcome of `recheckOwnership`. */
 export type RecheckResult =
   | { readonly kind: "missing" }
+  /** With `ifDue`: another recheck ran less than `RECHECK_INTERVAL_MS` ago. */
+  | { readonly kind: "not_due" }
   | {
       /**
        * The site changed after the read. When the site lost its ownership
@@ -201,8 +204,19 @@ const changedResult = (siteId: string): Effect.Effect<RecheckResult, QueryError,
     return { kind: "changed", deliveries };
   });
 
+/**
+ * True for a verified site whose next recheck is later than `now`. A site
+ * that lost its ownership is never early: its repeated message must give the
+ * unsent deliveries of the alert.
+ */
+const isEarly = (site: MonitoredSiteRow, now: number): boolean => {
+  const recheckAt = ownershipRecheckAt(site, now);
+  return recheckAt !== null && recheckAt > now;
+};
+
 export const recheckOwnership = (
   siteId: string,
+  { ifDue = false }: { readonly ifDue?: boolean } = {},
 ): Effect.Effect<
   RecheckResult,
   QueryError,
@@ -222,6 +236,9 @@ export const recheckOwnership = (
       return { kind: "missing" } as const;
     }
     const now = yield* Clock.currentTimeMillis;
+    if (ifDue && isEarly(site, now)) {
+      return { kind: "not_due" } as const;
+    }
     const outcome = yield* siteProofOutcome(site, website, now);
     const change = yield* recheckChange(site, outcome, now);
     const written =
