@@ -154,11 +154,11 @@ const checkpointItem = (ui: Ui, checkpoint: Category["checkpoints"][number]): El
   const mark = el("span", "mark");
   add(mark, icon(status));
   const name = el("div", "check-name");
-  add(
-    name,
-    el("span", "", checkpoint.name),
-    el("span", "sr-only", `, ${ui.t(STATUS_TEXT[status])}`),
-  );
+  add(name, el("span", "", checkpoint.name));
+  if (points !== null) {
+    // Without points, the text in their place tells the state.
+    add(name, el("span", "sr-only", `, ${ui.t(STATUS_TEXT[status])}`));
+  }
   if ((status === "fail" || status === "partial") && checkpoint.details !== "") {
     add(name, el("p", "check-details", checkpoint.details));
   }

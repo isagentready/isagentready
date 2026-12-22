@@ -100,9 +100,11 @@ describe("the handshake", () => {
   });
 
   it("stays unconnected after an error answer, and sends no request to the host", async () => {
-    const host = scriptedHost();
+    const seen: Array<string> = [];
+    const host = scriptedHost({ onRefused: () => seen.push("refused") });
     host.say({ jsonrpc: "2.0", id: 1, error: { code: -32_601, message: "Method not found" } });
     expect(host.bridge.status()).toBe("connecting");
+    expect(seen).toEqual(["refused"]);
     host.bridge.notifySize({ width: 1, height: 1 });
     const failure = { ok: false, failure: { kind: "not_connected" } };
     expect(await host.bridge.callTool("scan_website", {})).toEqual(failure);

@@ -15,6 +15,16 @@ const axe = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.mi
 
 const results = fieldsOf(recorded);
 const result = (name: string): HostReply => ({ kind: "result", result: fieldsOf(results[name]) });
+/** The recording has a current scan. A report of contract 3.2 is for an older one. */
+const older: HostReply = {
+  kind: "result",
+  result: {
+    structuredContent: {
+      ...fieldsOf(fieldsOf(results["v3"])["structuredContent"]),
+      methodology_version: "2026-10-30",
+    },
+  },
+};
 const toolError = (text: string, reason: Fields): HostReply => ({
   kind: "result",
   result: {
@@ -35,7 +45,7 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
   older: {
     reply: {
       kind: "sequence",
-      replies: [toolError("Older", { code: "report_contract" }), result("v3")],
+      replies: [toolError("Older", { code: "report_contract" }), older],
     },
     state: "report",
   },

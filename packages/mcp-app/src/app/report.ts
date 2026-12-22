@@ -2,6 +2,7 @@
  * The report that the app view shows, read from a tool result. Each number is
  * a field of the result. This module computes no score, percentage or grade.
  */
+import type { Language } from "../config.ts";
 import type { ToolResult } from "../bridge.ts";
 import {
   type Fields,
@@ -58,12 +59,16 @@ export interface Report {
   readonly methodology: string | null;
   readonly scannedAt: string | null;
   readonly path: string | null;
+  /** The language of the texts, or `null` when the report has only one language. */
+  readonly language: Language | null;
   /** The reason and the remedy of a site that cannot be measured. */
   readonly blocker: string;
   readonly remedy: string;
   readonly issues: ReadonlyArray<Issue>;
   readonly categories: ReadonlyArray<Category>;
 }
+
+const OUTCOMES = ["scored", "incomplete", "not_measurable"] as const;
 
 const STATUS_ORDER: ReadonlyArray<CheckStatus> = [
   "fail",
@@ -131,16 +136,47 @@ const issueOf = (value: Fields, categories: ReadonlyArray<Category>): Issue => {
 const messageText = (part: unknown): string =>
   stringOf(fieldsOf(fieldsOf(part)["message"])["text"]) ?? "";
 
-const outcomeOf = (report: Fields): Report["outcome"] => {
+/** The outcome of a report. `null`: the answer has no usable outcome. Contract 3.2 gives none. */
+const outcomeOf = (report: Fields, isCurrentContract: boolean): Report["outcome"] | null => {
+  if (!isCurrentContract) {
+    return "scored";
+  }
   const status = fieldsOf(report["outcome"])["status"];
-  return status === "incomplete" || status === "not_measurable" ? status : "scored";
+  return OUTCOMES.find((outcome) => outcome === status) ?? null;
 };
 
-const reportOf = (domain: string, report: Fields): Report => {
-  const isCurrentContract = report["schema_version"] === "4";
-  const outcome = outcomeOf(report);
+/** The path of a report starts with its language. */
+const languageIn = (path: string | null): Language | null => {
+  const [, language] = path?.split("/") ?? [];
+  return language === "en" || language === "nl" ? language : null;
+};
+
+const bandsOf = (value: unknown): Report["bands"] =>
+  listOf(value)
+    .map(fieldsOf)
+    .flatMap((band) => {
+      const letter = stringOf(band["grade"]);
+      const from = numberOf(band["min_score"]);
+      return letter === null || from === null ? [] : [{ grade: letter, from }];
+    })
+    .toSorted((left, right) => left.from - right.from);
+
+const scoreOf = (report: Fields): Report["score"] => {
   const value = integerOf(report["overall_score"]);
   const grade = stringOf(report["letter_grade"]);
+  return value === null || grade === null ? null : { value, grade };
+};
+
+/** `null`: the answer lacks a part of a report. An empty list then does not mean "no issues". */
+const reportOf = (domain: string, report: Fields): Report | null => {
+  const isCurrentContract = report["schema_version"] === "4";
+  const outcome = outcomeOf(report, isCurrentContract);
+  const isComplete =
+    Array.isArray(report["issues"]) && (!isCurrentContract || Array.isArray(report["categories"]));
+  if (outcome === null || !isComplete) {
+    return null;
+  }
+  const path = stringOf(report["report_url"]);
   const gate = fieldsOf(report["access_gate"]);
   const categories = isCurrentContract
     ? listOf(report["categories"]).filter(isFields).map(categoryOf)
@@ -149,18 +185,12 @@ const reportOf = (domain: string, report: Fields): Report => {
     domain,
     isCurrentContract,
     outcome,
-    score: outcome !== "scored" || value === null || grade === null ? null : { value, grade },
-    bands: listOf(report["grade_bands"])
-      .map(fieldsOf)
-      .flatMap((band) => {
-        const letter = stringOf(band["grade"]);
-        const from = numberOf(band["min_score"]);
-        return letter === null || from === null ? [] : [{ grade: letter, from }];
-      })
-      .toSorted((left, right) => left.from - right.from),
+    score: outcome === "scored" ? scoreOf(report) : null,
+    bands: bandsOf(report["grade_bands"]),
     methodology: stringOf(report["methodology_version"]),
     scannedAt: stringOf(report["scanned_at"]),
-    path: stringOf(report["report_url"]),
+    path,
+    language: isCurrentContract ? languageIn(path) : null,
     blocker: messageText(gate["blocker"]),
     remedy: messageText(gate["remedy"]),
     issues: listOf(report["issues"])
@@ -226,7 +256,8 @@ export const siteResultOf = (result: ToolResult): SiteResult => {
   const content = fieldsOf(result.structuredContent);
   const domain = stringOf(content["domain"]);
   if (domain !== null && REPORT_VERSIONS.includes(content["schema_version"])) {
-    return { kind: "report", report: reportOf(domain, content) };
+    const report = reportOf(domain, content);
+    return report === null ? noAnswer : { kind: "report", report };
   }
   if (content["state"] === "not_found") {
     return { kind: "not_found" };

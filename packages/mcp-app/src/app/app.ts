@@ -21,7 +21,7 @@ import { stringOf } from "../values.ts";
 import { addressOf } from "./address.ts";
 import type { AppConfig } from "./config.ts";
 import { homeView } from "./home.ts";
-import { noAnswer, type SiteResult, siteResultOf } from "./report.ts";
+import { noAnswer, type Report, type SiteResult, siteResultOf } from "./report.ts";
 import { reportView } from "./report-view.ts";
 import {
   type AppState,
@@ -31,6 +31,7 @@ import {
   initialState,
   open,
   replace,
+  type ReportScreen,
   type Screen,
   settle,
 } from "./state.ts";
@@ -64,6 +65,22 @@ const brand = (): Element => {
   add(box, logo, el("span", "", PRODUCT));
   return box;
 };
+
+/** Whether the screen has no report yet, or one in another language than the view. */
+const needsRead = (result: ReportScreen["result"], language: Ui["language"]): boolean =>
+  result.kind === "loading" ||
+  (result.kind === "report" &&
+    result.report.language !== null &&
+    result.report.language !== language);
+
+const reportIn = (result: ReportScreen["result"]): Report | null =>
+  result.kind === "report" ? result.report : null;
+
+const isSameScan = (left: Report | null, right: Report | null): boolean =>
+  left !== null &&
+  right !== null &&
+  left.scannedAt === right.scannedAt &&
+  left.isCurrentContract === right.isCurrentContract;
 
 /** Starts the app view in `root` with the messages of `port`. */
 export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): void => {
@@ -102,7 +119,6 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
         const { screen } = current(state);
         if (screen.kind === "report") {
           show(replace(state, { ...screen, result: { kind: "loading" } }));
-          void load();
         }
       },
     };
@@ -148,6 +164,26 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     }
   };
 
+  const controls = (): ReadonlyArray<HTMLElement> => [
+    ...root.querySelectorAll<HTMLElement>("a, button, h1, input, pre, summary"),
+  ];
+
+  /**
+   * Draws the same screen again, with its texts in another language. The open
+   * rows and the place of the focus stay.
+   */
+  const redraw = (draw: () => void): void => {
+    const place = controls().findIndex((control) => control === document.activeElement);
+    const rows = [...main.querySelectorAll("details")].map((row) => row.open);
+    draw();
+    main.querySelectorAll("details").forEach((row, index) => {
+      row.open = rows[index] === true;
+    });
+    if (document.hasFocus()) {
+      controls()[place]?.focus({ preventScroll: true });
+    }
+  };
+
   /** Shows a new screen. The focus goes to its heading. */
   const show = (next: AppState): void => {
     state = next;
@@ -155,6 +191,7 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     render();
     window.scrollTo(0, 0);
     focus(main, "h1");
+    readWhenNeeded();
   };
 
   const leave = (): void => {
@@ -183,32 +220,32 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     }
   };
 
-  /** Gives a screen its result. The focus stays in the screen when the old nodes go away. */
+  /** Gives the report screen `id` its result, when the person still looks at it. */
   const finish = (id: number, result: SiteResult): void => {
-    const { id: currentId, screen } = current(state);
-    const hasReport =
-      currentId === id && screen.kind === "report" && screen.result.kind === "report";
-    if (hasReport && result.kind !== "report") {
-      // A second read, for another language. The report on the screen is better than its failure.
+    const { id: shownId, screen } = current(state);
+    if (shownId !== id || screen.kind !== "report") {
       return;
     }
-    const next = settle(state, id, result);
-    if (next === state) {
+    const before = reportIn(screen.result);
+    const after = reportIn(result);
+    if (before !== null && after === null) {
+      // A second read. The report on the screen is better than its failure.
       return;
     }
-    state = next;
-    if (currentId !== id) {
+    state = settle(state, id, result);
+    if (isSameScan(before, after)) {
+      // The same report in another language is no news for a screen reader.
+      status.textContent = "";
+      redraw(renderScreen);
       return;
     }
     const hadFocus = main.contains(document.activeElement);
     renderScreen();
     if (hadFocus) {
+      window.scrollTo(0, 0);
       focus(main, "h1");
     }
-    // A second read is no news for a screen reader.
-    if (!hasReport) {
-      announce(result);
-    }
+    announce(result);
   };
 
   /** Reads the newest report. `null`: the host ended the view. */
@@ -226,38 +263,47 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
   };
 
   /**
-   * Reads the newest report, or the one of contract 3.2 when the site has only
-   * that one: a scan of an older methodology.
+   * Reads the report of the current screen, or the one of contract 3.2 when the
+   * site has only that one: a scan of an older methodology. The screen gets a new
+   * number, so an answer to an earlier request for it does nothing. A screen that
+   * is gone sends no request.
    */
-  const readReport = async (domain: string): Promise<SiteResult | null> => {
-    const newest = await read(domain, "4.0");
-    if (newest?.kind !== "failed" || newest.cause.kind !== "contract") {
-      return newest;
-    }
-    return read(domain, "3.2");
-  };
-
-  /**
-   * Loads the report of the current screen. The screen gets a new number, so an
-   * answer to an earlier request for it does nothing.
-   */
-  const load = async (): Promise<void> => {
-    const { screen } = current(state);
-    if (screen.kind !== "report") {
-      return;
-    }
+  const load = async (screen: ReportScreen): Promise<void> => {
     state = replace(state, screen);
     const { id } = current(state);
+    const isShown = (): boolean => current(state).id === id;
     await connection;
-    const result = await readReport(screen.domain);
+    if (!isShown()) {
+      return;
+    }
+    const newest = await read(screen.domain, "4.0");
+    const isOlder = newest?.kind === "failed" && newest.cause.kind === "contract";
+    const result = isOlder && isShown() ? await read(screen.domain, "3.2") : newest;
     if (result !== null) {
       finish(id, result);
     }
   };
 
+  /** Reads the report of a screen that has none, or that has one in another language. */
+  const readWhenNeeded = (): void => {
+    const { screen } = current(state);
+    if (screen.kind === "report" && needsRead(screen.result, uiOf().language)) {
+      void load(screen);
+    }
+  };
+
+  /** Puts the text of the address field in the state, so that the field can go away. */
+  const keepInput = (): void => {
+    const { screen } = current(state);
+    const input = main.querySelector("input");
+    if (screen.kind === "home" && input !== null) {
+      state = replace(state, { ...screen, input: input.value });
+    }
+  };
+
   const openReport = (domain: string): void => {
+    keepInput();
     show(open(state, { kind: "report", domain, result: { kind: "loading" } }));
-    void load();
   };
 
   const showReport = (input: string): void => {
@@ -271,33 +317,15 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     openReport(address.domain);
   };
 
-  /** Draws the screen in another language. The input and the place of the focus stay. */
-  const changeLanguage = (): void => {
-    const { screen } = current(state);
-    const { activeElement } = document;
-    const input = main.querySelector("input");
-    if (screen.kind === "home" && input !== null) {
-      state = replace(state, { ...screen, input: input.value });
-    }
-    const focused = [
-      [bar, bar, "button"],
-      [input, main, "input"],
-      [main, main, "h1"],
-    ] as const;
-    const place = focused.find(([area]) => area?.contains(activeElement) === true);
-    render();
-    if (place !== undefined) {
-      focus(place[1], place[2]);
-    }
-    // The texts of a report have the language of the call.
-    void load();
-  };
-
   const applyLocale = (change: () => void): void => {
     const { language } = uiOf();
     change();
     if (uiOf().language !== language) {
-      changeLanguage();
+      keepInput();
+      // A new number: the answer to a request in the earlier language does nothing.
+      state = replace(state, current(state).screen);
+      redraw(render);
+      readWhenNeeded();
     }
   };
 
@@ -318,24 +346,19 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     reportSize();
   };
 
-  /** The result of the call that opened the view. An entry tool gives no report. */
+  /**
+   * The result of the call that opened the view. An entry tool gives no report.
+   * A report of the host can have another language or contract, or only a part of
+   * the checks. So the view takes only its domain, and reads the report itself.
+   */
   const openResult = (result: ToolResult): void => {
     applyLocale(() => {
-      callLocale = stringOf(result.meta["openai/locale"]);
+      callLocale = stringOf(result.meta["openai/locale"]) ?? callLocale;
     });
     const opened = siteResultOf(result);
-    if (opened.kind !== "report") {
-      return;
+    if (opened.kind === "report") {
+      openReport(opened.report.domain);
     }
-    const { domain, isCurrentContract } = opened.report;
-    if (!isCurrentContract) {
-      // The assistant can ask for contract 3.2 of a new scan. The view needs contract 4.0.
-      openReport(domain);
-      return;
-    }
-    show(open(state, { kind: "report", domain, result: opened }));
-    state = settle(state, current(state).id, opened);
-    announce(opened);
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {
@@ -356,6 +379,8 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     displayModes: ["fullscreen"],
     handlers: {
       onHostContext: applyContext,
+      // Each request then fails at once, and the person sees that.
+      onRefused: () => connected(),
       onTeardown: () => window.removeEventListener("keydown", onKeyDown),
       onToolResult: openResult,
     },

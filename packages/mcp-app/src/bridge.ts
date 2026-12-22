@@ -117,6 +117,8 @@ export const parentPort = (view: ViewWindow): HostPort => ({
 export interface BridgeHandlers {
   /** Runs after the connection and after each change, with the complete context. */
   readonly onHostContext: (context: HostContext) => void;
+  /** The host refuses the connection. Each later request gives the failure `not_connected`. */
+  readonly onRefused?: () => void;
   /** The arguments of the tool call that opened the view. */
   readonly onToolInput?: (args: Fields) => void;
   readonly onToolResult: (result: ToolResult) => void;
@@ -319,6 +321,7 @@ export const connectBridge = (options: BridgeOptions): Bridge => {
   const connect = (reply: BridgeReply<unknown>): void => {
     // A refused handshake leaves the view unconnected. `onUnknownMessage` still works.
     if (!reply.ok || !isFields(reply.value)) {
+      handlers.onRefused?.();
       return;
     }
     state = { kind: "connected", capabilities: fieldsOf(reply.value["hostCapabilities"]) };
