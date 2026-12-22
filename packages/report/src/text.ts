@@ -18,24 +18,42 @@ export const unsafeRanges: ReadonlyArray<readonly [number, number]> = [
   [0x2066, 0x206f], // bidi isolates and deprecated format characters
   [0xfeff, 0xfeff], // byte order mark
   [0xfff9, 0xfffb], // interlinear annotation characters
+  [0xe0000, 0xe0fff], // tag characters and the variation selectors supplement
 ];
 
 const hex = (codePoint: number): string =>
   Str.padStart(4, "0")(Str.toUpperCase(codePoint.toString(16)));
 
-/** Compiled pattern matching any BMP code point in `unsafeRanges`. */
-const unsafePattern = new RegExp(
-  `[${Arr.join(
-    Arr.map(unsafeRanges, ([low, high]) =>
-      low === high ? `\\u${hex(low)}` : `\\u${hex(low)}-\\u${hex(high)}`,
-    ),
-    "",
-  )}]`,
-);
+/** A pattern that matches one code point of the ranges. */
+export const rangePattern = (ranges: ReadonlyArray<readonly [number, number]>): RegExp =>
+  new RegExp(
+    `[${Arr.join(
+      Arr.map(ranges, ([low, high]) =>
+        low === high ? `\\u{${hex(low)}}` : `\\u{${hex(low)}}-\\u{${hex(high)}}`,
+      ),
+      "",
+    )}]`,
+    "u",
+  );
+
+/**
+ * The visible escape of a code point: `\uXXXX`, or two such escapes (a
+ * surrogate pair) above U+FFFF. Both are valid JSON escapes.
+ */
+export const escapeOf = (codePoint: number): string => {
+  if (codePoint <= 0xffff) {
+    return `\\u${hex(codePoint)}`;
+  }
+  const offset = codePoint - 0x10000;
+  return `\\u${hex(0xd800 + Math.floor(offset / 0x400))}\\u${hex(0xdc00 + (offset % 0x400))}`;
+};
+
+/** Compiled pattern matching any code point in `unsafeRanges`. */
+const unsafePattern = rangePattern(unsafeRanges);
 
 /** True for a control character, a line break or an invisible format character. */
 export const isUnsafeCodePoint = (codePoint: number): boolean => {
-  if (codePoint < 0x0000 || codePoint > 0xfffb || (codePoint >= 0x0020 && codePoint <= 0x007e)) {
+  if (codePoint < 0x0000 || (codePoint >= 0x0020 && codePoint <= 0x007e)) {
     return false;
   }
   for (const [low, high] of unsafeRanges) {
@@ -60,7 +78,7 @@ export const neutralizeControls = (value: string): string => {
   let out = "";
   for (const character of value) {
     const codePoint = codePointOf(character);
-    out += isUnsafeCodePoint(codePoint) ? `\\u${hex(codePoint)}` : character;
+    out += isUnsafeCodePoint(codePoint) ? escapeOf(codePoint) : character;
   }
   return out;
 };
