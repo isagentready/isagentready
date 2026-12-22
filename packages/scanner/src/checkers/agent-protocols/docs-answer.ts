@@ -89,8 +89,6 @@ const fetchPage = (url: string, get: PageGet): Probe<DocsPage> =>
       : { url, status: null, html: "" },
   );
 
-/** `String.trim_trailing(path, "/")`: removes every trailing slash. */
-
 const normalize = (path: string | undefined): string =>
   path === undefined ? "/" : trimTrailingSlashes(path);
 

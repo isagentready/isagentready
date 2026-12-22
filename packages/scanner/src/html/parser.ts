@@ -19,7 +19,15 @@
  */
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
-import { type DefaultTreeAdapterTypes, parse, parseFragment as parse5Fragment } from "parse5";
+import {
+  type DefaultTreeAdapterMap,
+  type DefaultTreeAdapterTypes,
+  defaultTreeAdapter,
+  parse,
+  Parser,
+  type ParserOptions,
+  type TreeAdapter,
+} from "parse5";
 import { downcaseAscii } from "../elixir.ts";
 
 /** An element. `attributes` keeps the source order. The parser drops a duplicate name. */
@@ -98,6 +106,64 @@ export const maxTreeDepth = 512;
  */
 export const maxTreeNodes = 1_000_000;
 
+/**
+ * The most elements that the parser creates for one input. Crafted input can
+ * make the parser create far more elements than the input has tags: each
+ * reconstruction of the open formatting elements copies them again. At a
+ * budget the parser stops, and the tree holds the nodes that it has, as at
+ * `maxTreeNodes`. The largest recorded page (2,000,000 bytes) creates about
+ * 21,600 elements.
+ */
+export const maxParsedElements = 250_000;
+
+/**
+ * The most elements plus attributes that the parser creates for one input.
+ * A copy of an element shares the attributes of the element, but a query
+ * reads them again for each copy. The largest recorded page creates about
+ * 101,500 elements plus attributes.
+ */
+export const maxParsedUnits = 1_000_000;
+
+/** The parser that a budget adapter stops. It is set after the parser is made. */
+interface BudgetTarget {
+  parser: Parser<DefaultTreeAdapterMap> | undefined;
+}
+
+/**
+ * The tree adapter of parse5 with the two budgets. At a budget, it stops the
+ * tokenizer of the parser after the current token.
+ */
+const budgetAdapter = (target: BudgetTarget): TreeAdapter<DefaultTreeAdapterMap> => {
+  let elements = 0;
+  let units = 0;
+  return {
+    ...defaultTreeAdapter,
+    createElement: (tagName, namespaceURI, attrs) => {
+      elements += 1;
+      units += 1 + attrs.length;
+      if (
+        (elements >= maxParsedElements || units >= maxParsedUnits) &&
+        target.parser !== undefined
+      ) {
+        target.parser.tokenizer.active = false;
+      }
+      return defaultTreeAdapter.createElement(tagName, namespaceURI, attrs);
+    },
+  };
+};
+
+/** Runs a parser with scripting off and the element budget over the whole input. */
+const runParser = (
+  html: string,
+  make: (options: ParserOptions<DefaultTreeAdapterMap>) => Parser<DefaultTreeAdapterMap>,
+): Parser<DefaultTreeAdapterMap> => {
+  const target: BudgetTarget = { parser: undefined };
+  const parser = make({ scriptingEnabled: false, treeAdapter: budgetAdapter(target) });
+  target.parser = parser;
+  parser.tokenizer.write(html, true);
+  return parser;
+};
+
 /** The nodes of one level that the conversion visits. */
 interface PendingLevel {
   readonly sources: ReadonlyArray<Parse5Node>;
@@ -108,6 +174,28 @@ interface PendingLevel {
   index: number;
 }
 
+type Parse5Attributes = DefaultTreeAdapterTypes.Element["attrs"];
+
+/**
+ * The attributes of one conversion, by the parse5 list. The copies of a
+ * formatting element share one list, so they share one converted list too.
+ */
+const attributeCache = (): ((attrs: Parse5Attributes) => HtmlElement["attributes"]) => {
+  const converted = new WeakMap<Parse5Attributes, HtmlElement["attributes"]>();
+  return (attrs) => {
+    const cached = converted.get(attrs);
+    if (cached !== undefined) {
+      return cached;
+    }
+    const attributes = Arr.map(
+      attrs,
+      (attribute) => [attributeName(attribute), attribute.value] as const,
+    );
+    converted.set(attrs, attributes);
+    return attributes;
+  };
+};
+
 /**
  * Converts the nodes in document order with an explicit stack, not with
  * recursion, because a page can nest elements very deep. An element goes into
@@ -116,6 +204,7 @@ interface PendingLevel {
  */
 const convertAll = (nodes: ReadonlyArray<Parse5Node>): ReadonlyArray<HtmlNode> => {
   const roots: Array<HtmlNode> = [];
+  const attributesOf = attributeCache();
   const stack: Array<PendingLevel> = [{ sources: nodes, target: roots, depth: 1, index: 0 }];
   let count = 0;
   for (let top = stack.at(-1); top !== undefined && count < maxTreeNodes; top = stack.at(-1)) {
@@ -130,7 +219,7 @@ const convertAll = (nodes: ReadonlyArray<Parse5Node>): ReadonlyArray<HtmlNode> =
       top.target.push({
         kind: "element",
         tag: downcaseAscii(node.tagName),
-        attributes: Arr.map(node.attrs, (attribute) => [attributeName(attribute), attribute.value]),
+        attributes: attributesOf(node.attrs),
         children,
       });
       stack.push(
@@ -218,7 +307,7 @@ export const parseDocument = (html: string): ReadonlyArray<HtmlNode> => {
     documentCache.delete(html);
     cachedChars -= html.length;
   }
-  const parsed = convertAll(parse(html, { scriptingEnabled: false }).childNodes);
+  const parsed = convertAll(runParser(html, (options) => new Parser(options)).document.childNodes);
   const nodes = freeze ? freezeTree(parsed) : parsed;
   while (
     documentCache.size >= maxCachedDocuments ||
@@ -241,7 +330,9 @@ export const parseDocument = (html: string): ReadonlyArray<HtmlNode> => {
  * element, so the parser adds no `html`, `head` or `body` element.
  */
 export const parseFragment = (html: string): ReadonlyArray<HtmlNode> =>
-  convertAll(parse5Fragment(html, { scriptingEnabled: false }).childNodes);
+  convertAll(
+    runParser(html, (options) => Parser.getFragmentParser(null, options)).getFragment().childNodes,
+  );
 
 type TreeNode = DefaultTreeAdapterTypes.Document | DefaultTreeAdapterTypes.ChildNode;
 
