@@ -232,6 +232,7 @@ interface ParallelLaneProject {
     readonly testTimeout: number;
     readonly hookTimeout: number;
     readonly setupFiles: Array<string>;
+    readonly sequence: { readonly setupFiles: "list" };
     readonly env: Record<string, string>;
   };
 }
@@ -263,7 +264,10 @@ export const parallelLaneConfig = (
           environment: "node" as const,
           testTimeout: options.testTimeout,
           hookTimeout: options.hookTimeout,
-          setupFiles: [...(options.setupFiles ?? []), LANE_SERVERS_SETUP],
+          // One after the other, the servers first. The default config provider keeps the
+          // environment of its first read, so a setup file must not read before the URLs exist.
+          setupFiles: [LANE_SERVERS_SETUP, ...(options.setupFiles ?? [])],
+          sequence: { setupFiles: "list" as const },
           env: { ...options.env(lane) },
         },
       })),

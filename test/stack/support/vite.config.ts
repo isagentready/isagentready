@@ -1,27 +1,28 @@
 import * as Effect from "effect/Effect";
-import * as Struct from "effect/Struct";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite-plus";
-import { laneConfig } from "../lane.ts";
+import { parallelLaneConfig } from "../lane.ts";
+import { ISOLATE_CWD_SETUP } from "./isolateCwd.ts";
 
 /**
- * The unit tests of the stack lane support. They use the settings of a lane, but deploy no
- * stack, so `pnpm test` runs them without Docker.
+ * The unit tests of the stack lane support. They run with the settings of one parallel file of
+ * the stack lane, but deploy no stack, so `pnpm test` runs them without Docker.
  */
 const root = fileURLToPath(new URL(".", import.meta.url));
 
 export default defineConfig(() =>
   Effect.runPromise(
     Effect.map(
-      laneConfig(root, {
-        include: ["test/**/*.test.ts"],
+      parallelLaneConfig(root, {
+        files: ["test/lane-ports.test.ts"],
+        maxWorkers: 1,
         testTimeout: 30_000,
         hookTimeout: 30_000,
+        setupFiles: [ISOLATE_CWD_SETUP],
         env: (lane) => lane,
       }),
-      // A project of the root config cannot set `fileParallelism`.
-      ({ test }) => ({
-        test: { ...Struct.omit(test, ["fileParallelism"]), name: "stack-support" },
+      ({ test: { pool, projects } }) => ({
+        test: { ...projects[0]?.test, name: "stack-support", root, pool },
       }),
     ),
   ),
