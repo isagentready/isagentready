@@ -45,8 +45,8 @@ export const readAhead = <A, E, R>(
     };
   });
 
-/** The longest wait for the end of the stream after the result. The runner stops its send after 10 seconds. */
-const STREAM_END_WAIT = "15 seconds";
+/** The longest wait for the end of the work after the answer. The runner stops its send after 10 seconds. */
+const END_WAIT = "15 seconds";
 
 /** The longest wait for one destroy. A destroy that hangs must not hold the object. */
 const DESTROY_WAIT = "10 seconds";
@@ -59,9 +59,17 @@ interface EndingOptions<R> {
   readonly destroyWait?: Duration.Input;
 }
 
+/** The work that a runner still does after its answer. */
+interface Remainder<E, R> {
+  /** Waits for the end of that work. A failure also ends the wait. */
+  readonly ended: Effect.Effect<unknown, E, R>;
+  /** Runs after the destroy, to stop a wait that the destroy did not end. */
+  readonly stop?: Effect.Effect<void, never, R>;
+}
+
 interface RunEnding<R> {
   /** Starts the end of a run that gave its answer. */
-  readonly begin: <A, E>(answer: RunnerAnswer<A, E>) => Effect.Effect<void, never, R>;
+  readonly begin: <E>(remainder: Remainder<E, R>) => Effect.Effect<void, never, R>;
   /** Waits for the end that runs now. */
   readonly done: Effect.Effect<void>;
   /**
@@ -76,13 +84,13 @@ interface RunEnding<R> {
 }
 
 /**
- * The end of a run after its answer: wait for the end of the stream, then destroy the container.
+ * The end of a run after its answer: wait for the end of its work, then destroy the container.
  * It runs in the background.
  */
 export const makeRunEnding = <R>({
   running,
   destroy,
-  endWait = STREAM_END_WAIT,
+  endWait = END_WAIT,
   destroyWait = DESTROY_WAIT,
 }: EndingOptions<R>): RunEnding<R> => {
   const boundedDestroy = destroy.pipe(Effect.timeout(destroyWait), Effect.ignore);
@@ -96,12 +104,14 @@ export const makeRunEnding = <R>({
     gone ? Effect.succeed(true) : Effect.andThen(boundedDestroy, stopped),
   );
   return {
-    begin: (answer) =>
-      answer.ended.pipe(
+    begin: ({ ended, stop = Effect.void }) =>
+      // The wait does not cancel `ended` at its limit: the cancel of a broken call can hang.
+      Effect.forkDetach(ended).pipe(
+        Effect.flatMap(Fiber.await),
         Effect.timeout(endWait),
         Effect.ignore,
         Effect.andThen(boundedDestroy),
-        Effect.andThen(answer.stop),
+        Effect.andThen(stop),
         Effect.forkDetach,
         Effect.map((fiber) => {
           current = fiber;

@@ -4,6 +4,7 @@ import type { ToolRunOutcome, ToolRunRequest } from "@isagentready/tools/wire";
 import type { RuntimeContext } from "alchemy/RuntimeContext";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Schedule from "effect/Schedule";
 import {
   ToolRunDeadlineExceeded,
@@ -12,6 +13,7 @@ import {
   type ToolRunnerError,
 } from "./tools/errors.ts";
 import { describeError, startRunner } from "./scans/runnerStart.ts";
+import { makeRunEnding } from "./scans/runnerStream.ts";
 
 /** The waits of one tool run. docs/architecture/tools-runtime.md gives the reasons. */
 export interface ToolRunLimits {
@@ -33,9 +35,12 @@ export const defaultToolRunLimits: ToolRunLimits = {
  *
  * The object enforces the deadline from outside the container: JavaScript
  * in the container cannot stop a synchronous loop on hostile input. At the
- * deadline the object destroys the container, which ends the process. After
- * each run the object destroys the container, so the instance is free at
- * once.
+ * deadline the object destroys the container, which ends the process.
+ *
+ * The object answers as soon as the tool has its outcome. The runner still
+ * sends its function counts then, so the object destroys the container in
+ * the background after that send. A run without an outcome destroys the
+ * container at once.
  */
 export class ToolRunnerHost extends Cloudflare.DurableObject<
   ToolRunnerHost,
@@ -54,9 +59,20 @@ const START_RETRY = "1 second";
 
 const describe = describeError;
 
+const hostParts = Effect.all([ToolRunner, Cloudflare.DurableObjectState]);
+
 export const ToolRunnerHostLive = ToolRunnerHost.make(
-  Effect.map(ToolRunner, (container) => {
+  Effect.map(hostParts, ([container, state]) => {
     const destroy = container.destroy().pipe(Effect.ignore);
+    const ending = makeRunEnding({
+      // An unknown state counts as running: a destroy of a container that is gone does no harm.
+      running: container.running.pipe(Effect.orElseSucceed(() => true)),
+      destroy,
+    });
+    const finish = Effect.andThen(
+      ending.begin({ ended: container.finish() }),
+      state.waitUntil(ending.done),
+    );
 
     /**
      * Starts the container and waits for the program. A start fails while
@@ -107,7 +123,7 @@ export const ToolRunnerHostLive = ToolRunnerHost.make(
           }),
         );
         return outcome;
-      }).pipe(Effect.ensuring(destroy));
+      }).pipe(Effect.onExit((exit) => (Exit.isSuccess(exit) ? finish : destroy)));
 
     return Effect.succeed({ runTool });
   }),

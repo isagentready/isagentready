@@ -4,12 +4,13 @@ import type { InspectorApi, V8CpuProfile } from "@fallow-cli/beacon/profiler";
 import { fallowCoveragePlugin } from "@fallow-cli/beacon/coverage-plugin";
 import { loadSourceMapRemap } from "@fallow-cli/beacon/source-map-remap";
 import * as Arr from "effect/Array";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
+import * as TestClock from "effect/testing/TestClock";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { vi } from "vite-plus/test";
@@ -518,35 +519,31 @@ describe("runnerCoverage", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it.live(
-    "the scan runner loads the source maps after the window, the tool runner at the start",
-    () =>
+  it.live.each(["scan-runner", "tool-runner", "audit-runner"] as const)(
+    "the %s loads the source maps after the window",
+    (surface) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
-        const remapped = (surface: "scan-runner" | "tool-runner") =>
-          Effect.gen(function* () {
-            const sent = recordFetch();
-            const dir = yield* bundleDir({});
-            const bundlePath = `${dir}/index.mjs`;
-            const coverage = runnerCoverage(serverSettings, surface, {
-              inspectorApi: fakeInspector(oneFrameProfile(bundlePath)).api,
-              sourceMapDir: dir,
-            });
-            yield* coverage.start;
-            yield* coverage.beginWindow;
-            // Only a load after the start can see this map.
-            yield* fs.writeFileString(
-              bundlePath,
-              `export const decodeUtf8 = () => 1;\n${inlineMapComment("../packages/scanner/src/utf8.ts")}\n`,
-            );
-            yield* coverage.flush;
-            yield* coverage.stop;
-            return Arr.some(sent, (request) =>
-              Str.includes('"filePath":"packages/scanner/src/utf8.ts"')(request.body),
-            );
-          });
-        expect(yield* remapped("scan-runner")).toBe(true);
-        expect(yield* remapped("tool-runner")).toBe(false);
+        const sent = recordFetch();
+        const dir = yield* bundleDir({});
+        const bundlePath = `${dir}/index.mjs`;
+        const coverage = runnerCoverage(serverSettings, surface, {
+          inspectorApi: fakeInspector(oneFrameProfile(bundlePath)).api,
+          sourceMapDir: dir,
+        });
+        yield* coverage.start;
+        yield* coverage.beginWindow;
+        // Only a load after the start can see this map.
+        yield* fs.writeFileString(
+          bundlePath,
+          `export const decodeUtf8 = () => 1;\n${inlineMapComment("../packages/scanner/src/utf8.ts")}\n`,
+        );
+        yield* coverage.flush;
+        yield* coverage.stop;
+        const remapped = Arr.some(sent, (request) =>
+          Str.includes('"filePath":"packages/scanner/src/utf8.ts"')(request.body),
+        );
+        expect(remapped).toBe(true);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
@@ -594,15 +591,18 @@ describe("runnerCoverage", () => {
     }),
   );
 
-  it.live("stops waiting for Fallow Cloud after the time limit", () =>
+  it.effect("stops waiting for Fallow Cloud after 10 seconds", () =>
     Effect.gen(function* () {
       vi.stubGlobal("fetch", hangingFetch);
       const counted = yield* loadCountedModule;
       const coverage = runnerCoverage(onSettings, "tool-runner");
       yield* coverage.start;
       counted();
-      const [elapsed] = yield* Effect.timed(coverage.flush);
-      expect(Duration.toMillis(elapsed)).toBeLessThan(3_000);
+      const flush = yield* Effect.forkChild(coverage.flush, { startImmediately: true });
+      yield* TestClock.adjust("9 seconds");
+      expect(flush.pollUnsafe()).toBeUndefined();
+      yield* TestClock.adjust("1 second");
+      yield* Fiber.join(flush);
     }),
   );
 });

@@ -132,6 +132,20 @@ describe("makeRunEnding", () => {
     }),
   );
 
+  it.live.each([
+    ["fails", Effect.fail("broken")],
+    ["dies", Effect.die("defect")],
+    ["hangs and ignores its cancel", Effect.onInterrupt(Effect.never, () => Effect.never)],
+  ] as const)("destroys the container when the call that ends the run %s", ([, ended]) =>
+    Effect.gen(function* () {
+      const container = fakeContainer();
+      const ending = makeRunEnding({ ...container, endWait: "20 millis" });
+      yield* ending.begin({ ended });
+      yield* ending.done.pipe(Effect.timeout("2 seconds"));
+      expect(container.trace).toEqual(["destroy"]);
+    }),
+  );
+
   it.live("counts a stop that comes during the wait, and the stop ends that wait", () =>
     Effect.gen(function* () {
       const container = fakeContainer();

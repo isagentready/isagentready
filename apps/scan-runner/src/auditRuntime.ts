@@ -19,9 +19,9 @@ const auditRunnerProgram = Effect.gen(function* () {
   }).pipe(Effect.provide(fetcherLayers(fixtures).layer));
   return AuditRunner.of({
     ready: () => Effect.as(Effect.andThen(startCoverage, setup), true as const),
-    // The host can destroy the container after any step, so the runner flushes inside its permit before each answer.
     prepare: (request) => Effect.andThen(setup, runner.prepare(request)),
     nextPage: (request) => Effect.andThen(setup, runner.nextPage(request)),
+    finish: () => Effect.as(runner.finish, true as const),
   });
 });
 
