@@ -29,6 +29,13 @@ export interface FetchResultSummary {
   readonly ssl_valid: boolean;
 }
 
+/**
+ * What a scan measures. `site` runs each checkpoint and takes the scanned page
+ * as the home page. `page` runs only the checkpoints with the scope `page`
+ * (`VersionCheckpoint.scope`) on one URL with a path.
+ */
+export type ScanTarget = "site" | "page";
+
 export interface CheckerInput {
   /**
    * The first argument of `check/4`: the final URL for `agent_protocols`, the
@@ -56,6 +63,8 @@ export interface CheckerInput {
   readonly completed: ReadonlyArray<CategoryResult>;
   /** The checker rules of the methodology version of the scan. */
   readonly rules: CheckerRules;
+  /** Default: `site`. */
+  readonly target?: ScanTarget;
 }
 
 /**

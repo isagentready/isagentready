@@ -23,7 +23,7 @@ import * as Exit from "effect/Exit";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { makeCachedFetcher, makeFetchCache } from "./cached-fetcher.ts";
-import type { Checker, CheckerInput, Surfaces } from "./checker.ts";
+import type { Checker, CheckerInput, ScanTarget, Surfaces } from "./checker.ts";
 import { type CheckerRules, elixirCheckerRules } from "./checker-rules.ts";
 import {
   type CategoryId,
@@ -131,6 +131,8 @@ export interface ScanOptions {
   /** The scan id for progress events. No events without it. */
   readonly scanId?: string;
   readonly methodologyVersion: string;
+  /** What the scan measures. Default: `site`. */
+  readonly target?: ScanTarget;
   /** `reachability_probe`. Default: `Fetcher.tcpReachable`. */
   readonly reachabilityProbe?: (url: string) => Effect.Effect<boolean>;
   /** The scored checkers. Default: the registry. Tests replace them. */
@@ -321,6 +323,7 @@ const checkerInput = (
   page: PageResult,
   completed: ReadonlyArray<CategoryResult>,
   rules: CheckerRules,
+  target: ScanTarget,
   failure: PageFailure | undefined,
 ): CheckerInput => ({
   url: checker.category === "agent_protocols" ? page.final_url : url,
@@ -341,6 +344,7 @@ const checkerInput = (
   },
   completed,
   rules,
+  target,
 });
 
 /**
@@ -466,6 +470,7 @@ const runCheckers = (
     const scanId = options.scanId;
     const checkers = options.checkers ?? defaultCheckers;
     const rules = checkerRulesOf(options.methodologyVersion);
+    const target = options.target ?? "site";
     const cached = makeCachedFetcher(fetcher, yield* makeFetchCache);
     const withCache = <A>(effect: Effect.Effect<A, never, Fetcher>): Effect.Effect<A> =>
       Effect.provideService(effect, Fetcher, cached);
@@ -487,7 +492,7 @@ const runCheckers = (
           // A checker can throw before it returns an Effect. The suspend makes that a defect of this run.
           withCache(
             Effect.suspend(() =>
-              checker.check(checkerInput(checker, url, page, completed, rules, failure)),
+              checker.check(checkerInput(checker, url, page, completed, rules, target, failure)),
             ),
           ),
         ),
@@ -665,8 +670,12 @@ export const scoreRun = (run: ScanRun, url: string): Result.Result<ScanResult, P
 export const isElixirProfiles = (profiles: ScanResult["profiles"]): profiles is ProfileScores =>
   "agentic_commerce" in profiles;
 
-/** The options of `scan`. The methodology defaults to the current version. */
-export interface ScanWithScoreOptions extends Omit<ScanOptions, "methodologyVersion"> {
+/**
+ * The options of `scan`. The methodology defaults to the current version.
+ * There is no target: `scoreRun` needs each checkpoint of the version, so
+ * `scan` always scans a site.
+ */
+export interface ScanWithScoreOptions extends Omit<ScanOptions, "methodologyVersion" | "target"> {
   readonly methodologyVersion?: string;
 }
 
@@ -682,6 +691,11 @@ export const scan = (
     const version = yield* Effect.fromResult(
       methodologyRegistry.validate(options.methodologyVersion ?? currentMethodologyVersion),
     );
-    const run = yield* runScan(url, { ...options, methodologyVersion: version });
+    const run = yield* runScan(url, {
+      ...options,
+      methodologyVersion: version,
+      // The type omits the target, but a value of a wider type can still hold one.
+      target: "site",
+    });
     return yield* Effect.fromResult(scoreRun(run, url));
   });
