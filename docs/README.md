@@ -19,6 +19,7 @@ Architecture, feature specifications, development guides, and operations documen
 - [Scan pipeline on Cloudflare](architecture/scan-pipeline.md)
 - [Site audit pages](architecture/site-audit-pages.md)
 - [Tools runtime](architecture/tools-runtime.md)
+- [Cold start of the Durable Objects](architecture/object-cold-start.md): the small init of the objects on the path of a scan and of a tool run.
 - [Web routes](architecture/web-routes.md)
 
 ## Development

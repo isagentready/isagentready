@@ -8,6 +8,9 @@
  *   or runs deploy-time coverage build logic or `oxc-coverage-instrument`.
  * - Embeds Istanbul counters when coverage keys are set and omits them otherwise.
  * - Produces the same bundle hash after Alchemy's `stripEffects` diff pass.
+ *
+ * Verifies also that the classes in `Api.exportEntrypoints` start without `ApiRuntime-*.js`
+ * (docs/architecture/object-cold-start.md).
  */
 import {
   WorkerBundle,
@@ -79,6 +82,66 @@ const assertLazyInitSplit = (
   }
   return { entrySource, runtimeSource };
 };
+
+interface BundleFile {
+  readonly name: string;
+  readonly source: string;
+}
+
+/** The files that load with `name`: the file and each static import below it. */
+const loadedWith = (
+  files: ReadonlyArray<BundleFile>,
+  name: string,
+  seen: ReadonlyArray<string> = [],
+): ReadonlyArray<string> => {
+  const file = Arr.findFirst(files, (candidate) => candidate.name === name);
+  if (file._tag === "None" || Arr.contains(seen, name)) {
+    return seen;
+  }
+  const imports = Arr.map(
+    Arr.fromIterable(
+      Str.matchAll(/(?:from|import)\s*["'`]\.\/([^"'`]+\.js)["'`]/g)(file.value.source),
+    ),
+    (match) => match[1] ?? "",
+  );
+  const start: ReadonlyArray<string> = Arr.append(seen, name);
+  return Arr.reduce(imports, start, (all, next) => loadedWith(files, next, all));
+};
+
+describe("the start of the light Durable Objects", () => {
+  it.effect(
+    "loads each class of `exportEntrypoints` without the modules of the HTTP API",
+    () =>
+      Effect.gen(function* () {
+        const { files } = yield* bundleApi(offBuild);
+        const entry = Arr.findFirst(files, (file) => Str.startsWith("ObjectRuntime-")(file.name));
+        const loaded = loadedWith(files, entry._tag === "Some" ? entry.value.name : "");
+        expect(loaded.length).toBeGreaterThan(1);
+        expect(Arr.filter(loaded, Str.startsWith("ApiRuntime-"))).toEqual([]);
+
+        const source = Arr.join(
+          Arr.map(
+            Arr.filter(files, (file) => Arr.contains(loaded, file.name)),
+            (file) => file.source,
+          ),
+          "\n",
+        );
+        const worker = Arr.findFirst(files, (file) => file.name === "worker.js");
+        const listed = /exportEntrypoints\s*=\s*\{([^}]*)\}/.exec(
+          worker._tag === "Some" ? worker.value.source : "",
+        );
+        const classNames = Arr.map(
+          Arr.fromIterable(Str.matchAll(/(\w+)\s*:/g)(listed?.[1] ?? "")),
+          (match) => match[1] ?? "",
+        );
+        expect(classNames).toContain("ScanQuotaCounter");
+        for (const className of classNames) {
+          expect(source).toMatch(new RegExp(`\\(["'\`]${className}["'\`]`));
+        }
+      }),
+    120_000,
+  );
+});
 
 describe("the API Worker bundle with coverage", () => {
   it.effect(
