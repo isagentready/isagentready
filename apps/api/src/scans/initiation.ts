@@ -79,6 +79,14 @@ const causeKind = (cause: Cause.Cause<unknown>): string => {
   return error instanceof Error ? error.name : typeof error;
 };
 
+/**
+ * The failure of a workflow start. The reason is a code with the tag of the
+ * cause, not its text: a log line shows the reason, and the text of a
+ * dependency can hold a URL.
+ */
+export const workflowStartFailed = (cause: Cause.Cause<unknown>): ScanCreationFailed =>
+  new ScanCreationFailed({ reason: `workflow_start:${causeKind(cause)}` });
+
 /** Maps any non-interrupt failure or defect to `ScanServiceUnavailable`. */
 export const mapUnavailable =
   (operation: string) =>

@@ -3,14 +3,21 @@
  * and the active scan cases of `job_lifecycle_test.exs`.
  */
 import { describe, expect, it } from "@effect/vitest";
+import { DatabaseError } from "@isagentready/db/Errors";
 import { Scanning } from "@isagentready/db/Scanning";
 import * as Arr from "effect/Array";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
-import { initiateScans, type InitiationSettings, ScanWorkflows } from "../src/scans/initiation.ts";
+import {
+  initiateScans,
+  type InitiationSettings,
+  ScanWorkflows,
+  workflowStartFailed,
+} from "../src/scans/initiation.ts";
 import { defaultScanLimits, type ScanActor } from "../src/scans/quota.ts";
 import {
   makeRecorder,
@@ -186,6 +193,18 @@ describe("initiateScans", () => {
       { failStart: true },
     ),
   );
+});
+
+describe("workflowStartFailed", () => {
+  it("gives the tag of the cause, never its text", () => {
+    const cause = Cause.fail(
+      new DatabaseError({ operation: "test", message: "https://example.com/a?token=secret" }),
+    );
+    expect(workflowStartFailed(cause).reason).toBe("workflow_start:@isagentready/db/DatabaseError");
+    expect(workflowStartFailed(Cause.die(new TypeError("a?token=secret"))).reason).toBe(
+      "workflow_start:TypeError",
+    );
+  });
 });
 
 describe("active scan integrity", () => {
