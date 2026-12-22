@@ -407,8 +407,6 @@ const ap2References = [
 const ap2CodeExample =
   '{\n  "name": "My Agent",\n  "extensions": [\n    {\n      "uri": "https://google.github.io/A2A/extensions/ap2",\n      "description": "Supports Agent Payments Protocol",\n      "required": false\n    }\n  ]\n}';
 
-/** `String.trim_trailing(uri, "/")`: removes every trailing slash. */
-
 const referenceAp2 = "https://github.com/google-agentic-commerce/ap2/v1";
 const capabilityExample = `{"capabilities":{"extensions":[{"uri":"${referenceAp2}"}]}}`;
 const hasAp2Extension = (extensions: JsonValue | undefined, reference: string): boolean => {
