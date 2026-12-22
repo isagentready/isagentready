@@ -16,7 +16,11 @@ import { parseEmailAddress } from "@isagentready/email-address";
 import type { QueryError } from "@isagentready/db/Errors";
 import { type CreatedChannel, Monitoring } from "@isagentready/db/Monitoring";
 import type { MonitoringAccess } from "@isagentready/db/MonitoringAccess";
-import type { MonitoredSiteRow, MonitoringChannelRow } from "@isagentready/db/Rows";
+import type {
+  MonitoredSiteRow,
+  MonitoringChannelRow,
+  MonitoringOutboxRow,
+} from "@isagentready/db/Rows";
 import { OutboundTransport, type TransportResponse } from "@isagentready/outbound-transport";
 import { actorTarget, authorizationStatements, type SiteActor } from "./Actors.ts";
 import { channelVerificationEmail, recoveryEmail } from "./Emails.ts";
@@ -24,7 +28,7 @@ import { AccessDenied, InvalidInput, NotFound, orNotFound, StateConflict } from 
 import { alertsUpdatedEvent } from "./EventData.ts";
 import { preparedVerificationEmail } from "./Confirmation.ts";
 import { deriveChallenge } from "./Ownership.ts";
-import { outboxItem, sendOnce } from "./Outbox.ts";
+import { type OutboxItem, outboxItem, sendOnce } from "./Outbox.ts";
 import { MonitoringSecrets } from "./Secrets.ts";
 import {
   Mailer,
@@ -555,7 +559,9 @@ const channelEmail = (
 /**
  * Sends a channel e-mail while its snapshot is current: the channel and the
  * token version are unchanged and the ownership is current. A stale message
- * sends nothing and succeeds. Port of `deliver_channel_email/2`.
+ * sends nothing and succeeds. A recovery that keeps the channels moves the
+ * outbox row of a confirmation to the new token version, so that the message
+ * stays current. Port of `deliver_channel_email/2`.
  *
  * Trigger: a queue message. Retry: a provider failure fails the effect, and
  * the queue retries it at most 3 times (`ChannelEmailJob`, `max_attempts: 3`).
@@ -570,32 +576,65 @@ export const deliverChannelEmail = (
 > =>
   message.outboxId === null
     ? channelEmailSend(message)
-    : sendOnce(message.outboxId, (row) =>
-        Effect.gen(function* () {
-          const item = outboxItem(row);
-          if (item?.kind !== "channel_email") {
-            return "stale" as const;
-          }
-          const now = yield* Clock.currentTimeMillis;
-          const current = yield* currentChannel({ ...item, purpose: "verification" }, now);
-          if (current === null || current.channel.status !== "pending") {
-            return "stale" as const;
-          }
-          const email = yield* preparedVerificationEmail({
-            row,
-            channel: current.channel,
-            locale: current.site.locale,
-            subject: linkSubject(current.site.id, current.channel.id),
-            now,
-            lifetime: CHANNEL_LINK_LIFETIME_MS,
-          });
-          if (email === null) {
-            return "stale" as const;
-          }
-          yield* (yield* Mailer).send(email);
-          return "sent" as const;
-        }),
-      );
+    : sendOnce(message.outboxId, confirmationSend);
+
+/** The confirmation e-mail of a claimed outbox row, or `null` when the row is stale. */
+const confirmationEmail = (
+  row: MonitoringOutboxRow,
+  item: Extract<OutboxItem, { readonly kind: "channel_email" }>,
+): Effect.Effect<
+  OutgoingEmail | null,
+  QueryError,
+  Monitoring | MonitoringSecrets | MonitoringConfig
+> =>
+  Effect.gen(function* () {
+    const now = yield* Clock.currentTimeMillis;
+    const current = yield* currentChannel({ ...item, purpose: "verification" }, now);
+    if (current === null || current.channel.status !== "pending") {
+      return null;
+    }
+    return yield* preparedVerificationEmail({
+      row,
+      channel: current.channel,
+      locale: current.site.locale,
+      subject: linkSubject(current.site.id, current.channel.id),
+      now,
+      lifetime: CHANNEL_LINK_LIFETIME_MS,
+    });
+  });
+
+/**
+ * Sends the confirmation of a claimed row, or ends a stale row. A recovery
+ * that keeps the channels can move the row to the new token version after the
+ * read. The row then stays open, and the sender decides again.
+ */
+const confirmationSend = (
+  row: MonitoringOutboxRow,
+): Effect.Effect<
+  "sent" | "stale",
+  MailFailed | QueryError,
+  Monitoring | Mailer | MonitoringSecrets | MonitoringConfig
+> =>
+  Effect.gen(function* () {
+    const item = outboxItem(row);
+    if (item?.kind !== "channel_email") {
+      return "stale" as const;
+    }
+    const email = yield* confirmationEmail(row, item);
+    if (email !== null) {
+      yield* (yield* Mailer).send(email);
+      return "sent" as const;
+    }
+    const monitoring = yield* Monitoring;
+    const moved = yield* monitoring.retireOutbox(row, item.ownershipTokenVersion);
+    const next = Option.isSome(moved) ? outboxItem(moved.value) : null;
+    // Only a higher version is a move. The same version again would repeat without an end.
+    return Option.isSome(moved) &&
+      next?.kind === "channel_email" &&
+      next.ownershipTokenVersion > item.ownershipTokenVersion
+      ? yield* confirmationSend(moved.value)
+      : ("stale" as const);
+  });
 
 const channelEmailSend = (
   message: ChannelEmailMessage,
