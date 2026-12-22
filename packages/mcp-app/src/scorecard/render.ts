@@ -2,51 +2,28 @@
  * The DOM of the scorecard. It shows each value of the report as it is, and
  * computes no score, no percentage and no grade.
  */
-import { type Fields, fieldsOf, isFields, listOf, stringOf } from "../values.ts";
+import type { Language } from "../config.ts";
+import { add, el } from "../dom.ts";
+import { fill, formatDate, siteUrl } from "../format.ts";
+import { type Fields, fieldsOf, integerOf, isFields, listOf, stringOf } from "../values.ts";
 import type { Card } from "./card.ts";
 import type { CardText, ScorecardConfig } from "./config.ts";
-import { add, el } from "./dom.ts";
 
 export interface RenderContext {
   readonly config: ScorecardConfig;
-  readonly language: "en" | "nl";
+  readonly language: Language;
   /** Runs on a click on the link to the full report. */
   readonly onOpenLink: (event: Event, link: HTMLAnchorElement) => void;
 }
 
-type Bindings = Readonly<Record<string, string>>;
-
-export const text = (view: RenderContext, key: CardText, bindings: Bindings = {}): string =>
-  Object.entries(bindings).reduce(
-    (result, [name, value]) => result.replace(`{${name}}`, () => value),
-    view.config.copy[view.language][key],
-  );
-
-const integerOf = (value: unknown): number | null =>
-  typeof value === "number" && Number.isInteger(value) ? value : null;
-
-const formatDate = (view: RenderContext, value: unknown): string | null => {
-  const date = new Date(stringOf(value) ?? Number.NaN);
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-  // A fixed locale: a malformed locale of the host would make Intl throw.
-  const locale = view.language === "nl" ? "nl-NL" : "en-US";
-  return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(date);
-};
-
-/** The absolute URL of a report on the site, or `null` for another origin. */
-const reportUrl = (view: RenderContext, value: unknown): string | null => {
-  const { base } = view.config;
-  const url = stringOf(value) ?? "";
-  if (url.startsWith("/") && !url.startsWith("//")) {
-    return `${base}${url}`;
-  }
-  return url.startsWith(`${base}/`) ? url : null;
-};
+export const text = (
+  view: RenderContext,
+  key: CardText,
+  bindings?: Readonly<Record<string, string>>,
+): string => fill(view.config.copy[view.language][key], bindings);
 
 const addReportLink = (view: RenderContext, body: Element, value: unknown): void => {
-  const url = reportUrl(view, value);
+  const url = siteUrl(view.config.base, value);
   if (url === null) {
     return;
   }
@@ -58,14 +35,6 @@ const addReportLink = (view: RenderContext, body: Element, value: unknown): void
   const actions = el("p", "actions");
   add(actions, link);
   add(body, actions);
-};
-
-/** Shows the address under the button, for a host that cannot open the link. */
-export const showAddress = (link: HTMLAnchorElement): void => {
-  const actions = link.closest(".actions");
-  if (actions !== null && actions.nextElementSibling?.classList.contains("link-text") !== true) {
-    actions.insertAdjacentElement("afterend", el("p", "link-text", link.href));
-  }
 };
 
 const head = (
@@ -85,7 +54,7 @@ const head = (
 
 const metaParts = (view: RenderContext, report: Fields): ReadonlyArray<string> => {
   const version = stringOf(report["methodology_version"]);
-  const time = formatDate(view, report["scanned_at"]);
+  const time = formatDate(view.language, report["scanned_at"]);
   return [
     ...(version === null ? [] : [text(view, "methodology", { version })]),
     ...(time === null ? [] : [text(view, "scanned", { time })]),

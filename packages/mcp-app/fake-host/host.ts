@@ -4,7 +4,7 @@
  * `window.hostLog`. `window.sendToView` sends a message to the view.
  */
 import { type Fields, isFields } from "../src/values.ts";
-import { hostMessages } from "./protocol.ts";
+import { hostMessages, requestKey } from "./protocol.ts";
 import type { FakeHostPage, FakeHostSetup } from "./setup.ts";
 
 const WIDTHS: ReadonlyArray<string> = ["320", "400", "760"];
@@ -24,8 +24,10 @@ const startHost = (first: HTMLIFrameElement): ((setup: FakeHostSetup) => void) =
     frame.contentWindow?.postMessage({ jsonrpc: "2.0", ...message }, "*");
 
   const receive = (current: FakeHostSetup, message: Fields): void => {
+    const key = requestKey(message);
+    const calls = log.filter((earlier) => requestKey(earlier) === key).length;
     log.push(message);
-    for (const { message: next, afterMs } of hostMessages(current, message)) {
+    for (const { message: next, afterMs } of hostMessages(current, message, calls)) {
       if (afterMs === undefined) {
         send(next);
       } else {

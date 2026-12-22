@@ -7,7 +7,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { buildSync } from "esbuild";
-import { CONFIG_SLOT } from "../src/scorecard/config.ts";
+import { CONFIG_SLOT } from "../src/config.ts";
 
 const root = new URL("../", import.meta.url);
 const output = new URL("src/views.json", root);
@@ -45,8 +45,30 @@ const scorecard = (): string => `<!doctype html>
 </html>
 `;
 
+/** The app view. A favicon comes from the site, so its policy allows an image from an HTTPS origin. */
+const app = (): string => {
+  const logo = readFileSync(new URL("src/app/logo.svg", root), "utf8").trim();
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: https:">
+    <title>IsAgentReady</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(logo)}">
+    <style>${bundle("src/app/style.css")}</style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="application/json" id="view-config">${CONFIG_SLOT}</script>
+    <script>${bundle("src/app/main.ts")}</script>
+  </body>
+</html>
+`;
+};
+
 /** The content of `src/views.json`. */
-const viewsJson = (): string => `${JSON.stringify({ scorecard: scorecard() })}\n`;
+const viewsJson = (): string => `${JSON.stringify({ scorecard: scorecard(), app: app() })}\n`;
 
 /** Writes the file when it is absent or old. A file watcher sees no change for a current file. */
 export const writeViews = (): "written" | "current" => {

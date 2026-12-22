@@ -18,3 +18,7 @@ export const stringOf = (value: unknown): string | null =>
 /** The value when it is a finite number, or `null`. */
 export const numberOf = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) ? value : null;
+
+/** The value when it is an integer, or `null`. */
+export const integerOf = (value: unknown): number | null =>
+  typeof value === "number" && Number.isInteger(value) ? value : null;

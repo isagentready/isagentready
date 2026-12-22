@@ -215,6 +215,9 @@ describe("MCP opt-in report contract 4.0", () => {
           });
           const olderResult = fieldsOf(older.body["result"]);
           expect(olderResult["isError"]).toBe(true);
+          expect(olderResult["_meta"]).toEqual({
+            "io.isagentready/error": { code: "report_contract" },
+          });
           expect(olderResult["content"]).toMatchObject([
             { type: "text", text: expect.stringContaining("old.example.com") },
           ]);

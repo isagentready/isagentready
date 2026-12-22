@@ -50,9 +50,9 @@ import type { ProgressSink } from "../scans/pipeline.ts";
 import type { ScanQuota } from "../scans/quota.ts";
 import { publicDomain } from "../scans/target.ts";
 import { publicWebsiteDomain } from "../scans/websiteDomain.ts";
-import type { McpScope } from "./agentContract.ts";
+import { APP_ENTRIES, type McpScope } from "./agentContract.ts";
 import { monitoringTool } from "./monitoringTools.ts";
-import { toolError, toolJson } from "./results.ts";
+import { rateLimited, reasonedToolError, toolError, toolJson } from "./results.ts";
 import { type Fields, isFields } from "./protocol.ts";
 
 /** What a tool call knows of its request. */
@@ -63,6 +63,8 @@ export interface ToolContext {
   readonly bearer: string;
   readonly scope: McpScope;
   readonly settings: InitiationSettings;
+  /** `_meta["openai/locale"]` of the tool call: the language of the person, when the host gives it. */
+  readonly callLocale?: string | undefined;
 }
 
 /** `internal_tool_error/2` with the contracts of `PublicError`. */
@@ -78,7 +80,7 @@ const internalToolError = (code: "scan_failed" | "comparison_failed"): Fields =>
   };
 };
 
-const BURST_LIMITED = toolError("Rate limit exceeded. Try again in 60 seconds.");
+const BURST_LIMITED = rateLimited(60);
 
 /**
  * Logs a tool call that a limit refused. The answer to the client is an HTTP 200 with a tool error,
@@ -172,8 +174,9 @@ const canonicalReport = (scanId: string, domain: string, options: ReportRequestO
     if (options.contractVersion === "4.0") {
       if (!isContractV4Scan(loaded.value.scan)) {
         const canonical = publicDomain(domain) ?? domain;
-        return toolError(
+        return reasonedToolError(
           `The latest scan of ${canonical} uses report contract 3.2. Request contract_version "3.2" or omit contract_version.`,
+          { code: "report_contract" },
         );
       }
       const { builder, catalog, texts } = yield* pageBuilder(true);
@@ -211,11 +214,9 @@ const scanWebsite = (url: string, options: ReportRequestOptions, context: ToolCo
       switch (failure._tag) {
         case "@isagentready/api/ScanRateLimited":
           yield* logRefused("scan_website", "hourly");
-          return toolError(
-            `Rate limit exceeded. Try again in ${failure.retryAfterSeconds} seconds.`,
-          );
+          return rateLimited(failure.retryAfterSeconds);
         case "@isagentready/api/ScanValidationFailed":
-          return toolError(`Invalid URL: ${failure.message}`);
+          return reasonedToolError(`Invalid URL: ${failure.message}`, { code: "invalid_url" });
         default:
           yield* Effect.logError("Scan creation failed").pipe(
             Effect.annotateLogs({ error: failure._tag, operation: "mcp_tool_call" }),
@@ -398,11 +399,11 @@ const comparisonFailure = (
   if (failure._tag === "@isagentready/api/ScanRateLimited") {
     return Effect.as(
       logRefused("compare_websites", "hourly"),
-      toolError(`Rate limit exceeded. Try again in ${failure.retryAfterSeconds ?? 0} seconds.`),
+      rateLimited(failure.retryAfterSeconds ?? 0),
     );
   }
   if (failure._tag === "@isagentready/api/ScanValidationFailed") {
-    return Effect.succeed(toolError(failure.message ?? ""));
+    return Effect.succeed(reasonedToolError(failure.message ?? "", { code: "invalid_url" }));
   }
   return Effect.as(
     Effect.logError("Comparison failed").pipe(
@@ -509,6 +510,27 @@ const withReportOptions =
       : run(args, options.success, context);
   };
 
+/**
+ * An entry tool of the app view. It reads no data and takes no quota. The text
+ * is for a client that shows no views.
+ */
+const openApp =
+  (name: keyof typeof APP_ENTRIES): Tool =>
+  (_args, context) =>
+    Effect.succeed({
+      content: [
+        {
+          type: "text",
+          text: `IsAgentReady measures how well AI agents can find, read and use a website. This client shows no view, so use the tools scan_website and get_scan_results, or open ${baseUrlOf(context.site)}.`,
+        },
+      ],
+      structuredContent: { entry: APP_ENTRIES[name] },
+      // The view reads the locale here when the host context has none.
+      ...(context.callLocale === undefined
+        ? {}
+        : { _meta: { "openai/locale": context.callLocale } }),
+    });
+
 /** `dispatch_tool/4`: each tool of the MCP channel. */
 const TOOLS: Readonly<Record<string, Tool>> = {
   scan_website: withReportOptions((args, options, context) =>
@@ -524,6 +546,8 @@ const TOOLS: Readonly<Record<string, Tool>> = {
   get_rankings: (args) => getRankings(args),
   compare_websites: (args, context) =>
     compareWebsites(text(args, "url_a"), text(args, "url_b"), context),
+  open_scanner: openApp("open_scanner"),
+  open_scanner_in_chat: openApp("open_scanner_in_chat"),
   get_monitoring_history: ownerTool("get_monitoring_history"),
   get_monitoring_diff: ownerTool("get_monitoring_diff"),
   get_monitoring_policy: ownerTool("get_monitoring_policy"),

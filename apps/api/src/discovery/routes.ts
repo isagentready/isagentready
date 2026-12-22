@@ -143,25 +143,33 @@ const openApi = HttpRouter.add(
   }),
 );
 
-export const discoveryRoutes = Layer.mergeAll(
-  wellKnown("/.well-known/agent.json", (site) => json(agentCard(site), "application/json")),
-  wellKnown("/.well-known/agent-card.json", (site) => json(agentCard(site), "application/json")),
-  wellKnown("/.well-known/mcp/server-card.json", (site) =>
-    json(serverCard(site), "application/mcp-server-card+json"),
-  ),
-  wellKnown("/mcp/server-card", (site) =>
-    json(serverCard(site), "application/mcp-server-card+json"),
-  ),
-  wellKnown("/.well-known/agents.json", (site) => json(agentsDirectory(site), "application/json")),
-  wellKnown("/.well-known/api-catalog", (site) =>
-    json(apiCatalog(site), "application/linkset+json"),
-  ),
-  wellKnown("/.well-known/ai-catalog.json", (site) => json(aiCatalog(site), "application/json")),
-  wellKnown("/.well-known/mcp.json", (site) => json(mcpDocument(site), "application/json")),
-  skillsIndexRoute("/.well-known/agent-skills/index.json"),
-  skillsIndexRoute("/.well-known/skills/index.json"),
-  skillRoute,
-  markdown("/auth.md", authMarkdown),
-  markdown("/AGENTS.md", agentsMarkdown),
-  openApi,
-);
+/** The discovery routes. `mcpApp` lists the entry tools and the resource of the app view. */
+export const discoveryRoutes = (
+  mcpApp: boolean,
+): Layer.Layer<never, never, HttpRouter.HttpRouter> =>
+  Layer.mergeAll(
+    wellKnown("/.well-known/agent.json", (site) => json(agentCard(site), "application/json")),
+    wellKnown("/.well-known/agent-card.json", (site) => json(agentCard(site), "application/json")),
+    wellKnown("/.well-known/mcp/server-card.json", (site) =>
+      json(serverCard(site), "application/mcp-server-card+json"),
+    ),
+    wellKnown("/mcp/server-card", (site) =>
+      json(serverCard(site), "application/mcp-server-card+json"),
+    ),
+    wellKnown("/.well-known/agents.json", (site) =>
+      json(agentsDirectory(site), "application/json"),
+    ),
+    wellKnown("/.well-known/api-catalog", (site) =>
+      json(apiCatalog(site), "application/linkset+json"),
+    ),
+    wellKnown("/.well-known/ai-catalog.json", (site) => json(aiCatalog(site), "application/json")),
+    wellKnown("/.well-known/mcp.json", (site) =>
+      json(mcpDocument(site, mcpApp), "application/json"),
+    ),
+    skillsIndexRoute("/.well-known/agent-skills/index.json"),
+    skillsIndexRoute("/.well-known/skills/index.json"),
+    skillRoute,
+    markdown("/auth.md", authMarkdown),
+    markdown("/AGENTS.md", (site) => agentsMarkdown(site, mcpApp)),
+    openApi,
+  );

@@ -19,7 +19,7 @@ import { type ParsedBody, readParams } from "../http/frame/body.ts";
 import { clientIp } from "../http/frame/frame.ts";
 import { jsonText } from "../http/frame/json.ts";
 import { jsonResponse } from "../http/frame/problem.ts";
-import type { InitiationSettings } from "../scans/initiation.ts";
+import type { RouteSettings } from "../http/services.ts";
 import {
   isToolInQueryScope,
   mcpInstructions,
@@ -49,10 +49,10 @@ import {
   supportedVersions,
 } from "./protocol.ts";
 import { eventMethod } from "./monitoringTools.ts";
-import { readScorecard, scorecardResources } from "./scorecard.ts";
 import { toolError } from "./results.ts";
 import { callTool, type ToolContext, type ToolServices } from "./tools.ts";
 import { readTemplateResource, resourceTemplates } from "./resources.ts";
+import { readUiResource, uiResources } from "./views.ts";
 
 const EVENT_METHODS = ["events/list", "events/subscribe", "events/unsubscribe"];
 
@@ -77,7 +77,7 @@ const serverInfoOf = (context: ToolContext): Fields => ({
   version: serverVersion,
 });
 
-/** `resources/read`: the scorecard or a resource template. */
+/** `resources/read`: a UI resource or a resource template. */
 const readResource: Handler = (params, context) =>
   Effect.gen(function* () {
     const uri = isFields(params) ? params["uri"] : undefined;
@@ -85,11 +85,20 @@ const readResource: Handler = (params, context) =>
       return failure(-32_602, "A valid resource URI is required");
     }
     const content =
-      readScorecard(uri, baseUrlOf(context.site)) ?? (yield* readTemplateResource(uri));
+      readUiResource(uri, baseUrlOf(context.site), context.scope.app) ??
+      (yield* readTemplateResource(uri));
     return content === undefined
       ? failure(-32_602, "Unknown resource URI")
       : result({ contents: [content] });
   });
+
+/** The locale that ChatGPT gives with a tool call, or `undefined` for a value that is no language tag. */
+const localeOf = (meta: unknown): string | undefined => {
+  const locale = isFields(meta) ? meta["openai/locale"] : undefined;
+  return typeof locale === "string" && /^[a-z]{2,3}(?:[-_][a-z\d]{1,8}){0,3}$/iu.test(locale)
+    ? locale
+    : undefined;
+};
 
 /** `tools/call`: an MCP tool after the validation of its arguments. */
 const toolsCall: Handler = (params, context) =>
@@ -99,7 +108,7 @@ const toolsCall: Handler = (params, context) =>
       return result(toolError("Invalid tool call parameters"));
     }
     const args = "arguments" in params ? params["arguments"] : {};
-    const definition = toolOf(name, "mcp");
+    const definition = toolOf(name, "mcp", context.scope.app);
     if (Option.isNone(definition)) {
       return result(toolError(`Unknown tool: ${name}`));
     }
@@ -110,7 +119,8 @@ const toolsCall: Handler = (params, context) =>
     if (errors.length > 0) {
       return result(toolError(`invalid_arguments: ${jsonText(errors)}`));
     }
-    return result(yield* callTool(name, isFields(args) ? args : {}, context));
+    const callContext = { ...context, callLocale: localeOf(params["_meta"]) };
+    return result(yield* callTool(name, isFields(args) ? args : {}, callContext));
   });
 
 const eventHandler =
@@ -153,7 +163,8 @@ const ERA_METHODS: Readonly<Record<Era, Readonly<Record<string, Handler>>>> = {
 const SHARED_METHODS: Readonly<Record<string, Handler>> = {
   "tools/list": (_params, context) =>
     Effect.succeed(result({ tools: scopedMcpTools(context.scope) })),
-  "resources/list": () => Effect.succeed(result({ resources: scorecardResources })),
+  "resources/list": (_params, context) =>
+    Effect.succeed(result({ resources: uiResources(baseUrlOf(context.site), context.scope.app) })),
   "resources/templates/list": () => Effect.succeed(result({ resourceTemplates })),
   "resources/read": readResource,
   "tools/call": toolsCall,
@@ -234,7 +245,7 @@ const bearerOf = (header: string | undefined): string =>
     : "";
 
 /** Parses per-caller scoping query parameters (`read_only`, `toolsets`) from the request URL. */
-const scopeOf = (url: string, bearer: string): McpScope => {
+const scopeOf = (url: string, bearer: string, app: boolean): McpScope => {
   const query = Option.match(Str.indexOf("?")(url), {
     onNone: () => new URLSearchParams(),
     onSome: (index) => new URLSearchParams(Str.slice(index + 1)(url)),
@@ -244,12 +255,13 @@ const scopeOf = (url: string, bearer: string): McpScope => {
     hasBearer: bearer !== "",
     readOnly: rawReadOnly === "true" || rawReadOnly === "1",
     toolsets: parseToolsets(query.get("toolsets")),
+    app,
   };
 };
 
 /** `handle/2`. */
 export const handleMcp = (
-  settings: InitiationSettings,
+  settings: RouteSettings,
 ): Effect.Effect<
   HttpServerResponse.HttpServerResponse,
   QueryError | ScanDocumentError,
@@ -264,7 +276,7 @@ export const handleMcp = (
       site: siteForHost(headers["host"]),
       clientIp: clientIp(request),
       bearer,
-      scope: scopeOf(request.url, bearer),
+      scope: scopeOf(request.url, bearer, settings.mcpApp),
       settings,
     };
     const era = requestEra(headers, params);

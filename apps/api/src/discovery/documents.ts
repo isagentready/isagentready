@@ -18,7 +18,7 @@ import {
   toolsMarkdown,
 } from "../mcp/agentContract.ts";
 import { capabilities, supportedVersions } from "../mcp/protocol.ts";
-import { scorecardResources } from "../mcp/scorecard.ts";
+import { uiResources } from "../mcp/views.ts";
 import { catalogEntries } from "./agentResources.ts";
 import { baseUrlOf, type Site } from "./sites.ts";
 
@@ -312,7 +312,7 @@ const SERVER_DESCRIPTION =
   "AI readiness scanning, comparisons, rankings, and owner-authorized monitoring results.";
 
 /** `build_mcp/1`: the MCP discovery document, with the legacy `mcpServers` map. */
-export const mcpDocument = (site: Site): Record<string, unknown> => {
+export const mcpDocument = (site: Site, app = false): Record<string, unknown> => {
   const baseUrl = baseUrlOf(site);
   return {
     $schema:
@@ -346,8 +346,8 @@ export const mcpDocument = (site: Site): Record<string, unknown> => {
     supportedVersions,
     endpoints: [{ url: `${baseUrl}/mcp`, transport: "streamable-http" }],
     capabilities,
-    tools: tools("mcp"),
-    resources: scorecardResources,
+    tools: tools("mcp", app),
+    resources: uiResources(baseUrl, app),
     documentation: `${baseUrl}/openapi.json`,
     homepage: baseUrl,
     mcpServers: {
@@ -361,7 +361,7 @@ export const mcpDocument = (site: Site): Record<string, unknown> => {
 };
 
 /** `build_agents_md/1`: the agent guide. */
-export const agentsMarkdown = (site: Site): string => {
+export const agentsMarkdown = (site: Site, app = false): string => {
   const baseUrl = baseUrlOf(site);
   return `# ${site.name}: Agent Guide
 
@@ -406,7 +406,7 @@ Stored scans of older methodology versions keep their own categories, weights an
 
 ## Tools
 
-${toolsMarkdown()}
+${toolsMarkdown(app)}
 
 ## Current scanner output
 

@@ -4,7 +4,7 @@
  * `scripts/fake-host.ts` writes it to a file with a toolbar.
  *
  * The iframe has the sandbox and the content security policy that a host uses
- * for a resource without `ui.csp`. The page applies the policy with a `meta`
+ * for the `ui.csp` of the resource. The page applies the policy with a `meta`
  * element, because the iframe has no HTTP response.
  */
 import { bundle } from "../scripts/views.ts";
@@ -12,16 +12,18 @@ import type { FakeHostPage, FakeHostSetup } from "./setup.ts";
 
 export type { FakeHostSetup, HostProtocol, HostReply } from "./setup.ts";
 
-/** The default policy of the MCP Apps specification (2026-01-26). */
-const DEFAULT_POLICY =
-  "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; connect-src 'none'";
+/** The policy of the MCP Apps specification (2026-01-26). Without domains it is the default policy. */
+const policyOf = (domains: ReadonlyArray<string>): string => {
+  const extra = domains.map((domain) => ` ${domain}`).join("");
+  return `default-src 'none'; script-src 'self' 'unsafe-inline'${extra}; style-src 'self' 'unsafe-inline'${extra}; img-src 'self' data:${extra}; font-src 'self' data:${extra}; media-src 'self' data:${extra}; connect-src 'none'`;
+};
 
 const withPolicy = (setup: FakeHostSetup): FakeHostSetup => ({
   ...setup,
   view: setup.view.replace(
     "<head>",
     () =>
-      `<head><meta http-equiv="Content-Security-Policy" content="${DEFAULT_POLICY}"><script>${setup.before ?? ""}</script>`,
+      `<head><meta http-equiv="Content-Security-Policy" content="${policyOf(setup.resourceDomains ?? [])}"><script>${setup.before ?? ""}</script>`,
   ),
 });
 

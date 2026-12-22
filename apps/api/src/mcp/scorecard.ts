@@ -15,7 +15,8 @@ const SCORECARD_URI = "ui://isagentready/score-report.html";
 /** The fixed URI of version 2. A host can cache a resource by its URI. */
 const SCORECARD_V2_URI = "ui://isagentready/score-report-v2.html";
 
-const MIME_TYPE = "text/html;profile=mcp-app";
+/** The media type of an MCP App view. */
+export const VIEW_MIME_TYPE = "text/html;profile=mcp-app";
 
 const HTML = `<!doctype html>
 <html lang="en">
@@ -97,7 +98,7 @@ const scorecardResource = {
   uri: SCORECARD_URI,
   name: "IsAgentReady score report",
   description: "Renders canonical IsAgentReady structured scan reports.",
-  mimeType: MIME_TYPE,
+  mimeType: VIEW_MIME_TYPE,
 } as const;
 
 /**
@@ -116,7 +117,7 @@ const scorecardV2Resource = {
   name: "IsAgentReady score report v2",
   description:
     "Renders IsAgentReady scan reports of contract 3.2 and 4.0 through the MCP Apps bridge.",
-  mimeType: MIME_TYPE,
+  mimeType: VIEW_MIME_TYPE,
   _meta: v2Meta,
 } as const;
 
@@ -126,23 +127,33 @@ export const scorecardResources = [scorecardV2Resource, scorecardResource] as co
 /** The URI that the scan report tools link. */
 export const SCORECARD_TOOL_URI = SCORECARD_V2_URI;
 
-interface ScorecardContent {
+/** The descriptor of a UI resource in `resources/list`. */
+export interface UiResource {
+  readonly uri: string;
+  readonly name: string;
+  readonly description: string;
+  readonly mimeType: string;
+  readonly _meta?: Readonly<Record<string, unknown>>;
+}
+
+/** The content of a UI resource in `resources/read`. */
+export interface UiContent {
   readonly uri: string;
   readonly mimeType: string;
   readonly text: string;
-  readonly _meta?: typeof v2Meta;
+  readonly _meta?: Readonly<Record<string, unknown>>;
 }
 
 /**
  * `read/1`: the content of a scorecard URI, or `undefined` for another URI.
  * Version 2 links the full report on the site at `baseUrl`.
  */
-export const readScorecard = (uri: string, baseUrl: string): ScorecardContent | undefined => {
+export const readScorecard = (uri: string, baseUrl: string): UiContent | undefined => {
   if (uri === SCORECARD_URI) {
-    return { uri: SCORECARD_URI, mimeType: MIME_TYPE, text: HTML };
+    return { uri: SCORECARD_URI, mimeType: VIEW_MIME_TYPE, text: HTML };
   }
   if (uri === SCORECARD_V2_URI) {
-    return { uri, mimeType: MIME_TYPE, text: scorecardHtml(baseUrl), _meta: v2Meta };
+    return { uri, mimeType: VIEW_MIME_TYPE, text: scorecardHtml(baseUrl), _meta: v2Meta };
   }
   return undefined;
 };
