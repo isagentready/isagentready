@@ -19,15 +19,22 @@ vi.mock("@tanstack/react-router", () => ({
 const checkScanUrlMock = vi.fn<
   (input: { readonly data: { readonly url: string } }) => Promise<{
     readonly ok: true;
-    readonly data: { readonly ok: boolean; readonly message: string | null };
+    readonly data: {
+      readonly ok: boolean;
+      readonly message: string | null;
+      readonly domain?: string;
+      readonly page?: { readonly url: string; readonly path_text: string };
+    };
   }>
 >();
-const startScanMock =
-  vi.fn<
-    (input: {
-      readonly data: { readonly url: string };
-    }) => Promise<{ readonly kind: string; readonly domain?: string; readonly message?: string }>
-  >();
+const startScanMock = vi.fn<
+  (input: { readonly data: { readonly url: string } }) => Promise<{
+    readonly kind: string;
+    readonly domain?: string;
+    readonly message?: string;
+    readonly page?: string;
+  }>
+>();
 
 vi.mock("../src/pages/scan/server-functions.ts", () => ({
   checkScanUrl: (input: { readonly data: { readonly url: string } }) => checkScanUrlMock(input),
@@ -226,6 +233,19 @@ describe("ScanEntryForm", () => {
     });
     expect(invalidateMock).toHaveBeenCalledTimes(1);
 
+    // The scan page keeps its data when only the query of the URL changes.
+    navigateMock.mockClear();
+    window.history.replaceState({}, "", "/en/scan/example.org?utm_source=newsletter");
+    await act(async () => {
+      container
+        .querySelector<HTMLFormElement>("form")
+        ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(navigateMock).toHaveBeenCalledWith({ href: "/en/scan/example.org" });
+    expect(invalidateMock).toHaveBeenCalledTimes(2);
+    window.history.replaceState({}, "", "/en/scan/example.org");
+
     invalidateMock.mockRejectedValueOnce(new Error("network"));
     await act(async () => {
       container
@@ -241,5 +261,135 @@ describe("ScanEntryForm", () => {
 
     window.history.replaceState({}, "", "/");
     act(() => root.unmount());
+  });
+
+  describe("with a URL that has a path", () => {
+    const pageUrl = "https://example.com/docs/guide/";
+    const hint = (): HTMLElement | null => container.querySelector("[data-page-hint]");
+    const pageButton = (): HTMLButtonElement | null =>
+      container.querySelector('button[name="scan[target]"]');
+
+    /** Renders the form, enters a URL, and waits for its check. */
+    const enter = async (variant: "default" | "pill"): Promise<HTMLFormElement> => {
+      const root = createRoot(container);
+      act(() => {
+        root.render(
+          <ScanEntryForm
+            locale="en"
+            variant={variant}
+            placeholder="Enter website URL..."
+            buttonText="Scan Now"
+          />,
+        );
+      });
+      const input = container.querySelector<HTMLInputElement>('input[name="scan[url]"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
+        input,
+        pageUrl,
+      );
+      await act(async () => {
+        input?.dispatchEvent(new Event("input", { bubbles: true }));
+        await vi.advanceTimersByTimeAsync(350);
+      });
+      return container.querySelector("form") ?? expect.unreachable("expected a form");
+    };
+
+    const page = { url: pageUrl, path_text: "/docs/guide/" };
+
+    it("says that the scan covers the whole site, after the button of the site scan", async () => {
+      for (const variant of ["default", "pill"] as const) {
+        checkScanUrlMock.mockResolvedValue({
+          ok: true,
+          data: { ok: true, message: null, domain: "example.com", page },
+        });
+        const form = await enter(variant);
+        expect(hint()?.getAttribute("role")).toBe("status");
+        expect(hint()?.textContent).toBe("We scan the whole site example.com.Scan only this page");
+        // Enter in the field uses the first submit button of the form: the site scan.
+        const [first, second] = form.querySelectorAll("button");
+        expect(first?.textContent).toBe("Scan Now");
+        expect(second).toBe(pageButton());
+        expect(pageButton()?.value).toBe("page");
+        container.replaceChildren();
+      }
+    });
+
+    const type = (value: string): void => {
+      const input = container.querySelector<HTMLInputElement>('input[name="scan[url]"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+      act(() => {
+        input?.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+
+    it("shows the line only while the field has a page of that site", async () => {
+      const found = {
+        ok: true,
+        data: { ok: true, message: null, domain: "example.com", page },
+      } as const;
+      for (const [value, stays] of [
+        ["https://www.example.com/docs/other", true],
+        ["EXAMPLE.com/docs", true],
+        ["other.example", false],
+        ["other.example/docs", false],
+        ["example.com", false],
+        ["https://example.com/", false],
+        ["", false],
+      ] as const) {
+        checkScanUrlMock.mockResolvedValueOnce(found);
+        await enter("pill");
+        expect(pageButton()).not.toBeNull();
+        // The next check fails, so nothing else corrects the line.
+        checkScanUrlMock.mockRejectedValueOnce(new Error("network"));
+        type(value);
+        expect(pageButton() !== null, `${value} before its check`).toBe(stays);
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(350);
+        });
+        expect(pageButton() !== null, `${value} after its check`).toBe(stays);
+        checkScanUrlMock.mockReset();
+        container.replaceChildren();
+      }
+    });
+
+    it("shows no line when the API gives no page", async () => {
+      checkScanUrlMock.mockResolvedValue({
+        ok: true,
+        data: { ok: true, message: null, domain: "example.com" },
+      });
+      await enter("pill");
+      expect(checkScanUrlMock).toHaveBeenCalledTimes(1);
+      expect(hint()?.textContent).toBe("");
+      expect(pageButton()).toBeNull();
+    });
+
+    it("posts the page as the browser does, and keeps the page of a site scan", async () => {
+      checkScanUrlMock.mockResolvedValue({
+        ok: true,
+        data: { ok: true, message: null, domain: "example.com", page },
+      });
+      startScanMock.mockResolvedValue({ kind: "started", domain: "example.com", page: pageUrl });
+      const form = await enter("pill");
+      const submit = (submitter: HTMLElement | null): SubmitEvent => {
+        const event = new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter });
+        form.dispatchEvent(event);
+        return event;
+      };
+      let native: SubmitEvent | undefined;
+      act(() => {
+        native = submit(pageButton());
+      });
+      expect(native?.defaultPrevented).toBe(false);
+      expect(startScanMock).not.toHaveBeenCalled();
+
+      await act(async () => {
+        submit(form.querySelector("button"));
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(startScanMock).toHaveBeenCalledWith({ data: { url: pageUrl } });
+      expect(navigateMock).toHaveBeenCalledWith({
+        href: `/en/scan/example.com?page=${encodeURIComponent(pageUrl)}`,
+      });
+    });
   });
 });

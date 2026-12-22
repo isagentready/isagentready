@@ -81,6 +81,8 @@ export const ScanDocument = Schema.Struct({
     url: Schema.String,
     status: Schema.Literal("completed"),
     methodology_version: NullableString,
+    /** The revision of the rules of the version. An older document does not have it. */
+    rule_revision: Schema.optionalKey(Schema.Int),
     overall_score: Schema.NullOr(Schema.Int),
     letter_grade: Schema.NullOr(Schema.Literals(["F", "D", "C", "B", "A", "A+"])),
     scan_duration_ms: Schema.NullOr(Schema.Int),
@@ -190,6 +192,7 @@ export const buildScanDocument = (input: {
       url: website.url,
       status: "completed",
       methodology_version: scan.methodology_version,
+      ...(result.rule_revision === undefined ? {} : { rule_revision: result.rule_revision }),
       overall_score: result.scores.overall_score,
       letter_grade: result.scores.letter_grade,
       scan_duration_ms: scan.started_at === null ? null : completedAt - scan.started_at,

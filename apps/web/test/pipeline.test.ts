@@ -856,8 +856,14 @@ describe("the body of a server function call", () => {
       expect(await headersOf(path), path).toEqual(["no-referrer", "noindex"]);
     }
     for (const path of ["/en/scan/example.com", `/en/scan/example.com/snapshots/${id}`]) {
-      expect(await headersOf(path), path).not.toContain("no-referrer");
+      expect(await headersOf(path), path).toEqual(["strict-origin-when-cross-origin", null]);
     }
+    // The query holds the URL of a page that the visitor entered.
+    const entered = new URLSearchParams({ page: "https://example.com/docs/token-7f3a" });
+    for (const path of ["/en/scan/example.com", "/nl/%73can/example.com"]) {
+      expect(await headersOf(`${path}?${entered}`), path).toEqual(["same-origin", "noindex"]);
+    }
+    expect(await headersOf(`/en/blog?page=2`)).toEqual(["strict-origin-when-cross-origin", null]);
   });
 
   it("applies private monitoring headers on host redirects, 413 and 500 responses", async () => {

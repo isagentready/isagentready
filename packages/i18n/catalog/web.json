@@ -12682,6 +12682,90 @@
           "De scan is voltooid, maar het opgeslagen resultaat is niet leesbaar. Je kunt deze pagina een uur na die scan opnieuw scannen."
         ]
       }
+    },
+    {
+      "id": "web_we_scan_the_whole_site_domain_663f9a2a",
+      "context": null,
+      "msgid": "We scan the whole site %{domain}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "We scan the whole site %{domain}."
+        ],
+        "nl": [
+          "We scannen de hele site %{domain}."
+        ]
+      }
+    },
+    {
+      "id": "web_scan_only_this_page_5e4163d7",
+      "context": null,
+      "msgid": "Scan only this page",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scan only this page"
+        ],
+        "nl": [
+          "Scan alleen deze pagina"
+        ]
+      }
+    },
+    {
+      "id": "web_scan_of_one_page_7b3856ee",
+      "context": null,
+      "msgid": "Scan of one page",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scan of one page"
+        ],
+        "nl": [
+          "Scan van één pagina"
+        ]
+      }
+    },
+    {
+      "id": "web_you_entered_a_page_url_this_a10cf36a",
+      "context": null,
+      "msgid": "You entered a page URL. This is the result for the whole site.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "You entered a page URL. This is the result for the whole site."
+        ],
+        "nl": [
+          "Je hebt de URL van een pagina ingevoerd. Dit is het resultaat voor de hele site."
+        ]
+      }
+    },
+    {
+      "id": "web_you_entered_a_page_url_this_26377696",
+      "context": null,
+      "msgid": "You entered a page URL. This scan covers the whole site.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "You entered a page URL. This scan covers the whole site."
+        ],
+        "nl": [
+          "Je hebt de URL van een pagina ingevoerd. Deze scan gaat over de hele site."
+        ]
+      }
+    },
+    {
+      "id": "web_scan_only_path_f1e63262",
+      "context": null,
+      "msgid": "Scan only %{path}",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scan only %{path}"
+        ],
+        "nl": [
+          "Scan alleen %{path}"
+        ]
+      }
     }
   ]
 }

@@ -232,6 +232,18 @@ Rules of the seam:
 - The report package reads the generation of a stored scan (`packages/report/src/generation.ts`): a scan under `2027-01` gets contract 4.0, every older scan keeps contract 3.2.
 - Texts for people are message ids of the `scanner` catalog. The texts that only the TypeScript stack uses live in `packages/i18n/catalog/additions/scanner.json`; the conversion of the Gettext catalogs adds them each time.
 
+### Corrections inside the version
+
+A correction fixes a check that gave a wrong result, and the version keeps its name. `packages/scanner/src/rule-revisions.ts` lists the corrections. Each entry holds the checkpoints whose status can change for the same site. The first rules have revision 1, and each entry adds one.
+
+A completed scan stores its revision as `rule_revision` in the scan document. A scan without the field has revision 1. Monitoring reads the field, so a corrected rule gives a neutral result and not a regression. See `docs/architecture/monitoring-domain.md`.
+
+To correct a rule of a released version:
+
+1. Add an entry with the changed checkpoints to `rule-revisions.ts`. Include each checkpoint that reads the result of a corrected one.
+2. Change the rule.
+3. Update the test `packages/scanner/test/rule-revisions.test.ts`. It fails when `checkerRules202701` changes.
+
 ## 3. Determinism
 
 | Rule | Implementation |

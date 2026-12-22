@@ -25,6 +25,7 @@ const DocumentCheckpoint = Schema.Struct({
 
 const ScanDocument = Schema.Struct({
   scan: Schema.Struct({
+    rule_revision: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
     score_components: Schema.optional(Schema.Unknown),
     profile_results: Schema.optional(Schema.Unknown),
   }),
@@ -87,6 +88,7 @@ export const loadScanEvidence = (
     );
     return {
       ...rowEvidence(scan),
+      ruleRevision: document.value.scan.rule_revision,
       scoreComponents: document.value.scan.score_components ?? null,
       profileResults: document.value.scan.profile_results ?? null,
       checkpoints,

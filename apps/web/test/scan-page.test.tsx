@@ -683,6 +683,11 @@ describe("contract 4.0", () => {
     expect(htmlEn).toContain("Readable content");
     expect(htmlEn).toContain("Interaction");
     expect(htmlEn).toContain("Agent interfaces");
+    // The labels below the bar are short, so four of them fit on a phone. The list has the names.
+    const barOf = (html: string): string =>
+      html.slice(html.indexOf('id="scan-progress"'), html.indexOf("data-scan-step-list"));
+    expect(barOf(htmlEn)).toContain(">Interfaces<");
+    expect(barOf(htmlEn)).not.toContain("Agent interfaces");
     expect(htmlEn).not.toContain("AI Search Signals");
     expect(htmlEn).not.toContain("Security &amp; Trust");
 
@@ -694,6 +699,8 @@ describe("contract 4.0", () => {
     expect(htmlNl).toContain("Leesbare inhoud");
     expect(htmlNl).toContain("Interactie");
     expect(htmlNl).toContain("Agentinterfaces");
+    expect(barOf(htmlNl)).toContain(">Interfaces<");
+    expect(barOf(htmlNl)).not.toContain("Agentinterfaces");
     expect(htmlNl).not.toContain("AI-zoeksignalen");
     expect(htmlNl).not.toContain("Beveiliging &amp; vertrouwen");
   });

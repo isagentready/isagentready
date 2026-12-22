@@ -480,8 +480,17 @@ The funnel of a site scan does not change. A URL with a path still starts a site
 | A URL without a path | As today |
 | A URL with a path, while the visitor types | One line under the field: "We scan the whole site example.com." and a text button "Scan only this page". The URL check endpoint (`/internal/web/scan-target`) returns the path. |
 | A posted URL with a path, without JavaScript | A site scan starts, as today. The redirect goes to the scan page with `?page=<page URL>`. The page URL is the `targetUrl` of `pageTarget`, encoded, so it holds the scheme. |
-| The scan page with `?page=` | A notice card above the result or the progress: "You entered a page URL. This is the result for the whole site." and a form button "Scan only /docs/guide/". The button posts the page URL of `?page=`. The server HTML holds the card, so it works without JavaScript. |
+| The scan page with `?page=` | A notice card above the result or the progress: "You entered a page URL. This is the result for the whole site." (without a result: "This scan covers the whole site.") and a form button "Scan only /docs/guide/". The button posts the page URL of `?page=`. The server HTML holds the card, so it works without JavaScript. |
 | The page scan button | `POST /:locale/scan` with `scan[url]` and `scan[target]=page`. The same-site check of a scan post applies. |
+
+The page can hold a token in its path. The site keeps it out of each place that another person or system reads:
+
+- The API Worker checks the URL of `?page=` again. The card shows only for a page of the domain of the scan.
+- A response with `?page=` has `Referrer-Policy: same-origin` and `X-Robots-Tag: noindex` (`apps/web/src/shell/page-scan-private.ts`). The canonical link and the usage events have no query. The web Worker keeps no log of a request URL.
+
+With JavaScript, the form also opens the scan page with `?page=`. A visitor who starts the scan before the URL check ends then still sees the card. The button under the field posts the form as a browser does, so the server gives the same answers with and without JavaScript. It comes after the scan button, so Enter in the field scans the site.
+
+The entry needs no flag of its own. While page scans are off, the URL check gives no path, so no line, no card and no `?page=` shows. The WebMCP Audit site has no entry.
 
 ### The page scan route
 

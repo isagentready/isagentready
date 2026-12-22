@@ -35,7 +35,7 @@ export interface PageScanInput {
 const shownUrl = 300;
 
 /** A URL or a path as text on one line. */
-const urlText = (value: string): string => boundedText(lineText(value), shownUrl);
+export const urlText = (value: string): string => boundedText(lineText(value), shownUrl);
 
 type Checkpoint = PageReport["categories"][number]["checkpoints"][number];
 type CheckpointView = PageReportView["categories"][number]["checkpoints"][number];
