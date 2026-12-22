@@ -6370,6 +6370,230 @@
           "Stuur een geldige Content-Length. De scanner vraagt om een body zonder compressie (Accept-Encoding: identity), dus stuur de body zonder content encoding. Scan de site daarna opnieuw."
         ]
       }
+    },
+    {
+      "id": "scanner_the_machine_payments_protocol_mpp_extends_bd1f2a05",
+      "context": null,
+      "msgid": "The Machine Payments Protocol (MPP) extends OpenAPI with x-payment-info on individual operations so agents know which calls are paid and how to settle them.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het Machine Payments Protocol (MPP) breidt OpenAPI uit met x-payment-info op losse operaties zodat agents weten welke aanroepen betaald zijn en hoe zij die afrekenen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_annotate_paid_operations_in_your_openapi_629c2df6",
+      "context": null,
+      "msgid": "Annotate paid operations in your OpenAPI document with the x-payment-info extension per the Machine Payments Protocol.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Annoteer betaalde operaties in je OpenAPI-document met de x-payment-info-extensie volgens het Machine Payments Protocol."
+        ]
+      }
+    },
+    {
+      "id": "scanner_serve_a_universal_commerce_protocol_profile_6a8dda31",
+      "context": null,
+      "msgid": "Serve a Universal Commerce Protocol profile at /.well-known/ucp describing your commerce capabilities.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer een profiel van het Universal Commerce Protocol op /.well-known/ucp dat je commerce-mogelijkheden beschrijft."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_universal_commerce_protocol_ucp_profile_6da7110d",
+      "context": null,
+      "msgid": "A Universal Commerce Protocol (UCP) profile at /.well-known/ucp publishes a machine-readable profile of a merchant's commerce capabilities so agents can negotiate purchases.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een profiel van het Universal Commerce Protocol (UCP) op /.well-known/ucp publiceert een machineleesbaar overzicht van de commerce-mogelijkheden van een verkoper, zodat agents aankopen kunnen afstemmen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_hsts_prevents_protocol_downgrade_attacks_by_60ea4b2e",
+      "context": null,
+      "msgid": "HSTS prevents protocol downgrade attacks by telling browsers to always use HTTPS. After the first HTTPS response, clients that support HSTS skip insecure connections to the site. Only the HSTS preload list also protects the first visit.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "HSTS voorkomt protocol-downgrade-aanvallen door browsers te vertellen altijd HTTPS te gebruiken. Na de eerste HTTPS-response slaan clients met HSTS-ondersteuning onveilige verbindingen naar de site over. Alleen de HSTS-preloadlijst beschermt ook het eerste bezoek."
+        ]
+      }
+    },
+    {
+      "id": "scanner_add_the_strict_transport_security_header_10137fc8",
+      "context": null,
+      "msgid": "Add the Strict-Transport-Security header with max-age=31536000 (1 year) and includeSubDomains. Check that each subdomain serves HTTPS before you add includeSubDomains. If your domain is on the HSTS preload list (hstspreload.org), also keep the preload directive: without it, the list can remove your domain.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg de Strict-Transport-Security-header toe met max-age=31536000 (1 jaar) en includeSubDomains. Controleer dat elk subdomein HTTPS levert voordat je includeSubDomains toevoegt. Als je domein op de HSTS-preloadlijst staat (hstspreload.org), behoud dan ook de preload-directive: zonder die directive kan de lijst je domein verwijderen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_add_top_level_schema_https_schemas_5f48cb84",
+      "context": null,
+      "msgid": "Add top-level \"$schema\": \"https://schemas.agentskills.io/discovery/0.2.0/schema.json\" so the index is recognized as v0.2.0.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg op het hoogste niveau \"$schema\": \"https://schemas.agentskills.io/discovery/0.2.0/schema.json\" toe zodat de index wordt herkend als v0.2.0."
+        ]
+      }
+    },
+    {
+      "id": "scanner_migrate_to_v0_2_0_add_522eb7fe",
+      "context": null,
+      "msgid": "Migrate to v0.2.0: add \"$schema\": \"https://schemas.agentskills.io/discovery/0.2.0/schema.json\", rename \"sha256\" to \"digest\" (prefix value with \"sha256:\"), and use type \"skill-md\" or \"archive\".",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Migreer naar v0.2.0: voeg \"$schema\": \"https://schemas.agentskills.io/discovery/0.2.0/schema.json\" toe, hernoem \"sha256\" naar \"digest\" (met voorvoegsel \"sha256:\") en gebruik type \"skill-md\" of \"archive\"."
+        ]
+      }
+    },
+    {
+      "id": "scanner_agent_skills_index_at_url_has_8ab4a4fd",
+      "context": null,
+      "msgid": "Agent Skills index at %{url} has %{total} v0.2.0-shaped skill(s) but no top-level $schema. Add the canonical $schema (https://schemas.agentskills.io/discovery/0.2.0/schema.json) for full credit.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De Agent Skills-index op %{url} bevat %{total} skill(s) in v0.2.0-formaat maar geen $schema op het hoogste niveau. Voeg het canonieke $schema (https://schemas.agentskills.io/discovery/0.2.0/schema.json) toe voor volledige score."
+        ]
+      }
+    },
+    {
+      "id": "scanner_agent_skills_index_at_url_has_f36d31c4",
+      "context": null,
+      "msgid": "Agent Skills index at %{url} has %{total} v0.2.0-shaped skill(s) but %{schema_note}. Add the canonical $schema (https://schemas.agentskills.io/discovery/0.2.0/schema.json) for full credit.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De Agent Skills-index op %{url} bevat %{total} skill(s) in v0.2.0-formaat maar %{schema_note}. Voeg het canonieke $schema (https://schemas.agentskills.io/discovery/0.2.0/schema.json) toe voor volledige score."
+        ]
+      }
+    },
+    {
+      "id": "scanner_publish_an_svcb_record_under_index_d6aa4f5d",
+      "context": null,
+      "msgid": "Publish an SVCB record under `_index._agents.%{zone}` that points to the registry of your agents, for example your AI Catalog. An index TXT fallback may coexist with a direct SVCB record.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer een SVCB-record onder `_index._agents.%{zone}` dat verwijst naar het register van je agents, bijvoorbeeld je AI Catalog. Een index-TXT-fallback mag naast een direct SVCB-record bestaan."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_model_context_protocol_mcp_by_5e009a3f",
+      "context": null,
+      "msgid": "The Model Context Protocol (MCP) by Anthropic is the standard for connecting AI assistants to external tools and data. A discovery document lets AI systems find and connect to your MCP server. SEP-2127 defines the server card: the name, version and description of a server and its remote endpoints.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het Model Context Protocol (MCP) van Anthropic is de standaard om AI-assistenten te koppelen aan externe tools en data. Een ontdekkingsdocument laat AI-systemen je MCP-server vinden en er verbinding mee maken. SEP-2127 definieert de servercard: de naam, versie en beschrijving van een server en zijn remote endpoints."
+        ]
+      }
+    },
+    {
+      "id": "scanner_migrate_to_an_sep_2127_server_64266212",
+      "context": null,
+      "msgid": "Migrate to an SEP-2127 server card with name, version, description and remotes, at the MCP endpoint followed by /server-card.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Migreer naar een SEP-2127-servercard met name, version, description en remotes, op het MCP-endpoint gevolgd door /server-card."
+        ]
+      }
+    },
+    {
+      "id": "scanner_add_a_top_level_name_and_2b575769",
+      "context": null,
+      "msgid": "Add a top-level name and a remotes entry with a streamable-http URL, as SEP-2127 describes.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg een name op het hoogste niveau toe en een remotes-entry met een streamable-http-URL, zoals SEP-2127 beschrijft."
+        ]
+      }
+    },
+    {
+      "id": "scanner_publish_an_sep_2127_server_card_508e4017",
+      "context": null,
+      "msgid": "Publish an SEP-2127 server card (name, version, description, remotes) at the MCP endpoint followed by /server-card.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer een SEP-2127-servercard (name, version, description, remotes) op het MCP-endpoint gevolgd door /server-card."
+        ]
+      }
+    },
+    {
+      "id": "scanner_publish_an_sep_2127_server_card_3a06248d",
+      "context": null,
+      "msgid": "Publish an SEP-2127 server card with name, version, description and remotes. This checkpoint also reads capabilities and auth metadata, which SEP-2127 does not define.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer een SEP-2127-servercard met name, version, description en remotes. Dit checkpoint leest ook capabilities en auth-metadata, die SEP-2127 niet definieert."
+        ]
+      }
     }
   ]
 }
