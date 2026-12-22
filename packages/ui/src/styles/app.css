@@ -1196,8 +1196,9 @@ body {
 
 /* Mobile - compact breadcrumb, full-width search */
 @media (max-width: 1023px) {
+  /* The pill grows with its content up to the width of the screen. A long domain truncates. */
   .sub-nav-bar {
-    max-width: fit-content;
+    max-width: calc(100% - 0.5rem);
   }
 
   .sub-nav-bar:has(.sub-nav-search:not(.hidden)) {
