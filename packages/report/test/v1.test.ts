@@ -11,7 +11,10 @@ import * as Order from "effect/Order";
 import * as Result from "effect/Result";
 import { describe, expect, it } from "@effect/vitest";
 import { buildV1, legacyScan, type V1Options, type V1Report, type V1Timing } from "../src/v1.ts";
-import { builder } from "./support/builder.ts";
+import type { ReportV4 } from "../src/next/report-v4.ts";
+import { buildV4 } from "../src/v4.ts";
+import { builder, catalog } from "./support/builder.ts";
+import { catalogTexts } from "./support/texts.ts";
 import { scan2027 } from "./support/scan-2027.ts";
 import { category, checkpoint, contractScan, reportScan } from "./support/scans.ts";
 import type { StoredScan } from "../src/stored-scan.ts";
@@ -208,6 +211,8 @@ describe("the applicability of a checkpoint under 2027-01", () => {
     ...scan2027({ "4.5": { status: "fail" }, "1.3": { status: "fail" } }),
     surface_classification: { surfaces },
   });
+  const reportV4 = (scan: StoredScan): ReportV4 =>
+    Result.getOrThrow(buildV4(builder, { texts: catalogTexts, catalog }, scan, "example.com"));
   const openApi = (scan: StoredScan, options: V1Options = {}): Fields | undefined =>
     withId(checkpointsOf(build(scan, options)), "4.5");
   const issueIds = (scan: StoredScan): ReadonlyArray<unknown> => {
@@ -247,6 +252,41 @@ describe("the applicability of a checkpoint under 2027-01", () => {
     expect(build(old).categories).toEqual(fresh.categories);
     expect(build(old)["issues"]).toEqual(fresh["issues"]);
     expect(build(old)["stage_summary"]).toEqual(fresh["stage_summary"]);
+  });
+
+  it("makes no claim about the interface checks when the access gate failed", () => {
+    const blocked: StoredScan = {
+      ...scan2027({ "1.8": { status: "fail" }, "4.5": { status: "fail" } }),
+      surface_classification: { surfaces: ["website"] },
+    };
+    const known: StoredScan = {
+      ...blocked,
+      surface_classification: { surfaces: ["website", "api", "mcp", "auth"] },
+    };
+    const stored = (scan: StoredScan): StoredScan => ({
+      ...scan,
+      public_snapshot: Result.getOrThrow(builder.snapshotBundle(scan, "example.com")),
+    });
+    expect(build(blocked).categories).toEqual(build(known).categories);
+    expect(build(stored(blocked)).categories).toEqual(build(stored(known)).categories);
+  });
+
+  it("counts the check as skipped in the stage summary of report 4.0, also in a stored one", () => {
+    const website = failedOpenApi(["website"]);
+    const fresh = reportV4(website).stage_summary;
+    expect(fresh?.act.fail).toBe(0);
+    const old = Result.getOrThrow(
+      builder.snapshotBundle(failedOpenApi(["website", "api"]), "example.com"),
+    );
+    expect(reportV4({ ...website, public_snapshot: old }).stage_summary).toEqual(fresh);
+  });
+
+  it("keeps the stored stage summary of report 4.0 when the access gate failed", () => {
+    const blocked = scan2027({ "1.8": { status: "fail" }, "4.5": { status: "fail" } });
+    const stored = Result.getOrThrow(builder.snapshotBundle(blocked, "example.com"));
+    expect(reportV4({ ...blocked, public_snapshot: stored }).stage_summary).toEqual(
+      reportV4(blocked).stage_summary,
+    );
   });
 });
 

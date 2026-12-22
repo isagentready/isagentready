@@ -205,6 +205,29 @@ const sharedParts = (v3: ReportV3) => ({
 });
 
 /**
+ * The 4.0 report that the snapshot of the scan holds, or `null`. The decode
+ * keeps only the fields of contract 4.0. A report that a snapshot stored
+ * before the browser probe was removed loses its `browser_journeys` field.
+ */
+const frozenV4 = (scan: StoredScan, v3: ReportV3, locale: Locale): ReportV4 | null => {
+  const byLocale = fieldOf(fieldOf(scan.public_snapshot, "reports"), locale);
+  const frozen = Option.getOrNull(decodeStoredV4(fieldOf(byLocale, "4")));
+  if (
+    frozen === null ||
+    frozen.id !== scan.id ||
+    frozen.domain !== v3.domain ||
+    frozen.methodology_version !== scan.methodology_version
+  ) {
+    return null;
+  }
+  // Older code counted a check that does not apply as failed in the stored
+  // summary. After a failed gate no check is corrected.
+  return frozen.access_gate.passed === false || v3.stage_summary === undefined
+    ? frozen
+    : { ...frozen, stage_summary: v3.stage_summary };
+};
+
+/**
  * Builds the 4.0 report of a stored scan under `2027-01`. It fails with
  * `InvalidPublicDomain` only when the domain has no host. A result that does
  * not decode with the contract schema is a defect of this module; the tests
@@ -218,17 +241,8 @@ export const buildV4 = (
   options: { readonly locale?: Locale } = {},
 ): Result.Result<ReportV4, InvalidPublicDomain> =>
   Result.map(builder.buildV3(scan, domain, { locale: options.locale ?? "en" }), (v3): ReportV4 => {
-    const byLocale = fieldOf(fieldOf(scan.public_snapshot, "reports"), options.locale ?? "en");
-    // The decode keeps only the fields of contract 4.0. A report that a
-    // snapshot stored before the browser probe was removed loses its
-    // `browser_journeys` field.
-    const frozen = Option.getOrNull(decodeStoredV4(fieldOf(byLocale, "4")));
-    if (
-      frozen !== null &&
-      frozen.id === scan.id &&
-      frozen.domain === v3.domain &&
-      frozen.methodology_version === scan.methodology_version
-    ) {
+    const frozen = frozenV4(scan, v3, options.locale ?? "en");
+    if (frozen !== null) {
       return withoutEvidenceBehindGate(frozen);
     }
     const evidence = storedEvidence(scan);
