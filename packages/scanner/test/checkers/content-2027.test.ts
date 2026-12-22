@@ -18,6 +18,7 @@ import { checkStructuredData } from "../../src/checkers/structured-data.ts";
 import { trustPagesCheckpoint } from "../../src/checkers/structured-data/trust-pages.ts";
 import { checkerRules202701 } from "../../src/methodology-2027-01.ts";
 import { makeStubFetcher } from "../support/stub-fetcher.ts";
+import { repeat } from "../support/text.ts";
 import { checkpoint, robotsOnly, robots, runCheck } from "./discovery-support.ts";
 
 const elixir = elixirCheckerRules("2026-10-30");
@@ -182,6 +183,17 @@ describe("ia.site-identity-schema", () => {
   it.effect.each(theSite)("passes %s", ([, html]) =>
     Effect.gen(function* () {
       expect(statusOf(yield* identity(html))).toEqual(["pass", 2]);
+    }),
+  );
+
+  it.effect("reads a url with a long run of slashes in linear time", () =>
+    Effect.gen(function* () {
+      const long = `https://example.com${repeat("/", 200_000)}x`;
+      expect(statusOf(yield* identity(page(`"offers":{"seller":${hotel(long)}}`)))).toEqual([
+        "partial",
+        1,
+      ]);
+      expect(statusOf(yield* identity(page(`"publisher":${hotel(long)}`)))).toEqual(["pass", 2]);
     }),
   );
 

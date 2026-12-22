@@ -9,6 +9,7 @@ import { downcase, trim } from "../../elixir.ts";
 import { keepsSchemaContext } from "../../html-metadata.ts";
 import { isJsonArray, isJsonObject, type JsonValue } from "../../json.ts";
 import { pushReversed } from "../../stack.ts";
+import { trimTrailingSlashes } from "../../text.ts";
 import { parseUri, type Uri } from "../../uri.ts";
 import { getTypes, hasProp, type JsonObject, prop, usableSchemaValue } from "./json-ld.ts";
 import { isOrganizationType } from "./organization-types.ts";
@@ -26,7 +27,7 @@ const withUsableName = (node: JsonObject): JsonObject =>
 const withoutWww = (host: string): string =>
   Str.startsWith(host, "www.") ? Str.slice(host, 4) : host;
 
-const withoutEndSlash = (path: string | undefined): string => Str.replace(path ?? "", /\/+$/, "");
+const withoutEndSlash = (path: string | undefined): string => trimTrailingSlashes(path ?? "");
 
 /** A path that starts with one slash. A browser reads a backslash as a slash, so it is not valid. */
 const rootRelative = /^\/(?![/\\])[^\\]*$/;
@@ -38,7 +39,7 @@ const rootRelative = /^\/(?![/\\])[^\\]*$/;
 const nodeLocation = (
   node: JsonObject,
   page: Uri,
-): { readonly host: string; readonly path: string } | undefined => {
+): { readonly host: string; readonly path: string | undefined } | undefined => {
   const url = prop(node, "url");
   if (typeof url !== "string") {
     return undefined;
@@ -46,7 +47,7 @@ const nodeLocation = (
   const value = trim(url);
   const uri = parseUri(value);
   const host = rootRelative.test(value) ? page.host : uri.host;
-  return host === undefined ? undefined : { host, path: withoutEndSlash(uri.path) };
+  return host === undefined ? undefined : { host, path: uri.path };
 };
 
 interface NestedValue {
@@ -128,7 +129,7 @@ export const siteIdentityNodes = (
   const sitePath = (node: JsonObject): string | undefined => {
     const location = nodeLocation(node, page);
     return location !== undefined && withoutWww(downcase(location.host)) === siteHost
-      ? location.path
+      ? withoutEndSlash(location.path)
       : undefined;
   };
   const isOwn = (node: JsonObject): boolean => sitePath(node) !== undefined;
