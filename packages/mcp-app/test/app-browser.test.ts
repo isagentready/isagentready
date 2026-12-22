@@ -11,6 +11,7 @@ import recorded from "./fixtures/tool-results.json" with { type: "json" };
 const SITE = "https://isagentready.com";
 const READ = "tools/call get_scan_results";
 const SCAN = "tools/call scan_website";
+const COMPARE = "tools/call compare_websites";
 const WAIT = { timeout: 10_000 };
 const axe = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 
@@ -43,6 +44,10 @@ interface Scenario {
   readonly site?: string;
   /** The button of Home that the test uses. */
   readonly button?: "Scan";
+  /** The answer of `compare_websites`. The test then compares from the report. */
+  readonly compare?: HostReply;
+  /** The other site of the comparison. The default is `fallow.tools`. */
+  readonly other?: string;
 }
 
 const SCENARIOS: Readonly<Record<string, Scenario>> = {
@@ -76,10 +81,33 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
     button: "Scan",
   },
   "scan that does not start": { reply: toolError("Error", {}), state: "failed", button: "Scan" },
+  comparison: { reply: result("v4"), state: "ready", compare: result("compared") },
+  "no comparison": {
+    reply: result("v4"),
+    state: "ready",
+    compare: result("notComparable"),
+    other: "webmcpaudit.com",
+  },
+  "comparison that runs": {
+    reply: result("v4"),
+    state: "running",
+    compare: result("comparing"),
+    other: "docs.isagentready.com",
+  },
+  "comparison that fails": {
+    reply: result("v4"),
+    state: "failed",
+    compare: toolError("x".repeat(300), {}),
+  },
   failed: { reply: { kind: "error", code: -32_000, message: "x" }, state: "failed" },
 };
 
-const setupOf = (reply: HostReply, hostContext: Fields = {}, before = ""): FakeHostSetup => ({
+const setupOf = (
+  reply: HostReply,
+  hostContext: Fields = {},
+  before = "",
+  compare: HostReply = reply,
+): FakeHostSetup => ({
   view: appHtml(SITE),
   protocol: {
     mode: "strict",
@@ -89,7 +117,7 @@ const setupOf = (reply: HostReply, hostContext: Fields = {}, before = ""): FakeH
   hostContext: { theme: "light", locale: "en-US", ...hostContext },
   hostCapabilities: { openLinks: {} },
   resourceDomains: [SITE],
-  replies: { [READ]: reply, [SCAN]: reply },
+  replies: { [READ]: reply, [SCAN]: reply, [COMPARE]: compare },
   before,
 });
 
@@ -149,6 +177,12 @@ const openSite = async (
   await waitForState(frame, state);
 };
 
+/** Opens the address fields of a comparison from the report on the screen. */
+const openPair = async (frame: Frame): Promise<void> => {
+  await frame.click(".report-actions button:nth-child(2)");
+  await frame.waitForSelector("#right", WAIT);
+};
+
 /** The rules that axe finds broken, with the element. */
 const violations = async (frame: Frame): Promise<ReadonlyArray<string>> => {
   await frame.evaluate(axe);
@@ -197,16 +231,29 @@ describe("each state of the app view", () => {
             if (scenario === undefined) {
               return;
             }
-            const view = await openView(setupOf(scenario.reply, { theme, locale }), {
-              reducedMotion: "reduce",
-            });
+            const view = await openView(
+              setupOf(scenario.reply, { theme, locale }, "", scenario.compare),
+              {
+                reducedMotion: "reduce",
+              },
+            );
             if (name === "report") {
               await checkScreen(view, "home");
               await view.frame.fill("#website", "not a site");
               await view.frame.click(".address button");
               await checkScreen(view, "home with a refused address");
             }
-            await openSite(view.frame, scenario);
+            if (scenario.compare === undefined) {
+              await openSite(view.frame, scenario);
+            } else {
+              await openSite(view.frame, { state: "report" });
+              await openPair(view.frame);
+              await view.frame.click(".pair-card .button");
+              await checkScreen(view, "address fields with an error");
+              await view.frame.fill("#right", scenario.other ?? "fallow.tools");
+              await view.frame.click(".pair-card .button");
+              await waitForState(view.frame, scenario.state);
+            }
             await view.frame.evaluate(() =>
               document.querySelectorAll("details").forEach((details) => {
                 details.open = true;
@@ -240,6 +287,8 @@ describe("the app view", () => {
 
     await page.keyboard.press("Tab");
     expect(await focused()).toBe("Scan again");
+    await page.keyboard.press("Tab");
+    expect(await focused()).toBe("Compare");
     await page.keyboard.press("Tab");
     expect(await frame.evaluate(() => document.activeElement?.tagName)).toBe("SUMMARY");
     const outline = await frame.evaluate(() => {

@@ -9,6 +9,7 @@ import {
   gradeTile,
   icon,
   message,
+  notice,
   metaLine,
   openSiteLink,
   scoreText,
@@ -208,9 +209,6 @@ const categoryCard = (ui: Ui, categories: ReadonlyArray<Category>): Element => {
   return card("categories", el("h2", "", ui.t("categories")), list);
 };
 
-const notice = (title: string, ...lines: ReadonlyArray<Element>): Element =>
-  card("notice", el("h2", "", title), ...lines);
-
 const notMeasurable = (ui: Ui, report: Report): Element =>
   notice(
     ui.t("notMeasurable"),
@@ -218,19 +216,20 @@ const notMeasurable = (ui: Ui, report: Report): Element =>
     ...(report.remedy === "" ? [] : [el("h3", "", ui.t("howToFix")), el("p", "", report.remedy)]),
   );
 
-/** The button that starts a new scan of the site. */
-const scanAgain = (ui: Ui, site: Site): Element => {
+/** The buttons for a new scan of the site and for a comparison with another one. */
+const siteActions = (ui: Ui, site: Site): Element => {
   const actions = el("div", "report-actions");
   add(
     actions,
     button("button button-quiet", ui.t("scanAgain"), () => ui.startScan(site)),
+    button("button button-quiet", ui.t("compare"), () => ui.openPair(site)),
   );
   return actions;
 };
 
 const reportParts = (ui: Ui, site: Site, report: Report): ReadonlyArray<Element> => {
   if (report.outcome === "not_measurable") {
-    return [notMeasurable(ui, report), scanAgain(ui, site)];
+    return [notMeasurable(ui, report), siteActions(ui, site)];
   }
   const isScored = report.outcome === "scored";
   return [
@@ -238,7 +237,7 @@ const reportParts = (ui: Ui, site: Site, report: Report): ReadonlyArray<Element>
     isScored
       ? scoreCard(ui, report)
       : notice(ui.t("incomplete"), el("p", "", ui.t("incompleteBody"))),
-    scanAgain(ui, site),
+    siteActions(ui, site),
     ...(isScored || report.issues.length > 0 ? [issueCard(ui, report.issues)] : []),
     ...(report.categories.length > 0 ? [categoryCard(ui, report.categories)] : []),
   ];

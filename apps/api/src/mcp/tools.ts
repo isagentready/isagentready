@@ -417,7 +417,7 @@ const comparisonFailure = (
 const comparisonResult = (outcome: ComparisonOutcome): Fields => {
   switch (outcome._tag) {
     case "Refused":
-      return toolError(outcome.message);
+      return reasonedToolError(outcome.message, { code: "invalid_url" });
     case "Running":
       return toolJson(outcome.state);
     case "Ready":

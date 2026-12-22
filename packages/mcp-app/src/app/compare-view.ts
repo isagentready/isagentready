@@ -1,0 +1,250 @@
+/** The two screens of a comparison: the address fields, and the result or its state. */
+import { add, el } from "../dom.ts";
+import type { ComparedSite, Comparison, SideState } from "./comparison.ts";
+import type { AppText } from "./config.ts";
+import { progress } from "./scan-view.ts";
+import type { CompareScreen, PairScreen } from "./state.ts";
+import {
+  addressField,
+  button,
+  card,
+  favicon,
+  heading,
+  message,
+  notice,
+  siteRow,
+  type Ui,
+} from "./ui.ts";
+
+/** The text at each field for a problem. */
+const PROBLEM_TEXT: Readonly<
+  Record<NonNullable<PairScreen["problem"]>, { readonly left?: AppText; readonly right?: AppText }>
+> = {
+  invalid_left: { left: "badAddress" },
+  invalid_right: { right: "badAddress" },
+  same: { right: "sameSite" },
+  refused: { right: "refusedPair" },
+};
+
+export const pairView = (ui: Ui, screen: PairScreen): Element => {
+  const view = el("div", "home");
+  const problem = screen.problem === null ? {} : PROBLEM_TEXT[screen.problem];
+  const errorOf = (key: AppText | undefined): string | null =>
+    key === undefined ? null : ui.t(key);
+  const start = button("button", ui.t("scanCompare"), () =>
+    ui.compare(left.input.value, right.input.value),
+  );
+  // Enter goes to the next control. Only a click on the button can start a scan.
+  const left = addressField({
+    id: "left",
+    label: ui.t("firstSite"),
+    value: screen.left,
+    error: errorOf(problem.left),
+    onEnter: () => right.input.focus(),
+  });
+  const right = addressField({
+    id: "right",
+    label: ui.t("secondSite"),
+    value: screen.right,
+    error: errorOf(problem.right),
+    onEnter: () => start.focus(),
+  });
+  const intro = el("header", "intro");
+  add(intro, heading(ui.t("compareTitle")), el("p", "muted", ui.t("compareBody")));
+  const fields = el("div", "pair");
+  add(fields, left.box, right.box);
+  add(view, intro, card("pair-card", fields, start));
+  return view;
+};
+
+const SIDE_TEXT: Readonly<Record<SideState, AppText>> = {
+  running: "scanning",
+  ready: "sideReady",
+  failed: "scanUnfinished",
+};
+
+/** A site with the state of its scan. */
+const sideState = (ui: Ui, domain: string, state: SideState): Element => {
+  const item = el("li", "side");
+  const text = el("span", "side-text");
+  add(
+    text,
+    el("span", "site-name", domain),
+    el("span", `side-state side-${state}`, ui.t(SIDE_TEXT[state])),
+  );
+  add(item, favicon(ui, domain), text);
+  return item;
+};
+
+const list = (className: string, items: ReadonlyArray<Element>): Element => {
+  const node = el("ul", className);
+  add(node, ...items);
+  return node;
+};
+
+type Comparable = Extract<Comparison, { comparable: true }>;
+
+/** The sentence about the site with the higher score. */
+export const winnerText = (ui: Ui, comparison: Comparable): string =>
+  comparison.winner === "tie"
+    ? ui.t("sameScore")
+    : ui.t("higherScore", { domain: comparison[comparison.winner].domain });
+
+const AREA_TEXT: Readonly<Record<string, AppText>> = {
+  discovery: "areaDiscovery",
+  structured_data: "areaStructuredData",
+  semantics: "areaSemantics",
+  agent_protocols: "areaAgentProtocols",
+  security: "areaSecurity",
+};
+
+/** The score of one site in an area. `lead`: the difference, for the site with the higher score. */
+const areaLine = (ui: Ui, site: ComparedSite, score: number, lead: number | null): Element => {
+  const line = el("li", "area-line");
+  const bar = el("span", "bar");
+  bar.setAttribute("aria-hidden", "true");
+  const fill = el("span");
+  fill.style.width = `${score}%`;
+  add(bar, fill);
+  add(
+    line,
+    favicon(ui, site.domain),
+    el("span", "sr-only", site.domain),
+    bar,
+    el("span", "percentage", `${score}%`),
+    // The place of the text tells which site has the lead, so it needs no minus sign.
+    el("span", "lead", lead === null ? "" : `+${lead}`.replace("-", "")),
+  );
+  return line;
+};
+
+const areaItem = (ui: Ui, comparison: Comparable, area: Comparable["areas"][number]): Element => {
+  const item = el("li", "area");
+  const key = AREA_TEXT[area.id];
+  add(
+    item,
+    el("h3", "", key === undefined ? area.id : ui.t(key)),
+    list("area-lines", [
+      areaLine(ui, comparison.left, area.left, area.delta < 0 ? area.delta : null),
+      areaLine(ui, comparison.right, area.right, area.delta > 0 ? area.delta : null),
+    ]),
+  );
+  return item;
+};
+
+const comparable = (ui: Ui, comparison: Comparable): ReadonlyArray<Element> => [
+  card(
+    "gap",
+    el("h2", "", ui.t("scoreGap")),
+    el("p", "score-value", `${comparison.gap}`),
+    el("p", "", winnerText(ui, comparison)),
+  ),
+  ...(comparison.areas.length === 0
+    ? []
+    : [
+        card(
+          "areas",
+          el("h2", "", ui.t("areas")),
+          list(
+            "rows",
+            comparison.areas.map((area) => areaItem(ui, comparison, area)),
+          ),
+        ),
+      ]),
+];
+
+const OBSTACLE_TEXT = {
+  methodology: "otherMethodology",
+  score: "sideWithoutScore",
+  checks: "otherChecks",
+} as const;
+
+/** Why the two results have no comparison, as one text. */
+export const obstacleText = (
+  ui: Ui,
+  { obstacle }: Extract<Comparison, { comparable: false }>,
+): string => ui.t(OBSTACLE_TEXT[obstacle]);
+
+const scanBoth = (ui: Ui, { left, right }: CompareScreen): Element =>
+  button("button", ui.t("scanBoth"), () => ui.compare(left.url, right.url));
+
+const result = (ui: Ui, screen: CompareScreen, comparison: Comparison): ReadonlyArray<Element> => {
+  const sites = [comparison.left, comparison.right];
+  return [
+    card(
+      "sides-card",
+      list(
+        "sides",
+        sites.map((site) => siteRow(ui, site.domain, site.score)),
+      ),
+    ),
+    ...(comparison.comparable
+      ? comparable(ui, comparison)
+      : [
+          notice(
+            ui.t("notComparable"),
+            el("p", "", obstacleText(ui, comparison)),
+            // A new scan gives a site without a score no score. Its report tells the reason.
+            ...(comparison.obstacle === "score" ? [] : [scanBoth(ui, screen)]),
+          ),
+        ]),
+  ];
+};
+
+/** The title and the text of a comparison without a result. `null`: it runs, or it is ready. */
+export const compareEnd = (
+  ui: Ui,
+  phase: CompareScreen["phase"],
+): { readonly title: string; readonly body: string } | null => {
+  switch (phase.kind) {
+    case "running":
+    case "ready":
+      return null;
+    case "stopped":
+      return { title: ui.t("scanStopped"), body: ui.t("compareStoppedBody") };
+    case "unfinished":
+      return { title: ui.t("scanUnfinished"), body: ui.t("pairUnfinished") };
+    case "limit":
+      return {
+        title: ui.t("scanLimit"),
+        body: ui.t("scanLimitBody", { minutes: `${phase.minutes}` }),
+      };
+    case "failed":
+      return { title: ui.t("compareFailed"), body: phase.text ?? ui.t("noAnswer") };
+  }
+};
+
+const body = (ui: Ui, screen: CompareScreen): ReadonlyArray<Element> => {
+  const { left, right, phase } = screen;
+  const states = (sides: { readonly left: SideState; readonly right: SideState }): Element =>
+    list("sides", [
+      sideState(ui, left.domain, sides.left),
+      sideState(ui, right.domain, sides.right),
+    ]);
+  switch (phase.kind) {
+    case "ready":
+      return result(ui, screen, phase.comparison);
+    case "running":
+      return [
+        progress(ui, { startedAt: screen.startedAt, slow: phase.slow }),
+        card("sides-card", states(phase.sides)),
+      ];
+    default: {
+      const end = compareEnd(ui, phase);
+      const action =
+        phase.kind === "stopped"
+          ? button("button", ui.t("checkAgain"), ui.retry)
+          : scanBoth(ui, screen);
+      return [
+        ...(end === null ? [] : [message(end.title, end.body, action)]),
+        ...("sides" in phase ? [card("sides-card", states(phase.sides))] : []),
+      ];
+    }
+  }
+};
+
+export const compareView = (ui: Ui, screen: CompareScreen): Element => {
+  const view = el("div", "report comparison");
+  add(view, heading(ui.t("comparison")), ...body(ui, screen));
+  return view;
+};

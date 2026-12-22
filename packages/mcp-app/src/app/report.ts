@@ -38,6 +38,8 @@ export interface Category {
 }
 
 interface Issue {
+  /** The id of the checkpoint. */
+  readonly id: string;
   readonly name: string;
   readonly priority: "high" | "medium" | null;
   /** The label of the category, or `null` when the report has no such category. */
@@ -120,14 +122,19 @@ const stepsOf = (value: unknown): Issue["steps"] =>
 const priorityOf = (value: unknown): Issue["priority"] =>
   value === "high" || value === "medium" ? value : null;
 
+const impactOf = (value: unknown): Issue["impact"] => {
+  const impact = integerOf(fieldsOf(value)["score_delta"]);
+  return impact !== null && impact > 0 ? impact : null;
+};
+
 const issueOf = (value: Fields, categories: ReadonlyArray<Category>): Issue => {
-  const impact = integerOf(fieldsOf(value["score_impact"])["score_delta"]);
   const fix = fieldsOf(value["fix"]);
   return {
+    id: stringOf(value["checkpoint_id"]) ?? "",
     name: stringOf(value["name"]) ?? "",
     priority: priorityOf(value["priority"]),
     category: categories.find((category) => category.id === value["category"])?.label ?? null,
-    impact: impact !== null && impact > 0 ? impact : null,
+    impact: impactOf(value["score_impact"]),
     evidence: stringOf(value["evidence"]) ?? "",
     fix: stringOf(fix["summary"]) ?? stringOf(value["recommendation"]) ?? "",
     steps: stepsOf(fix["steps"]),
@@ -270,7 +277,7 @@ export const reportedDomain = (result: ToolResult): string | null => {
     : null;
 };
 
-const failureOf = (result: ToolResult): Failure => {
+export const failureOf = (result: ToolResult): Failure => {
   const { code } = fieldsOf(fieldsOf(result.structuredContent)["error"]);
   const text = GENERAL_ERRORS.includes(code) ? null : result.text || null;
   return { kind: "failed", text, cause: causeOf(result.meta) };

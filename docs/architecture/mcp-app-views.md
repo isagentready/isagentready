@@ -51,11 +51,12 @@ With the variable on, the tool list has two entry tools. Both open the same reso
 
 An entry tool takes no arguments, reads no data and starts no scan. Its text is for a client that shows no views.
 
-The view has three screens:
+The view has four screens:
 
 - **Home** has the address field and the sites that the person opened in this instance.
 - **Report** shows the report of one domain, or its state: loading, not found, failed, incomplete or not measurable.
 - **Progress** shows a scan that runs, or how it ended without a report.
+- **Compare** has two address fields, and then the comparison of the two sites, its progress, or the reason that there is none.
 
 | Module | Task |
 | --- | --- |
@@ -64,7 +65,9 @@ The view has three screens:
 | `report.ts` | Reads a tool result into the data of a screen |
 | `scan-flow.ts` | Starts a scan and shows its phases |
 | `scan-watch.ts`, `scan-shell.ts` | The reads and the timers of a wait for a scan |
-| `home.ts`, `report-view.ts`, `scan-view.ts`, `ui.ts` | Draw a screen |
+| `comparison.ts`, `compare-flow.ts` | Read the result of a comparison, and wait for its scans |
+| `model-context.ts` | Writes the text for the assistant |
+| `home.ts`, `report-view.ts`, `scan-view.ts`, `compare-view.ts`, `ui.ts` | Draw a screen |
 
 Rules of the view:
 
@@ -100,6 +103,21 @@ A tool error has its reason in `_meta["io.isagentready/error"]`:
 5. The host can send a report of a site while the person waits for a scan. The view then keeps the scan on the screen.
 
 A tool error with a `code` shows a text of the view, in the language of the person. A timeout of `scan_website` does not mean that no scan runs. The view then reads the report and starts no second scan. When the host does not connect in 30 seconds, the view starts no scan and tells that.
+
+### The flow of a comparison
+
+1. The person gives two addresses and clicks "Scan and compare". The view calls `compare_websites`. This tool starts a scan for each site without a scan of the last hour, so the button has the word "Scan".
+2. While a scan runs, the view reads `get_scan_results` for that site only. The limits are the same as for one scan.
+3. When both reports are there, the view calls `compare_websites` again. The view does this only when both scans ended in the last 50 minutes. The tool then starts no scan.
+4. When the server compares no numbers, the view shows the reason and no gap. "Scan both again" is not there for a site without a score, because a new scan gives it no score.
+
+The view shows the five evidence areas of the tool, the largest difference first. It computes no gap and no difference.
+
+### The text for the assistant
+
+The view sends one text block with `ui/update-model-context` when the screen changes. The block has the fields of the report or of the comparison that is on the screen, in at most 1200 characters. Its `openai/title` is the domain. The list of blocks is empty on a screen without a result.
+
+The text has no evidence, detail or other text of the scanned site, because such a text can hold an instruction for the assistant. The view never sends `ui/message`.
 
 The resource metadata has `csp.resourceDomains` with the origin of the site, for the favicons. It has no `connectDomains`. The bottom of the page stays free, because ChatGPT keeps its composer over the view in fullscreen.
 

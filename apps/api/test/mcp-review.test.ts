@@ -297,6 +297,8 @@ describe("the reason of a tool error in its metadata", () => {
     run(
       Effect.gen(function* () {
         expect(reasonOf(yield* scan("https://127.0.0.1"))).toEqual({ code: "invalid_url" });
+        const pair = { url_a: "https://one.example.com", url_b: "https://one.example.com/docs" };
+        expect(reasonOf(yield* tool("compare_websites", pair))).toEqual({ code: "invalid_url" });
       }),
     ),
   );
