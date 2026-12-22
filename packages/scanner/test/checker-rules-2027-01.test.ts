@@ -127,6 +127,21 @@ describe("the checker rules of 2027-01", () => {
     }),
   );
 
+  it.effect("recommend no CLI as an alternative in 4.29 (old rule: an MCP server or a CLI)", () =>
+    Effect.gen(function* () {
+      const apiPage = '<html><body><a href="/api/docs">API documentation</a></body></html>';
+      const run = (rules: CheckerInput["rules"]) =>
+        checkAgentProtocols({ ...input(rules, apiPage), surfaces: ["website", "api"] }).pipe(
+          Effect.provideService(Fetcher, mockFetcher({}).fetcher),
+        );
+      const next = find(yield* run(checkerRules202701), "4.29");
+      const old = find(yield* run(elixir), "4.29");
+      expect([next?.status, next?.score]).toEqual([old?.status, old?.score]);
+      expect(next?.recommendation).toContain("lists a tool with an action");
+      expect(old?.recommendation).toContain("or publish a CLI");
+    }),
+  );
+
   it.effect("skip 4.9 on a page with a form but without WebMCP (old rule: judged)", () =>
     Effect.gen(function* () {
       const next = find(yield* protocols(checkerRules202701, formPage), "4.9");

@@ -362,7 +362,7 @@ const failureOf = (
           reasonText(context, stored.reason_code) ??
           textOf(context, stored.details, stored.details_bindings),
         observed: {},
-        expected: result.expected ?? null,
+        expected: textOf(context, result.expected, null),
       }
     : null;
 };
