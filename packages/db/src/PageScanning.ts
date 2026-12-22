@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import type { BatchError, QueryError } from "./Errors.ts";
-import { PageScanRow, PageTargetRow, WebsiteRow } from "./Rows.ts";
+import { PageScanRow, PageTargetRow } from "./Rows.ts";
 import { SCAN_COOLDOWN_MS, STALE_SCAN_TIMEOUT_MS } from "./Scanning.ts";
 import { changed, makeDatabase, type DatabaseServices } from "./Sql.ts";
 
@@ -59,11 +59,10 @@ export interface PageScanCompletion {
   readonly completedAt?: number | undefined;
 }
 
-/** A page scan with its target and its website. */
+/** A page scan with its target. */
 export interface PageScanDetail {
   readonly scan: PageScanRow;
   readonly target: PageTargetRow;
-  readonly website: WebsiteRow;
 }
 
 const active = "status IN ('pending', 'running')";
@@ -77,22 +76,25 @@ const make = Effect.gen(function* () {
   // ── Targets ────────────────────────────────────────────────────────────
 
   /**
-   * Finds the target of a website and a path, or creates it. The caller
-   * normalizes the path. The unique index on `(website_id, path)` decides a
-   * race, so two requests for one path get one row.
+   * Finds the target of an origin and a path, or creates it. The caller gives
+   * the domain and the origin of the website rule (`https://` or `http://`
+   * plus the domain) and the normalized path. The unique index on
+   * `(origin, path)` decides a race, so two requests for one page get one row.
+   * A target creates no `websites` row.
    */
   const findOrCreateTarget = (input: {
-    readonly websiteId: string;
+    readonly domain: string;
+    readonly origin: string;
     readonly path: string;
   }): Effect.Effect<PageTargetRow, QueryError> =>
     Effect.gen(function* () {
       const id = yield* random.uuidV4();
       const now = yield* Clock.currentTimeMillis;
       const results = yield* db.batch("pageScanning.findOrCreateTarget", [
-        sql`INSERT INTO page_targets (id, website_id, path, inserted_at)
-            VALUES (${id}, ${input.websiteId}, ${input.path}, ${now})
+        sql`INSERT INTO page_targets (id, domain, origin, path, inserted_at)
+            VALUES (${id}, ${input.domain}, ${input.origin}, ${input.path}, ${now})
             ON CONFLICT DO NOTHING`,
-        sql`SELECT * FROM page_targets WHERE website_id = ${input.websiteId} AND path = ${input.path}`,
+        sql`SELECT * FROM page_targets WHERE origin = ${input.origin} AND path = ${input.path}`,
       ]);
       return yield* db.decodeOne("pageScanning.findOrCreateTarget", PageTargetRow, results[1]);
     });
@@ -105,16 +107,21 @@ const make = Effect.gen(function* () {
       sql`SELECT * FROM page_targets WHERE id = ${targetId}`,
     );
 
-  /** The target of a domain and a normalized path. The caller normalizes both. */
-  const targetByDomain = (
+  /**
+   * The targets of a domain and a normalized path: at most one for `https://`
+   * and one for `http://`. The newest scanned target comes first, then the
+   * `https://` target. The caller normalizes the domain and the path.
+   */
+  const targetsByDomain = (
     domain: string,
     path: string,
-  ): Effect.Effect<Option.Option<PageTargetRow>, QueryError> =>
-    db.first(
-      "pageScanning.targetByDomain",
+  ): Effect.Effect<ReadonlyArray<PageTargetRow>, QueryError> =>
+    db.all(
+      "pageScanning.targetsByDomain",
       PageTargetRow,
-      sql`SELECT t.* FROM page_targets AS t JOIN websites AS w ON w.id = t.website_id
-          WHERE w.domain = ${domain} AND t.path = ${path}`,
+      sql`SELECT * FROM page_targets
+          WHERE origin IN (${`https://${domain}`}, ${`http://${domain}`}) AND path = ${path}
+          ORDER BY coalesce(last_scanned_at, 0) DESC, origin DESC`,
     );
 
   // ── Page scan state ────────────────────────────────────────────────────
@@ -127,7 +134,7 @@ const make = Effect.gen(function* () {
       sql`SELECT * FROM page_scans WHERE id = ${scanId}`,
     );
 
-  /** The page scan with its target and its website. */
+  /** The page scan with its target. */
   const getScanDetail = (
     scanId: string,
   ): Effect.Effect<Option.Option<PageScanDetail>, QueryError> =>
@@ -136,8 +143,6 @@ const make = Effect.gen(function* () {
         sql`SELECT * FROM page_scans WHERE id = ${scanId}`,
         sql`SELECT t.* FROM page_targets AS t JOIN page_scans AS s ON s.target_id = t.id
             WHERE s.id = ${scanId}`,
-        sql`SELECT w.* FROM websites AS w JOIN page_targets AS t ON t.website_id = w.id
-            JOIN page_scans AS s ON s.target_id = t.id WHERE s.id = ${scanId}`,
       ]);
       if (changed(results[0]) === 0) {
         return Option.none();
@@ -145,7 +150,6 @@ const make = Effect.gen(function* () {
       return Option.some({
         scan: yield* db.decodeOne("pageScanning.getScanDetail", PageScanRow, results[0]),
         target: yield* db.decodeOne("pageScanning.getScanDetail", PageTargetRow, results[1]),
-        website: yield* db.decodeOne("pageScanning.getScanDetail", WebsiteRow, results[2]),
       });
     });
 
@@ -374,7 +378,7 @@ const make = Effect.gen(function* () {
   return {
     findOrCreateTarget,
     getTarget,
-    targetByDomain,
+    targetsByDomain,
     getScan,
     getScanDetail,
     activeOrRecentScan,
@@ -392,8 +396,8 @@ const make = Effect.gen(function* () {
 
 /**
  * Page targets and page scans. A page scan is a separate scan stream: no
- * function here reads or writes `scans`, so a page scan cannot change a site
- * result.
+ * function here reads or writes `scans` or `websites`, so a page scan cannot
+ * change a site result.
  */
 export class PageScanning extends Context.Service<PageScanning, Effect.Success<typeof make>>()(
   "@isagentready/db/PageScanning",

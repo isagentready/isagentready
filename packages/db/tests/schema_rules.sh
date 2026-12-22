@@ -14,7 +14,7 @@ set -euo pipefail
 mode="${1:?mode: sqlite or d1}"
 work="${2:?work directory}"
 here="$(cd "$(dirname "$0")" && pwd)"
-# 0018 adds the page scan tables. It depends only on `websites` of 0001.
+# 0018 adds the page scan tables. It refers to no table of another migration.
 migrations=("$here/../migrations/0001_initial.sql" "$here/../migrations/0002_triggers.sql"
   "$here/../migrations/0018_page_scans.sql")
 sqlite="${SQLITE3:-sqlite3}"
@@ -378,20 +378,29 @@ expect_error "the same paid event again fails the assertion" "
   INSERT INTO site_audit_events (id, inserted_at) VALUES ('evt_paid_1', 3) ON CONFLICT DO NOTHING;
   UPDATE batch_assertions SET ok = (changes() = 1) WHERE id = 1" "batch_assertion_failed"
 
-# Page scans: a separate stream that never touches `scans` ------------------------
+# Page scans: a separate stream that never touches `scans` or `websites` ------------
 
 t1="0000001c-0000-4000-8000-000000000001"
 ps1="0000001d-0000-4000-8000-000000000001"
 ps2="0000001d-0000-4000-8000-000000000002"
-scans_before="$(query "SELECT count(*) || ':' || ifnull((SELECT latest_ranked_scan_id FROM websites WHERE id = '$w1'), 'none') FROM scans")"
+site_rows="SELECT (SELECT count(*) FROM scans) || ':' || (SELECT count(*) FROM websites) || ':' ||
+  (SELECT group_concat(id || '=' || ifnull(latest_ranked_scan_id, 'none') || '@' || updated_at, ',') FROM websites)"
+sites_before="$(query "$site_rows")"
 expect_ok "insert a page target" "
-  INSERT INTO page_targets (id, website_id, path, inserted_at) VALUES ('$t1', '$w1', '/docs/', 1)"
-expect_error "a second target for one website and path fails" "
-  INSERT INTO page_targets (id, website_id, path, inserted_at)
-    VALUES ('0000001c-0000-4000-8000-000000000002', '$w1', '/docs/', 1)" "UNIQUE"
+  INSERT INTO page_targets (id, domain, origin, path, inserted_at)
+    VALUES ('$t1', 'a.example', 'https://a.example', '/docs/', 1)"
+expect_error "a second target for one origin and path fails" "
+  INSERT INTO page_targets (id, domain, origin, path, inserted_at)
+    VALUES ('0000001c-0000-4000-8000-000000000002', 'a.example', 'https://a.example', '/docs/', 1)" "UNIQUE"
+expect_ok "the same path on the http origin is another target" "
+  INSERT INTO page_targets (id, domain, origin, path, inserted_at)
+    VALUES ('0000001c-0000-4000-8000-000000000002', 'a.example', 'http://a.example', '/docs/', 1)"
+expect_error "an origin of another domain fails" "
+  INSERT INTO page_targets (id, domain, origin, path, inserted_at)
+    VALUES ('0000001c-0000-4000-8000-000000000003', 'a.example', 'https://b.example', '/docs/', 1)" "CHECK"
 expect_error "a path without a leading slash fails" "
-  INSERT INTO page_targets (id, website_id, path, inserted_at)
-    VALUES ('0000001c-0000-4000-8000-000000000003', '$w1', 'docs/', 1)" "CHECK"
+  INSERT INTO page_targets (id, domain, origin, path, inserted_at)
+    VALUES ('0000001c-0000-4000-8000-000000000003', 'a.example', 'https://a.example', 'docs/', 1)" "CHECK"
 expect_ok "insert a pending page scan" "
   INSERT INTO page_scans (id, target_id, status, methodology_version, inserted_at, updated_at)
     VALUES ('$ps1', '$t1', 'pending', '2027-01', 10, 10)"
@@ -405,6 +414,8 @@ expect_error "a page score without the scored outcome fails" "
   UPDATE page_scans SET outcome = 'incomplete', page_score = 60 WHERE id = '$ps1'" "CHECK"
 expect_error "a page score without an outcome fails" "
   UPDATE page_scans SET outcome = NULL, page_score = 60 WHERE id = '$ps1'" "CHECK"
+expect_error "a scored outcome without a page score fails" "
+  UPDATE page_scans SET outcome = 'scored', page_score = NULL WHERE id = '$ps1'" "CHECK"
 
 # The completion request: the target time and the status change in one batch.
 # Both statements read the page scan status, so a second batch changes no row.
@@ -428,9 +439,8 @@ expect_value "the no-op kept the target time and the scan" \
 expect_error "the page scan document hash is immutable" \
   "UPDATE page_scans SET document_sha256 = CAST('abcdefghijabcdefghijabcdefghijab' AS BLOB) WHERE id = '$ps1'" \
   "immutable"
-expect_value "page scans changed no site scan and no ranking projection" \
-  "SELECT count(*) || ':' || ifnull((SELECT latest_ranked_scan_id FROM websites WHERE id = '$w1'), 'none') FROM scans" \
-  "$scans_before"
+expect_value "page scans changed no site scan, no website and no ranking projection" \
+  "$site_rows" "$sites_before"
 expect_ok "a target delete removes its page scans through the cascade" \
   "DELETE FROM page_targets WHERE id = '$t1'"
 expect_value "no page scans remain" "SELECT count(*) FROM page_scans" "0"

@@ -5,15 +5,22 @@
 -- `scan_categories` or `scan_checkpoints`, so the site grade, the rankings,
 -- the badge, monitoring and the benchmarks cannot change.
 --
+-- A page scan also creates no `websites` row and changes none. The first row
+-- of a domain keeps its URL, and a site scan scans that URL. A website row
+-- that a page scan created would choose the scheme of each later site scan.
+--
 -- This migration only adds tables, indexes and one trigger. It changes no
 -- existing table, view or trigger. Old code ignores the new tables.
 -- Design document: docs/architecture/d1-data-model.md, "Page scans".
 
--- One row per scanned path of a website. The website row gives the scheme and
--- the host. The target URL is the origin of `websites.url` plus `path`.
+-- One row per scanned page. No reference to `websites`. The target URL is
+-- `origin` plus `path`.
 CREATE TABLE page_targets (
   id TEXT PRIMARY KEY NOT NULL,
-  website_id TEXT NOT NULL REFERENCES websites (id) ON DELETE CASCADE,
+  -- The domain of the website rule of `scanTarget`, as in `websites.domain`.
+  domain TEXT NOT NULL,
+  -- The scheme and the host of the target, as `scanTarget` gives them, without the final slash.
+  origin TEXT NOT NULL CHECK (origin = 'https://' || domain OR origin = 'http://' || domain),
   -- The normalized path, from "/" on. No query and no fragment.
   path TEXT NOT NULL
     CHECK (substr(path, 1, 1) = '/' AND length(CAST(path AS BLOB)) BETWEEN 1 AND 1024),
@@ -22,7 +29,7 @@ CREATE TABLE page_targets (
   last_scanned_at INTEGER
 ) STRICT;
 
-CREATE UNIQUE INDEX page_targets_website_path_index ON page_targets (website_id, path);
+CREATE UNIQUE INDEX page_targets_origin_path_index ON page_targets (origin, path);
 
 CREATE TABLE page_scans (
   id TEXT PRIMARY KEY NOT NULL,
@@ -42,8 +49,9 @@ CREATE TABLE page_scans (
   document_sha256 BLOB CHECK (document_sha256 IS NULL OR length(document_sha256) = 32),
   CONSTRAINT page_scans_completed_document
     CHECK (status <> 'completed' OR (document_sha256 IS NOT NULL AND outcome IS NOT NULL)),
-  -- `IS` and not `=`: a NULL outcome must fail the check, not pass it.
-  CONSTRAINT page_scans_score_needs_outcome CHECK (page_score IS NULL OR outcome IS 'scored')
+  -- A page score exactly when the outcome is `scored`. `IS` and not `=`: a
+  -- CHECK that gives NULL passes in SQLite.
+  CONSTRAINT page_scans_score_with_outcome CHECK ((page_score IS NOT NULL) = (outcome IS 'scored'))
 ) STRICT;
 
 CREATE UNIQUE INDEX page_scans_target_active_unique

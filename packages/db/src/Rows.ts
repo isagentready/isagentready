@@ -814,10 +814,11 @@ export const UnrankedResultRow = Schema.Struct({
   completed_at: Schema.NullOr(Schema.Int),
 });
 
-/** One row of `page_targets` (0018): one scanned path of a website. */
+/** One row of `page_targets` (0018): one scanned page, without a website row. */
 export const PageTargetRow = Schema.Struct({
   id: Schema.String,
-  website_id: Schema.String,
+  domain: Schema.String,
+  origin: Schema.String,
   path: Schema.String,
   inserted_at: Schema.Int,
   last_scanned_at: Schema.NullOr(Schema.Int),

@@ -7,7 +7,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
 import { PageScanning, type PageScanResult } from "../src/PageScanning.ts";
-import type { PageScanRow } from "../src/Rows.ts";
+import type { PageScanRow, PageTargetRow } from "../src/Rows.ts";
 import { Scanning } from "../src/Scanning.ts";
 import { pendingScan, website } from "./support/fixtures.ts";
 import { withDatabase } from "./support/layers.ts";
@@ -20,12 +20,18 @@ const HOUR = 3_600_000;
 const digest = new Uint8Array(32).fill(7);
 const scored: PageScanResult = { outcome: "scored", pageScore: 64 };
 
-/** The target of a path on a new website of a domain. */
+/** The input of a page target on the `https://` origin of a domain. */
+const page = (domain: string, path = "/docs/", scheme = "https") => ({
+  domain,
+  origin: `${scheme}://${domain}`,
+  path,
+});
+
+/** The target of a path on the `https://` origin of a domain. */
 const target = (domain: string, path = "/docs/") =>
   Effect.gen(function* () {
     const pageScanning = yield* PageScanning;
-    const site = yield* website(domain);
-    return yield* pageScanning.findOrCreateTarget({ websiteId: site.id, path });
+    return yield* pageScanning.findOrCreateTarget(page(domain, path));
   });
 
 /** A new pending page scan of a target. */
@@ -51,7 +57,7 @@ const completedPageScan = (targetId: string, at: number, result: PageScanResult 
     return yield* Effect.fromOption(completed).pipe(Effect.orDie);
   });
 
-const count = (table: "scans" | "page_scans" | "page_targets") =>
+const count = (table: "websites" | "scans" | "page_scans" | "page_targets") =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const rows = yield* sql`SELECT count(*) AS n FROM ${sql(table)}`;
@@ -59,47 +65,70 @@ const count = (table: "scans" | "page_scans" | "page_targets") =>
   });
 
 describe("PageScanning targets", () => {
-  it.effect("finds or creates one target per website and path", () =>
+  it.effect("finds or creates one target per origin and path, and creates no website", () =>
     Effect.gen(function* () {
       const pageScanning = yield* PageScanning;
-      const site = yield* website("a.example");
       const results = yield* Effect.all(
         [
-          pageScanning.findOrCreateTarget({ websiteId: site.id, path: "/docs/" }),
-          pageScanning.findOrCreateTarget({ websiteId: site.id, path: "/docs/" }),
+          pageScanning.findOrCreateTarget(page("a.example")),
+          pageScanning.findOrCreateTarget(page("a.example")),
         ],
         { concurrency: 2 },
       );
       expect(results[1].id).toBe(results[0].id);
-      const other = yield* pageScanning.findOrCreateTarget({ websiteId: site.id, path: "/docs" });
-      expect(other.id).not.toBe(results[0].id);
-      expect(yield* count("page_targets")).toBe(2);
-
-      const found = yield* pageScanning.targetByDomain("a.example", "/docs/");
-      expect(Option.map(found, (row) => row.id)).toEqual(Option.some(results[0].id));
-      expect(Option.isNone(yield* pageScanning.targetByDomain("a.example", "/blog/"))).toBe(true);
-      expect(Option.isNone(yield* pageScanning.targetByDomain("b.example", "/docs/"))).toBe(true);
-      expect(Option.isSome(yield* pageScanning.getTarget(other.id))).toBe(true);
+      expect(results[0]).toMatchObject({
+        domain: "a.example",
+        origin: "https://a.example",
+        path: "/docs/",
+        last_scanned_at: null,
+      });
+      const slashless = yield* pageScanning.findOrCreateTarget(page("a.example", "/docs"));
+      const plain = yield* pageScanning.findOrCreateTarget(page("a.example", "/docs/", "http"));
+      expect(new Set([results[0].id, slashless.id, plain.id]).size).toBe(3);
+      expect(yield* count("page_targets")).toBe(3);
+      expect(yield* count("websites")).toBe(0);
+      expect(Option.isSome(yield* pageScanning.getTarget(plain.id))).toBe(true);
     }).pipe(Effect.provide(layer)),
   );
 
-  it.effect("rejects a path that does not start with a slash or that is too long", () =>
+  it.effect("finds the targets of a domain and a path, the newest scanned first", () =>
     Effect.gen(function* () {
       const pageScanning = yield* PageScanning;
-      const site = yield* website("a.example");
-      const relative = yield* Effect.flip(
-        pageScanning.findOrCreateTarget({ websiteId: site.id, path: "docs/" }),
-      );
-      expect(relative._tag).toBe("@isagentready/db/DatabaseError");
+      const secure = yield* target("a.example");
+      const plain = yield* pageScanning.findOrCreateTarget(page("a.example", "/docs/", "http"));
+      const ids = (rows: ReadonlyArray<PageTargetRow>) => Arr.map(rows, (row) => row.id);
+      expect(ids(yield* pageScanning.targetsByDomain("a.example", "/docs/"))).toEqual([
+        secure.id,
+        plain.id,
+      ]);
+      yield* completedPageScan(plain.id, 5_000);
+      expect(ids(yield* pageScanning.targetsByDomain("a.example", "/docs/"))).toEqual([
+        plain.id,
+        secure.id,
+      ]);
+      expect(yield* pageScanning.targetsByDomain("a.example", "/blog/")).toEqual([]);
+      expect(yield* pageScanning.targetsByDomain("b.example", "/docs/")).toEqual([]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("rejects a bad path and an origin of another domain", () =>
+    Effect.gen(function* () {
+      const pageScanning = yield* PageScanning;
+      const refused = (input: ReturnType<typeof page>) =>
+        Effect.map(Effect.flip(pageScanning.findOrCreateTarget(input)), (error) => error._tag);
+      expect(yield* refused(page("a.example", "docs/"))).toBe("@isagentready/db/DatabaseError");
       // 1024 bytes pass. The limit counts bytes, so 513 two-byte characters fail.
-      yield* pageScanning.findOrCreateTarget({
-        websiteId: site.id,
-        path: `/${Str.repeat("a", 1023)}`,
-      });
-      const long = yield* Effect.flip(
-        pageScanning.findOrCreateTarget({ websiteId: site.id, path: `/${Str.repeat("é", 512)}` }),
+      yield* pageScanning.findOrCreateTarget(page("a.example", `/${Str.repeat("a", 1023)}`));
+      expect(yield* refused(page("a.example", `/${Str.repeat("é", 512)}`))).toBe(
+        "@isagentready/db/DatabaseError",
       );
-      expect(long._tag).toBe("@isagentready/db/DatabaseError");
+      expect(yield* refused({ domain: "a.example", origin: "https://b.example", path: "/" })).toBe(
+        "@isagentready/db/DatabaseError",
+      );
+      expect(yield* refused(page("a.example", "/", "ftp"))).toBe("@isagentready/db/DatabaseError");
+      expect(yield* refused({ domain: "a.example", origin: "https://a.example/", path: "/" })).toBe(
+        "@isagentready/db/DatabaseError",
+      );
     }).pipe(Effect.provide(layer)),
   );
 });
@@ -115,8 +144,7 @@ describe("PageScanning.createScans", () => {
       expect(scan.target_id).toBe(row.id);
       expect(yield* count("scans")).toBe(0);
       const detail = Option.getOrThrow(yield* pageScanning.getScanDetail(scan.id));
-      expect(detail.target.path).toBe("/docs/");
-      expect(detail.website.domain).toBe("a.example");
+      expect(detail.target).toEqual(row);
       expect(Option.isNone(yield* pageScanning.getScanDetail("missing"))).toBe(true);
     }).pipe(Effect.provide(layer)),
   );
@@ -171,11 +199,8 @@ describe("PageScanning.createScans", () => {
       );
       expect(cooldown._tag).toBe("@isagentready/db/BatchConflict");
 
-      // The cooldown key is the target: another path of the website can start.
-      const other = yield* pageScanning.findOrCreateTarget({
-        websiteId: row.website_id,
-        path: "/blog/",
-      });
+      // The cooldown key is the target: another path of the domain can start.
+      const other = yield* target("a.example", "/blog/");
       expect(
         yield* pageScanning.createScans([{ kind: "new", targetId: other.id }], version),
       ).toHaveLength(1);
@@ -204,16 +229,18 @@ describe("PageScanning.createScans", () => {
   it.effect("runs independently of the site scans of the same website", () =>
     Effect.gen(function* () {
       const scanning = yield* Scanning;
+      const home = yield* website("a.example");
       const row = yield* target("a.example");
-      const site = yield* pendingScan(row.website_id);
-      const page = yield* pendingPageScan(row.id);
-      expect(page.status).toBe("pending");
-      expect(
-        Option.map(yield* scanning.activeOrRecentScan(row.website_id), (scan) => scan.id),
-      ).toEqual(Option.some(site.id));
+      const site = yield* pendingScan(home.id);
+      const pageScan = yield* pendingPageScan(row.id);
+      expect(pageScan.status).toBe("pending");
+      expect(Option.map(yield* scanning.activeOrRecentScan(home.id), (scan) => scan.id)).toEqual(
+        Option.some(site.id),
+      );
       // A page scan id is not a site scan, and the reverse.
-      expect(Option.isNone(yield* scanning.getScan(page.id))).toBe(true);
+      expect(Option.isNone(yield* scanning.getScan(pageScan.id))).toBe(true);
       expect(Option.isNone(yield* (yield* PageScanning).getScan(site.id))).toBe(true);
+      expect(yield* count("websites")).toBe(1);
     }).pipe(Effect.provide(layer)),
   );
 
@@ -352,6 +379,10 @@ describe("PageScanning lifecycle", () => {
         sql`UPDATE page_scans SET outcome = NULL, page_score = 70 WHERE id = ${scan.id}`,
       );
       expect(scoreWithoutOutcome.message).toMatch(/CHECK/u);
+      const scoredWithoutScore = yield* Effect.flip(
+        sql`UPDATE page_scans SET outcome = 'scored', page_score = NULL WHERE id = ${scan.id}`,
+      );
+      expect(scoredWithoutScore.message).toMatch(/CHECK/u);
       const badScore = yield* Effect.flip(
         sql`UPDATE page_scans SET outcome = 'scored', page_score = 101 WHERE id = ${scan.id}`,
       );
@@ -499,14 +530,15 @@ describe("PageScanning.history", () => {
 });
 
 describe("PageScanning deletes", () => {
-  it.effect("removes the targets and page scans of a deleted website", () =>
+  it.effect("removes the page scans of a deleted target, and keeps the website", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
+      yield* website("a.example");
       const row = yield* target("a.example");
       yield* completedPageScan(row.id, 5_000);
-      yield* sql`DELETE FROM websites WHERE id = ${row.website_id}`;
-      expect(yield* count("page_targets")).toBe(0);
+      yield* sql`DELETE FROM page_targets WHERE id = ${row.id}`;
       expect(yield* count("page_scans")).toBe(0);
+      expect(yield* count("websites")).toBe(1);
     }).pipe(Effect.provide(layer)),
   );
 });
