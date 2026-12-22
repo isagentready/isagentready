@@ -417,12 +417,17 @@ describe("the reads of one page view", () => {
   );
 });
 
-describe("a failed read of the benchmark", () => {
-  const pageOf = (stored: unknown) =>
+describe("a benchmark read that gives no answer", () => {
+  const failed = Effect.fail(
+    new DatabaseError({ operation: "latestPublishedReport", message: "failed" }),
+  );
+  const pageOf = (
+    stored: unknown,
+    latestPublishedReport: Benchmarks["Service"]["latestPublishedReport"],
+  ) =>
     Effect.gen(function* () {
       const store = yield* ScanDocumentStore;
       const benchmarks = yield* Benchmarks;
-      const error = new DatabaseError({ operation: "latestPublishedReport", message: "failed" });
       return yield* loadScanPage({
         domain: "benchmark.example",
         scanId: null,
@@ -432,7 +437,7 @@ describe("a failed read of the benchmark", () => {
       }).pipe(
         Effect.provideService(Benchmarks, {
           ...benchmarks,
-          latestPublishedReport: Effect.fail(error),
+          latestPublishedReport,
         }),
         Effect.provideService(ScanDocumentStore, {
           ...store,
@@ -443,13 +448,15 @@ describe("a failed read of the benchmark", () => {
       );
     });
 
-  it.effect("fails the page of a readable document only", () =>
+  it.effect("stops the page of a readable document only", () =>
     run(() =>
       Effect.gen(function* () {
         yield* seedScan("benchmark.example", "completed");
-        const unreadable = yield* pageOf({});
-        expect(Result.isSuccess(unreadable) && field(unreadable.success, "result")).toBeNull();
-        expect(Result.isFailure(yield* pageOf(undefined))).toBe(true);
+        for (const read of [failed, Effect.never]) {
+          const unreadable = yield* pageOf({}, read);
+          expect(Result.isSuccess(unreadable) && field(unreadable.success, "result")).toBeNull();
+        }
+        expect(Result.isFailure(yield* pageOf(undefined, failed))).toBe(true);
       }),
     ),
   );

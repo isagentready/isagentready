@@ -17,6 +17,7 @@ import { buildScanPage, type SiteKey } from "@isagentready/scan-page/build";
 import { boundStoredScan } from "@isagentready/scan-page/stored";
 import type { ScanPageModel, ScanState } from "@isagentready/scan-page/model";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import type { Benchmarks } from "@isagentready/db/Benchmarks";
@@ -101,7 +102,10 @@ const readsOfScan = (domain: string, scan: ScanWithDomain, compareTo: string | n
     const scanning = yield* Scanning;
     const rankings = yield* Rankings;
     const completed = scan.status === "completed";
-    const { completedBuilder, ...reads } = yield* Effect.all(
+    // Only a page with a readable document shows the benchmark, so only that page waits for this
+    // read and fails with it.
+    const completedBuilder = yield* Effect.forkChild(pageBuilder(completed));
+    const reads = yield* Effect.all(
       {
         stored: storedScanOf(scan),
         compared: comparedScan(domain, scan, compareTo),
@@ -110,13 +114,11 @@ const readsOfScan = (domain: string, scan: ScanWithDomain, compareTo: string | n
         queuePosition:
           scan.status === "pending" ? scanning.queuePosition(scan.id) : Effect.succeed(0),
         position: completed ? rankings.rankOf(scan.id) : Effect.succeedNone,
-        completedBuilder: Effect.result(pageBuilder(completed)),
       },
       { concurrency: "unbounded" },
     );
-    // Only a page with a readable document shows the benchmark, so only that page fails with it.
     const dependencies = Option.isSome(reads.stored)
-      ? yield* Effect.fromResult(completedBuilder)
+      ? yield* Fiber.join(completedBuilder)
       : yield* pageBuilder(false);
     return { ...reads, dependencies };
   });
