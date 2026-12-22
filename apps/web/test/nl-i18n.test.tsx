@@ -325,6 +325,8 @@ describe("Dutch (/nl) UI localization coverage", () => {
           <>
             <CheckoutUnavailable locale="nl" />
             <NoticeFlash notice="checkout_unavailable" />
+            <NoticeFlash notice="checkout_limited" />
+            <NoticeFlash notice="access_limited" />
           </>,
         ),
     ],

@@ -66,27 +66,54 @@ export const planLabel = (plan: Plan): string =>
   });
 
 /** The notices of a redirect after a refused action, by the `notice` query value. */
-export type Notice = "checkout_failed" | "checkout_unavailable" | "run_refused";
-
-export const noticeOf = (value: unknown): Notice | null =>
-  value === "checkout_failed" || value === "checkout_unavailable" || value === "run_refused"
-    ? value
-    : null;
-
-const noticeText = (notice: Notice): string => {
-  switch (notice) {
-    case "checkout_failed":
-      return m.default_checkout_could_not_start_check_the_b0efcaad();
-    case "checkout_unavailable":
-      return m.default_this_checkout_is_no_longer_available_29effd19();
-    case "run_refused":
-      return m.default_this_run_cannot_start_check_the_fee8e96e();
-    default: {
-      const exhaustive: never = notice;
-      return exhaustive;
-    }
+const notices = {
+  checkout_failed: {
+    tone: "danger",
+    title: m.web_checkout_failed_62ff290c,
+    text: m.default_checkout_could_not_start_check_the_b0efcaad,
+    retry: true,
+  },
+  checkout_limited: {
+    tone: "danger",
+    title: m.web_checkout_limit_reached_da17fdde,
+    text: m.web_too_many_checkout_attempts_in_a_73f31cf9,
+    retry: false,
+  },
+  checkout_unavailable: {
+    tone: "danger",
+    title: m.web_checkout_failed_62ff290c,
+    text: m.default_this_checkout_is_no_longer_available_29effd19,
+    retry: false,
+  },
+  access_limited: {
+    tone: "danger",
+    title: m.web_private_link_not_opened_e747a56c,
+    text: m.web_the_limit_for_opening_private_links_a85e4a77,
+    retry: false,
+  },
+  run_refused: {
+    tone: "quiet",
+    title: m.default_your_private_audit_92018c14,
+    text: m.default_this_run_cannot_start_check_the_fee8e96e,
+    retry: false,
+  },
+} as const satisfies Record<
+  string,
+  {
+    readonly tone: CardTone;
+    readonly title: () => string;
+    readonly text: () => string;
+    /** A link to the checkout form, for a visitor who can try again at once. */
+    readonly retry: boolean;
   }
-};
+>;
+
+export type Notice = keyof typeof notices;
+
+const isNotice = (value: unknown): value is Notice =>
+  typeof value === "string" && Object.hasOwn(notices, value);
+
+export const noticeOf = (value: unknown): Notice | null => (isNotice(value) ? value : null);
 
 const cardTones = {
   plain: "border-border bg-base-200",
@@ -120,28 +147,23 @@ export const StateCard = ({
 /** The title of a state card. */
 export const stateTitleClass = "text-base leading-5 font-bold";
 
-/** The alert of a redirect after a refused checkout or run. */
+/** The alert of a redirect after a refused checkout, run or access link. */
 export const NoticeFlash = ({
   notice,
   className = "",
 }: {
   readonly notice: Notice | null;
   readonly className?: string;
-}): ReactElement | null =>
-  notice === null ? null : (
+}): ReactElement | null => {
+  if (notice === null) {
+    return null;
+  }
+  const { tone, title, text, retry } = notices[notice];
+  return (
     <div role="alert" className={className}>
-      <StateCard
-        tone={notice === "run_refused" ? "quiet" : "danger"}
-        title={
-          <p className="text-sm leading-[18px] font-bold">
-            {notice === "run_refused"
-              ? m.default_your_private_audit_92018c14()
-              : m.web_checkout_failed_62ff290c()}
-          </p>
-        }
-      >
-        <p>{noticeText(notice)}</p>
-        {notice === "checkout_failed" && (
+      <StateCard tone={tone} title={<p className="text-sm leading-[18px] font-bold">{title()}</p>}>
+        <p>{text()}</p>
+        {retry && (
           <a
             href="#audit-checkout"
             className="self-start rounded-sm font-bold text-score-low-text underline decoration-1 underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
@@ -152,6 +174,7 @@ export const NoticeFlash = ({
       </StateCard>
     </div>
   );
+};
 
 /** The calm notice of the acquisition page when checkout is paused. */
 export const CheckoutUnavailable = ({ locale }: { readonly locale: string }): ReactElement => (

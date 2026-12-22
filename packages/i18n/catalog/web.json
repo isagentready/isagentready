@@ -11612,6 +11612,62 @@
           "Deze site is kort geleden gescand. Daarom is er geen nieuwe scan gestart. Dit is het rapport van %{time}."
         ]
       }
+    },
+    {
+      "id": "web_checkout_limit_reached_da17fdde",
+      "context": null,
+      "msgid": "Checkout limit reached",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Checkout limit reached"
+        ],
+        "nl": [
+          "Limiet voor afrekenen bereikt"
+        ]
+      }
+    },
+    {
+      "id": "web_too_many_checkout_attempts_in_a_73f31cf9",
+      "context": null,
+      "msgid": "Too many checkout attempts in a short time. No payment was started. Try again later.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Too many checkout attempts in a short time. No payment was started. Try again later."
+        ],
+        "nl": [
+          "Te vaak geprobeerd af te rekenen in korte tijd. Er is geen betaling gestart. Probeer het later opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "web_private_link_not_opened_e747a56c",
+      "context": null,
+      "msgid": "Private link not opened",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Private link not opened"
+        ],
+        "nl": [
+          "Privélink niet geopend"
+        ]
+      }
+    },
+    {
+      "id": "web_the_limit_for_opening_private_links_a85e4a77",
+      "context": null,
+      "msgid": "The limit for opening private links is reached. Open your link again later.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The limit for opening private links is reached. Open your link again later."
+        ],
+        "nl": [
+          "De limiet voor het openen van privélinks is bereikt. Open je link later opnieuw."
+        ]
+      }
     }
   ]
 }

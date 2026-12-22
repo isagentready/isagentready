@@ -33,6 +33,8 @@ Every state that Phoenix shows has the same text, from the same Gettext messages
 | `/:locale/audits` | checkout on | Plans, the form (`audit[url]`, `audit[plan]`), the note on the browser session |
 | `/:locale/audits` | checkout off | The disabled form and "Checkout is currently unavailable" as a gold alert card with a warning icon (Phoenix showed a plain card) |
 | `/:locale/audits?notice=checkout_failed` | refused checkout | The error of `put_flash` ("Checkout could not start...") |
+| `/:locale/audits?notice=checkout_limited` | checkout over the limit | "Checkout limit reached", and the text that no payment was started |
+| `/:locale/audits?notice=access_limited` | access link over the limit | "Private link not opened", and the text to open the link again later |
 | `/:locale/audits/:id` | `pending` | "Awaiting payment confirmation", the note that a return from Stripe confirms nothing, "Resume payment", "Start a new checkout" |
 | `/:locale/audits/:id` | `expired` | "Checkout expired", "Start a new checkout" |
 | `/:locale/audits/:id` | paid, no run yet | "Payment verified. Preparing your audit." |
@@ -64,6 +66,8 @@ The private access link is safe by design. The link token is valid for 24 hours 
 The web app sends the access grant of an order, else the owner token, in the header `x-site-audit-token` to the API Worker. The domain function proves the owner in the same D1 statement that reads the order. Each order endpoint answers `404 {"error":"not_found"}` without access, with the same body for a missing order, so an answer never shows that an order exists. A token never reaches the HTML, a URL of a page or a log line.
 
 A redirect goes only to `https://checkout.stripe.com/`; the web app checks the URL again after the API Worker. A form body is read up to 8 192 bytes. A form post must come from the site: a post with another `Origin`, or with `Sec-Fetch-Site` other than `same-origin` or `none`, gets `403`.
+
+The web app answers a limit of the API Worker (`429`) with a `303` redirect to `/:locale/audits` and a notice. After a form post, Back then does not ask to send the form again. After an access link, the URL of the page does not hold the token. The API Worker refuses a limited link before the exchange, so the link stays unspent.
 
 ## Endpoints
 

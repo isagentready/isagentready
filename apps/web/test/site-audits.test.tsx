@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
   CheckoutUnavailable,
   NoticeFlash,
+  noticeOf,
   orderRequest,
   progressKey,
 } from "../src/pages/site-audit.tsx";
@@ -270,6 +271,10 @@ describe("the acquisition page", () => {
 });
 
 describe("the order page", () => {
+  afterEach(() => {
+    overwriteGetLocale(() => "en");
+  });
+
   it("renders values of the audited site as text and links only http references", () => {
     const base = `/en/audits/${orderId}`;
     const html = renderToString(
@@ -376,6 +381,52 @@ describe("the order page", () => {
     expect(html).toContain("This checkout is no longer available.");
     expect(html).not.toContain("toast-top");
     expect(html).toContain("border-score-low");
+  });
+
+  it.each([
+    [
+      "en",
+      "checkout_limited",
+      "Checkout limit reached",
+      "Too many checkout attempts in a short time. No payment was started. Try again later.",
+    ],
+    [
+      "nl",
+      "checkout_limited",
+      "Limiet voor afrekenen bereikt",
+      "Te vaak geprobeerd af te rekenen in korte tijd. Er is geen betaling gestart. Probeer het later opnieuw.",
+    ],
+    [
+      "en",
+      "access_limited",
+      "Private link not opened",
+      "The limit for opening private links is reached. Open your link again later.",
+    ],
+    [
+      "nl",
+      "access_limited",
+      "Privélink niet geopend",
+      "De limiet voor het openen van privélinks is bereikt. Open je link later opnieuw.",
+    ],
+  ] as const)(
+    "tells a limited visitor to come back later (%s, %s)",
+    (locale, value, title, text) => {
+      overwriteGetLocale(() => locale);
+      const notice = noticeOf(value);
+      expect(notice).toBe(value);
+      const html = renderToString(<NoticeFlash notice={notice} />);
+      expect(html).toContain('role="alert"');
+      expect(html).toContain(title);
+      expect(html).toContain(text);
+      // A second try at once gets the same refusal, so the notice has no link to the form.
+      expect(html).not.toContain("#audit-checkout");
+    },
+  );
+
+  it("links a failed checkout to the form and ignores an unknown notice", () => {
+    expect(renderToString(<NoticeFlash notice="checkout_failed" />)).toContain("#audit-checkout");
+    expect(noticeOf("toString")).toBeNull();
+    expect(noticeOf(["checkout_limited"])).toBeNull();
   });
 
   it("uses h2 headings for top-level order and report cards and shows the action links as buttons", () => {
@@ -496,9 +547,14 @@ describe("the audit server routes", () => {
     const back = await routes.checkout(refused.api, formPost("/nl/audits/checkout", form), "nl");
     expect(back.headers.get("location")).toBe("/nl/audits?notice=checkout_failed");
     const limited = fakeApi(() => Response.json({ error: "rate_limited" }, { status: 429 }));
-    expect(
-      (await routes.checkout(limited.api, formPost("/en/audits/checkout", form), "en")).status,
-    ).toBe(429);
+    for (const locale of ["en", "nl"]) {
+      const path = `/${locale}/audits/checkout`;
+      const later = await routes.checkout(limited.api, formPost(path, form), locale);
+      expect([later.status, later.headers.get("location")]).toEqual([
+        303,
+        `/${locale}/audits?notice=checkout_limited`,
+      ]);
+    }
 
     const crossSite = await routes.checkout(
       ok.api,
@@ -596,6 +652,18 @@ describe("the audit server routes", () => {
     expect([refusedLink.status, await refusedLink.text()]).toEqual([404, "Report not found"]);
     const empty = await routes.access(valid.api, new Request(`${site}/en/audits/access`), "en");
     expect(empty.status).toBe(404);
+    const limited = fakeApi(() => Response.json({ error: "rate_limited" }, { status: 429 }));
+    const later = await routes.access(
+      limited.api,
+      new Request(`${site}/nl/audits/access?token=${token}`),
+      "nl",
+    );
+    // The URL of the notice page does not hold the token.
+    expect([later.status, later.headers.get("location")]).toEqual([
+      303,
+      "/nl/audits?notice=access_limited",
+    ]);
+    expect(later.headers.get("set-cookie")).toBeNull();
   });
 
   it("serves the access link as a private text file", async () => {

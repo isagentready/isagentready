@@ -45,7 +45,10 @@ const Acquisition = (): ReactElement => {
           className="content-product px-5 pb-12 font-body text-base-content sm:px-6 lg:pb-16"
           aria-labelledby="audit-heading"
         >
-          <NoticeFlash notice={notice ?? null} className="relative top-5 lg:top-10" />
+          <NoticeFlash
+            notice={notice ?? null}
+            className="max-sm:pt-5 sm:relative sm:top-5 lg:top-10"
+          />
           <div className="grid gap-6 pt-5 sm:pt-12 lg:grid-cols-[minmax(0,1fr)_480px] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-5 lg:pt-[88px]">
             <div className="flex flex-col gap-2 sm:gap-5">
               <h1
