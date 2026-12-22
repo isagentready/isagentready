@@ -14,6 +14,8 @@ import { chromium } from "playwright";
 import Stack from "../../alchemy.run.ts";
 import { startGate } from "./support/gate.ts";
 import { internalHeaders } from "./support/internal.ts";
+import { loadThroughNode } from "./support/nodeNetwork.ts";
+import { pageProblems } from "./support/pageProblems.ts";
 
 /**
  * The benchmark research pages (`/:locale/research/state-of-agent-ready-web`
@@ -204,13 +206,8 @@ test(
       (opened) => Effect.promise(() => opened.close()),
     );
     const tab = yield* Effect.promise(() => browser.newPage());
-    const problems: Array<string> = [];
-    tab.on("pageerror", (error) => problems.push(String(error)));
-    tab.on("response", (response) => {
-      if (response.status() >= 500) {
-        problems.push(`${response.status()} ${response.url()}`);
-      }
-    });
+    yield* loadThroughNode(tab);
+    const problems = pageProblems(tab);
     yield* Effect.promise(() =>
       tab.goto(`${websiteUrl}/en/research/state-of-agent-ready-web/2026-h2-public-v1`),
     );
