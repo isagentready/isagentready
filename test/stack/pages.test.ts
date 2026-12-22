@@ -441,6 +441,12 @@ const rankingsTab = (viewport: { readonly width: number; readonly height: number
         problems.push(`${response.status()} ${response.url()}`);
       }
     });
+    // Without a complete answer, `loadThroughNode` fails the request and the page gets no status.
+    tab.on("requestfailed", (request) => {
+      if (request.failure()?.errorText === "net::ERR_FAILED") {
+        problems.push(`failed ${request.url()}`);
+      }
+    });
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         if (problems.length > 0) {
@@ -862,6 +868,12 @@ test(
     tab.on("response", (response) => {
       if (response.status() >= 500) {
         problems.push(`${response.status()} ${response.url()}`);
+      }
+    });
+    // Without a complete answer, `loadThroughNode` fails the request and the page gets no status.
+    tab.on("requestfailed", (request) => {
+      if (request.failure()?.errorText === "net::ERR_FAILED") {
+        problems.push(`failed ${request.url()}`);
       }
     });
     yield* Effect.addFinalizer(() =>
