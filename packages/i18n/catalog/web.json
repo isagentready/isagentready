@@ -11374,6 +11374,244 @@
           "Lees na een nieuwe scan het resultaat van dit checkpoint:"
         ]
       }
+    },
+    {
+      "id": "web_scan_8400fc32",
+      "context": null,
+      "msgid": "Scan",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scan"
+        ],
+        "nl": [
+          "Scan"
+        ]
+      }
+    },
+    {
+      "id": "web_scan_again_acb9b84e",
+      "context": null,
+      "msgid": "Scan again",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scan again"
+        ],
+        "nl": [
+          "Scan opnieuw"
+        ]
+      }
+    },
+    {
+      "id": "web_scanning_e933f5c4",
+      "context": null,
+      "msgid": "Scanning",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scanning"
+        ],
+        "nl": [
+          "Bezig met scannen"
+        ]
+      }
+    },
+    {
+      "id": "web_most_scans_take_15_to_30_989b9d4a",
+      "context": null,
+      "msgid": "Most scans take 15 to 30 seconds.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Most scans take 15 to 30 seconds."
+        ],
+        "nl": [
+          "De meeste scans duren 15 tot 30 seconden."
+        ]
+      }
+    },
+    {
+      "id": "web_waiting_time_79ce5223",
+      "context": null,
+      "msgid": "Waiting time",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Waiting time"
+        ],
+        "nl": [
+          "Wachttijd"
+        ]
+      }
+    },
+    {
+      "id": "web_this_scan_takes_longer_than_normal_bec02c37",
+      "context": null,
+      "msgid": "This scan takes longer than normal.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "This scan takes longer than normal."
+        ],
+        "nl": [
+          "Deze scan duurt langer dan normaal."
+        ]
+      }
+    },
+    {
+      "id": "web_the_app_stopped_waiting_32867cfb",
+      "context": null,
+      "msgid": "The app stopped waiting.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The app stopped waiting."
+        ],
+        "nl": [
+          "De app wacht niet langer."
+        ]
+      }
+    },
+    {
+      "id": "web_the_scan_can_still_finish_check_cef2d00b",
+      "context": null,
+      "msgid": "The scan can still finish. Check again, or open the site on isagentready.com.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scan can still finish. Check again, or open the site on isagentready.com."
+        ],
+        "nl": [
+          "De scan kan nog worden afgerond. Controleer de status opnieuw of open de site op isagentready.com."
+        ]
+      }
+    },
+    {
+      "id": "web_check_again_dea105cd",
+      "context": null,
+      "msgid": "Check again",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Check again"
+        ],
+        "nl": [
+          "Controleer opnieuw"
+        ]
+      }
+    },
+    {
+      "id": "web_the_scan_did_not_finish_0fccad54",
+      "context": null,
+      "msgid": "The scan did not finish.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scan did not finish."
+        ],
+        "nl": [
+          "De scan is niet afgerond."
+        ]
+      }
+    },
+    {
+      "id": "web_the_scanner_has_no_result_for_f7707a9e",
+      "context": null,
+      "msgid": "The scanner has no result for this site.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scanner has no result for this site."
+        ],
+        "nl": [
+          "De scanner heeft geen resultaat voor deze site."
+        ]
+      }
+    },
+    {
+      "id": "web_the_scan_could_not_start_4e4e2943",
+      "context": null,
+      "msgid": "The scan could not start.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scan could not start."
+        ],
+        "nl": [
+          "De scan kon niet starten."
+        ]
+      }
+    },
+    {
+      "id": "web_scan_limit_reached_20e19d13",
+      "context": null,
+      "msgid": "Scan limit reached.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scan limit reached."
+        ],
+        "nl": [
+          "Scanlimiet bereikt."
+        ]
+      }
+    },
+    {
+      "id": "web_try_again_in_minutes_min_15eb65cd",
+      "context": null,
+      "msgid": "Try again in %{minutes} min.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Try again in %{minutes} min."
+        ],
+        "nl": [
+          "Probeer het over %{minutes} min. opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "web_the_scanner_cannot_scan_this_address_34655b59",
+      "context": null,
+      "msgid": "The scanner cannot scan this address. Enter the address of a public website.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scanner cannot scan this address. Enter the address of a public website."
+        ],
+        "nl": [
+          "De scanner kan dit adres niet scannen. Vul het adres van een openbare website in."
+        ]
+      }
+    },
+    {
+      "id": "web_recent_scan_8a322949",
+      "context": null,
+      "msgid": "Recent scan",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Recent scan"
+        ],
+        "nl": [
+          "Recente scan"
+        ]
+      }
+    },
+    {
+      "id": "web_this_site_had_a_scan_a_d2f1e2f1",
+      "context": null,
+      "msgid": "This site had a scan a short time ago, so no new scan started. This is the report of %{time}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "This site had a scan a short time ago, so no new scan started. This is the report of %{time}."
+        ],
+        "nl": [
+          "Deze site is kort geleden gescand. Daarom is er geen nieuwe scan gestart. Dit is het rapport van %{time}."
+        ]
+      }
     }
   ]
 }

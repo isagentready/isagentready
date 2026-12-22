@@ -3,6 +3,7 @@ import type { Language } from "../config.ts";
 import { add, el } from "../dom.ts";
 import type { AppText } from "./config.ts";
 import type { Report } from "./report.ts";
+import type { Site } from "./state.ts";
 
 /** What a screen gets to draw itself. */
 export interface Ui {
@@ -11,8 +12,14 @@ export interface Ui {
   /** The origin of the site. */
   readonly base: string;
   readonly onOpenLink: (event: Event, link: HTMLAnchorElement) => void;
+  /** Opens the report of the address in the field of Home. */
   readonly showReport: (input: string) => void;
-  readonly openReport: (domain: string) => void;
+  /** Starts a scan of the address in the field of Home. */
+  readonly scanAddress: (input: string) => void;
+  readonly openReport: (site: Site) => void;
+  /** Starts a scan. Only a button with the word "Scan" calls it. */
+  readonly startScan: (site: Site) => void;
+  /** Reads the report of the current screen again. */
   readonly retry: () => void;
 }
 
@@ -104,3 +111,41 @@ export const card = (className: string, ...children: ReadonlyArray<Element>): HT
 /** The grade and the score as one text, for a screen reader. */
 export const scoreText = (ui: Ui, score: Report["score"]): string =>
   score === null ? ui.t("scoreUnavailable") : `${ui.t("grade")} ${score.grade}, ${score.value}/100`;
+
+/** Short texts on one line. The style puts a dot between them, so each text needs its own element. */
+export const metaLine = (
+  tag: "p" | "span",
+  className: string,
+  parts: ReadonlyArray<Element>,
+): Element => {
+  const line = el(tag, className);
+  add(line, ...parts);
+  return line;
+};
+
+export const siteHeader = (ui: Ui, domain: string, meta: ReadonlyArray<string>): Element => {
+  const header = el("header", "site-header");
+  const title = el("div", "site-title");
+  add(title, heading(domain));
+  if (meta.length > 0) {
+    const parts = meta.map((part) => el("span", "", part));
+    add(title, metaLine("p", "meta", parts));
+  }
+  add(header, favicon(ui, domain), title);
+  return header;
+};
+
+/** A state without a report: a title, a text and the actions. */
+export const message = (
+  title: string,
+  text: string,
+  ...actions: ReadonlyArray<Element>
+): Element => {
+  const row = el("div", "message-actions");
+  add(row, ...actions);
+  return card("message", el("h2", "", title), el("p", "muted", text), row);
+};
+
+/** The link to the page of a domain on the site. */
+export const openSiteLink = (ui: Ui, domain: string): Element =>
+  siteLink(ui, sitePage(ui, domain), ui.t("openSite"), "button button-quiet");

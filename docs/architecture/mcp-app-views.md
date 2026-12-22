@@ -51,23 +51,27 @@ With the variable on, the tool list has two entry tools. Both open the same reso
 
 An entry tool takes no arguments, reads no data and starts no scan. Its text is for a client that shows no views.
 
-The view has two screens:
+The view has three screens:
 
 - **Home** has the address field and the sites that the person opened in this instance.
-- **Report** shows the report of one domain, or its state: loading, not found, running, failed, incomplete or not measurable.
+- **Report** shows the report of one domain, or its state: loading, not found, failed, incomplete or not measurable.
+- **Progress** shows a scan that runs, or how it ended without a report.
 
 | Module | Task |
 | --- | --- |
 | `app.ts` | Connects the bridge, the state and the screens |
 | `state.ts` | The state: the screens from Home to the current one, and the opened sites |
 | `report.ts` | Reads a tool result into the data of a screen |
-| `home.ts`, `report-view.ts`, `ui.ts` | Draw a screen |
+| `scan-flow.ts` | Starts a scan and shows its phases |
+| `scan-watch.ts`, `scan-shell.ts` | The reads and the timers of a wait for a scan |
+| `home.ts`, `report-view.ts`, `scan-view.ts`, `ui.ts` | Draw a screen |
 
 Rules of the view:
 
 - All data comes from the tools of the server, through the host. The view shows each number as the tool gives it, and computes no score, percentage or grade.
 - Each text of a scanned site goes into the page as `textContent`, never as HTML.
 - The view asks for report contract 4.0. When the tool answers with the reason `report_contract`, the view asks for contract 3.2. A scan of an older methodology then shows without categories.
+- A scan starts only after a click on a button with the word "Scan". The Enter key in the address field reads the report.
 - The state is in memory only. The view writes no storage and no cookie.
 - Each request has a number. The view ignores an answer to an earlier request, and an answer for a screen that is gone. A screen that is gone sends no request.
 - An answer that lacks a part of a report is an error. This includes a category with a score and no checks. An empty list then never means "no issues" by accident.
@@ -86,6 +90,16 @@ A tool error has its reason in `_meta["io.isagentready/error"]`:
 | `rate_limited` | The scan quota or the burst limit refuses the scan | `retry_after_seconds` |
 | `invalid_url` | The scanner refuses the address | |
 | `report_contract` | The latest scan has only a report of contract 3.2 | |
+
+### The flow of a scan
+
+1. The view calls `scan_website`. The tool gives the stored report when the site had a scan a short time ago. The view then shows that report with its time.
+2. While the scan runs, the view reads `get_scan_results`. It waits 4 seconds between an answer and the next read.
+3. After 120 seconds the view tells that the scan takes longer than normal.
+4. The view stops the reads 5 minutes after the click, after 3 bad answers in a row, at the teardown and when the person leaves the screen. "Check again" starts the reads again, for 5 minutes. It starts no scan.
+5. The host can send a report of a site while the person waits for a scan. The view then keeps the scan on the screen.
+
+A tool error with a `code` shows a text of the view, in the language of the person. A timeout of `scan_website` does not mean that no scan runs. The view then reads the report and starts no second scan. When the host does not connect in 30 seconds, the view starts no scan and tells that.
 
 The resource metadata has `csp.resourceDomains` with the origin of the site, for the favicons. It has no `connectDomains`. The bottom of the page stays free, because ChatGPT keeps its composer over the view in fullscreen.
 
