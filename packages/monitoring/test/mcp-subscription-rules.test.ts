@@ -253,7 +253,8 @@ describe("Subscription limit and concurrent requests", () => {
       yield* fillSubscriptions(setup, 63);
       yield* subscribe({ params: subscribeParams(site.id), token });
       const before = yield* requestCount;
-      const other = subscribeParams(site.id, { name: "monitoring.recovery" });
+      // No earlier check covers this URL, so only the limit prevents a request.
+      const other = withDelivery(site.id, { mode: "webhook", url: OTHER_CALLBACK, secret: SECRET });
       expect(yield* Effect.flip(subscribe({ params: other, token }))).toMatchObject({
         reason: "subscription_limit",
       });
@@ -359,9 +360,16 @@ describe("Callback check reuse and key rotation", () => {
       expect(yield* previous).toEqual([
         { no_key: 0, previous_secret_expires_at: 10 * DAY + 5 * MINUTE },
       ]);
+      const kept = yield* sql`SELECT previous_secret_ciphertext FROM mcp_event_subscriptions`;
+      const dropped = [{ no_key: 1, previous_secret_expires_at: null }];
       yield* TestClock.adjust(5 * MINUTE);
       yield* subscribe({ params: rotated, token });
-      expect(yield* previous).toEqual([{ no_key: 1, previous_secret_expires_at: null }]);
+      expect(yield* previous).toEqual(dropped);
+      // A key that expired some time ago does not come back.
+      yield* sql`UPDATE mcp_event_subscriptions SET previous_secret_expires_at = ${10 * DAY},
+        previous_secret_ciphertext = ${kept[0]?.["previous_secret_ciphertext"]}`;
+      yield* subscribe({ params: rotated, token });
+      expect(yield* previous).toEqual(dropped);
     }).pipe(Effect.provide(flowLayer)),
   );
 
@@ -392,6 +400,11 @@ describe("Callback check reuse and key rotation", () => {
       yield* TestClock.adjust(MINUTE);
       yield* subscribe({ params: subscribeParams(site.id), token });
       expect(yield* activated).toEqual([{ activated_at: 10 * DAY + 2 * MINUTE }]);
+      // A grant that ended some time ago is not a refresh.
+      yield* sql`UPDATE mcp_event_subscriptions SET expires_at = ${10 * DAY}`;
+      yield* TestClock.adjust(MINUTE);
+      yield* subscribe({ params: subscribeParams(site.id), token });
+      expect(yield* activated).toEqual([{ activated_at: 10 * DAY + 3 * MINUTE }]);
     }).pipe(Effect.provide(flowLayer)),
   );
 });
