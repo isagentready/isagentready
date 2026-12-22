@@ -156,7 +156,7 @@ jq -n --arg request "$(uuidgen)" '{
 2. The target answers with a 2xx status. The channel is then `verified`.
 3. The API answers with the channel and `webhook_secret`. It shows the secret one time only.
 
-The `verification` event arrives before the caller has the secret. The receiver cannot check that signature, so it must accept this event without a check.
+The `verification` event arrives before the caller has the secret. The receiver cannot check that signature. It must answer this event with a 2xx status and do nothing else.
 
 After another answer, the channel stays `pending` and gets no alerts. `POST .../channels/{channel_id}/rotate-secret` gives a new secret and sends a new `verification` event.
 
@@ -167,7 +167,7 @@ The body is JSON. `event` holds the kind and `event_id` holds the ID of the even
 | `event` | Cause |
 |---|---|
 | `verification` | A new channel or a new secret. |
-| `regression` | A run fails the policy after a run that passed, or the severity of a failure increases. |
+| `regression` | The first run fails the policy, a run fails after a run that passed, or the severity of a failure increases. |
 | `recovery` | A run passes the policy after a run that failed. |
 | `methodology_changed` | The methodology of the current scan is not the methodology of the baseline. |
 | `ownership_lost` | The ownership proof failed. The schedule stops. |

@@ -254,14 +254,17 @@ Read the public methodology without credentials:
 curl --fail-with-body ${baseUrl}/api/v2/methodology
 \`\`\`
 
-After creating a monitoring site and verifying its HTTPS file, read its
-status using the management token returned at creation:
+After creating a monitoring site and verifying its HTTPS file, read the
+site using the management token returned at creation:
 
 \`\`\`bash
 curl --fail-with-body \\
   --header "Authorization: Bearer $ISAGENTREADY_TOKEN" \\
-  ${baseUrl}/api/v1/monitoring/sites/$ISAGENTREADY_SITE_ID/status
+  ${baseUrl}/api/v1/monitoring/sites/$ISAGENTREADY_SITE_ID
 \`\`\`
+
+The path \`/status\` of the site gives HTTP 404 until the site has a policy, a
+schedule and a first monitoring run.
 
 Do not put tokens in URLs or share them. Recovery confirmation through a
 verified email channel rotates the token while site ownership is current.
