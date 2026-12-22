@@ -196,6 +196,28 @@ describe("ApiHygiene", () => {
       }),
     );
 
+    it.effect("names no HTTP status that the scanner does not know in the plain text", () =>
+      Effect.gen(function* () {
+        const layer = makeStubFetcher({
+          jsonResponse: { [missingUrl]: new InvalidJson({}) },
+        }).layer;
+        const probe = (texts: "elixir" | "plain") =>
+          errorResponses(base, specJson, texts).pipe(fixedToken("tok"), Effect.provide(layer));
+        const plain = yield* probe("plain");
+        const elixir = yield* probe("elixir");
+
+        expect(plain.details).toBe(
+          "GET %{url} did not return JSON, so agents cannot parse the error.",
+        );
+        expect(elixir.details).toContain("HTTP %{http_status}");
+        expect([plain.status, plain.score, plain.reason_code]).toEqual([
+          elixir.status,
+          elixir.score,
+          elixir.reason_code,
+        ]);
+      }),
+    );
+
     it.effect("fails when the API answers with HTML", () =>
       Effect.gen(function* () {
         const checkpoint = yield* probeWith(specJson, new InvalidJson({}));

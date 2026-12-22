@@ -20,6 +20,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import type { Bindings, Checkpoint, CheckpointStatus } from "../../checkpoint.ts";
 import { reasonCode as reasonCodeOf } from "../../checkpoint.ts";
+import type { CheckerRules } from "../../checker-rules.ts";
 import { downcase, elixirMapEntries, trim } from "../../elixir.ts";
 import { inspectReason } from "../../fetch-errors.ts";
 import { Fetcher, type Headers, type JsonResponse } from "../../fetcher.ts";
@@ -316,7 +317,11 @@ const gradeErrorResponse = (baseUrl: string, url: string, response: JsonResponse
 };
 
 /** `ApiHygiene.error_responses/3`: 4.22 from the OpenAPI document of 4.5. */
-export const errorResponses = (baseUrl: string, openapi: JsonObject | null): Probe<Checkpoint> =>
+export const errorResponses = (
+  baseUrl: string,
+  openapi: JsonObject | null,
+  texts: CheckerRules["evidenceTexts"] = "elixir",
+): Probe<Checkpoint> =>
   Effect.gen(function* () {
     if (openapi === null) {
       return skip(errorId, errorName, "openapi_not_discovered");
@@ -343,7 +348,14 @@ export const errorResponses = (baseUrl: string, openapi: JsonObject | null): Pro
     }
     // The fetcher drops headers on a non-JSON body, so no response is recorded.
     if (result.failure._tag === "@isagentready/scanner/InvalidJson") {
-      return errorCheckpoint("fail", 0, url, null, "non_json_error", null);
+      const checkpoint = errorCheckpoint("fail", 0, url, null, "non_json_error", null);
+      // The status is not known here, so the plain text does not name one.
+      return texts === "plain"
+        ? {
+            ...checkpoint,
+            details: "GET %{url} did not return JSON, so agents cannot parse the error.",
+          }
+        : checkpoint;
     }
     return {
       ...skip(errorId, errorName, `request_failed:${inspectReason(result.failure)}`),

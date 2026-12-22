@@ -12,6 +12,7 @@ import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import type { Checkpoint } from "../../checkpoint.ts";
+import type { CheckerRules } from "../../checker-rules.ts";
 import { slice, trim } from "../../elixir.ts";
 import type { FetchError } from "../../fetch-errors.ts";
 import { Fetcher, type FetcherShape, type PageResult } from "../../fetcher.ts";
@@ -65,6 +66,7 @@ export type Soft404Result =
   | {
       readonly _tag: "Soft404";
       readonly url: string;
+      readonly final_url: string;
       readonly status: number;
       readonly similar_to_home: boolean;
     }
@@ -178,6 +180,7 @@ const classifySuccess = (
       : {
           _tag: "Soft404",
           url,
+          final_url: response.final_url,
           status: response.status,
           similar_to_home: comparable(baseline) === comparable(response.body),
         },
@@ -275,6 +278,14 @@ const soft404 = (url: string, status: number, similarToHome: boolean): Checkpoin
   code_example: codeExample,
 });
 
+/** A soft 404 after a redirect: the status is that of the redirect target, so the text names both. */
+const redirectedSoft404 = (checkpoint: Checkpoint, finalUrl: string): Checkpoint => ({
+  ...checkpoint,
+  details:
+    "A randomized unknown path (%{url}) redirected to %{final_url}, which returned HTTP %{status}. A missing page must answer with HTTP 404 and not redirect (soft 404).",
+  details_bindings: { ...checkpoint.details_bindings, final_url: finalUrl },
+});
+
 const unexpectedStatus = (status: number): Checkpoint => ({
   ...base,
   status: "partial",
@@ -313,7 +324,10 @@ const unverified: Checkpoint = {
 };
 
 /** `checkpoint/1`: checkpoint 1.13 from the probe result. */
-export const soft404Checkpoint = (result: Soft404Result): Checkpoint => {
+export const soft404Checkpoint = (
+  result: Soft404Result,
+  texts: CheckerRules["evidenceTexts"] = "elixir",
+): Checkpoint => {
   switch (result._tag) {
     case "ValidRedirect":
       return {
@@ -345,8 +359,12 @@ export const soft404Checkpoint = (result: Soft404Result): Checkpoint => {
         recommendation: null,
         code_example: null,
       };
-    case "Soft404":
-      return soft404(result.url, result.status, result.similar_to_home);
+    case "Soft404": {
+      const checkpoint = soft404(result.url, result.status, result.similar_to_home);
+      return texts === "plain" && result.final_url !== result.url
+        ? redirectedSoft404(checkpoint, result.final_url)
+        : checkpoint;
+    }
     case "UnexpectedStatus":
       return unexpectedStatus(result.status);
     case "CrossOriginRedirect":

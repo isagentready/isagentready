@@ -8,7 +8,8 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import type { CheckerRules } from "../../checker-rules.ts";
 import type { Checkpoint } from "../../checkpoint.ts";
-import { inspectReason } from "../../fetch-errors.ts";
+import { type FetchError, inspectReason, pageFailure } from "../../fetch-errors.ts";
+import { robotsFailureTexts } from "./plain-texts.ts";
 import type { TextResult } from "../../fetcher.ts";
 import {
   effectiveRobotRule,
@@ -161,6 +162,7 @@ const uncertainRobots = (
   details: string,
   bindings: Readonly<Record<string, string>>,
   domain: string,
+  recommendation = "Retry the robots.txt check and confirm the server returns a stable text/plain response.",
 ): Checkpoint => ({
   ...robotsBase,
   status: "partial",
@@ -170,8 +172,7 @@ const uncertainRobots = (
   observed: bindings,
   details,
   details_bindings: bindings,
-  recommendation:
-    "Retry the robots.txt check and confirm the server returns a stable text/plain response.",
+  recommendation,
   code_example: robotsCodeExample(domain),
 });
 
@@ -268,7 +269,9 @@ const robotsFoundRfc9309 = (response: TextResult, baseUrl: string, domain: strin
     reason_code: "robots_txt_wrong_content_type",
     observed: { url: robotsUrl, content_type: response.content_type },
     details:
-      "robots.txt has valid groups, but its content type is %{content_type}; crawlers parse it anyway.",
+      trim(response.content_type) === ""
+        ? "robots.txt has valid groups, but the response has no Content-Type header. Crawlers parse it anyway."
+        : "robots.txt has valid groups, but its content type is %{content_type}; crawlers parse it anyway.",
     details_bindings: { content_type: response.content_type },
     recommendation: "Ensure your web server serves /robots.txt with Content-Type: text/plain.",
     code_example: robotsCodeExample(domain),
@@ -318,20 +321,35 @@ const checkRobotsTxtRfc9309 = (
   return checkRobotsTxtElixir(response, baseUrl, domain);
 };
 
+/** 1.1 without a response: the text names the cause under `evidenceTexts: "plain"`. */
+const failedRobots = (
+  error: FetchError,
+  domain: string,
+  texts: CheckerRules["evidenceTexts"],
+): Checkpoint => {
+  const reason = inspectReason(error);
+  if (texts === "elixir") {
+    return uncertainRobots("Fetching robots.txt was inconclusive: %{reason}.", { reason }, domain);
+  }
+  const { bodyLimit, cause } = pageFailure(error);
+  const text = robotsFailureTexts[cause];
+  return {
+    ...uncertainRobots(text.details, { reason }, domain, text.recommendation),
+    details_bindings: { reason, ...(bodyLimit === null ? {} : { limit: String(bodyLimit) }) },
+  };
+};
+
 /** `check_robots_txt/3`: checkpoint 1.1 under the rule of the version. */
 export const checkRobotsTxt = (
   result: Fetched<TextResult>,
   baseUrl: string,
   domain: string,
   rule: CheckerRules["robotsTxt"] = "elixir",
+  texts: CheckerRules["evidenceTexts"] = "elixir",
 ): Checkpoint => {
   // A transport error is partial under every rule.
   if (!result.ok) {
-    return uncertainRobots(
-      "Fetching robots.txt was inconclusive: %{reason}.",
-      { reason: inspectReason(result.error) },
-      domain,
-    );
+    return failedRobots(result.error, domain, texts);
   }
   switch (rule) {
     case "elixir":

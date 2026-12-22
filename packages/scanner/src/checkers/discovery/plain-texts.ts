@@ -1,0 +1,122 @@
+/**
+ * The texts of 1.1 and 1.3 under `evidenceTexts: "plain"`. Each text names
+ * the cause in words that a site owner can act on. The Elixir rules keep the
+ * internal term of the cause in the text.
+ */
+import type { PageFetchFailure } from "../../fetch-errors.ts";
+import type { SitemapReason } from "../../response-authenticity.ts";
+
+export interface PlainText {
+  readonly details: string;
+  readonly recommendation: string;
+}
+
+/** 1.1: the scanner did not receive robots.txt. `%{limit}` is the body limit. */
+export const robotsFailureTexts: Readonly<Record<PageFetchFailure, PlainText>> = {
+  body_too_large: {
+    details: "robots.txt is larger than the scanner limit of %{limit} bytes, so it was not read.",
+    recommendation:
+      "Make robots.txt smaller than 500 KiB. RFC 9309 lets a crawler ignore the rest of a larger file.",
+  },
+  redirect_downgrade: {
+    details:
+      "robots.txt redirects from HTTPS to HTTP. The scanner does not follow a redirect to an insecure URL.",
+    recommendation: "Serve /robots.txt over HTTPS without a redirect to HTTP.",
+  },
+  redirect_limit: {
+    details: "robots.txt redirects in a loop or too many times, so it was not read.",
+    recommendation: "Serve /robots.txt directly, without a redirect loop.",
+  },
+  tls_error: {
+    details: "The TLS connection for robots.txt failed, so it was not read.",
+    recommendation:
+      "Check the TLS certificate (valid, not expired, complete chain) of the host that serves /robots.txt.",
+  },
+  connection_closed: {
+    details: "The server closed the connection before the scanner received robots.txt.",
+    recommendation:
+      "Check that the server, CDN or firewall does not close connections from automated clients for /robots.txt.",
+  },
+  unreadable_response: {
+    details:
+      "The response for robots.txt has an invalid length or an encoding that does not decode.",
+    recommendation: "Serve /robots.txt as plain text with a valid Content-Length.",
+  },
+  other: {
+    details: "The scanner did not receive a response for robots.txt.",
+    recommendation: "Check that /robots.txt answers from the public internet, then scan again.",
+  },
+};
+
+/** 1.3 with more than one reason: only the checks of the entries can fail together. */
+export const sitemapEntryTexts: PlainText = {
+  details:
+    "The sitemap at %{url} has more than one problem with its entries: URLs on another origin, invalid lastmod values, or pages that do not answer with HTTP 2xx.",
+  recommendation:
+    "Keep sitemap URLs same-origin, use valid lastmod values, and ensure sampled pages return successful responses.",
+};
+
+/** 1.3: one text per reason. Every text can use `%{url}`, the URL of the sitemap. */
+export const sitemapReasonTexts: Readonly<Record<SitemapReason, PlainText>> = {
+  unsafe_xml_declaration: {
+    details:
+      "The response at %{url} is an HTML page, or XML with a DOCTYPE or ENTITY declaration, so it does not count as a sitemap.",
+    recommendation:
+      "Serve sitemap XML without a DOCTYPE at the sitemap URL. When no sitemap exists at this URL, answer with HTTP 404.",
+  },
+  sitemap_entry_limit_exceeded: {
+    details:
+      "The sitemap at %{url} has more than 1,000 entries, which is the limit of this scanner.",
+    recommendation:
+      "The sitemap protocol allows 50,000 URLs, so crawlers can still read this file. To pass this check, use a sitemap index with sitemaps of at most 1,000 URLs.",
+  },
+  sitemap_too_large: {
+    details:
+      "The sitemap at %{url} is larger than 1,000,000 bytes, which is the limit of this scanner.",
+    recommendation:
+      "The sitemap protocol allows 50 MB, so crawlers can still read this file. To pass this check, use a sitemap index with smaller sitemaps.",
+  },
+  invalid_xml: {
+    details:
+      "The scanner cannot read the response at %{url} as XML. It does not unpack a .gz sitemap file.",
+    recommendation:
+      "Check the file with an XML validator. For a .gz file, also publish the sitemap as plain XML.",
+  },
+  empty_sitemap: {
+    details: "The sitemap at %{url} has no entries.",
+    recommendation: "Add the URLs of your pages to the sitemap.",
+  },
+  invalid_sitemap_root: {
+    details: "The XML at %{url} is not a sitemap: its root element is not urlset or sitemapindex.",
+    recommendation: "Use urlset or sitemapindex as the root element of the sitemap.",
+  },
+  cross_origin_url: {
+    details:
+      "The sitemap at %{url} redirects to another origin, or it lists a relative URL or a URL on another origin.",
+    recommendation:
+      "List full URLs with the same scheme and host as the sitemap, for example the www host in both.",
+  },
+  invalid_lastmod: {
+    details: "The sitemap at %{url} has a lastmod value that is not a valid date.",
+    recommendation: "Use a W3C date for each lastmod, for example 2027-01-15.",
+  },
+  unreachable_url: {
+    details:
+      "The scanner requested up to three pages from the sitemap at %{url}. At least one did not answer with HTTP 2xx on this origin.",
+    recommendation: "Remove URLs that redirect to another origin or do not exist from the sitemap.",
+  },
+  invalid_child_sitemap: {
+    details:
+      "The scanner read the first two sitemaps in the index at %{url}. At least one is not reachable or fails a sitemap check.",
+    recommendation:
+      "Check the first two sitemaps in the index: at most 1,000 entries and 1,000,000 bytes, plain XML, URLs on this origin, valid lastmod values, and pages that answer with HTTP 2xx.",
+  },
+  sitemap_depth_exceeded: {
+    details: "The sitemap index at %{url} lists another sitemap index.",
+    recommendation: "List only sitemaps, not another sitemap index, in the sitemap index.",
+  },
+  request_failed: {
+    details: "The scanner did not receive a response for the sitemap at %{url}.",
+    recommendation: "Check that the sitemap answers from the public internet, then scan again.",
+  },
+};
