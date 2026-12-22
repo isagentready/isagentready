@@ -66,7 +66,7 @@ export const checkSemantics = (
     checkDocumentTitle(page),
     checkButtonNames(page),
     checkAriaHiddenMisuse(page),
-    checkDynamicWidgetState(page),
+    checkDynamicWidgetState(page, rules.evidenceTexts),
   ];
   return {
     category: "semantics",

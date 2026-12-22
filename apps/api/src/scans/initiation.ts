@@ -9,7 +9,9 @@
  * 3. Take one quota unit for each new or replaced scan.
  * 4. Create the scans in one D1 batch. Each insert checks its plan again; a
  *    plan that lost a race fails the batch. The quota then goes back, and
- *    the initiation plans again one time, as the Elixir retry does.
+ *    the initiation plans again one time, as the Elixir retry does. After an
+ *    error without a clear result, the scan ids show whether the batch
+ *    committed.
  * 5. Start one workflow for each new scan. A workflow that does not start
  *    gets started by the cron repair.
  */
@@ -24,7 +26,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
-import type { DatabaseError, LimitExceeded } from "@isagentready/db/Errors";
+import type { BatchError, DatabaseError, LimitExceeded, QueryError } from "@isagentready/db/Errors";
 import { currentMethodologyVersion as methodologyVersion } from "@isagentready/scanner/current-version";
 import { ProgressSink } from "./pipeline.ts";
 import {
@@ -39,7 +41,7 @@ import { scanTarget } from "./target.ts";
 import { storedWebsiteTarget } from "./websiteDomain.ts";
 
 /** A URL that is not a valid scan target. Nothing was created or counted. */
-class ScanValidationFailed extends Schema.TaggedError<ScanValidationFailed>()(
+export class ScanValidationFailed extends Schema.TaggedError<ScanValidationFailed>()(
   "@isagentready/api/ScanValidationFailed",
   { message: Schema.String },
 ) {}
@@ -50,19 +52,32 @@ class ScanRateLimited extends Schema.TaggedError<ScanRateLimited>()(
   { retryAfterSeconds: Schema.Int, unitsRequired: Schema.Int },
 ) {}
 
-/** The scans could not be created. Nothing was counted. */
+/**
+ * The request has no scan to give. Units go back when a plan lost a race. They
+ * stay taken when a scan of this request ended before the request could read it.
+ */
 export class ScanCreationFailed extends Schema.TaggedError<ScanCreationFailed>()(
   "@isagentready/api/ScanCreationFailed",
   { reason: Schema.String },
 ) {}
 
-/** A quota or workflow status call failed before the scan existed. */
-class ScanServiceUnavailable extends Schema.TaggedError<ScanServiceUnavailable>()(
+/** A quota or workflow status call failed. After a late read, a scan can exist. */
+export class ScanServiceUnavailable extends Schema.TaggedError<ScanServiceUnavailable>()(
   "@isagentready/api/ScanServiceUnavailable",
   { reason: Schema.String },
 ) {}
 
+/**
+ * A scan of this request ended before a late read, and its website has no
+ * current scan. The scan keeps its unit. No second scan starts.
+ */
+class PaidScanEnded extends Schema.TaggedError<PaidScanEnded>()("@isagentready/api/PaidScanEnded", {
+  scanId: Schema.String,
+  websiteId: Schema.String,
+}) {}
+
 export type InitiationError =
+  | PaidScanEnded
   | ScanValidationFailed
   | ScanRateLimited
   | ScanCreationFailed
@@ -79,8 +94,23 @@ const causeKind = (cause: Cause.Cause<unknown>): string => {
   return error instanceof Error ? error.name : typeof error;
 };
 
+/**
+ * Logs and gives the failure of a workflow start. The reason is a code with
+ * the tag of the cause, not its text: the text of a dependency can hold a URL.
+ */
+export const workflowStartFailed = (
+  scanId: string,
+  cause: Cause.Cause<unknown>,
+): Effect.Effect<never, ScanCreationFailed> => {
+  const reason = `workflow_start:${causeKind(cause)}`;
+  return Effect.logWarning("Scan workflow start failed").pipe(
+    Effect.annotateLogs({ scanId, reason }),
+    Effect.andThen(Effect.fail(new ScanCreationFailed({ reason }))),
+  );
+};
+
 /** Maps any non-interrupt failure or defect to `ScanServiceUnavailable`. */
-const mapUnavailable =
+export const mapUnavailable =
   (operation: string) =>
   <A, R>(effect: Effect.Effect<A, never, R>): Effect.Effect<A, ScanServiceUnavailable, R> =>
     effect.pipe(
@@ -91,16 +121,18 @@ const mapUnavailable =
       ),
     );
 
+/** The workflows of one kind of scan, by scan id. */
+export interface WorkflowControl {
+  /** Whether a workflow runs or waits for this scan. */
+  readonly isLive: (scanId: string) => Effect.Effect<boolean>;
+  /** Starts the workflow. A second start of one scan id is the same run. */
+  readonly start: (scanId: string) => Effect.Effect<void, ScanCreationFailed>;
+}
+
 /** The workflow of each scan, by scan id. */
-export class ScanWorkflows extends Context.Service<
-  ScanWorkflows,
-  {
-    /** Whether a workflow runs or waits for this scan. */
-    readonly isLive: (scanId: string) => Effect.Effect<boolean>;
-    /** Starts the workflow. A second start of one scan id is the same run. */
-    readonly start: (scanId: string) => Effect.Effect<void, ScanCreationFailed>;
-  }
->()("@isagentready/api/ScanWorkflows") {}
+export class ScanWorkflows extends Context.Service<ScanWorkflows, WorkflowControl>()(
+  "@isagentready/api/ScanWorkflows",
+) {}
 
 export interface InitiationSettings {
   readonly limits: ScanLimits;
@@ -108,7 +140,7 @@ export interface InitiationSettings {
   readonly startGraceMs: number;
 }
 
-type InitiationState = "created" | "active" | "cooldown";
+export type InitiationState = "created" | "active" | "cooldown";
 
 export interface InitiatedScan {
   readonly scan: ScanRow;
@@ -119,6 +151,8 @@ export interface InitiatedScan {
 interface InitiationResult {
   readonly scans: ReadonlyArray<InitiatedScan>;
   readonly unitsConsumed: number;
+  /** The scans that this request created. After a late read, one can have ended already. */
+  readonly createdIds: ReadonlyArray<string>;
 }
 
 type Prepared =
@@ -138,9 +172,12 @@ type Prepared =
  * its status may not show the run yet. Only an older active scan without a
  * live workflow is an orphan.
  */
-const hasLiveWorkflow = (scan: ScanRow, settings: InitiationSettings) =>
+export const hasLiveWorkflow = (
+  workflows: WorkflowControl,
+  scan: Pick<ScanRow, "id" | "updated_at">,
+  settings: InitiationSettings,
+): Effect.Effect<boolean, ScanServiceUnavailable> =>
   Effect.gen(function* () {
-    const workflows = yield* ScanWorkflows;
     const live = yield* workflows.isLive(scan.id).pipe(mapUnavailable("workflow_status"));
     if (live) {
       return true;
@@ -149,17 +186,83 @@ const hasLiveWorkflow = (scan: ScanRow, settings: InitiationSettings) =>
     return now - scan.updated_at < settings.startGraceMs;
   });
 
+/** `broadcast_replacement/2`: a replaced scan fails one time for its subscribers. */
+export const publishReplaced = (scanId: string): Effect.Effect<void, never, ProgressSink> =>
+  Effect.flatMap(Effect.service(ProgressSink), (progress) =>
+    progress.publish(scanId, {
+      _tag: "Failed",
+      error: "Scan had no executable background job and was replaced.",
+    }),
+  );
+
+/** Starts the workflow of a created scan. A failed start stays for the cron repair. */
+export const startWorkflow = (workflows: WorkflowControl, scanId: string): Effect.Effect<void> =>
+  workflows.start(scanId).pipe(
+    // A fixed reason: the text of the error can come from a dependency.
+    Effect.catch(() =>
+      Effect.logWarning("Scan workflow did not start; the cron repair starts it").pipe(
+        Effect.annotateLogs({ scanId, reason: "workflow_start" }),
+      ),
+    ),
+  );
+
+/**
+ * Runs a creation batch that took units. `None` means that a plan lost a
+ * race. Units go back only when the batch created nothing. D1 can commit a
+ * batch and still report a `DatabaseError`, so `stored` reads the rows by id.
+ * When that read fails too, the units stay taken: the error costs the client
+ * its units, never a free scan. A scan from that read can have ended already.
+ * Each other error means that the batch did not run or that it rolled back.
+ */
+export const createPaid = <A, RC, RS, RF>(batch: {
+  readonly create: Effect.Effect<A, BatchError, RC>;
+  readonly stored: Effect.Effect<Option.Option<A>, QueryError, RS>;
+  readonly refund: Effect.Effect<void, ScanServiceUnavailable, RF>;
+}): Effect.Effect<Option.Option<A>, QueryError | ScanServiceUnavailable, RC | RS | RF> =>
+  Effect.gen(function* () {
+    const created = yield* Effect.result(batch.create);
+    if (created._tag === "Success") {
+      return Option.some(created.success);
+    }
+    const error = created.failure;
+    if (error._tag === "@isagentready/db/DatabaseError") {
+      const stored = yield* batch.stored.pipe(Effect.mapError(() => error));
+      if (Option.isSome(stored)) {
+        return stored;
+      }
+    }
+    yield* batch.refund;
+    return error._tag === "@isagentready/db/BatchConflict" ? Option.none<A>() : yield* error;
+  });
+
+/**
+ * Starts the workflow of a created scan. A scan from a late read can have
+ * ended, for example when another request replaced it. This request already
+ * paid for one scan, so it takes the `current` scan and creates no second one.
+ */
+export const startCreated = <A extends { readonly scan: Pick<ScanRow, "id" | "status"> }, E, R>(
+  workflows: WorkflowControl,
+  created: A,
+  current: Effect.Effect<A, E, R>,
+): Effect.Effect<A, E, R> =>
+  created.scan.status === "pending" || created.scan.status === "running"
+    ? // A scan can still end before this start. Its workflow then finds a row that is not
+      // active and does nothing.
+      Effect.as(startWorkflow(workflows, created.scan.id), created)
+    : current;
+
 /** `prepare_website_initiation/3`. */
 const prepareWebsite = (website: WebsiteRow, settings: InitiationSettings) =>
   Effect.gen(function* () {
     const scanning = yield* Scanning;
+    const workflows = yield* ScanWorkflows;
     const recent = yield* scanning.activeOrRecentScan(website.id);
     if (Option.isNone(recent)) {
       return { kind: "new", website } satisfies Prepared;
     }
     const scan = recent.value;
     if (scan.status === "pending" || scan.status === "running") {
-      return (yield* hasLiveWorkflow(scan, settings))
+      return (yield* hasLiveWorkflow(workflows, scan, settings))
         ? ({ kind: "reuse", scan, website, state: "active" } satisfies Prepared)
         : ({ kind: "replace", website, orphan: scan } satisfies Prepared);
     }
@@ -187,24 +290,30 @@ const prepareAll = (
     return prepared;
   });
 
-const unitsOf = (prepared: ReadonlyArray<Prepared>): number =>
-  Arr.filter(prepared, (item) => item.kind === "new" || item.kind === "replace").length;
+/** A website that needs a new scan. */
+type Planned = Extract<Prepared, { readonly kind: "new" | "replace" }>;
 
-const planOf = (item: Prepared): ScanPlan | undefined => {
-  switch (item.kind) {
-    case "new":
-      return { kind: "new", websiteId: item.website.id };
-    case "replace":
-      return { kind: "replace", websiteId: item.website.id, orphan: item.orphan };
-    default:
-      return undefined;
-  }
-};
+const isPlanned = (item: Prepared): item is Planned =>
+  item.kind === "new" || item.kind === "replace";
+
+const planOf = (item: Planned): ScanPlan =>
+  item.kind === "replace"
+    ? { kind: "replace", websiteId: item.website.id, orphan: item.orphan }
+    : { kind: "new", websiteId: item.website.id };
+
+/** The active or recent scan of the website of an ended scan. It creates nothing. */
+const currentScan = ({ scan, website }: InitiatedScan, settings: InitiationSettings) =>
+  Effect.gen(function* () {
+    const current = yield* prepareWebsite(website, settings);
+    return current.kind === "reuse"
+      ? ({ scan: current.scan, website, state: current.state } satisfies InitiatedScan)
+      : yield* new PaidScanEnded({ scanId: scan.id, websiteId: website.id });
+  });
 
 /** `initiation_results/2`: the result of each URL, in order. */
 const resultsOf = (
   prepared: ReadonlyArray<Prepared>,
-  created: ReadonlyArray<ScanRow>,
+  paid: ReadonlyArray<InitiatedScan>,
 ): ReadonlyArray<InitiatedScan> => {
   const byWebsite = new Map<string, InitiatedScan>();
   const results: Array<InitiatedScan> = [];
@@ -223,10 +332,9 @@ const resultsOf = (
       results.push(result);
       continue;
     }
-    const scan = created[index];
+    const result = paid[index];
     index += 1;
-    if (scan !== undefined) {
-      const result = { scan, website: item.website, state: "created" as const };
+    if (result !== undefined) {
       byWebsite.set(item.website.id, result);
       results.push(result);
     }
@@ -248,14 +356,14 @@ const attempt = (
   Effect.gen(function* () {
     const scanning = yield* Scanning;
     const workflows = yield* ScanWorkflows;
-    const progress = yield* ProgressSink;
     const random = yield* SecureRandom.SecureRandom;
     const prepared = yield* prepareAll(targets, settings);
-    const units = unitsOf(prepared);
+    const planned = Arr.filter(prepared, isPlanned);
+    const units = planned.length;
     if (units === 0) {
       return {
         _tag: "Done",
-        result: { scans: resultsOf(prepared, []), unitsConsumed: 0 },
+        result: { scans: resultsOf(prepared, []), unitsConsumed: 0, createdIds: [] },
       } satisfies Attempt;
     }
     const buckets = scanBuckets(actor, settings.limits);
@@ -270,49 +378,40 @@ const attempt = (
         units,
       } satisfies Attempt;
     }
-    const plans = Arr.flatMap(prepared, (item): ReadonlyArray<ScanPlan> => {
-      const plan = planOf(item);
-      return plan === undefined ? [] : [plan];
+    const ids = yield* Effect.forEach(planned, () => random.uuidV4());
+    const created = yield* createPaid({
+      create: scanning.createScans(
+        Arr.zipWith(planned, ids, (item, id) => ({ ...planOf(item), id })),
+        { methodologyVersion },
+      ),
+      // One batch creates all scans or none, and one read sees all of them or none.
+      stored: Effect.map(
+        scanning.getScans(ids),
+        Option.liftPredicate((scans) => scans.length === ids.length),
+      ),
+      refund: refundUnits(buckets, requestId).pipe(mapUnavailable("quota_refund")),
     });
-    const created = yield* scanning.createScans(plans, { methodologyVersion }).pipe(
-      Effect.tapError(() => refundUnits(buckets, requestId).pipe(mapUnavailable("quota_refund"))),
-      Effect.result,
-    );
-    if (created._tag === "Failure") {
-      if (created.failure._tag === "@isagentready/db/BatchConflict") {
-        return { _tag: "Replan" } satisfies Attempt;
-      }
-      return yield* created.failure;
+    if (Option.isNone(created)) {
+      return { _tag: "Replan" } satisfies Attempt;
     }
     // `broadcast_replaced_initiations/2`: each replaced scan fails one time.
     yield* Effect.forEach(
-      Arr.filter(prepared, (item) => item.kind === "replace"),
-      (item) =>
-        item.kind === "replace"
-          ? progress.publish(item.orphan.id, {
-              _tag: "Failed",
-              error: "Scan had no executable background job and was replaced.",
-            })
-          : Effect.void,
+      planned,
+      (item) => (item.kind === "replace" ? publishReplaced(item.orphan.id) : Effect.void),
       { discard: true },
     );
-    yield* Effect.forEach(
-      created.success,
-      (scan) =>
-        workflows
-          .start(scan.id)
-          .pipe(
-            Effect.catch((error) =>
-              Effect.logWarning("Scan workflow did not start; the cron repair starts it").pipe(
-                Effect.annotateLogs({ scanId: scan.id, reason: error.reason }),
-              ),
-            ),
-          ),
-      { discard: true },
+    // Each scan starts before the first failure ends the request.
+    const settled = yield* Effect.forEach(
+      Arr.zip(created.value, planned),
+      ([scan, { website }]) => {
+        const paid: InitiatedScan = { scan, website, state: "created" };
+        return Effect.result(startCreated(workflows, paid, currentScan(paid, settings)));
+      },
     );
+    const paid = yield* Effect.forEach(settled, Effect.fromResult);
     return {
       _tag: "Done",
-      result: { scans: resultsOf(prepared, created.success), unitsConsumed: units },
+      result: { scans: resultsOf(prepared, paid), unitsConsumed: units, createdIds: ids },
     } satisfies Attempt;
   });
 

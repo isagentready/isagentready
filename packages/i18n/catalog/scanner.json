@@ -450,16 +450,16 @@
       }
     },
     {
-      "id": "scanner_a_tool_schema_is_not_valid_14d95eda",
-      "msgid": "a tool schema is not valid",
+      "id": "scanner_a_tool_or_the_metadata_of_4a2ab5bf",
       "context": null,
+      "msgid": "a tool or the metadata of the tools list is not valid",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "een toolschema is ongeldig"
+          "een tool of de metadata van de toollijst is niet geldig"
         ]
       }
     },
@@ -863,6 +863,20 @@
         ],
         "nl": [
           "Voeg een /AGENTS.md-gids toe die beschrijft wat je site agents biedt en hoe ze kunnen verbinden (MCP, API, tools, auth)."
+        ]
+      }
+    },
+    {
+      "id": "scanner_add_an_element_with_role_status_fa8aa524",
+      "context": null,
+      "msgid": "Add an element with role=\"status\" or aria-live=\"polite\" to the server HTML. Put messages in it that appear without a page load, such as search results, cart updates and form results.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg een element met role=\"status\" of aria-live=\"polite\" toe aan de server-HTML. Zet daarin meldingen die zonder nieuwe pagina verschijnen, zoals zoekresultaten, wijzigingen in de winkelwagen en formulierresultaten."
         ]
       }
     },
@@ -2718,6 +2732,76 @@
         ],
         "nl": [
           "Antwoord voor een pad dat niet bestaat met HTTP 404 of 410, niet met een doorverwijzing naar een pagina die HTTP 200 teruggeeft. Controleer dit met `curl -sL -D - -o /dev/null https://yourdomain.com/some-missing-path`: de laatste statusregel moet 404 of 410 zijn."
+        ]
+      }
+    },
+    {
+      "id": "scanner_answer_an_unknown_method_with_the_65db7cb7",
+      "context": null,
+      "msgid": "Answer an unknown method with the JSON-RPC error code -32601 and without a result. The stateless protocol uses HTTP 404 for this answer, and the legacy handshake uses HTTP 200.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Beantwoord een onbekende methode met de JSON-RPC-foutcode -32601 en zonder result. Het stateless protocol gebruikt HTTP 404 voor dit antwoord en de oudere handshake gebruikt HTTP 200."
+        ]
+      }
+    },
+    {
+      "id": "scanner_answer_each_valid_json_rpc_request_0930e697",
+      "context": null,
+      "msgid": "Answer each valid JSON-RPC request with HTTP 200 and a JSON-RPC response in the body. For an unknown method, the stateless protocol uses HTTP 404 with the JSON-RPC error code -32601.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Beantwoord elk geldig JSON-RPC-verzoek met HTTP 200 en een JSON-RPC-antwoord in de body. Voor een onbekende methode gebruikt het stateless protocol HTTP 404 met de JSON-RPC-foutcode -32601."
+        ]
+      }
+    },
+    {
+      "id": "scanner_answer_each_valid_json_rpc_request_1f5f3e88",
+      "context": null,
+      "msgid": "Answer each valid JSON-RPC request with HTTP 200 and a JSON-RPC response in the body.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Beantwoord elk geldig JSON-RPC-verzoek met HTTP 200 en een JSON-RPC-antwoord in de body."
+        ]
+      }
+    },
+    {
+      "id": "scanner_answer_json_rpc_requests_at_the_24fbd627",
+      "context": null,
+      "msgid": "Answer JSON-RPC requests at the MCP endpoint with a JSON-RPC response and the content type application/json. Check that the published URL is the MCP endpoint and not a web page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Beantwoord JSON-RPC-verzoeken op het MCP-endpoint met een JSON-RPC-antwoord en het contenttype application/json. Controleer of de gepubliceerde URL het MCP-endpoint is en geen webpagina."
+        ]
+      }
+    },
+    {
+      "id": "scanner_answer_post_requests_at_the_published_eb50e223",
+      "context": null,
+      "msgid": "Answer POST requests at the published MCP endpoint without a redirect. When the endpoint moved, publish its new URL in the server card.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Beantwoord POST-verzoeken op het gepubliceerde MCP-endpoint zonder redirect. Is het endpoint verhuisd, publiceer dan de nieuwe URL in de serverkaart."
         ]
       }
     },
@@ -6010,6 +6094,34 @@
       }
     },
     {
+      "id": "scanner_give_each_custom_widget_such_as_84c712d3",
+      "context": null,
+      "msgid": "Give each custom widget, such as a tab, a menu or a switch, the state attribute that fits it: aria-expanded, aria-selected, aria-checked, aria-current or aria-pressed. Native details, summary and dialog elements expose their own state. Add an element with role=\"status\" or aria-live=\"polite\" to the server HTML. Put messages in it that appear without a page load, such as search results, cart updates and form results.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geef elke eigen widget, zoals een tab, een menu of een schakelaar, het statusattribuut dat erbij past: aria-expanded, aria-selected, aria-checked, aria-current of aria-pressed. De native elementen details, summary en dialog tonen hun eigen status. Voeg een element met role=\"status\" of aria-live=\"polite\" toe aan de server-HTML. Zet daarin meldingen die zonder nieuwe pagina verschijnen, zoals zoekresultaten, wijzigingen in de winkelwagen en formulierresultaten."
+        ]
+      }
+    },
+    {
+      "id": "scanner_give_each_custom_widget_such_as_d683fcf8",
+      "context": null,
+      "msgid": "Give each custom widget, such as a tab, a menu or a switch, the state attribute that fits it: aria-expanded, aria-selected, aria-checked, aria-current or aria-pressed. Native details, summary and dialog elements expose their own state.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geef elke eigen widget, zoals een tab, een menu of een schakelaar, het statusattribuut dat erbij past: aria-expanded, aria-selected, aria-checked, aria-current of aria-pressed. De native elementen details, summary en dialog tonen hun eigen status."
+        ]
+      }
+    },
+    {
       "id": "scanner_give_the_organization_or_website_node_cfdbfd22",
       "msgid": "Give the Organization or WebSite node the url of this site.",
       "context": null,
@@ -6707,6 +6819,20 @@
       }
     },
     {
+      "id": "scanner_let_agents_complete_the_handshake_and_b3e3112e",
+      "context": null,
+      "msgid": "Let agents complete the handshake and list the tools without credentials, and check that a firewall does not block automated clients. If the server must stay private, answer with HTTP 401 and a WWW-Authenticate header that links to the protected resource metadata (RFC 9728).",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Laat agents de handshake voltooien en de tools opvragen zonder inloggegevens, en controleer of een firewall geautomatiseerde clients niet blokkeert. Moet de server besloten blijven, antwoord dan met HTTP 401 en een WWW-Authenticate-header die naar de protected resource metadata (RFC 9728) verwijst."
+        ]
+      }
+    },
+    {
       "id": "scanner_let_verified_agents_fetch_your_public_344dd1e4",
       "msgid": "Let verified agents fetch your public pages without a CAPTCHA or JavaScript challenge. Keep your rate limits. Then scan the site again.",
       "context": null,
@@ -7023,6 +7149,34 @@
       }
     },
     {
+      "id": "scanner_make_sure_that_the_about_contact_65131be4",
+      "context": null,
+      "msgid": "Make sure that the about, contact and privacy pages answer automated clients with HTTP 200 on the same origin. Check the firewall or CDN, the TLS certificate, the redirects and the page size.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Zorg dat de over-, contact- en privacypagina's geautomatiseerde clients met HTTP 200 op dezelfde origin antwoorden. Controleer de firewall of het CDN, het TLS-certificaat, de redirects en de paginagrootte."
+        ]
+      }
+    },
+    {
+      "id": "scanner_make_sure_that_the_mcp_endpoint_3fdd51d7",
+      "context": null,
+      "msgid": "Make sure that the MCP endpoint answers POST requests from the public internet over HTTPS. Check the DNS name, the TLS certificate, and whether a firewall or CDN closes connections from automated clients.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Zorg dat het MCP-endpoint POST-verzoeken vanaf het openbare internet via HTTPS beantwoordt. Controleer de DNS-naam, het TLS-certificaat en of een firewall of CDN verbindingen van geautomatiseerde clients verbreekt."
+        ]
+      }
+    },
+    {
       "id": "scanner_make_the_homepage_answer_after_at_3db8ee91",
       "context": null,
       "msgid": "Make the homepage answer after at most a few redirects, without a loop.",
@@ -7061,6 +7215,20 @@
         ],
         "nl": [
           "Laat de homepage botverzoeken met HTTP 200 beantwoorden. Scan de site daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_make_the_responses_of_the_mcp_79b8bc87",
+      "context": null,
+      "msgid": "Make the responses of the MCP endpoint smaller, for example with fewer tools or shorter descriptions.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Maak de antwoorden van het MCP-endpoint kleiner, bijvoorbeeld met minder tools of kortere beschrijvingen."
         ]
       }
     },
@@ -8675,6 +8843,48 @@
       }
     },
     {
+      "id": "scanner_no_page_is_verified_missing_or_347729b0",
+      "context": null,
+      "msgid": "No page is verified. Missing or thin: %{missing}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geen enkele pagina is geverifieerd. Ontbrekend of dun: %{missing}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_page_is_verified_missing_or_b697ed43",
+      "context": null,
+      "msgid": "No page is verified. Missing or thin: %{missing}; no usable response: %{unread}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geen enkele pagina is geverifieerd. Ontbrekend of dun: %{missing}; geen bruikbaar antwoord: %{unread}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_page_is_verified_no_usable_dbd0497d",
+      "context": null,
+      "msgid": "No page is verified. No usable response: %{unread}. The scanner could not read these pages.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geen enkele pagina is geverifieerd. Geen bruikbaar antwoord: %{unread}. De scanner kon deze pagina's niet lezen."
+        ]
+      }
+    },
+    {
       "id": "scanner_no_page_landmarks_found_use_semantic_7ba48b93",
       "context": null,
       "msgid": "No page landmarks found. Use semantic HTML elements: <header>, <nav>, <main>, <footer>. These automatically create ARIA landmarks for assistive technology and AI agents. See https://www.w3.org/WAI/ARIA/apg/patterns/landmarks/ for the W3C landmarks pattern.",
@@ -8913,16 +9123,16 @@
       }
     },
     {
-      "id": "scanner_no_trust_pages_were_found_47ae4a03",
-      "msgid": "No trust pages were found.",
+      "id": "scanner_no_trust_page_could_be_verified_6a6b3cbf",
       "context": null,
+      "msgid": "No trust page could be verified.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "Er zijn geen vertrouwenspagina's gevonden."
+          "Er kon geen vertrouwenspagina worden geverifieerd."
         ]
       }
     },
@@ -9800,6 +10010,20 @@
       }
     },
     {
+      "id": "scanner_publish_about_contact_and_privacy_pages_373baba5",
+      "context": null,
+      "msgid": "Publish about, contact and privacy pages with at least 500 characters of content each, and link them from the home page. For a page without a usable response, check the firewall or CDN, the TLS certificate, the redirects and the page size.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer over-, contact- en privacypagina's met elk minstens 500 tekens inhoud en link ernaar vanaf de homepage. Controleer bij een pagina zonder bruikbaar antwoord de firewall of het CDN, het TLS-certificaat, de redirects en de paginagrootte."
+        ]
+      }
+    },
+    {
       "id": "scanner_publish_an_agent_skills_index_per_4bdf61bc",
       "context": null,
       "msgid": "Publish an Agent Skills index per cloudflare/agent-skills-discovery-rfc v0.2.0 with top-level \"$schema\" and each skill's name, type (skill-md or archive), description, url, and digest (sha256:{64-hex}).",
@@ -9989,6 +10213,20 @@
         ],
         "nl": [
           "Publiceer echte pagina's /about, /contact en /privacy (of gelokaliseerde varianten met een link vanaf de homepage) met elk minstens 500 tekens content, en link ze vanuit de footer zodat agents en crawlers ze vinden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_publish_the_public_https_url_of_89042c6f",
+      "context": null,
+      "msgid": "Publish the public HTTPS URL of the MCP endpoint in the server card, without credentials in the URL.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer de openbare HTTPS-URL van het MCP-endpoint in de serverkaart, zonder inloggegevens in de URL."
         ]
       }
     },
@@ -10526,6 +10764,34 @@
         ],
         "nl": [
           "Geef application/linkset+json terug met een \"linkset\"-array op het hoogste niveau volgens RFC 9264."
+        ]
+      }
+    },
+    {
+      "id": "scanner_return_at_most_100_resources_give_fb198767",
+      "context": null,
+      "msgid": "Return at most 100 resources. Give each resource a uri, a name and a description. In the stateless protocol, the list also needs resultType complete, a ttlMs of 0 or more, and a cacheScope of public or private.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geef maximaal 100 resources terug. Geef elke resource een uri, een name en een description. In het stateless protocol heeft de lijst ook resultType complete, een ttlMs van 0 of hoger en een cacheScope van public of private nodig."
+        ]
+      }
+    },
+    {
+      "id": "scanner_return_at_most_100_tools_give_e162b08e",
+      "context": null,
+      "msgid": "Return at most 100 tools. Give each tool a name, a description and an inputSchema of type object, and use true or false for readOnlyHint. In the stateless protocol, the list also needs resultType complete, a ttlMs of 0 or more, and a cacheScope of public or private.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geef maximaal 100 tools terug. Geef elke tool een name, een description en een inputSchema van het type object, en gebruik true of false voor readOnlyHint. In het stateless protocol heeft de lijst ook resultType complete, een ttlMs van 0 of hoger en een cacheScope van public of private nodig."
         ]
       }
     },
@@ -11164,6 +11430,20 @@
         ],
         "nl": [
           "Stuur een geldige Content-Length. De scanner vraagt om een body zonder compressie (Accept-Encoding: identity), dus stuur de body zonder content encoding."
+        ]
+      }
+    },
+    {
+      "id": "scanner_send_the_responses_of_the_mcp_3be28414",
+      "context": null,
+      "msgid": "Send the responses of the MCP endpoint with a valid Content-Length and without a content encoding.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Verstuur de antwoorden van het MCP-endpoint met een geldige Content-Length en zonder contentcodering."
         ]
       }
     },
@@ -11935,30 +12215,30 @@
       }
     },
     {
-      "id": "scanner_some_trust_pages_are_missing_47bc9e13",
-      "msgid": "Some trust pages are missing.",
+      "id": "scanner_some_trust_pages_could_not_be_8fd98b64",
       "context": null,
+      "msgid": "Some trust pages could not be verified.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "Sommige vertrouwenspagina's ontbreken."
+          "Sommige vertrouwenspagina's konden niet worden geverifieerd."
         ]
       }
     },
     {
-      "id": "scanner_some_widgets_do_not_expose_their_fc4f1beb",
-      "msgid": "Some widgets do not expose their state.",
+      "id": "scanner_some_widgets_do_not_expose_their_218a4eca",
       "context": null,
+      "msgid": "Some widgets do not expose their state, or the scanner found no live region.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "Sommige widgets tonen hun status niet."
+          "Sommige widgets tonen hun status niet, of de scanner vond geen live region."
         ]
       }
     },
@@ -13455,6 +13735,34 @@
       }
     },
     {
+      "id": "scanner_the_mcp_server_at_url_answered_b6fb7464",
+      "context": null,
+      "msgid": "The MCP server at %{url} answered with a response that is not valid JSON, so the scanner could not verify it. No tools were called.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De MCP-server op %{url} gaf een antwoord dat geen geldige JSON is, dus de scanner kon hem niet controleren. Er zijn geen tools aangeroepen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_mcp_server_at_url_refused_90c20454",
+      "context": null,
+      "msgid": "The MCP server at %{url} refused the request without credentials (HTTP %{http_status}), so the scanner could not verify it. No tools were called.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De MCP-server op %{url} weigerde het verzoek zonder inloggegevens (HTTP %{http_status}), dus de scanner kon hem niet controleren. Er zijn geen tools aangeroepen."
+        ]
+      }
+    },
+    {
       "id": "scanner_the_mcp_server_card_at_url_fc1d7756",
       "msgid": "The MCP server card at %{url} names a remote transport.",
       "context": null,
@@ -14300,6 +14608,34 @@
       }
     },
     {
+      "id": "scanner_the_read_only_mcp_check_of_1980abe4",
+      "context": null,
+      "msgid": "The read-only MCP check of %{url} passed with protocol version %{protocol_version}. No tools were called.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De alleen-lezen MCP-controle van %{url} is geslaagd met protocolversie %{protocol_version}. Er zijn geen tools aangeroepen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_read_only_mcp_check_of_60ade582",
+      "context": null,
+      "msgid": "The read-only MCP check of %{url} failed: %{skip_reason}. No tools were called.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De alleen-lezen MCP-controle van %{url} is mislukt: %{skip_reason}. Er zijn geen tools aangeroepen."
+        ]
+      }
+    },
+    {
       "id": "scanner_the_reason_is_not_known_bb627774",
       "msgid": "the reason is not known",
       "context": null,
@@ -14724,6 +15060,76 @@
         ],
         "nl": [
           "De scanner heeft de homepage niet ontvangen. De scanner kon de site niet lezen, dus de site krijgt geen score."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_found_enough_aria_state_efd734f6",
+      "context": null,
+      "msgid": "The scanner found enough ARIA state attributes (%{states}) for the dynamic widgets (%{widgets}) in the server HTML, but no live region (aria-live, or a role such as status or alert). A live region tells agents and assistive technology that content changed.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner vond genoeg ARIA-statusattributen (%{states}) voor de dynamische widgets (%{widgets}) in de server-HTML, maar geen live region (aria-live, of een rol zoals status of alert). Een live region laat agents en hulptechnologie weten dat de inhoud is veranderd."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_found_fewer_aria_state_046cfcd9",
+      "context": null,
+      "msgid": "The scanner found fewer ARIA state attributes (%{states}) than dynamic widgets (%{widgets}) in the server HTML, and no live region (aria-live, or a role such as status or alert). It counts details, summary and dialog elements as widgets too.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner vond minder ARIA-statusattributen (%{states}) dan dynamische widgets (%{widgets}) in de server-HTML, en geen live region (aria-live, of een rol zoals status of alert). De elementen details, summary en dialog tellen ook mee als widget."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_found_fewer_aria_state_2501ea50",
+      "context": null,
+      "msgid": "The scanner found fewer ARIA state attributes (%{states}) than dynamic widgets (%{widgets}) in the server HTML. It counts details, summary and dialog elements as widgets too.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner vond minder ARIA-statusattributen (%{states}) dan dynamische widgets (%{widgets}) in de server-HTML. De elementen details, summary en dialog tellen ook mee als widget."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_found_fewer_aria_state_4a01b4f7",
+      "context": null,
+      "msgid": "The scanner found fewer ARIA state attributes (%{states}) than dynamic widgets (%{widgets}) in the server HTML, and no live region (aria-live, or a role such as status or alert).",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner vond minder ARIA-statusattributen (%{states}) dan dynamische widgets (%{widgets}) in de server-HTML, en geen live region (aria-live, of een rol zoals status of alert)."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_found_fewer_aria_state_679fc498",
+      "context": null,
+      "msgid": "The scanner found fewer ARIA state attributes (%{states}) than dynamic widgets (%{widgets}) in the server HTML.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner vond minder ARIA-statusattributen (%{states}) dan dynamische widgets (%{widgets}) in de server-HTML."
         ]
       }
     },
@@ -16522,6 +16928,20 @@
       }
     },
     {
+      "id": "scanner_verified_verified_missing_or_thin_missing_14c8f62d",
+      "context": null,
+      "msgid": "Verified %{verified}; missing or thin: %{missing}; no usable response: %{unread}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geverifieerd: %{verified}; ontbrekend of dun: %{missing}; geen bruikbaar antwoord: %{unread}."
+        ]
+      }
+    },
+    {
       "id": "scanner_verified_verified_missing_or_thin_missing_6ee8c4a6",
       "context": null,
       "msgid": "Verified %{verified}; missing or thin: %{missing}.",
@@ -16532,6 +16952,34 @@
         ],
         "nl": [
           "Geverifieerd: %{verified}; ontbrekend of dun: %{missing}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_verified_verified_no_usable_response_unread_a08b4df3",
+      "context": null,
+      "msgid": "Verified %{verified}; no usable response: %{unread}. The scanner could not read these pages.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geverifieerd: %{verified}; geen bruikbaar antwoord: %{unread}. De scanner kon deze pagina's niet lezen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_verified_verified_the_other_pages_did_f01dac9e",
+      "context": null,
+      "msgid": "Verified %{verified}. The other pages did not answer within the time limit, so they are not measured.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geverifieerd: %{verified}. De andere pagina's antwoordden niet binnen de tijdslimiet en zijn dus niet gemeten."
         ]
       }
     },

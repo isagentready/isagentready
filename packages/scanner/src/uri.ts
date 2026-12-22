@@ -13,6 +13,7 @@
 import * as Str from "effect/String";
 import * as Arr from "effect/Array";
 import { downcase, downcaseAscii } from "./elixir.ts";
+import { withoutBrackets } from "./text.ts";
 
 /** The `%URI{}` struct. `undefined` stands for `nil`. */
 export interface Uri {
@@ -61,8 +62,7 @@ export const parseUri = (value: string): Uri => {
     const components = authorityPattern.exec(authority) ?? [];
     userinfo = nilify(components[2]);
     const rawHost = nilify(components[3]);
-    host =
-      rawHost === undefined ? undefined : Str.replace(Str.replace(rawHost, /^\[+/, ""), /\]+$/, "");
+    host = rawHost === undefined ? undefined : withoutBrackets(rawHost);
     const rawPort = nilify(components[5]);
     port = rawPort === undefined ? undefined : Number.parseInt(rawPort, 10);
   }

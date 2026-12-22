@@ -4,6 +4,9 @@
  * request and the limits.
  */
 import { describe, expect, it } from "@effect/vitest";
+import { Benchmarks } from "@isagentready/db/Benchmarks";
+import { DatabaseError } from "@isagentready/db/Errors";
+import { Rankings } from "@isagentready/db/Rankings";
 import { ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
 import { Scanning } from "@isagentready/db/Scanning";
 import type { StoredScan } from "@isagentready/report/stored-scan";
@@ -13,6 +16,7 @@ import * as Layer from "effect/Layer";
 import * as Predicate from "effect/Predicate";
 import * as Rec from "effect/Record";
 import * as Ref from "effect/Ref";
+import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
 import { pendingScan, rankedWebsite } from "../../../packages/db/test/support/fixtures.ts";
@@ -26,9 +30,10 @@ import {
 import { completedWorkflowScan, completeResult } from "./support/results.ts";
 import { RequestQuota } from "../src/http/frame/rateLimit.ts";
 import { scanPageLimits } from "../src/http/handlers/scanPageHandlers.ts";
+import { loadScanPage } from "../src/scanPage/load.ts";
 import { mailboxOf } from "../src/scanPage/reportRequest.ts";
 import { burstLimit, faviconDoubles, memoryRequestQuota, serve } from "./support/app.ts";
-import { makeRecorder, type Recorder, testServices } from "./support/harness.ts";
+import { makeRecorder, nextTurn, type Recorder, testServices } from "./support/harness.ts";
 
 const BASE = "https://api.example";
 
@@ -326,6 +331,132 @@ describe("GET /internal/web/scan-page", () => {
         // Another address keeps its own bucket.
         const other = yield* get("/internal/web/scans/00000000-0000-4000-8000-000000000000/state");
         expect(other.status).toBe(404);
+      }),
+    ),
+  );
+});
+
+describe("the reads of one page view", () => {
+  /**
+   * The storage services, and the number of reads that wait for one another. A read counts one
+   * more than the deepest read that ended before it started. The count uses no clock.
+   */
+  const countedReads = Effect.gen(function* () {
+    const scanning = yield* Scanning;
+    const store = yield* ScanDocumentStore;
+    const rankings = yield* Rankings;
+    const benchmarks = yield* Benchmarks;
+    const deepest = yield* Ref.make(0);
+    const counted = <A, E, R>(read: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+      Effect.gen(function* () {
+        const depth = (yield* Ref.get(deepest)) + 1;
+        // Reads that start together all start before one of them ends.
+        yield* nextTurn;
+        const result = yield* read;
+        yield* Ref.update(deepest, (value) => Math.max(value, depth));
+        return result;
+      });
+    const layer = Layer.mergeAll(
+      Layer.succeed(Scanning, {
+        ...scanning,
+        latestScanByDomain: (domain) => counted(scanning.latestScanByDomain(domain)),
+        scanForDomain: (domain, id, options) =>
+          counted(scanning.scanForDomain(domain, id, options)),
+        publicScanHistory: (domain, limit) => counted(scanning.publicScanHistory(domain, limit)),
+        getWebsiteByDomain: (domain) => counted(scanning.getWebsiteByDomain(domain)),
+        queuePosition: (id) => counted(scanning.queuePosition(id)),
+      }),
+      Layer.succeed(ScanDocumentStore, {
+        ...store,
+        get: (id, sha256) => counted(store.get(id, sha256)),
+      }),
+      Layer.succeed(Rankings, { ...rankings, rankOf: (id) => counted(rankings.rankOf(id)) }),
+      Layer.succeed(Benchmarks, {
+        ...benchmarks,
+        latestPublishedReport: counted(benchmarks.latestPublishedReport),
+      }),
+    );
+    return { layer, deepest };
+  });
+
+  /** The number of round trips that the page waits for, one after the other. */
+  const sequentialReads = (domain: string, compareTo: string | null = null) =>
+    Effect.gen(function* () {
+      const { layer, deepest } = yield* countedReads;
+      yield* loadScanPage({
+        domain,
+        scanId: null,
+        compareTo,
+        locale: "en",
+        site: "isagentready",
+      }).pipe(Effect.provide(layer));
+      return yield* Ref.get(deepest);
+    });
+
+  it.effect("waits for two round trips: the scan row, then every other read", () =>
+    run(() =>
+      Effect.gen(function* () {
+        yield* seedScan("reads.example", "completed");
+        yield* seedScan("queue.example", "pending");
+        expect(yield* sequentialReads("reads.example")).toBe(2);
+        expect(yield* sequentialReads("queue.example")).toBe(2);
+      }),
+    ),
+  );
+
+  it.effect("waits for one more round trip for the document of a compared scan", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const earlier = yield* seedScan("compare.example", "completed", olderScan());
+        // The page shows the newest scan, so the two scans need different times.
+        yield* TestClock.adjust("1 minute");
+        yield* seedScan("compare.example", "completed", currentScan(), "fresh");
+        expect(yield* sequentialReads("compare.example", earlier)).toBe(3);
+      }),
+    ),
+  );
+});
+
+describe("a benchmark read that gives no answer", () => {
+  const failed = Effect.fail(
+    new DatabaseError({ operation: "latestPublishedReport", message: "failed" }),
+  );
+  const pageOf = (
+    stored: unknown,
+    latestPublishedReport: Benchmarks["Service"]["latestPublishedReport"],
+  ) =>
+    Effect.gen(function* () {
+      const store = yield* ScanDocumentStore;
+      const benchmarks = yield* Benchmarks;
+      return yield* loadScanPage({
+        domain: "benchmark.example",
+        scanId: null,
+        compareTo: null,
+        locale: "en",
+        site: "isagentready",
+      }).pipe(
+        Effect.provideService(Benchmarks, {
+          ...benchmarks,
+          latestPublishedReport,
+        }),
+        Effect.provideService(ScanDocumentStore, {
+          ...store,
+          get: (id, sha256) =>
+            stored === undefined ? store.get(id, sha256) : Effect.succeed(stored),
+        }),
+        Effect.result,
+      );
+    });
+
+  it.effect("stops the page of a readable document only", () =>
+    run(() =>
+      Effect.gen(function* () {
+        yield* seedScan("benchmark.example", "completed");
+        for (const read of [failed, Effect.never]) {
+          const unreadable = yield* pageOf({}, read);
+          expect(Result.isSuccess(unreadable) && field(unreadable.success, "result")).toBeNull();
+        }
+        expect(Result.isFailure(yield* pageOf(undefined, failed))).toBe(true);
       }),
     ),
   );

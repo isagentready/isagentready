@@ -76,6 +76,13 @@ const startErrorOutcome = (error: InitiationError): Effect.Effect<ScanStart, Que
       return error.reason === "active_scan_changed"
         ? Effect.succeed({ kind: "busy" })
         : Effect.succeed({ kind: "failed" });
+    case "@isagentready/api/PaidScanEnded":
+      // The failure of its own scan counts for the wave, as after an ordinary answer.
+      return Effect.succeed({
+        kind: "created",
+        scanId: error.scanId,
+        websiteId: error.websiteId,
+      });
     case "@isagentready/api/ScanServiceUnavailable":
       return Effect.succeed({ kind: "busy" });
     case "@isagentready/db/DatabaseError":
@@ -106,7 +113,8 @@ export const benchmarkScanStarterLayer = (
               if (initiated === undefined) {
                 return { kind: "failed" };
               }
-              return initiated.state === "created"
+              // Its own scan can have completed before the answer of D1 came.
+              return Arr.contains(result.createdIds, initiated.scan.id)
                 ? {
                     kind: "created",
                     scanId: initiated.scan.id,

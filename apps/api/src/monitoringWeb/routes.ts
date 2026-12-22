@@ -12,7 +12,7 @@
  * | `POST /internal/web/monitoring/outcome-import?siteId=&kind=&locale=[&check=1]` | the raw import, or nothing for the access check | `ActionAnswer` | 300 (`monitoring-action`); 30 per address and 10 per site for the import itself |
  *
  * The session token of the browser comes in the header
- * `x-monitoring-session`, never in a URL. A limit gives `429` with
+ * `x-monitoring-session-token`, never in a URL. A limit gives `429` with
  * `retry-after`. A failure of the database gives `503`; the answer holds no
  * value of the request.
  */
@@ -43,8 +43,14 @@ import {
 import { importOutcomes, type OutcomeImportServices } from "./outcomeImports.ts";
 import { buildView, type ViewServices } from "./view.ts";
 
-/** The header of the session token of the browser. */
-const SESSION_HEADER = "x-monitoring-session";
+/**
+ * The header of the session token of the browser. The platform redacts the value of a header with
+ * `token` in its name in the invocation logs.
+ */
+const SESSION_HEADER = "x-monitoring-session-token";
+
+/** The earlier name. The web Worker sends it until each API Worker reads the new name. */
+const EARLIER_SESSION_HEADER = "x-monitoring-session";
 
 /** The hourly limits of the endpoints, per client address. */
 const monitoringWebLimits = { action: 300, proof: 60, link: 60, legacy: 20 } as const;
@@ -78,10 +84,15 @@ const LegacyBody = Schema.Struct({
 const bodyAs = <A, I>(schema: Schema.Codec<A, I>) =>
   Effect.map(Effect.service(ParsedBody), (body) => Schema.decodeUnknownOption(schema)(body.params));
 
-const sessionToken = Effect.map(HttpServerRequest.HttpServerRequest, (request) => {
-  const value = request.headers[SESSION_HEADER] ?? "";
+/** The session token of a request, or an empty string. */
+export const sessionTokenOf = (headers: Readonly<Record<string, string | undefined>>): string => {
+  const value = headers[SESSION_HEADER] ?? headers[EARLIER_SESSION_HEADER] ?? "";
   return value.length <= 512 ? value : "";
-});
+};
+
+const sessionToken = Effect.map(HttpServerRequest.HttpServerRequest, (request) =>
+  sessionTokenOf(request.headers),
+);
 
 /** Spends one unit of an hourly bucket of the client address. `Some` is the `429` answer. */
 const limited = (bucket: string, limit: number) =>
