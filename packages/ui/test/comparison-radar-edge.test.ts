@@ -52,7 +52,7 @@ afterAll(async () => {
 const shortAxes = ["Access", "Content", "Speed", "Security"];
 const longAxes = ["Access and discovery", "Readable content", "Agent interfaces", "Interaction"];
 /** The Dutch names of the four categories. */
-const dutchAxes = ["Toegang en vindbaarheid", "Leesbare inhoud", "Agent-interfaces", "Interactie"];
+const dutchAxes = ["Toegang en vindbaarheid", "Leesbare inhoud", "Agentinterfaces", "Interactie"];
 
 type Fixture = {
   readonly width: number;

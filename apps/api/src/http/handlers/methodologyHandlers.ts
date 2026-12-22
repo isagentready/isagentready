@@ -7,16 +7,13 @@
  * benchmark snapshot (`Benchmarks.latestPublishedReport`). Phoenix keeps the
  * rates for 10 minutes in ETS; the Worker reads them once per request.
  */
-import { isKnownVersion } from "@isagentready/scanner/checkpoint-catalog";
 import { currentMethodologyVersion as methodologyVersion } from "@isagentready/scanner/current-version";
 import {
   changelogWith202701,
-  definitions202701,
-  methodology202701Document,
-  scoring202701,
+  isPublishedVersion,
+  publishedCatalog,
   versionsWith202701,
 } from "@isagentready/scanner/checkpoint-catalog-2027-01";
-import { methodology202701 } from "@isagentready/scanner/methodology-2027-01";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
@@ -24,7 +21,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import type * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import { checkpointCatalog as catalog } from "../../reports/builder.ts";
+import { checkpointCatalog } from "../../reports/builder.ts";
 import { IsAgentReadyApi } from "../Api.ts";
 import { inspectString } from "../frame/inspect.ts";
 import { type QueryParams, queryParams } from "../frame/params.ts";
@@ -41,6 +38,8 @@ const FILTERS: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
   ["stage", ["find", "read", "act"]],
   ["strength", ["MUST", "SHOULD", "MAY"]],
 ];
+
+const catalog = Effect.map(checkpointCatalog, publishedCatalog);
 
 const request = Effect.service(HttpServerRequest.HttpServerRequest);
 
@@ -64,12 +63,7 @@ const showMethodology = (pathVersion: string | undefined) =>
       return unknownVersion(requestPath(incoming.url));
     }
     const version = pathVersion ?? query.text("version");
-    const base = yield* catalog;
-    const document =
-      (version ?? methodologyVersion) === methodology202701
-        ? Result.succeed(methodology202701Document(base))
-        : base.methodology(version ?? null);
-    return Result.match(document, {
+    return Result.match((yield* catalog).methodology(version), {
       onFailure: () => unknownVersion(requestPath(incoming.url)),
       onSuccess: (body) =>
         jsonResponse(body, {
@@ -81,10 +75,7 @@ const showMethodology = (pathVersion: string | undefined) =>
 const scoring = (version: string) =>
   Effect.gen(function* () {
     const incoming = yield* request;
-    const base = yield* catalog;
-    const document =
-      version === methodology202701 ? Result.succeed(scoring202701(base)) : base.scoring(version);
-    return Result.match(document, {
+    return Result.match((yield* catalog).scoring(version), {
       onFailure: () => unknownVersion(requestPath(incoming.url)),
       onSuccess: (body) => jsonResponse(body, { headers: { "cache-control": VERSIONED_CACHE } }),
     });
@@ -101,9 +92,7 @@ const versionOf = (params: QueryParams): Result.Result<string, "unknown_version"
   if (version === undefined) {
     return Result.succeed(methodologyVersion);
   }
-  return version === methodology202701 || isKnownVersion(version)
-    ? Result.succeed(version)
-    : Result.fail("unknown_version");
+  return isPublishedVersion(version) ? Result.succeed(version) : Result.fail("unknown_version");
 };
 
 /** `validate_filters/1`: the first filter whose value is not a non-empty allowed string. */
@@ -131,31 +120,21 @@ const listCheckpoints = Effect.gen(function* () {
     });
   }
   const current = yield* catalog;
-  const filter = {
+  const definitions = current.list({
+    version: version.success,
     stage: params.text("stage") ?? null,
     strength: params.text("strength") ?? null,
     category: params.text("category") ?? null,
     ar: params.text("ar") ?? null,
     includeRetired: ["true", "1"].includes(params.text("include_retired") ?? ""),
-  };
-  const definitions =
-    version.success === methodology202701
-      ? Arr.filter(
-          definitions202701(current, filter.includeRetired),
-          (definition) =>
-            (filter.stage === null || definition.stage === filter.stage) &&
-            (filter.strength === null || definition.strength === filter.strength) &&
-            (filter.category === null || definition.category === filter.category) &&
-            (filter.ar === null || Arr.contains(definition.ar_practice_ids, filter.ar)),
-        )
-      : current.list({ version: version.success, ...filter });
+  });
   return jsonResponse(
     {
       methodology_version: version.success,
       count: definitions.length,
       checkpoints: Arr.map(definitions, (definition) => ({
         ...definition,
-        aggregate: current.aggregate(definition.id),
+        aggregate: current.aggregate(definition),
       })),
     },
     { headers: { "cache-control": CHECKPOINT_CACHE } },
@@ -178,45 +157,29 @@ const getCheckpoint = (id: string) =>
       return unknownVersion(path);
     }
     const current = yield* catalog;
-    const found =
-      version.success === methodology202701
-        ? Arr.findFirst(
-            definitions202701(current, true),
-            (definition) => definition.id === id || definition.legacy_id === id,
-          )
-        : undefined;
-    if (found !== undefined && found._tag === "Some") {
-      return jsonResponse(
-        { ...found.value, aggregate: current.aggregate(found.value.id) },
-        { headers: { "cache-control": CHECKPOINT_CACHE } },
-      );
-    }
-    return Result.match(
-      current.lookup(id, version.success === methodology202701 ? null : version.success),
-      {
-        onSuccess: (definition) =>
-          jsonResponse(
-            { ...definition, aggregate: current.aggregate(definition.id) },
-            { headers: { "cache-control": CHECKPOINT_CACHE } },
-          ),
-        onFailure: (error) => {
-          switch (error.reason) {
-            case "unknown_version":
-              return unknownVersion(path);
-            case "not_found":
-              return checkpointNotFound(path, inspectString(id));
-            case "not_in_version":
-              return problem(path, 404, "checkpoint_not_in_version", {
-                detail: `The checkpoint ${inspectString(id)} is not part of the requested version`,
-              });
-            default: {
-              const exhaustive: never = error.reason;
-              return exhaustive;
-            }
+    return Result.match(current.lookup(id, version.success), {
+      onSuccess: (definition) =>
+        jsonResponse(
+          { ...definition, aggregate: current.aggregate(definition) },
+          { headers: { "cache-control": CHECKPOINT_CACHE } },
+        ),
+      onFailure: (error) => {
+        switch (error.reason) {
+          case "unknown_version":
+            return unknownVersion(path);
+          case "not_found":
+            return checkpointNotFound(path, inspectString(id));
+          case "not_in_version":
+            return problem(path, 404, "checkpoint_not_in_version", {
+              detail: `The checkpoint ${inspectString(id)} is not part of the requested version`,
+            });
+          default: {
+            const exhaustive: never = error.reason;
+            return exhaustive;
           }
-        },
+        }
       },
-    );
+    });
   });
 
 export const methodologyHandlers: GroupLayer<"methodology"> = HttpApiBuilder.group(

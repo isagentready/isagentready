@@ -13,8 +13,9 @@
     "@isagentready/i18n": "workspace:*"
   },
   "devDependencies": {
+    "axe-core": "4.14.1",
     "esbuild": "0.28.2",
     "happy-dom": "21.0.4",
-    "playwright": "1.65.2"
+    "playwright": "1.66.0"
   }
 }

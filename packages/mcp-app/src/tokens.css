@@ -1,0 +1,70 @@
+/* The brand tokens of the views. The values are those of `packages/ui/src/styles/app.css`. */
+:root {
+  color-scheme: light;
+  --bg: #f7f5f0;
+  --text: #16181f;
+  --muted: #525660;
+  --border: rgb(22 24 31 / 12%);
+  --track: #e4dfd4;
+  --primary: #08695b;
+  --primary-text: #ffffff;
+  --focus: oklch(31% 0.11 170);
+  --high: #2dd4a8;
+  --high-text: #08695b;
+  --high-tint: #edfdf8;
+  --mid: #fbbf24;
+  --mid-text: #8a5306;
+  --mid-tint: #fff9e6;
+  --low: #e8614d;
+  --low-text: #b02a2a;
+  --low-tint: #fef0ee;
+  --cat-access: #5057dc;
+  --cat-content: #12714d;
+  --cat-interaction: #075378;
+  --cat-interfaces: #8c5506;
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #12151c;
+  --text: #eff0f4;
+  --muted: #a3aab9;
+  --border: rgb(239 240 244 / 14%);
+  --track: rgb(239 240 244 / 10%);
+  --primary: #2dd4a8;
+  --primary-text: #06231c;
+  --focus: oklch(78% 0.16 170);
+  --high-text: #2dd4a8;
+  --high-tint: rgb(45 212 168 / 12%);
+  --mid-text: #fbbf24;
+  --mid-tint: rgb(251 191 36 / 14%);
+  --low-text: #f46360;
+  --low-tint: rgb(232 97 77 / 14%);
+  --cat-access: #6b83fb;
+  --cat-content: #2dd4a8;
+  --cat-interaction: #55b7cf;
+  --cat-interfaces: #d4a843;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: #12151c;
+    --text: #eff0f4;
+    --muted: #a3aab9;
+    --border: rgb(239 240 244 / 14%);
+    --track: rgb(239 240 244 / 10%);
+    --primary: #2dd4a8;
+    --primary-text: #06231c;
+    --focus: oklch(78% 0.16 170);
+    --high-text: #2dd4a8;
+    --high-tint: rgb(45 212 168 / 12%);
+    --mid-text: #fbbf24;
+    --mid-tint: rgb(251 191 36 / 14%);
+    --low-text: #f46360;
+    --low-tint: rgb(232 97 77 / 14%);
+    --cat-access: #6b83fb;
+    --cat-content: #2dd4a8;
+    --cat-interaction: #55b7cf;
+    --cat-interfaces: #d4a843;
+  }
+}

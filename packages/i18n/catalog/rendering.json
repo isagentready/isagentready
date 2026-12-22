@@ -193,7 +193,7 @@
           "All checkpoints across 5 categories"
         ],
         "nl": [
-          "Alle controlepunten in 5 categorieën"
+          "Alle checkpoints in 5 categorieën"
         ]
       }
     },
@@ -305,7 +305,7 @@
           "Checkpoint"
         ],
         "nl": [
-          "Controlepunt"
+          "Checkpoint"
         ]
       }
     },
@@ -347,7 +347,7 @@
           "%{count} headline checkpoints assessed"
         ],
         "nl": [
-          "%{count} controlepunten van de totaalscore beoordeeld"
+          "%{count} checkpoints van de totaalscore beoordeeld"
         ]
       }
     },
@@ -431,7 +431,7 @@
           "Every headline checkpoint, by category"
         ],
         "nl": [
-          "Elk controlepunt van de totaalscore, per categorie"
+          "Elk checkpoint van de totaalscore, per categorie"
         ]
       }
     },
@@ -459,7 +459,7 @@
           "Fail"
         ],
         "nl": [
-          "Mislukt"
+          "Gefaald"
         ]
       }
     },
@@ -627,7 +627,7 @@
           "Largest methodology score opportunities"
         ],
         "nl": [
-          "Grootste kansen op een hogere methodologiescore"
+          "Grootste kansen op een hogere score"
         ]
       }
     },
@@ -893,7 +893,7 @@
           "Partial"
         ],
         "nl": [
-          "Gedeeltelijk"
+          "Deels"
         ]
       }
     },
@@ -1425,7 +1425,7 @@
           "Top failed and partial checkpoints, ordered by the points that the site score loses."
         ],
         "nl": [
-          "Belangrijkste mislukte en gedeeltelijke controlepunten, gesorteerd op de punten die de totaalscore verliest."
+          "Belangrijkste gefaalde en deels geslaagde checkpoints, gesorteerd op de punten die de totaalscore verliest."
         ]
       }
     },
@@ -1523,7 +1523,7 @@
           "Top failed and partial checkpoints, ordered by headline points lost."
         ],
         "nl": [
-          "Belangrijkste mislukte en gedeeltelijke controlepunten, gesorteerd op verloren punten."
+          "Belangrijkste gefaalde en deels geslaagde checkpoints, gesorteerd op verloren punten."
         ]
       }
     },
@@ -1565,7 +1565,7 @@
           "All assessed headline checkpoints passed."
         ],
         "nl": [
-          "Alle beoordeelde controlepunten van de totaalscore zijn geslaagd."
+          "Alle beoordeelde checkpoints van de totaalscore zijn geslaagd."
         ]
       }
     },
@@ -1621,7 +1621,7 @@
           "+%{points} checkpoint pts"
         ],
         "nl": [
-          "+%{points} controlepunt-ptn"
+          "+%{points} checkpoint-ptn"
         ]
       }
     },
@@ -1649,7 +1649,7 @@
           "Top failed and partial checkpoints, ordered by the checkpoint points that they miss."
         ],
         "nl": [
-          "Belangrijkste mislukte en gedeeltelijke controlepunten, met de meeste gemiste punten eerst."
+          "Belangrijkste gefaalde en deels geslaagde checkpoints, met de meeste gemiste punten eerst."
         ]
       }
     },

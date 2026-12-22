@@ -11,7 +11,7 @@ import { m } from "@isagentready/i18n";
 import type { LinkAnswer } from "@isagentready/monitoring-page/model";
 import { CopyButton } from "@isagentready/ui/atoms/copy-button";
 import { type ReactElement, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { linkText, monitoringCopy, say, text } from "./copy.ts";
+import { linkText, text } from "./copy.ts";
 import { TextField } from "./fields.tsx";
 import {
   ActionButton,
@@ -208,11 +208,10 @@ const RecoveredToken = ({
           size="sm"
           variant="default"
           data-copy-success={text("verification_copy_success", locale)}
-          data-copy-failure={say(monitoringCopy.verification_copy.copy_failed, locale)}
+          data-copy-failure={text("verification_copy_failed", locale)}
         />
       </div>
-      <p data-copy-status="" role="status" aria-live="polite" className="sr-only" />
-      <p data-copy-error="" role="alert" className="mt-1 hidden text-xs font-medium" />
+      <p data-copy-error="" aria-hidden="true" className="mt-1 hidden text-xs font-medium" />
     </div>
   </>
 );

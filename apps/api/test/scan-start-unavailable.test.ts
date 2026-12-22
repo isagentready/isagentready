@@ -60,6 +60,7 @@ describe("POST /api/v1/scan when a pre-create RPC call fails", () => {
       const quota = Layer.succeed(ScanQuota, {
         consume: () => Effect.die(new RpcCallError({ method: "consume" })),
         refund: () => Effect.void,
+        refundOnce: () => Effect.void,
       });
       const response = yield* serve(startRequest()).pipe(
         Effect.provide(
@@ -85,6 +86,7 @@ describe("POST /api/v1/scan when a pre-create RPC call fails", () => {
       const quota = Layer.succeed(ScanQuota, {
         consume: () => Effect.die(new RpcCallError({ method: "consume" })),
         refund: () => Effect.void,
+        refundOnce: () => Effect.void,
       });
       const response = yield* serve(startRequest("/internal/web/scans")).pipe(
         Effect.provide(
@@ -118,6 +120,7 @@ describe("POST /api/v1/scan when a pre-create RPC call fails", () => {
       const quota = Layer.succeed(ScanQuota, {
         consume: () => Effect.succeed({ _tag: "Allowed" as const }),
         refund: () => Effect.die(new RpcCallError({ method: "refund" })),
+        refundOnce: () => Effect.die(new RpcCallError({ method: "refund" })),
       });
       const response = yield* serve(startRequest()).pipe(
         Effect.provide(
@@ -178,6 +181,7 @@ describe("POST /api/v1/scan when a pre-create RPC call fails", () => {
       const quota = Layer.succeed(ScanQuota, {
         consume: () => rpcFail("consume"),
         refund: () => Effect.void,
+        refundOnce: () => Effect.void,
       });
       const response = yield* serve(startRequest()).pipe(
         Effect.provide(
@@ -211,6 +215,7 @@ describe("POST /api/v1/scan when a pre-create RPC call fails", () => {
       const quota = Layer.succeed(ScanQuota, {
         consume: () => Effect.succeed({ _tag: "Allowed" as const }),
         refund: () => rpcFail("refund"),
+        refundOnce: () => rpcFail("refund"),
       });
       const response = yield* serve(startRequest()).pipe(
         Effect.provide(
@@ -271,6 +276,7 @@ describe("POST /api/v1/scan when a pre-create RPC call fails", () => {
       const quota = Layer.succeed(ScanQuota, {
         consume: () => Effect.interrupt,
         refund: () => Effect.void,
+        refundOnce: () => Effect.void,
       });
       const exit = yield* Effect.exit(
         initiateScans(
@@ -334,6 +340,7 @@ describe("POST /api/v1/scan when a pre-create RPC call fails", () => {
       const quota = Layer.succeed(ScanQuota, {
         consume: () => rpcFail("consume"),
         refund: () => Effect.void,
+        refundOnce: () => Effect.void,
       });
       const request = new Request(`${BASE}/a2a/v1/message:send`, {
         method: "POST",

@@ -45,7 +45,7 @@ const statusStyles: Readonly<Record<CheckpointStatus, StatusStyle>> = {
   fail: {
     icon: "ph-x-bold",
     tone: "border-score-low/65 bg-score-low-tint text-score-low-text",
-    label: m.default_failed_312c054e,
+    label: m.web_failed_312c054e,
     pill: m.web_fail_36964a8f,
   },
   partial: {

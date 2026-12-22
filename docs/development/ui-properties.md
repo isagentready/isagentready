@@ -54,10 +54,21 @@ The nav scan form sends an input without a host, for example an empty field, to 
 
 Each variant failed in a different way, so the lane takes the variant as a setting:
 
-- On macOS, the full Chromium crashed four times with signal 5 in runs of several minutes, each time on a click of the theme toggle. 15 000 theme clicks in short runs and the same steps in Playwright did not repeat the crash. The headless shell had no crash in the same runs, so it is the default.
+- The full Chromium 159.0.8154.6 of Playwright 1.65 crashed with signal 5, on macOS and in CI. Playwright 1.66.0 brings Chromium 160, which does not have this fault. See "The crash of Chromium 159". The headless shell had no crash, so it is the default.
 - On the Linux runner of CI, the headless shell stopped three times with "previous begin frame still pending". It renders frame by frame, and the runner has little CPU. CI uses the full Chromium.
 
 A crash or a driver error stops Bombadil with exit code 1, not 2.
+
+### The crash of Chromium 159
+
+Bombadil then stops with "the page under test crashed (status crashed, error code 133)". The code can also be 5. Both codes mean signal 5 (133 is 128 plus 5). These steps crash the browser:
+
+1. A click on a theme control starts a view transition. The theme script animates `::view-transition-new(root)` with `Element.animate`.
+2. The page navigates to another document before that animation ends.
+3. Back restores the page from the back/forward cache.
+4. A click on a theme control starts a new view transition before the first animation ends.
+
+The headless shell does not restore a page from this cache, so it did not crash. Chromium 159.0.8154.59 still has the fault, and 159.0.8154.112 does not. A page without the code of the website crashes in the same way, and the flags of Bombadil are not necessary. When the crash comes back after an update of Playwright, repeat these steps first.
 
 ## Settings
 

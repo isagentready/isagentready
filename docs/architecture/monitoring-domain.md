@@ -107,7 +107,7 @@ A presented token with the wrong form gives `None` without a database read (`pre
 | Elixir job | Trigger in the new stack | Function | Retry |
 | --- | --- | --- | --- |
 | `ScheduleJob` (each minute) | one alarm per site Durable Object at `nextAlarmAt` | `runSiteAlarm` | an alarm retry runs the same steps; the compare-and-set on `next_run_at` stops a second run of one slot |
-| ownership rechecks of `ScheduleJob` | the same alarm (`recheck: true`), then a queue message `{ siteId }` | `recheckOwnership` | `operational` may retry 3 times; every outcome is safe to repeat. A repeated message after a loss gives `changed` with the unclaimed deliveries of the alert; send them again |
+| ownership rechecks of `ScheduleJob` | the same alarm (`recheck: true`), then a queue message `{ siteId, ifDue: true }` | `recheckOwnership` | With `ifDue`, a recheck in the 5 minutes after another one does nothing, so repeated alarms count one failure. A redelivery by the queue ignores `ifDue`, because it follows a failure. `operational` may retry 3 times; every outcome is safe to repeat. A repeated message after a loss gives `changed` with the unclaimed deliveries of the alert; send them again |
 | `OwnershipVerificationJob` | queue message `{ siteId }` | `recheckOwnership` | as above |
 | `EvaluateJob` | queue message `{ siteId, runId }` from the scan workflow and from `runSiteAlarm`; a Cron Trigger every 5 minutes with `waitingRunMessages` | `evaluateRun` | idempotent; `waiting` asks for a retry after `EVALUATION_RETRY_SECONDS`; `already_evaluated` gives the deliveries that no worker claimed, so a delivery message that was lost after the batch goes out again |
 | `EmailDeliveryJob` | queue message `{ deliveryId }` | `deliverEmail` | `DeliveryStep`; 5 attempts |
@@ -162,7 +162,7 @@ The jitter never changes `scheduled_for`. The Durable Object belongs to the app.
 15. **Event key of a channel event.** `alerts_updated` uses the request id of the channel, because the channel id exists only after the insert. The key stays unique and idempotent.
 16. **Owner checks of an owner session.** An owner action of a browser session also checks the session authority (the digest of the access e-mail). Elixir checks the route and the membership for a proof rotation, not the authority.
 17. **JSON key order.** The top level of a webhook body is sorted, as Jason writes a small map. Nested objects keep the stored order. The signature covers the bytes that go out.
-18. **A recovery and the old owner.** A recovery removes the membership of the old account for that site and revokes its open requests. Elixir keeps the membership. `d1-data-model.md` records this decision of the data layer. When a browser recovery gives the site another access e-mail, it also deletes each channel that the access e-mail does not manage. The new owner can add them again. A recovery with the same access e-mail keeps the channels. The token recovery (`requestRecovery`) sends its link only to the access e-mail when the site has one. A setup for a site without a current proof (`pending`) continues as a recovery.
+18. **A recovery and the old owner.** A recovery removes the membership of the old account for that site and revokes its open requests. Elixir keeps the membership. `d1-data-model.md` records this decision of the data layer. When a browser recovery gives the site another access e-mail, it also deletes each channel that the access e-mail does not manage. The new owner can add them again. A recovery with the same access e-mail keeps the channels. It also moves their unsent confirmation e-mails to the new token version in the same batch (`carryChannelEmails`), so that a pending channel gets its e-mail. A message of an older version stays stale. The token recovery (`requestRecovery`) sends its link only to the access e-mail when the site has one. A setup for a site without a current proof (`pending`) continues as a recovery.
 19. **A concurrent subscription.** Two requests for one subscription at the same moment do not wait for each other. The second request fails with `changed` and can repeat. Elixir locks the row, so the second request becomes a key rotation.
 20. **The recheck button.** `requestOwnedRecheck` checks the session with a read, not in a batch, because it writes nothing. A session that ends between the read and the queue message still causes one recheck.
 21. **Time precision.** D1 stores milliseconds. Times in event data and payloads have six fraction digits, of which the last three are zero.
@@ -215,7 +215,7 @@ The outbox contract (`Outbox.ts`):
 
 1. The batch that commits the state writes the outbox row.
 2. The sender claims the row. A sent row, or a row that another sender holds (2 minutes), gives `skipped`.
-3. A successful send marks the row sent. A failed send frees it.
+3. A successful send marks the row sent. A failed send frees it. A stale confirmation ends only at the token version that the sender read (`retireOutbox`). When a recovery moved the row, the sender decides again.
 4. `outboxMessages` (a Cron Trigger every 5 minutes) gives each row again that is unsent 10 minutes after its batch, at most 5 attempts. A row with 5 attempts stays for an operator.
 
 ## Conversion requirements

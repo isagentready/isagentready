@@ -1,5 +1,6 @@
 /**
- * The minimum grade of `pnpm scan --min-grade`. The weekly self-scan of the
+ * The minimum values of `pnpm scan`: `--min-grade`, `--min-score` and
+ * `--min-page-score`. The weekly self-scan of the
  * public site uses it: the scan fails when the grade falls below the minimum.
  * The grades are the grade bands of the current methodology.
  */
@@ -10,6 +11,7 @@ import {
 import { gradeIn } from "@isagentready/scanner/headline-scoring";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
+import * as Str from "effect/String";
 
 /** Each grade of the current methodology with its minimum score, highest first. */
 export const minimumGradeChoices: ReadonlyArray<readonly [string, number]> = Arr.map(
@@ -49,4 +51,22 @@ export const gradeShortfall = (
     );
   }
   return Option.none();
+};
+
+/**
+ * The reason why a score does not reach `minimumScore`, or none. A scan
+ * without a score does not reach any minimum, also not 0. `name` is the name
+ * of the score in the message.
+ */
+export const scoreShortfall = (
+  name: "Score" | "Page score",
+  score: number | null,
+  minimumScore: number,
+): Option.Option<string> => {
+  if (score === null) {
+    return Option.some(`The scan has no ${Str.toLowerCase(name)}.`);
+  }
+  return score < minimumScore
+    ? Option.some(`${name} ${score} is below the minimum ${minimumScore}.`)
+    : Option.none();
 };

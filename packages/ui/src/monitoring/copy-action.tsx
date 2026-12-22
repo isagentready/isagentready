@@ -73,7 +73,7 @@ export const CopyStatus = (): ReactElement => (
     <p data-copy-status="" role="status" aria-live="polite" className="sr-only" />
     <p
       data-copy-error=""
-      role="alert"
+      aria-hidden="true"
       className="hidden font-body text-xs font-medium text-score-low-text"
     />
   </>

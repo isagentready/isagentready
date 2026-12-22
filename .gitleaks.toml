@@ -34,3 +34,10 @@ regexes = ['''LXEWQrcmsEQBYnyp-6wy9chTD7GQPMTbAiWHF5IaSIE''']
 description = "Synthetic PEM header string used to test secret-like payload rejection"
 paths = ['''packages/discoverability/test/fixtures/payload-reference\.json$''']
 regexes = ['''-----BEGIN RSA PRIVATE KEY-----''']
+
+[[allowlists]]
+# Only the match of a `review_key` with a mutant id. A path entry would
+# allowlist each finding of the file, also a real key.
+description = "Mutant ids of fallow mutation (packages/scanner/mutation-verdicts.json): hashes of a code change, not secrets"
+regexTarget = "match"
+regexes = ['''^review_key": "[0-9a-f]{16}"$''']

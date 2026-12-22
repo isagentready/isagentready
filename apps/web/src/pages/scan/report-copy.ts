@@ -104,7 +104,7 @@ export const gateFailure = (reason: PageReport["outcome"]["reason"]): string => 
 export const statusLabel = {
   pass: m.default_passed_6928f697,
   partial: m.default_partial_6fc229a0,
-  fail: m.default_failed_312c054e,
+  fail: m.web_failed_312c054e,
   skip: m.default_skipped_39ee0b09,
   not_measured: m.rendering_not_measured_0f06cd50,
 } satisfies Record<PageCheckpoint["status"], () => string>;

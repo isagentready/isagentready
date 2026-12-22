@@ -20,7 +20,7 @@ describe("renderTexts", () => {
     expect(nl.v4.pageWord).toBe("Pagina");
     expect(nl.v4.ofWord).toBe("van");
     expect(nl.v4.weightsRescaleNote(85)).toBe("Gescoorde gewichten (85%) schalen naar 100 ptn.");
-    expect(nl.v4.checkpointPoints(10)).toBe("+10 controlepunt-ptn");
+    expect(nl.v4.checkpointPoints(10)).toBe("+10 checkpoint-ptn");
   });
 
   it("keeps a placeholder value as text, also when it looks like a placeholder", () => {

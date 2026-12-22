@@ -29,8 +29,16 @@ const SiteAlarm = Schema.TaggedStruct("SiteAlarm", { siteId: Id });
 /** Evaluate a run after its scan: `evaluateRun`. */
 const Evaluate = Schema.TaggedStruct("Evaluate", { siteId: Id, runId: Id });
 
-/** Check the ownership proof of a site again: `recheckOwnership`. `attempt` starts at 1. */
-const Recheck = Schema.TaggedStruct("Recheck", { siteId: Id, attempt: Attempt });
+/**
+ * Check the ownership proof of a site again: `recheckOwnership`. `attempt`
+ * starts at 1. An alarm sets `ifDue`, so repeated alarms check a site once
+ * per pause. An owner request does not set it.
+ */
+const Recheck = Schema.TaggedStruct("Recheck", {
+  siteId: Id,
+  attempt: Attempt,
+  ifDue: Schema.optionalKey(Schema.Boolean),
+});
 
 /** Send one alert e-mail: `deliverEmail`. */
 const EmailDelivery = Schema.TaggedStruct("EmailDelivery", { deliveryId: Id });

@@ -157,6 +157,13 @@ export interface CounterStore<R = never> {
   readonly keys: (prefix: string) => Effect.Effect<ReadonlyArray<string>, never, R>;
 }
 
+/** A counter storage that can run several writes as one: all of them, or none. */
+export interface AtomicCounterStore<R = never> {
+  readonly atomically: <A>(
+    work: (store: CounterStore<R>) => Effect.Effect<A, never, R>,
+  ) => Effect.Effect<A, never, R>;
+}
+
 const Reservation = Schema.Struct({ window: Schema.Int, units: Schema.Int });
 
 const windowKey = (window: number): string => `window:${window}`;
@@ -240,21 +247,26 @@ export const hit = <R>(
     };
   });
 
-/** Gives back the units of a request whose scans were not created. */
+/**
+ * Gives back the units of a request, at most one time. The two writes are
+ * one: a refund that fails changes nothing, so the caller can repeat it.
+ */
 export const refund = <R>(
-  store: CounterStore<R>,
+  storage: AtomicCounterStore<R>,
   requestId: string,
 ): Effect.Effect<void, never, R> =>
-  Effect.gen(function* () {
-    const reservation = yield* readReservation(store, requestId);
-    if (reservation._tag === "None") {
-      return;
-    }
-    const { window, units } = reservation.value;
-    const count = yield* readCount(store, window);
-    yield* store.put(windowKey(window), Math.max(0, count - units));
-    yield* store.delete(requestKey(requestId));
-  });
+  storage.atomically((store) =>
+    Effect.gen(function* () {
+      const reservation = yield* readReservation(store, requestId);
+      if (reservation._tag === "None") {
+        return;
+      }
+      const { window, units } = reservation.value;
+      const count = yield* readCount(store, window);
+      yield* store.put(windowKey(window), Math.max(0, count - units));
+      yield* store.delete(requestKey(requestId));
+    }),
+  );
 
 /** The window start of a storage key, or `undefined` for another key. */
 const windowOfKey = (key: string): number | undefined => {
@@ -297,6 +309,8 @@ export class ScanQuota extends Context.Service<
       request: { readonly requestId: string; readonly units: number },
     ) => Effect.Effect<ConsumeResult>;
     readonly refund: (bucketKey: string, requestId: string) => Effect.Effect<void>;
+    /** A refund that the caller can repeat. A counter of an earlier version fails this call. */
+    readonly refundOnce: (bucketKey: string, requestId: string) => Effect.Effect<void>;
   }
 >()("@isagentready/api/ScanQuota") {}
 

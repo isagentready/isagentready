@@ -52,7 +52,7 @@ order: 0
 
 <ProseText>In onze herberekening van 287 gescoorde sites boden er 215 geen API of MCP-server aan, en 72 wel. In het oude model golden de controles voor agentprotocollen ook voor sites zonder API of MCP-server.</ProseText>
 
-<ProseText>Onder 2027-01 telt <strong>Agent-interfaces</strong> alleen mee wanneer een site een REST-API aanbiedt (via een geldig OpenAPI- of Swagger-document, of een API-catalogus met een <InlineCode>service-desc</InlineCode>-link) of een MCP-server (via een MCP-serverkaart, een vermelding in een AI-catalogus of een werkend <InlineCode>/mcp</InlineCode>-endpoint). Biedt je site geen van beide aan, dan valt dat gewicht weg en berekenen we de score uit de overige categorieën.</ProseText>
+<ProseText>Onder 2027-01 telt <strong>Agentinterfaces</strong> alleen mee wanneer een site een REST-API aanbiedt (via een geldig OpenAPI- of Swagger-document, of een API-catalogus met een <InlineCode>service-desc</InlineCode>-link) of een MCP-server (via een MCP-serverkaart, een vermelding in een AI-catalogus of een werkend <InlineCode>/mcp</InlineCode>-endpoint). Biedt je site geen van beide aan, dan valt dat gewicht weg en berekenen we de score uit de overige categorieën.</ProseText>
 
 <ProseText>Zodra je wel een interface aanbiedt, proberen agents die aan te roepen, waardoor een kapotte interface erger is dan geen interface. Een OpenAPI-bestand zonder operaties (<InlineCode>paths: {}</InlineCode>) levert nog maar halve punten op. Een aangeboden MCP-server die met een fout antwoordt, of een serverkaart zonder endpoint, zakt voor de live-controle.</ProseText>
 
@@ -70,7 +70,7 @@ order: 0
 
   <StatCard label="Interactie" value="15%" variant="default" secondaryText="Bij interactie" />
 
-  <StatCard label="Agent-interfaces" value="15%" variant="default" secondaryText="Als aangeboden" />
+  <StatCard label="Agentinterfaces" value="15%" variant="default" secondaryText="Als aangeboden" />
 
 </div>
 
@@ -122,7 +122,7 @@ order: 0
 
 </ProseList>
 
-<ProseHeading level="h3" id="agent-interfaces">4. Agent-interfaces (15%, als je er een aanbiedt)</ProseHeading>
+<ProseHeading level="h3" id="agent-interfaces">4. Agentinterfaces (15%, als je er een aanbiedt)</ProseHeading>
 
 <ProseText>Wanneer je site een REST-API of MCP-server aanbiedt, controleert deze categorie of die in de praktijk ook werkt: een geldige OpenAPI-specificatie met echte operaties en gedocumenteerde parameters, een veilige live GET-controle, gestructureerde foutmeldingen, live MCP-verificatie en geldige RFC 9728- en RFC 8414-authenticatiemetadata (of halve punten voor een geldig document of OpenAPI-beveiligingsschema's) zodra inloggen vereist is.</ProseText>
 

@@ -10,7 +10,9 @@ export type HostReply =
       readonly message: string;
       readonly afterMs?: number;
     }
-  | { readonly kind: "silent" };
+  | { readonly kind: "silent" }
+  /** One answer for each call. The last answer is also for each later call. */
+  | { readonly kind: "sequence"; readonly replies: ReadonlyArray<HostReply> };
 
 /**
  * - `strict` follows the protocol: it answers `ui/initialize`, and sends the
@@ -33,6 +35,8 @@ export interface FakeHostSetup {
    * `ui/update-model-context`, and refuses each other request.
    */
   readonly replies?: Readonly<Record<string, HostReply>>;
+  /** `ui.csp.resourceDomains` of the resource: the origins of its images, styles, scripts and fonts. */
+  readonly resourceDomains?: ReadonlyArray<string>;
   /** The host answers each size with a `host-context-changed` that holds its dimensions. */
   readonly echoSize?: boolean;
   /** A script that runs in the view before the script of the view. */

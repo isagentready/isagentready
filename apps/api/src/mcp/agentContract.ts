@@ -12,6 +12,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
+import { APP_URI } from "./appView.ts";
 import { SCORECARD_TOOL_URI } from "./scorecard.ts";
 
 /** The scoring policy of every new scan (methodology 2027-01), in the words of the documents. */
@@ -29,7 +30,7 @@ type JsonObject = Readonly<Record<string, unknown>>;
 
 type Channel = "mcp" | "webmcp";
 
-type Toolset = "scans" | "checkpoints" | "monitoring";
+type Toolset = "scans" | "checkpoints" | "monitoring" | "app";
 
 /** One tool definition. */
 interface ToolDefinition extends JsonObject {
@@ -177,7 +178,7 @@ const checkpointTools = (): ReadonlyArray<ToolDefinition> => {
   const version = {
     type: "string",
     description: "Methodology version. The default is the current version.",
-    pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+    pattern: "^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$",
   };
   return [
     tool(
@@ -233,6 +234,8 @@ const checkpointTools = (): ReadonlyArray<ToolDefinition> => {
       "Get benchmark pass, partial, fail, and skip rates per checkpoint. Prefer over list_checkpoints when you only need aggregate rates.",
       objectSchema({
         ...idFilters,
+        version,
+        include_retired: { type: "boolean" },
         id: { type: "string", description: "Stable id or legacy id." },
       }),
       "none",
@@ -360,6 +363,37 @@ const browserSessionTools = (): ReadonlyArray<ToolDefinition> => [
   ),
 ];
 
+/** The tools that open the app view, and the entry point of ChatGPT that each one serves. */
+export const APP_ENTRIES = { open_scanner: "global", open_scanner_in_chat: "thread" } as const;
+
+/**
+ * An entry tool of the app view. A host calls it with `{}` when a person opens
+ * the view. `visibility: ["app"]` keeps it away from the model of a host that
+ * supports MCP Apps. Another client can call it and gets a text.
+ */
+const entryTool = (name: keyof typeof APP_ENTRIES, place: string): ToolDefinition => ({
+  ...tool(
+    name,
+    `Open the IsAgentReady view ${place}, for a person. It takes no arguments and starts no scan. Use get_scan_results to read a report as data.`,
+    objectSchema({}),
+    "none",
+    "app",
+    {
+      ui: { resourceUri: APP_URI, visibility: ["app"] },
+      "openai/ui": { entrypoints: [{ type: APP_ENTRIES[name] }] },
+    },
+    readAnnotations,
+    ["mcp"],
+  ),
+  title: "IsAgentReady",
+});
+
+/** The entry tools. The list has them only when `MCP_APP_ENABLED` is on. */
+const APP_TOOLS: ReadonlyArray<ToolDefinition> = [
+  entryTool("open_scanner", "in the sidebar of the host"),
+  entryTool("open_scanner_in_chat", "in a tab of the conversation"),
+];
+
 /** `tools/0`: every tool definition, in the order of Phoenix. */
 const allTools = (): ReadonlyArray<ToolDefinition> => [
   tool(
@@ -436,9 +470,11 @@ export interface McpScope {
   readonly hasBearer: boolean;
   readonly readOnly: boolean;
   readonly toolsets: ReadonlyArray<Toolset> | undefined;
+  /** Whether the server has the app view (`MCP_APP_ENABLED`). */
+  readonly app: boolean;
 }
 
-const VALID_TOOLSETS: ReadonlyArray<Toolset> = ["scans", "checkpoints", "monitoring"];
+const VALID_TOOLSETS: ReadonlyArray<Toolset> = ["scans", "checkpoints", "monitoring", "app"];
 
 /** Parses a comma-separated `toolsets` query parameter into valid toolset names. */
 export const parseToolsets = (raw: string | null): ReadonlyArray<Toolset> | undefined => {
@@ -463,15 +499,15 @@ export const isToolInQueryScope = (definition: ToolDefinition, scope: McpScope):
   return true;
 };
 
-/** `tools/1`: the tools of one delivery channel. */
-export const tools = (channel: Channel): ReadonlyArray<ToolDefinition> =>
-  Arr.filter(TOOLS, (definition) =>
+/** `tools/1`: the tools of one delivery channel. `app` adds the entry tools of the app view. */
+export const tools = (channel: Channel, app = false): ReadonlyArray<ToolDefinition> =>
+  Arr.filter(app ? [...TOOLS, ...APP_TOOLS] : TOOLS, (definition) =>
     Arr.contains(definition._meta["io.isagentready/channels"], channel),
   );
 
 /** The MCP tools visible to a caller after bearer, `read_only`, and `toolsets` scoping. */
 export const scopedMcpTools = (scope: McpScope): ReadonlyArray<ToolDefinition> =>
-  Arr.filter(tools("mcp"), (definition) => {
+  Arr.filter(tools("mcp", scope.app), (definition) => {
     if (definition._meta["io.isagentready/auth"] === "owner_bearer" && !scope.hasBearer) {
       return false;
     }
@@ -519,8 +555,12 @@ export const mcpInstructions = (enabled: ReadonlyArray<ToolDefinition>): string 
 };
 
 /** `tool/2`: one tool of a delivery channel. */
-export const toolOf = (name: string, channel: Channel): Option.Option<ToolDefinition> =>
-  Arr.findFirst(tools(channel), (definition) => definition.name === name);
+export const toolOf = (
+  name: string,
+  channel: Channel,
+  app = false,
+): Option.Option<ToolDefinition> =>
+  Arr.findFirst(tools(channel, app), (definition) => definition.name === name);
 
 interface Skill {
   readonly name: string;
@@ -563,7 +603,7 @@ Call \`get_scan_results\` with the bare domain. If the scan is still pending, re
 
 1. Call \`get_scan_results\` with the bare domain and \`only_failing: true\`.
 2. Start with the issues. They are in priority order. Each issue has \`checkpoint_id\`, \`stage\`, \`strength\`, \`fix\` and \`verify\`.
-3. Call \`get_checkpoint\` with the \`checkpoint_id\` and the domain when you need the full definition: \`why\`, \`references\`, \`evidence_source\` and \`expected\`.
+3. Call \`get_checkpoint\` with the \`checkpoint_id\`, the domain and the \`methodology_version\` of the report as \`version\` when you need the full definition: \`why\`, \`references\`, \`evidence_source\` and \`expected\`.
 4. Apply the \`fix.steps\` in order. Use \`code_example\` as a start, then change it to fit the site.
 5. Run \`verify.command\` only when the user agrees. It is a read-only \`curl\` and \`jq\` check. Compare the result with \`verify.expect\`.
 6. When \`verify.command\` is null, no shell check exists. Ask for a new scan with \`verify.rescan\` or \`scan_website\`.
@@ -688,9 +728,12 @@ export const skillsIndex = (baseUrl: string): Effect.Effect<JsonObject> =>
   );
 
 /** `tools_markdown/0`: one line per MCP tool. */
-export const toolsMarkdown = (): string =>
+export const toolsMarkdown = (app = false): string =>
   Arr.join(
-    Arr.map(tools("mcp"), (definition) => `- \`${definition.name}\`: ${definition.description}`),
+    Arr.map(
+      tools("mcp", app),
+      (definition) => `- \`${definition.name}\`: ${definition.description}`,
+    ),
     "\n",
   );
 

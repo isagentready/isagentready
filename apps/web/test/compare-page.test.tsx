@@ -179,6 +179,25 @@ describe("the compare page", () => {
       expect(results).toContain("first.example leads by 20 pts");
     });
 
+    it("gives the first site the bar colors of the categories in the legend", async () => {
+      const { html } = await render(board(), "en");
+      const results = html.split('id="compare-results"')[1] ?? "";
+      const [legend = "", cards = ""] = results.split("<details", 2);
+      const swatch = legend.split("<li")[1]?.split("first.example")[0] ?? "";
+      const colors = swatch.match(/\bbg-[a-z-]+/gu) ?? [];
+      expect(colors.length).toBeGreaterThan(0);
+      expect(cards).toContain(`${colors[0] ?? ""}" style="width:90%"`);
+    });
+
+    it("shows no legend color of a site without a bar", async () => {
+      const categories = board().categories.map((pair) => ({ ...pair, a: null, b: null }));
+      expect(categories.length).toBeGreaterThan(0);
+      const { html } = await render({ ...board(), categories }, "en");
+      const legend = html.split('id="compare-results"')[1]?.split("<details")[0] ?? "";
+      expect(legend).toContain("second.example");
+      expect(legend.split("<ul")[1]).not.toMatch(/\bbg-/u);
+    });
+
     it("writes each domain in lower case in the HTML", async () => {
       const { html } = await render(board(), "en");
       expect(html).toMatch(/<h1[^>]*>first\.example vs second\.example<\/h1>/);
@@ -391,6 +410,15 @@ describe("the compare page", () => {
       expect(section).toContain('href="/nl/scan/second.example#cat-interaction"');
       expect(section).not.toContain('href="#cat-');
       expect(section).toContain('aria-label="first.example: Access and discovery"');
+    });
+
+    it("names each link in place of its path", async () => {
+      const section = sectionOf((await render(pair(), "nl")).html);
+      const links = [...section.matchAll(/<a [^>]*>([^<]*)<\/a>/gu)].map(([, text]) => text ?? "");
+      expect(links.filter((text) => text === "Bekijk het volledige rapport")).toHaveLength(2);
+      expect(links).toContain("Access and discovery");
+      expect(links.filter((text) => /[#/_]/u.test(text.replaceAll(/\(.*\)/gu, "")))).toEqual([]);
+      expect(section).toContain('aria-label="first.example: Bekijk het volledige rapport"');
     });
 
     it("shows no score composition for a comparison without it", async () => {

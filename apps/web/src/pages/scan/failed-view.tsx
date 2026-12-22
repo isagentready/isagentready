@@ -181,7 +181,7 @@ export const FailedView = ({
       </h2>
       <div className="grid gap-5 sm:grid-cols-2 sm:gap-[22px]">
         <Outcome
-          badge={m.web_failed_312c054e()}
+          badge={m.default_failed_312c054e()}
           tone="bg-score-low-tint text-score-low-text"
           title={m.web_no_answer_at_all_6839dea0()}
           text={m.web_timeout_dns_or_tls_error_nothing_5d2e807c()}

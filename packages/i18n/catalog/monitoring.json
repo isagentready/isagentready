@@ -81,7 +81,7 @@
           "Monitoring workspace"
         ],
         "nl": [
-          "Monitoringworkspace"
+          "Monitoringwerkruimte"
         ]
       }
     },
@@ -809,7 +809,7 @@
           "We will alert you if this becomes worse than partial."
         ],
         "nl": [
-          "We melden het als dit resultaat slechter wordt dan gedeeltelijk."
+          "We melden het als dit resultaat slechter wordt dan deels geslaagd."
         ]
       }
     },
@@ -879,7 +879,7 @@
           "Choose how often we check your site against the latest readiness guidance and your saved starting point."
         ],
         "nl": [
-          "Kies hoe vaak we je site controleren tegen de nieuwste readiness-richtlijnen en je opgeslagen startpunt."
+          "Kies hoe vaak we je site controleren met de nieuwste richtlijnen en je opgeslagen startpunt."
         ]
       }
     },
@@ -2265,7 +2265,7 @@
           "AI readiness monitoring"
         ],
         "nl": [
-          "Monitoring voor AI-readiness"
+          "Monitoring van AI-gereedheid"
         ]
       }
     },
@@ -2699,7 +2699,7 @@
           "Our readiness checks now cover new techniques. This site does not fully follow two of them yet."
         ],
         "nl": [
-          "Onze readiness-controles zijn bijgewerkt voor nieuwe technieken. Deze site volgt er twee nog niet volledig."
+          "Onze controles dekken nu ook nieuwe technieken. Deze site volgt er twee nog niet volledig."
         ]
       }
     },
@@ -2881,7 +2881,7 @@
           "We update readiness checks as proven techniques and best practices evolve."
         ],
         "nl": [
-          "We werken de readiness-controles bij wanneer bewezen technieken en best practices veranderen."
+          "We werken de controles bij wanneer bewezen technieken en best practices veranderen."
         ]
       }
     },
@@ -3035,7 +3035,7 @@
           "The readiness guidance changed. Nothing new currently requires action for this site."
         ],
         "nl": [
-          "De readiness-richtlijnen zijn bijgewerkt. Voor deze site geldt nu geen nieuwe actie."
+          "De richtlijnen zijn bijgewerkt. Voor deze site is nu geen nieuwe actie nodig."
         ]
       }
     },

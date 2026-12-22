@@ -25,7 +25,7 @@ const ScoreBar = ({
     <Bar score={score ?? 0} tone={tone} className="min-w-0 grow" />
     <span
       className={cx(
-        "min-w-7 shrink-0 whitespace-nowrap text-right font-mono text-xs font-bold leading-[14px]",
+        "w-11 shrink-0 whitespace-nowrap text-right font-mono text-xs font-bold leading-[14px]",
         score === null ? "text-muted" : "text-base-content",
       )}
     >
@@ -105,6 +105,9 @@ const CategoryCard = ({
 /** The category scores of both sites, and the checkpoints behind them. */
 export const Categories = ({ view }: { readonly view: CompareResult }): ReactElement => {
   const count = Math.abs(points(view.a) - points(view.b));
+  // The legend shows no color of a category without a bar.
+  const bars = view.categories.filter((pair) => (pair.a ?? 0) > 0);
+  const hasOther = view.categories.some((pair) => (pair.b ?? 0) > 0);
   return (
     <section
       id="compare-results"
@@ -120,7 +123,10 @@ export const Categories = ({ view }: { readonly view: CompareResult }): ReactEle
             ? m.web_where_the_points_come_from_c6a356e4()
             : m.web_where_the_count_point_comes_from_8fb96ed2({ count })}
         </h2>
-        <SiteLegend view={view} tones={["bg-base-content", OTHER]} />
+        <SiteLegend
+          view={view}
+          tones={[[...new Set(bars.map((pair) => categoryBar(pair.id)))], hasOther ? [OTHER] : []]}
+        />
       </div>
       <LegacyRadar view={view} />
       <div className="flex flex-col gap-3">
