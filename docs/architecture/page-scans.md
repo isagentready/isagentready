@@ -4,12 +4,7 @@ Status: built behind the flag `PAGE_SCANS_ENABLED`, which is off by default. Pag
 
 This document describes the design of a page scan. A page scan is a scan of one URL with a path, for example a documentation section of a site.
 
-The REST endpoints, the MCP tools, the page and the forms of the web app exist behind the flag. The CLI, the npm package and the public page score do not exist yet. The flag stays off in production until the design is final. Two parts are proposals, and they are not final until the maintainer agrees:
-
-- the scope of each checkpoint (section "Checkpoint scopes");
-- the page score rule (section "The page score").
-
-Both are statements of the methodology.
+The REST endpoints, the MCP tools, the page and the forms of the web app exist behind the flag. The CLI, the npm package and the public page score do not exist yet. The flag stays off in production until the design is final. The page score rule (section "The page score") is a proposal, and it is not final until the maintainer agrees. It is a statement of the methodology.
 
 Labels: "Checked" means that the statement was read in the source of the commit that this document names. "Inferred" follows from checked facts. "Guess" has no measurement. "Proposal" is a design choice of this document.
 
@@ -215,7 +210,7 @@ Failures:
 
 ## Checkpoint scopes
 
-Proposal. Not final until the maintainer agrees.
+The catalog of `2027-01` shows the scope of each checkpoint in the field `scope`.
 
 - `page`: the checkpoint judges the scanned page. Its evidence is the HTML, the headers or the status of that page. It can read an origin file to judge the page (robots.txt for 1.2).
 - `origin`: the checkpoint probes a fixed location of the origin or DNS. A page scan does not run it. The page report does not show a result for it. The site card links to the site report.
@@ -249,7 +244,7 @@ Notes on the choices that are not obvious:
 - 4.4 and 4.18 are mostly origin probes. A catalog link on the page can also give the card. The site scan covers both sources, so the scope is `origin`.
 - 1.9 is `page`: the advertisement is in the headers and the head of the page.
 
-The catalog gives the scope for each version. A later version can change it.
+The catalog gives the scopes from `2027-01` on. A definition of an older version has no scope. A later version can change a scope.
 
 ## The page score
 
@@ -336,7 +331,7 @@ Each change is additive. `pnpm api:contract` must report no breaking change.
 | `GET /api/v2/page-scans/{id}?locale=en` | `200 PageReport` for a completed scan. `202 PageScanPending` for a pending or running scan. `200 PageScanEnded` for a failed or canceled scan. `404` for an unknown id. |
 | `GET /api/v2/page-scans/latest?url=https%3A%2F%2Fexample.com%2Fdocs%2F&locale=en` | `200 PageReport` of the newest completed page scan of the target. `404` without one. `422` for a refused URL. `pageTarget` gives the target, so the scheme is part of the key. The `{id}` route accepts only a UUID, so `latest` is not an id. A URL without a scheme is `https://`. |
 | `POST /api/v1/scans/{id}/cancel`, `GET /api/v1/scans/{id}/progress` | Also accept a page scan id |
-| `GET /api/v2/checkpoints`, `/checkpoints/{id}`, `/methodology/{version}` | Planned, after the maintainer agrees on the scopes: each checkpoint of `2027-01` gets `scope` (`page`, `origin` or `site`) |
+| `GET /api/v2/checkpoints`, `/checkpoints/{id}`, `/methodology/{version}` | Each checkpoint of `2027-01` has `scope` (`page`, `origin` or `site`). |
 
 Each endpoint is in the `api` request bucket. `POST` also takes the burst limit. Only a new or a replaced page scan takes units of the scan quota and of the page scan buckets (see "Abuse limits"). A reused active scan and a result in the cooldown take none, as for a site scan. No endpoint lists the targets of a domain (D9). With the flag off, each new route gives 404.
 
