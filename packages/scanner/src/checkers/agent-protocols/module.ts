@@ -23,6 +23,7 @@
  * Do not change this file to add a module. A change of an interface needs
  * an agreement between both units.
  */
+import type { CheckerRules } from "../../checker-rules.ts";
 import * as Effect from "effect/Effect";
 import type { Checkpoint } from "../../checkpoint.ts";
 import type { Fetcher, Headers } from "../../fetcher.ts";
@@ -74,7 +75,11 @@ export interface A2AModule {
 /** `AgentProtocols.ApiHygiene`: 4.22, 4.23 and 4.24. */
 export interface ApiHygieneModule {
   /** `error_responses/3`: 4.22. `openapi` is the OpenAPI document of 4.5, or `null`. */
-  readonly errorResponses: (baseUrl: string, openapi: JsonObject | null) => Probe<Checkpoint>;
+  readonly errorResponses: (
+    baseUrl: string,
+    openapi: JsonObject | null,
+    texts?: CheckerRules["evidenceTexts"],
+  ) => Probe<Checkpoint>;
   /** `rate_limit_headers/1`: 4.23 from the checkpoints of 4.19 and 4.22, in that order. */
   readonly rateLimitHeaders: (probes: ReadonlyArray<Checkpoint>) => Checkpoint;
   /** `docs_discoverability/5`: 4.24. `doc` is `undefined` when the page does not parse. */
