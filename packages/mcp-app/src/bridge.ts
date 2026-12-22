@@ -20,7 +20,7 @@ const TOOL_TIMEOUT_MS = 30_000;
 const CONTEXT_TIMEOUT_MS = 10_000;
 
 /** Why a request gave no value. */
-type BridgeFailure =
+export type BridgeFailure =
   | { readonly kind: "not_connected" }
   | { readonly kind: "closed" }
   | { readonly kind: "timeout" }

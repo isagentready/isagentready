@@ -19,17 +19,24 @@ const recorded: unknown = JSON.parse(
 );
 
 const results = fieldsOf(recorded);
-const cards = Object.entries(results).map(([name, result]): [string, FakeHostSetup] => [
-  `card ${name}`,
-  {
-    view: scorecardHtml(SITE),
-    protocol: { mode: "strict", toolInput: {}, toolResult: fieldsOf(result) },
-    hostContext: { locale: "en-US" },
-    hostCapabilities: { openLinks: {} },
-  },
-]);
+/** The results of `compare_websites` are only for the app view. */
+const comparisons = Object.keys(results).filter((name) => /^(?:not)?compar/iu.test(name));
+const cards = Object.entries(results)
+  .filter(([name]) => !comparisons.includes(name))
+  .map(([name, result]): [string, FakeHostSetup] => [
+    `card ${name}`,
+    {
+      view: scorecardHtml(SITE),
+      protocol: { mode: "strict", toolInput: {}, toolResult: fieldsOf(result) },
+      hostContext: { locale: "en-US" },
+      hostCapabilities: { openLinks: {} },
+    },
+  ]);
 
-/** The app view. It opens on Home, and each report that it reads is the recorded one. */
+/**
+ * The app view. It opens on Home, and each report that it reads is the recorded
+ * one. For a comparison, open a report and select "Compare".
+ */
 const apps = Object.entries(results).map(([name, result]): [string, FakeHostSetup] => [
   `app ${name}`,
   {
@@ -43,7 +50,15 @@ const apps = Object.entries(results).map(([name, result]): [string, FakeHostSetu
     hostCapabilities: { openLinks: {} },
     resourceDomains: [SITE],
     replies: {
-      "tools/call get_scan_results": { kind: "result", result: fieldsOf(result) },
+      "tools/call get_scan_results": {
+        kind: "result",
+        result: fieldsOf(comparisons.includes(name) ? results["v4"] : result),
+      },
+      "tools/call compare_websites": {
+        kind: "result",
+        result: fieldsOf(comparisons.includes(name) ? result : results["compared"]),
+        afterMs: 800,
+      },
       "tools/call scan_website": { kind: "result", result: fieldsOf(result), afterMs: 800 },
     },
   },

@@ -8,6 +8,9 @@ import { type Fields, fieldsOf } from "../src/values.ts";
 import { scorecardHtml } from "../src/views.ts";
 import recorded from "./fixtures/tool-results.json" with { type: "json" };
 
+/** A comparison has no card. */
+type CompareResults = "compared" | "notComparable" | "comparing";
+
 /** The state of the card for each recorded result. */
 const CARD_STATES = {
   v4: "report",
@@ -17,7 +20,7 @@ const CARD_STATES = {
   notFound: "state",
   started: "state",
   toolError: "error",
-} satisfies Record<keyof typeof recorded, string>;
+} satisfies Record<Exclude<keyof typeof recorded, CompareResults>, string>;
 
 const results = fieldsOf(recorded);
 
@@ -49,9 +52,9 @@ const cardState = (page: Page, state: string): Promise<void> =>
 
 describe("the scorecard in the fake host", () => {
   it("shows each recorded state in both themes at each width, without a script error", async () => {
-    const setups = Object.entries(results).map(([name, result]) => [
+    const setups = Object.keys(CARD_STATES).map((name) => [
       name,
-      cardSetup(fieldsOf(result)),
+      cardSetup(fieldsOf(results[name])),
     ]);
     const page = await open(fakeHostGallery(Object.fromEntries(setups)));
     const errors: Array<string> = [];

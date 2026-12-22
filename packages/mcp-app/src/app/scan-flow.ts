@@ -89,18 +89,13 @@ export const scanFlow = (shell: Shell): ScanFlow => {
     wait(next);
   };
 
-  /** Reads the state of the scan. A scan of an older methodology has a report of contract 3.2. */
-  const readStep = async (domain: string): Promise<ReturnType<typeof stepOf>> => {
+  /** Reads the report until the scan of the current screen ends. */
+  const wait = (screen: ScanScreen): void => {
     const { id } = current(shell.state());
     const isShown = (): boolean => current(shell.state()).id === id;
-    return stepOf(await shell.withOlder(domain, await shell.read(domain, "4.0"), isShown));
-  };
-
-  /** Reads the report until the scan of the current screen ends. */
-  const wait = (screen: ScanScreen): void =>
     shell.whileShown(
       watchScan({
-        read: () => readStep(screen.domain),
+        read: async () => stepOf(await shell.readReport(screen.domain, isShown)),
         onEnd: (report) =>
           report === null
             ? setPhase(screen, { kind: "unfinished" })
@@ -108,6 +103,7 @@ export const scanFlow = (shell: Shell): ScanFlow => {
         onNoAnswer: () => setPhase(screen, { kind: "stopped" }),
       }),
     );
+  };
 
   /** The scan has a report, but the app cannot read it. "Try again" there only reads. */
   const showUnread = ({ domain, url }: ScanScreen, result: Failure): void => {

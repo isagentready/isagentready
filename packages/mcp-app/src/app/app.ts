@@ -1,14 +1,16 @@
 /**
- * The app view: Home, Report and Progress. `state.ts` holds the state,
+ * The app view: Home, Report, Progress and Compare. `state.ts` holds the state,
  * `report.ts` reads the tool results, `scan-flow.ts` starts a scan and waits for
  * it, and the view modules draw a screen.
  *
  * - All data comes from the tools of the MCP server, through the host.
- * - Only `scan-flow.ts` starts a scan, after a click on a button with the word
- *   "Scan". The view stores nothing.
+ * - Only `scan-flow.ts` and `compare-flow.ts` start a scan, after a click on a
+ *   button with the word "Scan". The view stores nothing.
+ * - The assistant gets our own fields of the result on the screen (`model-context.ts`).
  * - A text of a scanned site goes into the page as a text, never as HTML.
  */
 import {
+  type BridgeFailure,
   connectBridge,
   emptyContext,
   type HostContext,
@@ -22,10 +24,14 @@ import { sizeReporter } from "../size.ts";
 import { stringOf } from "../values.ts";
 import { addressOf } from "./address.ts";
 import type { AppConfig } from "./config.ts";
+import { compareFlow } from "./compare-flow.ts";
+import { compareView, pairView } from "./compare-view.ts";
 import { homeView } from "./home.ts";
+import { contextOf } from "./model-context.ts";
 import { noAnswer, type Report, reportedDomain, type SiteResult, siteResultFor } from "./report.ts";
 import { reportView } from "./report-view.ts";
 import { scanFlow } from "./scan-flow.ts";
+import type { Shell } from "./scan-shell.ts";
 import { scanView } from "./scan-view.ts";
 import {
   type AppState,
@@ -46,6 +52,9 @@ const PRODUCT = "IsAgentReady";
 const REPORT_TOOL = "get_scan_results";
 /** A request waits this time for the connection. A slow host can still connect later. */
 const CONNECTION_MS = 30_000;
+/** The repeats of a text for the assistant that the host did not accept. */
+const CONTEXT_RETRIES = 3;
+const CONTEXT_RETRY_MS = 2000;
 
 /** The page of the view: the bar, the screen and the text for a screen reader. */
 interface Frame {
@@ -79,7 +88,10 @@ const stateName = (screen: Screen): string => {
       return "";
     case "report":
       return screen.result.kind;
+    case "pair":
+      return screen.problem ?? "";
     case "scan":
+    case "compare":
       return screen.phase.kind;
   }
 };
@@ -94,9 +106,13 @@ const needsRead = (result: ReportScreen["result"], language: Ui["language"]): bo
 const reportIn = (result: ReportScreen["result"]): Report | null =>
   result.kind === "report" ? result.report : null;
 
+/** A host without the model context answers `Method not found`. A repeat does not help then. */
+const canRepeat = (failure: BridgeFailure): boolean =>
+  failure.kind === "timeout" || (failure.kind === "refused" && failure.code !== -32_601);
+
 /** Whether the person waits for a scan. */
 const isWaiting = (screen: Screen): boolean =>
-  screen.kind === "scan" && screen.phase.kind === "running";
+  (screen.kind === "scan" || screen.kind === "compare") && screen.phase.kind === "running";
 
 const isSameScan = (left: Report | null, right: Report | null): boolean =>
   left !== null &&
@@ -112,6 +128,11 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
   let context: HostContext = emptyContext;
   /** `openai/locale` of the call that opened the view, for a host that gives no locale in its context. */
   let callLocale: string | null = null;
+  /** The last text for the assistant that the view sent. `null`: the host has not accepted the last one. */
+  let told: string | null = null;
+  /** The number of the last text. Two visits to one report give an equal text, so the text is no key. */
+  let revision = 0;
+  let stopRetry: () => void = () => undefined;
   /** Stops each timer of the current screen. */
   let stops: ReadonlyArray<() => void> = [];
   let connected: () => void = () => undefined;
@@ -162,6 +183,9 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
       scanAddress,
       openReport,
       startScan: (site) => void scans.start(site),
+      openPair: ({ domain }) =>
+        show(open(state, { kind: "pair", left: domain, right: "", problem: null })),
+      compare: (left, right) => compares.start(left, right),
       retry,
     };
   };
@@ -174,6 +198,10 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
         return reportView(ui, screen);
       case "scan":
         return scanView(ui, screen);
+      case "pair":
+        return pairView(ui, screen);
+      case "compare":
+        return compareView(ui, screen);
     }
   };
 
@@ -181,7 +209,7 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
   const renderScreen = (): void => {
     const ui = uiOf();
     const { screen } = current(state);
-    document.title = screen.kind === "home" ? PRODUCT : screen.domain;
+    document.title = "domain" in screen ? screen.domain : PRODUCT;
     root.dataset["screen"] = screen.kind;
     root.dataset["state"] = stateName(screen);
     main.replaceChildren(screenView(ui, screen));
@@ -233,6 +261,40 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     stops = [];
   };
 
+  /** Gives the assistant the text about the current screen, when it changed. */
+  const tellModel = (): void => {
+    const blocks = contextOf(current(state).screen, config.base);
+    const text = JSON.stringify(blocks);
+    if (bridge.status() === "connected" && text !== told) {
+      stopRetry();
+      told = text;
+      revision += 1;
+      void sendContext(blocks, revision, CONTEXT_RETRIES);
+    }
+  };
+
+  /**
+   * Sends the text again after a failure, because the host can still have an older
+   * one. A newer text ends the retries, so an old text never comes back.
+   */
+  const sendContext = async (
+    blocks: ReturnType<typeof contextOf>,
+    sent: number,
+    retries: number,
+  ): Promise<void> => {
+    const reply = await bridge.updateModelContext(blocks);
+    if (reply.ok || sent !== revision || !canRepeat(reply.failure)) {
+      return;
+    }
+    if (retries === 0) {
+      // The next change of the screen tries again.
+      told = null;
+      return;
+    }
+    const timer = setTimeout(() => void sendContext(blocks, sent, retries - 1), CONTEXT_RETRY_MS);
+    stopRetry = () => clearTimeout(timer);
+  };
+
   /** Shows a new screen. The focus goes to its heading. */
   const show = (next: AppState): void => {
     stopTimers();
@@ -242,6 +304,7 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     window.scrollTo(0, 0);
     focus(main, "h1");
     readWhenNeeded();
+    tellModel();
   };
 
   const leave = (): void => {
@@ -286,6 +349,7 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
       return;
     }
     state = settle(state, id, result);
+    tellModel();
     if (isSameScan(before, after)) {
       // The same report in another language is no news for a screen reader.
       status.textContent = "";
@@ -301,7 +365,7 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     announce(result);
   };
 
-  /** Reads the newest report. `null`: the host ended the view. */
+  /** Reads the report of one contract. `null`: the host ended the view. */
   const read = async (domain: string, version: "4.0" | "3.2"): Promise<SiteResult | null> => {
     const locale = uiOf().language;
     const reply = await bridge.callTool(REPORT_TOOL, {
@@ -332,6 +396,10 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     return older?.kind === "failed" ? { ...older, cause: newest.cause } : older;
   };
 
+  /** Reads the newest report, in the contract that the site has. */
+  const readReport = async (domain: string, isShown: () => boolean): Promise<SiteResult | null> =>
+    withOlder(domain, await read(domain, "4.0"), isShown);
+
   /**
    * Reads the report of the current screen. The screen gets a new number, so an
    * answer to an earlier request for it does nothing.
@@ -348,8 +416,7 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
       finish(id, noAnswer);
       return;
     }
-    const newest = await read(screen.domain, "4.0");
-    const result = await withOlder(screen.domain, newest, isShown);
+    const result = await readReport(screen.domain, isShown);
     if (result !== null) {
       finish(id, result);
     }
@@ -366,9 +433,12 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
   /** Puts the text of the address field in the state, so that the field can go away. */
   const keepInput = (): void => {
     const { screen } = current(state);
-    const input = main.querySelector("input");
-    if (screen.kind === "home" && input !== null) {
-      state = replace(state, { ...screen, input: input.value });
+    const [first, second] = main.querySelectorAll("input");
+    if (screen.kind === "home" && first !== undefined) {
+      state = replace(state, { ...screen, input: first.value });
+    }
+    if (screen.kind === "pair" && first !== undefined && second !== undefined) {
+      state = replace(state, { ...screen, left: first.value, right: second.value });
     }
   };
 
@@ -378,7 +448,7 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     show(open(state, { kind: "report", domain, url, recent: false, result }));
   };
 
-  const scans = scanFlow({
+  const shell: Shell = {
     state: () => state,
     update: (next) => {
       state = next;
@@ -391,14 +461,17 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
       status.textContent = text;
     },
     find: (selector) => main.querySelector<HTMLElement>(selector),
+    redraw: () => redraw(renderScreen),
     focus: (selector) => focus(main, selector),
     ui: uiOf,
     announce,
     whenConnected,
     callTool: (name, args) => bridge.callTool(name, args),
-    read,
+    readReport,
     withOlder,
-  });
+  };
+  const scans = scanFlow(shell);
+  const compares = compareFlow(shell);
 
   const retry = (): void => {
     const { screen } = current(state);
@@ -407,6 +480,9 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     }
     if (screen.kind === "scan") {
       scans.checkAgain(screen);
+    }
+    if (screen.kind === "compare" && screen.phase.kind === "stopped") {
+      compares.checkAgain(screen, screen.phase.sides);
     }
   };
 
@@ -460,6 +536,8 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
       connected();
     }
     reportSize();
+    // A host can keep the text of a view that it closed. Home clears it.
+    tellModel();
   };
 
   /**
@@ -500,6 +578,7 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
       onRefused: () => connected(),
       onTeardown: () => {
         stopTimers();
+        stopRetry();
         // Without the host, a control can do nothing.
         root.inert = true;
         window.removeEventListener("keydown", onKeyDown);
