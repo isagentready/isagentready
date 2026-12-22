@@ -171,6 +171,25 @@ export default defineConfig({
         rules: effectApiRulesOff,
       },
       {
+        // The views of the MCP App run in the iframe of a host and import no Effect. The build
+        // script, the fake host and the tests share their code.
+        files: ["packages/mcp-app/**"],
+        rules: {
+          ...effectApiRulesOff,
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                {
+                  group: ["effect", "effect/*"],
+                  message: "The browser bundle imports no Effect.",
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
         // The parameters of the rankings pages build the links in the browser bundle, so the
         // module imports no Effect.
         files: [

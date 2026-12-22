@@ -10,6 +10,9 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$repo_root"
 
+# Writes the generated modules that the Workers import: font data, MCP App views and messages.
+pnpm generate
+
 empty_home="$(mktemp -d)"
 trap 'rm -rf "$empty_home"' EXIT
 

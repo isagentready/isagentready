@@ -37,6 +37,7 @@ packages/db             SQL migrations and queries on effect/sql
 packages/i18n           The Gettext messages as typed message functions. See i18n.md.
 packages/ui             The React design system and its Storybook. See design-system.md.
 packages/scan-progress  The progress messages of a scan and the browser client (no Effect)
+packages/mcp-app        The views of the MCP App, their bridge client and a fake host (no Effect)
 lib/outbound-transport  The SSRF-safe outbound transport for Node (see outbound-transport.md)
 tools/etl               The conversion from PostgreSQL to D1 and R2, a command-line tool
 test/stack              The stack lane
