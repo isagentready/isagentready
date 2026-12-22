@@ -78,14 +78,19 @@ export const advancedSlot = (site: ScheduledSite): number | null => {
     : slot + SCHEDULE_INTERVAL_MS[site.schedule];
 };
 
+/** True for a site whose ownership has not expired at `now`. A run and a recheck need it. */
+const hasCurrentOwnership = (
+  site: Pick<ScheduledSite, "ownership_expires_at">,
+  now: number,
+): boolean => site.ownership_expires_at !== null && site.ownership_expires_at > now;
+
 /** True when the site may run at `now`. Port of `due_site?/2`. */
 export const isDue = (site: ScheduledSite, now: number): boolean =>
   site.status === "verified" &&
   site.schedule !== null &&
   site.current_policy_version > 0 &&
   site.next_run_at !== null &&
-  site.ownership_expires_at !== null &&
-  site.ownership_expires_at > now &&
+  hasCurrentOwnership(site, now) &&
   site.next_run_at <= now;
 
 /** True when the site has a schedule that an alarm must serve. */
@@ -171,16 +176,21 @@ export const ownershipRecheckAt = (
  * whichever comes first. With `recheckQueued`, the alarm has just queued a
  * recheck that has not written yet, so the next recheck waits the full
  * interval. Port of the `unique: [period: 300]` of `OwnershipVerificationJob`.
+ *
+ * A late slot of an expired ownership gives no alarm: it cannot run, so its
+ * alarm would fire again at once. A new proof sets the alarm again.
  */
 export const nextAlarmAt = (
   site: ScheduledSite & { readonly ownership_checked_at: number | null },
   now: number,
   recheckQueued = false,
 ): number | null => {
+  const slot = alarmAt(site);
+  const canFire = slot !== null && (slot > now || hasCurrentOwnership(site, now));
   const recheck = ownershipRecheckAt(site, now);
   const times = Arr.filter(
     [
-      alarmAt(site),
+      canFire ? slot : null,
       recheck !== null && recheckQueued ? Math.max(recheck, now + RECHECK_INTERVAL_MS) : recheck,
     ],
     (time): time is number => time !== null,

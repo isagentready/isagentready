@@ -7,6 +7,7 @@ import { expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import { uuidV4Unsafe } from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Base64 from "effect/encoding/Base64";
 import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -25,7 +26,8 @@ import { createChannel } from "../src/Channels.ts";
 import { deliverMcpEvent } from "../src/Deliveries.ts";
 import { evaluateRun } from "../src/Evaluation.ts";
 import { opaqueKey } from "../src/EventData.ts";
-import { runSiteAlarm } from "../src/Jobs.ts";
+import { lateSiteAlarms, runSiteAlarm } from "../src/Jobs.ts";
+import { nextAlarmAt } from "../src/Schedule.ts";
 import { subscribe } from "../src/McpSubscriptions.ts";
 import { ownershipEpisodeKey } from "../src/Ownership.ts";
 import { authorizeManagementToken, deleteSite } from "../src/Sites.ts";
@@ -281,6 +283,27 @@ it.effect("B1: an alarm that queues a recheck does not fire again at once", () =
     const first = yield* runSiteAlarm(site.id);
     expect(first.recheck).toBe(true);
     expect(first.nextAlarmAt ?? 0).toBeGreaterThan(10 * DAY);
+  }).pipe(Effect.provide(flowLayer)),
+);
+
+// A run needs a current ownership. The slot of a site with an expired
+// ownership stays in the past, so its alarm would fire again at once.
+it.effect("a late slot of an expired ownership needs no alarm until a new proof", () =>
+  Effect.gen(function* () {
+    const monitoring = yield* Monitoring;
+    const { site } = yield* verifiedSite("expired-slot.example.com");
+    const expiry = site.ownership_expires_at ?? 0;
+    // A new proof can arrive before a future slot, so its alarm stays.
+    expect(nextAlarmAt({ ...site, next_run_at: expiry + DAY }, expiry)).toBeGreaterThan(expiry);
+    yield* TestClock.setTime(expiry);
+    const expired = yield* runSiteAlarm(site.id);
+    expect(expired.slot.kind).toBe("not_due");
+    expect(expired.nextAlarmAt).toBeNull();
+    // A new proof makes the late slot due, and the five-minute sweep finds the site.
+    const row = Option.getOrThrow(yield* monitoring.getSite(site.id));
+    yield* monitoring.changeSite(row, { ownership_expires_at: expiry + 30 * DAY }, []);
+    expect(yield* lateSiteAlarms()).toContain(site.id);
+    expect((yield* runSiteAlarm(site.id)).slot.kind).toBe("scheduled");
   }).pipe(Effect.provide(flowLayer)),
 );
 
