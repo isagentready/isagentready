@@ -333,6 +333,37 @@ describe("Scanning lifecycle", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  it.effect("finds a completed scan until its cooldown ends", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const site = yield* website("a.example");
+      const scan = yield* completedScan(site.id, { score: 50, at: 10 * HOUR });
+      const found = Effect.map(
+        Effect.all([
+          scanning.activeOrRecentScan(site.id),
+          scanning.activeOrRecentStartingScan(site.id),
+        ]),
+        (scans) => Arr.map(scans, (row) => Option.getOrNull(row)?.id),
+      );
+      yield* TestClock.setTime(11 * HOUR - 1);
+      expect(yield* found).toEqual([scan.id, scan.id]);
+      yield* TestClock.setTime(11 * HOUR);
+      expect(yield* found).toEqual([undefined, undefined]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("tells whether a scan runs", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const scan = yield* pendingScan((yield* website("a.example")).id);
+      expect(yield* scanning.isRunning(scan.id)).toBe(false);
+      yield* scanning.markRunning(scan.id);
+      expect(yield* scanning.isRunning(scan.id)).toBe(true);
+      yield* scanning.failScan(scan.id, "boom");
+      expect(yield* scanning.isRunning(scan.id)).toBe(false);
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("counts the queue position among pending scans", () =>
     Effect.gen(function* () {
       const scanning = yield* Scanning;
@@ -465,6 +496,16 @@ describe("Scanning reads", () => {
       yield* website("b.example");
       expect(Option.isNone(yield* scanning.latestSiteResult("b.example"))).toBe(true);
       expect(Option.isNone(yield* scanning.latestSiteResult("none.example"))).toBe(true);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("hides a scan that is not completed from a public read", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const scan = yield* pendingScan((yield* website("a.example")).id);
+      const found = (completedOnly: boolean) =>
+        Effect.map(scanning.scanForDomain("a.example", scan.id, { completedOnly }), Option.isSome);
+      expect([yield* found(true), yield* found(false)]).toEqual([false, true]);
     }).pipe(Effect.provide(layer)),
   );
 
@@ -683,6 +724,23 @@ describe("Scanning reports", () => {
         false,
       );
       expect(yield* scanning.claimReportEmail(request.id)).toBe(false);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("refuses a report e-mail with a delivery time in the future or below zero", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const { scan } = yield* rankedWebsite("a.example", 50, 1_000);
+      const { lead } = yield* (yield* Leads).findOrCreate({ email: "one@example.com" });
+      const { id } = yield* scanning.requestReport({
+        scanId: scan.id,
+        leadId: lead.id,
+        locale: "en",
+      });
+      yield* scanning.completeReportRequest(id, { filePath: "reports/a.pdf", fileSizeBytes: 10 });
+      expect(yield* scanning.claimReportEmail(id, { deliveryAt: 1_001 })).toBe(false);
+      expect(yield* scanning.claimReportEmail(id, { deliveryAt: -1 })).toBe(false);
+      expect(yield* scanning.claimReportEmail(id, { deliveryAt: 1_000 })).toBe(true);
     }).pipe(Effect.provide(layer)),
   );
 });

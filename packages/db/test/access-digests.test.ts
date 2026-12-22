@@ -8,6 +8,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Str from "effect/String";
 import {
   accessDigests,
+  digestMatch,
   type DigestKeyRing,
   parseDigestKeys,
   signAccessDigest,
@@ -47,6 +48,60 @@ describe("parseDigestKeys", () => {
       );
     }
   });
+});
+
+describe("parseDigestKeys messages", () => {
+  const messageOf = (text: string) =>
+    Result.match(parseDigestKeys(text), {
+      onSuccess: () => null,
+      onFailure: (error) => error.message,
+    });
+
+  it("names the entry with a bad key identifier", () => {
+    for (const id of ["", "K2", "-k2", "k 2", "k2!", Str.repeat(33)("k")]) {
+      expect([id, messageOf(`k1:${secret(1)},${id}:${secret(2)}`)]).toEqual([
+        id,
+        "entry 2: the key identifier is not valid",
+      ]);
+    }
+    expect(messageOf(`k1:${secret(1)},k1:${secret(2)}`)).toBe(
+      "entry 2: the key identifier k1 repeats",
+    );
+  });
+
+  it("names the entry with a short or absent secret, and an empty list", () => {
+    const bad = "entry 1: the secret must be base64url with at least 32 bytes";
+    const short = Base64Url.encode(new Uint8Array(31));
+    expect(Arr.map(["k1", "k1:", `k1:${short}`, "k1:%"], messageOf)).toEqual([bad, bad, bad, bad]);
+    expect(Arr.map(["", " , "], messageOf)).toEqual([
+      "the key list is empty",
+      "the key list is empty",
+    ]);
+  });
+
+  it("accepts the longest identifier, a longer secret and an empty entry", () => {
+    const id = Str.repeat(32)("k");
+    const long = Base64Url.encode(new Uint8Array(33));
+    expect(Arr.map(ring(`${id}:${long},,k_2-a:${secret(2)},`).keys, (key) => key.id)).toEqual([
+      id,
+      "k_2-a",
+    ]);
+  });
+});
+
+describe("digestMatch", () => {
+  // An empty OR list is true in SQL, so an empty list needs its own answer.
+  it.effect("matches no row without a digest", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const digest = yield* signAccessDigest(ring(`k1:${secret(1)}`), "owner@example.com");
+      const stored = sql`(SELECT 'k1' AS key_id, ${digest.digest} AS digest)`;
+      const rows = (digests: ReadonlyArray<typeof digest>) =>
+        sql`SELECT key_id FROM ${stored} WHERE ${digestMatch(sql, "key_id", "digest", digests)}`;
+      expect(yield* rows([digest])).toEqual([{ key_id: "k1" }]);
+      expect(yield* rows([])).toEqual([]);
+    }).pipe(Effect.provide(layer)),
+  );
 });
 
 describe("access digests with key identifiers", () => {
