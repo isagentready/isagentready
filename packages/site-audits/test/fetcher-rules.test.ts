@@ -204,15 +204,17 @@ describe("the run cache", () => {
     }),
   );
 
-  it.effect("counts at most the largest body for a JSON answer with a very deep nesting", () =>
+  it.effect("does not keep a JSON answer whose JSON text cannot be made", () =>
     Effect.gen(function* () {
-      const depth = 1_000_000;
-      const text = Str.repeat("[", depth) + Str.repeat("]", depth);
-      const json = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Any))(text);
+      // On some versions of Node a very deep nesting fails too. A cycle fails on each version.
+      const endless: Array<Schema.Json> = [];
+      endless.push(endless);
       const cache = newRunCache();
-      yield* cached(cache, cache.jsons, "deep", Effect.succeed(json));
-      // The size of the text is the limit of a body. A stack overflow counts the same.
-      expect(cache.budget).toEqual({ entries: 1, bytes: 2_000_000 });
+      const answer = counted<Schema.Json>(endless);
+      yield* cached(cache, cache.jsons, "endless", answer.request);
+      yield* cached(cache, cache.jsons, "endless", answer.request);
+      expect(answer.runs.count).toBe(2);
+      expect(cache.budget).toEqual({ entries: 0, bytes: 0 });
     }),
   );
 

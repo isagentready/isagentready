@@ -86,14 +86,14 @@ const minResultBytes = 64;
 const jsonText = Schema.encodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
 /**
- * The UTF-8 bytes of a body: of a text, or of the JSON text of a parsed value. A value with a
- * nesting that is too deep counts the largest body that the fetcher accepts.
+ * The UTF-8 bytes of a body: of a text, or of the JSON text of a parsed value. A value
+ * without a JSON text has no known size, so it never fits in the cache.
  */
 const contentBytes = (content: unknown): number =>
   typeof content === "string"
     ? utf8(content).length
     : Option.match(jsonText(content), {
-        onNone: () => maxBodyBytes,
+        onNone: () => Number.POSITIVE_INFINITY,
         onSome: (text) => Math.max(minResultBytes, utf8(text).length),
       });
 
