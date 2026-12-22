@@ -78,7 +78,8 @@ const headlineProgressCategories = [
   {
     id: "agent_interfaces",
     label: () => m.scanner_agent_interfaces_dc97bf10(),
-    short: () => m.scanner_agent_interfaces_dc97bf10(),
+    // "Agentinterfaces" is wider than a quarter of the card on a phone.
+    short: () => m.web_interfaces_decba8a3(),
     detail: () => m.web_mcp_api_catalogs_and_agent_cards_b174a5d4(),
     checkers: ["agent_protocols", "security"],
   },
