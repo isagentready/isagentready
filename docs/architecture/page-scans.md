@@ -340,7 +340,7 @@ Each change is additive. `pnpm api:contract` must report no breaking change.
 
 Each endpoint is in the `api` request bucket. `POST` also takes the burst limit. Only a new or a replaced page scan takes units of the scan quota and of the page scan buckets (see "Abuse limits"). A reused active scan and a result in the cooldown take none, as for a site scan. No endpoint lists the targets of a domain (D9). With the flag off, each new route gives 404.
 
-The endpoints are the group `PageScanGroup` (`apps/api/src/http/groups/PageScanApi.ts`) with its handlers in `handlers/pageScanHandlers.ts`. The group is not part of `IsAgentReadyApi`. `workerRoutes` adds it, and `/openapi.json` lists it, only when the flag is on. With the flag off, the routes do not exist and the public document does not change. `pnpm api:contract` checks both documents. `apps/api/contract/accepted-differences-page-scans.json` lists each difference that the flag makes.
+The endpoints are the group `PageScanGroup` (`apps/api/src/http/groups/PageScanApi.ts`) with its handlers in `handlers/pageScanHandlers.ts`. The group is not part of `IsAgentReadyApi`. `workerRoutes` adds it, and `/openapi.json` lists it, only when the flag is on. With the flag off, the routes do not exist and the public document does not change. `pnpm api:contract` checks both documents. `apps/api/contract/page-scans.json` holds each path and each schema that the flag adds.
 
 - `POST` reads `url` only from the body. It does not read the query, because the log of a proxy can hold a query, and a path can hold a token.
 - The report of a cooldown answer is in English. `GET` with `locale` gives the other language.

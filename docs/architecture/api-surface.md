@@ -24,7 +24,7 @@ The Worker produces the public contract (`/openapi.json`) from its `HttpApi` def
 1. `oasdiff breaking` from the contract to the produced document reports nothing, also no warning.
 2. `oasdiff diff` lists each difference in both directions. Each difference must be in `apps/api/contract/accepted-differences.json` with its reason, and each listed difference must still occur.
 
-The same two steps then compare the produced document with the document of a Worker with page scans (`PAGE_SCANS_ENABLED`). `apps/api/contract/accepted-differences-page-scans.json` lists each difference between them.
+A Worker with page scans (`PAGE_SCANS_ENABLED`) adds paths and schemas to the document. `apps/api/contract/page-scans.json` holds them in full. The document of that Worker must be equal to the produced document plus this file. A change of a page scan endpoint thus needs a change of this file. The check writes the produced additions to `node_modules/.cache/oasdiff/page-scans.json`.
 
 The accepted differences today: the new cancel endpoint and its `cancel_token`, the `503` response of the scan start, the optional `crawler_identity` field of a daily outcome metric, and the shared parameter and response objects of the contract, which the produced document writes inline (`oasdiff` resolves the references, so it compares the operations in full). A parameter that each operation of a path shares moves to the path item, as the contract writes `site_id`.
 

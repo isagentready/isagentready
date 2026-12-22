@@ -12,6 +12,7 @@ import * as Predicate from "effect/Predicate";
 import * as Record from "effect/Record";
 import committedContract from "../contract/openapi.json" with { type: "json" };
 import { compareDifferences, differences } from "../contract/differences.ts";
+import { flagAdditions, flagDifferences } from "../contract/flagAdditions.ts";
 import { includeAnnotationKey } from "../src/http/contract/annotationKeys.ts";
 import { contractDocument } from "../src/http/contract/document.ts";
 import { rawJsonSchema } from "../src/http/contract/jsonSchema.ts";
@@ -216,6 +217,59 @@ describe("the nullable enums (#372)", () => {
   it("list null in the committed contract", () => {
     expect(committedContract).toHaveProperty(["openapi"], "3.0.3");
     expect(nullableEnumsWithoutNull(committedContract)).toEqual([]);
+  });
+});
+
+describe("the additions of a flag", () => {
+  const without = {
+    openapi: "3.0.3",
+    paths: { "/a": { get: { status: 200 } } },
+    components: { schemas: { A: { type: "string" } }, securitySchemes: { bearer: {} } },
+  };
+  const withFlag = {
+    ...without,
+    paths: { ...without.paths, "/b": { post: { responses: { 202: {}, 503: {} } } } },
+    components: {
+      ...without.components,
+      schemas: { ...without.components.schemas, B: { type: "object" } },
+    },
+  };
+  const committed = flagAdditions(without, withFlag);
+
+  it("are the new paths and schemas in full", () => {
+    expect(committed).toEqual({
+      paths: { "/b": withFlag.paths["/b"] },
+      schemas: { B: { type: "object" } },
+    });
+    expect(flagDifferences(without, withFlag, committed)).toEqual([]);
+  });
+
+  it("differ after a change inside an added path or schema", () => {
+    const paths = { ...withFlag.paths, "/b": { post: { responses: { 202: {} } } } };
+    expect(flagDifferences(without, { ...withFlag, paths }, committed)).toEqual(["paths > /b"]);
+    const schemas = { ...withFlag.components.schemas, B: { type: "integer" } };
+    const components = { ...withFlag.components, schemas };
+    expect(flagDifferences(without, { ...withFlag, components }, committed)).toEqual([
+      "schemas > B",
+    ]);
+  });
+
+  it("differ when an addition is missing", () => {
+    expect(flagDifferences(without, without, committed)).toEqual(["paths > /b", "schemas > B"]);
+  });
+
+  it("differ when the flag changes a part that is public without it", () => {
+    const changed = {
+      ...withFlag,
+      openapi: "3.1.0",
+      paths: { ...withFlag.paths, "/a": {} },
+      components: { ...withFlag.components, securitySchemes: {} },
+    };
+    expect(flagDifferences(without, changed, committed)).toEqual([
+      "paths > /a",
+      "document > openapi",
+      "document > components.securitySchemes",
+    ]);
   });
 });
 

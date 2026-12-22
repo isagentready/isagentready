@@ -73,7 +73,10 @@ export class PageScanGroup extends HttpApiGroup.make("pageScans")
         responses: {
           202: { description: "The page scan is pending or running", headers: pollHeaders },
           200: { description: "The report of a recent page scan of the target (cooldown)" },
-          400: { description: "Missing required parameter" },
+          400: {
+            description:
+              "Missing required parameter. A body that does not parse also gives 400, but without a problem document.",
+          },
           422: { description: "The URL is refused" },
           429: {
             description: "A limit is used up; reason names it",

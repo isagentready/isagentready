@@ -21,6 +21,7 @@ import { POLL_INTERVAL_SECONDS } from "../../scans/report.ts";
 import { pageTarget } from "../../scans/target.ts";
 import { PageScansApi } from "../Api.ts";
 import { ParsedBody } from "../frame/body.ts";
+import { defectLogFields } from "../frame/defect.ts";
 import { clientIp } from "../frame/frame.ts";
 import { queryParams } from "../frame/params.ts";
 import { jsonResponse } from "../frame/problem.ts";
@@ -59,11 +60,11 @@ const reportResponse = (scan: PageScanRow, locale: Locale) =>
   });
 
 /** The answer to a request that the database or the scan service cannot serve now. */
-const unavailable = (error: { readonly _tag: string }) =>
+const unavailable = (error: unknown) =>
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
     yield* Effect.logError("Page scan request failed").pipe(
-      Effect.annotateLogs({ error: error._tag }),
+      Effect.annotateLogs(defectLogFields(error)),
     );
     return serviceUnavailable(
       request,

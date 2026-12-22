@@ -5,6 +5,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { PageScanning } from "@isagentready/db/PageScanning";
 import { PageScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
+import { jsonSchemaOf } from "@isagentready/report/json-schema";
 import { PageReport } from "@isagentready/report/page/page-report";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -489,26 +490,39 @@ describe("page scans and the other endpoints", () => {
           expect(response.body).toMatchObject({ status: 503, error: "unavailable" });
         }
         const text = Arr.join(Arr.map(lines, String), "\n");
+        // The line names the operation and the kind of the failure, for the operator.
         expect(text).toContain("@isagentready/db/DatabaseError");
+        expect(text).toMatch(/"operation":"[^"]+"/u);
+        expect(text).toMatch(/"failure":"[^"]+"/u);
         expect(text).not.toContain(SECRET);
       }),
     ),
   );
 
-  it.effect("the target of a domain with other characters than ASCII has the normalized host", () =>
-    run(() =>
-      Effect.gen(function* () {
-        const { id, target } = yield* started("https://xn--bcher-kva.example/news");
-        expect(target).toEqual({
-          url: "https://bücher.example/news",
-          domain: "bücher.example",
-          path: "/news",
-        });
-        yield* complete(id);
-        const report = yield* decode(PageReport, (yield* latest(target.url)).body);
-        expect(report.id).toBe(id);
-      }),
-    ),
+  it.effect(
+    "the target of an IDN domain has the normalized host, and the contract permits it",
+    () =>
+      run(() =>
+        Effect.gen(function* () {
+          const { id, target } = yield* started("https://xn--bcher-kva.example/news");
+          expect(target).toEqual({
+            url: "https://bücher.example/news",
+            domain: "bücher.example",
+            path: "/news",
+          });
+          // The host is not ASCII, so the value is not a `uri` of RFC 3986.
+          expect(jsonSchemaOf(PageScanAccepted)).not.toHaveProperty([
+            "properties",
+            "target",
+            "properties",
+            "url",
+            "format",
+          ]);
+          yield* complete(id);
+          const report = yield* decode(PageReport, (yield* latest(target.url)).body);
+          expect(report.id).toBe(id);
+        }),
+      ),
   );
 
   it.effect("a domain with only page scans has no site result", () =>
