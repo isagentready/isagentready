@@ -24,6 +24,10 @@
  *   blocker refuses it, the history goes back to the entry of the loaded document. Otherwise the
  *   history reads the URL again, and the router renders the page of the new URL. The entry keeps
  *   its key, so the router finds its scroll position (issue 197).
+ * - The blockers decide a traversal of the hydration only at its end, with the URL of the browser.
+ *   During the hydration, the history of the router allows each traversal: it knows only the
+ *   rendered location. A later traversal of the visitor replaces a traversal that a blocker still
+ *   decides: the history then does not go back to the loaded entry (issue 234).
  * - Without a traversal, the router starts each held navigation in order, one task after the
  *   other: each push then makes its own history entry. The history does not wait for the load of
  *   a navigation, because a redirect or a refused blocker can keep it open. A traversal during
@@ -147,6 +151,10 @@ const entryIndex = (state: unknown): number => {
   return typeof index === "number" ? index : 0;
 };
 
+/** True for the action of a Back, a Forward or a `go` of the browser. */
+const isTraversal = (action: BlockerFnArgs["action"]): boolean =>
+  action === "BACK" || action === "FORWARD" || action === "GO";
+
 /** The action of a traversal over `delta` history entries, as the blockers get it. */
 const traversalAction = (delta: number): BlockerFnArgs["action"] =>
   delta === -1 ? "BACK" : delta === 1 ? "FORWARD" : "GO";
@@ -210,8 +218,23 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
       }
       subscriber(change);
     });
+  // The history of the router asks the blockers about each `popstate` event. During the
+  // hydration, it knows only the rendered location, so the blockers allow each traversal there.
+  // `followTraversal` asks them at the end of the hydration, with the URL of the browser.
+  const { block } = history;
+  history.block = (blocker) =>
+    block({
+      ...blocker,
+      blockerFn: (navigation) =>
+        phase.kind === "hydrating" && isTraversal(navigation.action)
+          ? false
+          : blocker.blockerFn(navigation),
+    });
   const loaded = rendered === undefined ? undefined : loadedLocation(win, rendered);
+  /** The count of `popstate` events: a new value shows a new traversal of the visitor. */
+  let traversals = 0;
   win.addEventListener("popstate", () => {
+    traversals += 1;
     traversed ||= phase.kind !== "hydrated";
   });
   const loadedIndex = history.location.state.__TSR_index;
@@ -260,6 +283,7 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
     }
     // A change of the fragment only stays on the page: the blockers do not get it. Without a
     // known distance, the history cannot go back to the loaded entry: `go(0)` reloads.
+    const asked = traversals;
     if (
       !samePage &&
       delta !== 0 &&
@@ -269,7 +293,12 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
         action: traversalAction(delta),
       }))
     ) {
-      history.go(-delta, { ignoreBlocker: true });
+      // A traversal of the visitor while a blocker decided replaces the refused traversal. The
+      // history of the router handles that traversal, and `delta` no longer leads to the loaded
+      // entry.
+      if (traversals === asked) {
+        history.go(-delta, { ignoreBlocker: true });
+      }
       return;
     }
     // The history reads the URL only at its own changes. It wraps `replaceState`: this call makes

@@ -139,20 +139,34 @@ describe("hydrationHistory", () => {
     expect(hydration.notified()).not.toEqual([]);
   });
 
-  it("goes back to the loaded entry when a blocker refuses a Back during the hydration", async () => {
+  it("asks the blockers about a Back during the hydration once, at its end, with the browser URL", async () => {
+    // The history of the router asks the blockers at each `popstate` event. During the hydration,
+    // it gave them the rendered location as the next location.
     loadDocument("/en/");
     const hydration = startHistory();
     const go = vi.spyOn(window.history, "go").mockImplementation(() => undefined);
-    hydration.history.block({ enableBeforeUnload: false, blockerFn: () => true });
+    const asked: Array<string> = [];
+    hydration.history.block({
+      enableBeforeUnload: false,
+      blockerFn: ({ nextLocation, action }) => {
+        asked.push(`${action} ${nextLocation.pathname}`);
+        return true;
+      },
+    });
 
     back("/en/audits");
     // The history of the router runs the blockers of a `popstate` event in a later microtask.
     await Promise.resolve();
     await Promise.resolve();
+    expect(asked).toEqual([]);
+    expect(go).not.toHaveBeenCalled();
 
-    // Before the fix, the history gave the same index for both entries, and the router called
-    // `go(0)`: a reload of the new entry.
-    expect(go.mock.calls[0]).toEqual([1]);
+    await hydration.endHydration();
+
+    expect(asked).toEqual(["BACK /en/audits"]);
+    // An index of the entry gives the distance. Without it, the router called `go(0)`: a reload of
+    // the new entry.
+    expect(go.mock.calls).toEqual([[1]]);
   });
 
   it("goes back by one entry when a blocker refuses a Back to a fragment entry during the hydration", async () => {
@@ -166,10 +180,35 @@ describe("hydrationHistory", () => {
 
     browserEntry(null, "/en/audits#main-content");
     window.dispatchEvent(new PopStateEvent("popstate", { state: null }));
-    await Promise.resolve();
-    await Promise.resolve();
+    await hydration.endHydration();
 
-    expect(go.mock.calls[0]).toEqual([1]);
+    expect(go.mock.calls).toEqual([[1]]);
+  });
+
+  it("does not go back when the visitor traverses again while a blocker refuses a Back", async () => {
+    // Issue 234: the history went back by the distance of the refused Back from the entry of the
+    // later traversal, so the browser showed a third page.
+    loadDocument("/en/about");
+    const hydration = startHistory();
+    const go = vi.spyOn(window.history, "go").mockImplementation(() => undefined);
+    let answer: (refuse: boolean) => void = () => undefined;
+    hydration.history.block({
+      enableBeforeUnload: false,
+      blockerFn: ({ action }) =>
+        action === "BACK" ? new Promise<boolean>((resolve) => (answer = resolve)) : false,
+    });
+    const loadedState: unknown = window.history.state;
+    back("/en/privacy");
+
+    const end = hydration.endHydration();
+    await Promise.resolve();
+    // A Forward to the loaded entry while the blocker decides.
+    browserEntry(loadedState, "/en/about");
+    window.dispatchEvent(new PopStateEvent("popstate", { state: loadedState }));
+    answer(true);
+    await end;
+
+    expect(go).not.toHaveBeenCalled();
   });
 
   it("tells the router about a change of its own history during the hydration", async () => {
