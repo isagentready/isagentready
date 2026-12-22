@@ -1992,16 +1992,16 @@
       }
     },
     {
-      "id": "scanner_ai_crawlers_that_cannot_fetch_the_168ab65b",
+      "id": "scanner_ai_crawlers_that_cannot_fetch_the_0988e38c",
       "context": null,
-      "msgid": "AI crawlers that cannot fetch the homepage or a page that it links (%{restricted_count}): %{restricted}. Example: %{example_path}. Not checked, too many robots.txt rules (%{limited_count}): %{limited}.",
+      "msgid": "AI crawlers that cannot fetch the homepage or a page that it links (%{restricted_count}): %{restricted}. Example: %{example_path}. Counted as restricted without a confirmed blocked page (%{limited_count}): %{limited}.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "AI-crawlers die de homepage of een gelinkte pagina niet kunnen ophalen (%{restricted_count}): %{restricted}. Voorbeeld: %{example_path}. Niet gecontroleerd, te veel robots.txt-regels (%{limited_count}): %{limited}."
+          "AI-crawlers die de homepage of een gelinkte pagina niet kunnen ophalen (%{restricted_count}): %{restricted}. Voorbeeld: %{example_path}. Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
         ]
       }
     },
@@ -3689,6 +3689,20 @@
         ],
         "nl": [
           "%{count} focusbare element(en) gevonden binnen containers met aria-hidden=\"true\". Deze elementen zijn onzichtbaar in de accessibility tree maar kunnen wel focus krijgen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_counted_as_restricted_without_a_confirmed_e54fd0a8",
+      "context": null,
+      "msgid": "Counted as restricted without a confirmed blocked page (%{limited_count}): %{limited}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
         ]
       }
     },
@@ -8641,20 +8655,6 @@
       }
     },
     {
-      "id": "scanner_not_checked_too_many_robots_txt_372dd7d0",
-      "context": null,
-      "msgid": "Not checked, too many robots.txt rules (%{limited_count}): %{limited}. The scan counts these AI crawlers as restricted.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "Niet gecontroleerd, te veel robots.txt-regels (%{limited_count}): %{limited}. De scan telt deze AI-crawlers als beperkt."
-        ]
-      }
-    },
-    {
       "id": "scanner_oauth_discovery_64af83d0",
       "context": null,
       "msgid": "OAuth Discovery",
@@ -10969,6 +10969,48 @@
       }
     },
     {
+      "id": "scanner_some_ai_crawlers_are_disallowed_at_0dbe2e60",
+      "context": null,
+      "msgid": "Some AI crawlers are disallowed at the root: %{disallowed}. Blocked from the homepage or a linked page (%{restricted_count}): %{restricted}. Counted as restricted without a confirmed blocked page (%{limited_count}): %{limited}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers zijn op de root geweigerd: %{disallowed}. Geblokkeerd voor de homepage of een gelinkte pagina (%{restricted_count}): %{restricted}. Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_are_disallowed_at_3c2e4bd0",
+      "context": null,
+      "msgid": "Some AI crawlers are disallowed at the root: %{disallowed}. Full access: %{allowed}. Blocked from the homepage or a linked page (%{restricted_count}): %{restricted}. Counted as restricted without a confirmed blocked page (%{limited_count}): %{limited}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers zijn op de root geweigerd: %{disallowed}. Volledige toegang: %{allowed}. Geblokkeerd voor de homepage of een gelinkte pagina (%{restricted_count}): %{restricted}. Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_are_disallowed_at_61a9a660",
+      "context": null,
+      "msgid": "Some AI crawlers are disallowed at the root: %{disallowed}. Counted as restricted without a confirmed blocked page (%{limited_count}): %{limited}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers zijn op de root geweigerd: %{disallowed}. Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
+        ]
+      }
+    },
+    {
       "id": "scanner_some_ai_crawlers_are_disallowed_at_6699e899",
       "context": null,
       "msgid": "Some AI crawlers are disallowed at the root: %{disallowed}. Full access: %{allowed}.",
@@ -10997,20 +11039,6 @@
       }
     },
     {
-      "id": "scanner_some_ai_crawlers_are_disallowed_at_c6e65c4e",
-      "context": null,
-      "msgid": "Some AI crawlers are disallowed at the root: %{disallowed}. Full access: %{allowed}. Blocked from the homepage or a linked page, or too many robots.txt rules to check (%{restricted_count}): %{restricted}.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "Sommige AI-crawlers zijn op de root geweigerd: %{disallowed}. Volledige toegang: %{allowed}. Geblokkeerd voor de homepage of een gelinkte pagina, of te veel robots.txt-regels om te controleren (%{restricted_count}): %{restricted}."
-        ]
-      }
-    },
-    {
       "id": "scanner_some_ai_crawlers_are_disallowed_at_cc57ea49",
       "context": null,
       "msgid": "Some AI crawlers are disallowed at the root: %{disallowed}. Blocked from the homepage or a linked page (%{restricted_count}): %{restricted}.",
@@ -11025,16 +11053,16 @@
       }
     },
     {
-      "id": "scanner_some_ai_crawlers_are_disallowed_at_ffc7b33e",
+      "id": "scanner_some_ai_crawlers_are_disallowed_at_ef1fc9d0",
       "context": null,
-      "msgid": "Some AI crawlers are disallowed at the root: %{disallowed}. Blocked from the homepage or a linked page, or too many robots.txt rules to check (%{restricted_count}): %{restricted}.",
+      "msgid": "Some AI crawlers are disallowed at the root: %{disallowed}. Full access: %{allowed}. Counted as restricted without a confirmed blocked page (%{limited_count}): %{limited}.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "Sommige AI-crawlers zijn op de root geweigerd: %{disallowed}. Geblokkeerd voor de homepage of een gelinkte pagina, of te veel robots.txt-regels om te controleren (%{restricted_count}): %{restricted}."
+          "Sommige AI-crawlers zijn op de root geweigerd: %{disallowed}. Volledige toegang: %{allowed}. Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
         ]
       }
     },

@@ -305,7 +305,42 @@ describe("1.2 with linked paths", () => {
         example_path: "/news/today",
         limited_count: "7",
       });
-      expect(crawlers.details).toContain("Not checked");
+      expect(crawlers.details).toContain("without a confirmed blocked page");
+    }),
+  );
+
+  it.effect("lists confirmed and unconfirmed crawlers apart in a mixed policy", () =>
+    Effect.gen(function* () {
+      const many = Arr.makeBy(5_001, (index) => `Disallow: /unrelated-${index}`);
+      const body = Arr.join(
+        [
+          "User-agent: Amazonbot\nDisallow: /",
+          "User-agent: ChatGPT-User\nDisallow: /news",
+          Arr.join(["User-agent: *", ...many], "\n"),
+        ],
+        "\n\n",
+      );
+      const [next] = yield* both(page('<a href="/news/today">News</a>'), robotsOnly(robots(body)));
+      const crawlers = checkpoint(next, "1.2");
+      expect(crawlers.status).toBe("fail");
+      expect(crawlers.details_bindings).toMatchObject({
+        restricted_count: "1",
+        restricted: "ChatGPT-User",
+        limited_count: "6",
+      });
+      expect(crawlers.details_bindings).not.toHaveProperty("allowed");
+    }),
+  );
+
+  it.effect("names no rule that the full matcher does not confirm", () =>
+    Effect.gen(function* () {
+      const body = "User-agent: *\nDisallow: /news/\nAllow: /news/a";
+      const [next] = yield* both(page('<a href="/news/%61">A</a>'), robotsOnly(robots(body)));
+      const crawlers = checkpoint(next, "1.2");
+      expect(crawlers.recommendation_bindings ?? {}).not.toHaveProperty("example_rule");
+      expect(observedOf(next)["covered_paths"]).toEqual([
+        { path: null, rule: null, agents: agents },
+      ]);
     }),
   );
 
