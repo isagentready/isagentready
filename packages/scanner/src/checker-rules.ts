@@ -14,6 +14,7 @@
  * `CheckerInput.rules`.
  */
 import { type Checkpoint, timeoutCheckpoint } from "./checkpoint.ts";
+import type { SitemapReading } from "./sitemap-reading.ts";
 
 /** The checker rules of one methodology version. */
 export interface CheckerRules {
@@ -42,7 +43,21 @@ export interface CheckerRules {
    * groups that the AI crawlers follow, with their rules (bounded).
    */
   readonly robotsEvidence: "agent_classes" | "policy_groups";
-  /** 1.13: one probe, or one more probe when the first cannot run. */
+  /**
+   * The origin of the robots.txt of 1.1 and 1.2, of the file probes and of
+   * the missing-path probes: the requested URL, or the final homepage URL.
+   */
+  readonly discoveryOrigin: "requested" | "homepage";
+  /**
+   * 1.3: `elixir` reports the last invalid candidate. `protocol` reports the
+   * best candidate, ignores a web page at a guessed path, and reads gzip files
+   * and URLs with characters outside ASCII.
+   */
+  readonly sitemap: SitemapReading;
+  /**
+   * 1.13: one probe, or one more probe when the first cannot run. With
+   * `retry`, a bot challenge with a 2xx status is no soft 404.
+   */
   readonly soft404: "single" | "retry";
   /** 2.1 and 2.2, or the merged site identity checkpoint. */
   readonly siteIdentity: "split" | "merged";
@@ -112,6 +127,8 @@ export const elixirCheckerRules = (version: string): CheckerRules => ({
   robotsTxt: "elixir",
   crawlerPaths: "any_restriction",
   robotsEvidence: "agent_classes",
+  discoveryOrigin: "requested",
+  sitemap: "elixir",
   soft404: "single",
   siteIdentity: "split",
   trustPages: "shared_deadline",

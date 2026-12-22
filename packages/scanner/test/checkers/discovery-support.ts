@@ -26,6 +26,8 @@ interface MockResponse {
   readonly headers?: Readonly<Record<string, string>>;
   readonly final_url?: string;
   readonly vary?: string;
+  /** The bytes of a gzip file, as the fetcher gives them. */
+  readonly gzip?: Uint8Array;
   /** The value that `fetchJson` gives for this URL. */
   readonly json?: Schema.Json;
 }
@@ -72,6 +74,7 @@ const mockFetcher = (
       content_type: response.content_type ?? "",
       headers: normalizeHeaders(response.headers ?? {}),
       final_url: response.final_url ?? url,
+      ...(response.gzip === undefined ? {} : { gzip: response.gzip }),
     }));
   const fetcher: FetcherShape = {
     supports: (operation) => !unsupported.includes(operation),

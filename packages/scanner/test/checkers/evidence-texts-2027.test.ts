@@ -93,7 +93,7 @@ describe("1.3 for a sitemap that fails a check", () => {
   const cases: ReadonlyArray<readonly [string, string]> = [
     ["<!DOCTYPE html><html></html>", "HTML page"],
     [urlset(repeat(entry(`${url}/`), 1_001)), "more than 1,000 url or sitemap elements"],
-    ["\u001f\u008b", ".gz"],
+    ["\u001f\u008b", "cannot read the response"],
     [urlset(""), "no entries with a URL"],
     [urlset(entry("https://other.example/")), "without a valid full URL on this origin"],
     [urlset("<url></url>"), "without a valid full URL on this origin"],

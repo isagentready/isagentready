@@ -15,6 +15,7 @@ import {
   verifyLlmsLinks,
   verifySitemapResponse,
 } from "../../response-authenticity.ts";
+import { isWebPage } from "../../sitemap-reading.ts";
 import { type Fetched, guardedText } from "./fetch.ts";
 import { type PlainText, sitemapEntryTexts, sitemapReasonTexts } from "./plain-texts.ts";
 import { robotsBody, robotsSitemapUrls, sitemapUrls } from "./robots.ts";
@@ -59,6 +60,9 @@ const structuralReasons: ReadonlyArray<SitemapReason> = [
   "sitemap_too_large",
   "sitemap_entry_limit_exceeded",
 ];
+
+const isStructural = (reasons: ReadonlyArray<SitemapReason>): boolean =>
+  Arr.some(reasons, (reason) => Arr.contains(structuralReasons, reason));
 
 type SitemapSearch =
   | { readonly kind: "found"; readonly url: string; readonly evidence: SitemapEvidence }
@@ -116,7 +120,7 @@ const invalidSitemap = (
   domain: string,
   texts: CheckerRules["evidenceTexts"],
 ): Checkpoint => {
-  const structural = Arr.some(reasons, (reason) => Arr.contains(structuralReasons, reason));
+  const structural = isStructural(reasons);
   return {
     ...sitemapBase,
     status: structural ? "fail" : "partial",
@@ -141,25 +145,49 @@ const missingSitemap = (checked: ReadonlyArray<string>, domain: string): Checkpo
   code_example: sitemapCodeExample(domain),
 });
 
+/** A sitemap with a problem in its entries is better than a file that is no sitemap. */
+const searchRank = (result: SitemapSearch): number => {
+  switch (result.kind) {
+    case "not_found":
+      return 0;
+    case "invalid":
+      return isStructural(result.reasons) ? 1 : 2;
+    case "found":
+      return 3;
+    default: {
+      const exhaustive: never = result;
+      return exhaustive;
+    }
+  }
+};
+
 /**
  * The `Enum.reduce_while/3` of `check_sitemap/5`: the first verified
- * sitemap, else the last invalid one, else none. A fetch failure or a
- * non-200 answer keeps the previous result.
+ * sitemap, else an invalid one, else none. A fetch failure or a non-200
+ * answer keeps the previous result. The rule `elixir` keeps the last invalid
+ * sitemap. The rule `protocol` keeps the first of the best ones, and a web
+ * page at a path that robots.txt does not name is no sitemap.
  */
 const searchSitemaps = (
   baseUrl: string,
   urls: ReadonlyArray<string>,
+  declared: ReadonlyArray<string>,
+  rule: CheckerRules["sitemap"],
 ): Effect.Effect<SitemapSearch, never, Fetcher> =>
   Effect.gen(function* () {
     let result: SitemapSearch = { kind: "not_found" };
     for (const url of urls) {
       const response = yield* guardedText(url);
       if (response.ok && response.value.status === 200) {
-        const verified = yield* verifySitemapResponse(baseUrl, url, response.value);
+        const verified = yield* verifySitemapResponse(baseUrl, url, response.value, rule);
         if (verified.ok) {
           return { kind: "found", url, evidence: verified.evidence };
         }
-        result = { kind: "invalid", url, reasons: verified.reasons };
+        const invalid: SitemapSearch = { kind: "invalid", url, reasons: verified.reasons };
+        const guessedPage = isWebPage(response.value) && !Arr.contains(declared, url);
+        if (rule === "elixir" || (!guessedPage && searchRank(invalid) > searchRank(result))) {
+          result = invalid;
+        }
       }
     }
     return result;
@@ -172,20 +200,18 @@ export const checkSitemap = (
   requestedRobotsBody: string | null,
   domain: string,
   texts: CheckerRules["evidenceTexts"] = "elixir",
+  rule: CheckerRules["sitemap"] = "elixir",
 ): Effect.Effect<Checkpoint, never, Fetcher> =>
   Effect.gen(function* () {
     const body = sameOrigin(baseUrl, requestedBaseUrl)
       ? requestedRobotsBody
       : (robotsBody(yield* guardedText(`${baseUrl}/robots.txt`)) ?? requestedRobotsBody);
     const urls = sitemapUrls(baseUrl, body);
-    const result = yield* searchSitemaps(baseUrl, urls);
+    const declared = robotsSitemapUrls(baseUrl, body);
+    const result = yield* searchSitemaps(baseUrl, urls, declared, rule);
     switch (result.kind) {
       case "found":
-        return foundSitemap(
-          result.url,
-          result.evidence,
-          Arr.contains(robotsSitemapUrls(baseUrl, body), result.url),
-        );
+        return foundSitemap(result.url, result.evidence, Arr.contains(declared, result.url));
       case "invalid":
         return invalidSitemap(result.url, result.reasons, domain, texts);
       case "not_found":

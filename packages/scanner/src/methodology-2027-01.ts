@@ -538,6 +538,8 @@ export const checkerRules202701: CheckerRules = {
   robotsTxt: "rfc9309",
   crawlerPaths: "linked_paths",
   robotsEvidence: "policy_groups",
+  discoveryOrigin: "homepage",
+  sitemap: "protocol",
   soft404: "retry",
   siteIdentity: "merged",
   trustPages: "own_deadline",
