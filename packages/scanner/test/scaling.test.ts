@@ -21,6 +21,7 @@ import * as Str from "effect/String";
 import { splitHeaderSegments } from "../src/header-segments.ts";
 import {
   effectiveRobotRule,
+  effectiveDisallowTest,
   isEffectiveDisallowPattern,
   parseRobotsBlocks,
   robotGroupForAgent,
@@ -303,6 +304,22 @@ describe("the robots.txt functions scale linearly", () => {
   it(
     "isEffectiveDisallowPattern",
     () => expectLinearSteps(2_500, rules, (list) => isEffectiveDisallowPattern(list, "/q")),
+    bound,
+  );
+  it(
+    "effectiveDisallowTest for each disallow rule of a group",
+    () =>
+      expectLinearSteps(
+        1_250,
+        (size) => [
+          ...Arr.makeBy(size, (index) => ["disallow", `/p${index}*x`] as const),
+          ...rules(size),
+        ],
+        (list) => {
+          const isEffective = effectiveDisallowTest(list);
+          return Arr.some(list, ([kind, pattern]) => kind === "disallow" && isEffective(pattern));
+        },
+      ),
     bound,
   );
   it(
