@@ -371,8 +371,8 @@ export const makeCheckpointCatalog = (options: CatalogOptions): CheckpointCatalo
         : Result.fail(new CatalogLookupFailed({ reason: "unknown_version" }));
     },
     aggregate: (id) => {
-      const raw = rawDefinition(id);
-      return raw === undefined ? null : aggregateOf(raw.legacy_id);
+      // A later version can introduce an id that these files do not hold. Its row has that id.
+      return aggregateOf(rawDefinition(id)?.legacy_id ?? id);
     },
   };
 };

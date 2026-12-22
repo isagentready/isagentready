@@ -21,7 +21,7 @@ import {
   type CheckpointCatalog,
   matchesOptions,
 } from "./checkpoint-catalog.ts";
-import type { Definition } from "./checkpoint-catalog/definition.ts";
+import { type Definition, rescanCommand } from "./checkpoint-catalog/definition.ts";
 import { type ScoringDocument, specDocument } from "./checkpoint-catalog/methodology-document.ts";
 import type { CheckpointRole, VersionCheckpoint } from "./headline-scoring.ts";
 import { methodology202701, retired202701, version202701 } from "./methodology-2027-01.ts";
@@ -138,6 +138,7 @@ const definitionOf = (base: CheckpointCatalog, rule: VersionCheckpoint): Definit
     category: rule.evidence,
     name: named === undefined ? source.name : named[0],
     i18n: { nl: { ...source.i18n.nl, name: named === undefined ? source.i18n.nl.name : named[1] } },
+    verify: { ...source.verify, rescan: rescanCommand(rule.stableId) },
     score_role: coarseRole(rule.role),
     applicability: applicabilityOf(rule),
     methodology_version: methodology202701,
@@ -237,6 +238,11 @@ export const methodology202701Document = (
     checkpoints: definitions202701(base),
   });
 
+/** The id of each checkpoint in a benchmark snapshot, by stable id. */
+const rowIds: ReadonlyMap<string, string> = new Map(
+  Arr.map(version202701.checkpoints, (rule) => [rule.stableId, rule.id] as const),
+);
+
 /** The catalog queries that the public surfaces answer. */
 export type PublishedCatalog = Pick<
   CheckpointCatalog,
@@ -275,7 +281,7 @@ export const publishedCatalog = (base: CheckpointCatalog): PublishedCatalog => {
         : base.methodology(version),
     scoring: (version) =>
       isCurrent(version) ? Result.succeed(scoring202701(base)) : base.scoring(version),
-    aggregate: base.aggregate,
+    aggregate: (id) => base.aggregate(rowIds.get(id) ?? id),
   };
 };
 
