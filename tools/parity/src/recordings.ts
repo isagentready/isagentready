@@ -3,6 +3,7 @@
  * recordings, the replay flags, and the path of a report, which must be
  * outside the repository.
  */
+import { fileURLToPath } from "node:url";
 import { ipv4 } from "@isagentready/outbound-transport/ip-address";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -25,7 +26,7 @@ const loopback = ipv4(127, 0, 0, 1);
 
 export const encodeReport = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 
-const repositoryRoot = new URL("../../..", import.meta.url).pathname;
+const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url));
 
 /** The flags for a recording that does not have the defaults of a public site. */
 export const replayFlags = {
@@ -67,7 +68,11 @@ export const listSites = (
     );
   });
 
-/** The report path. A path inside the repository is refused: the report holds site data. */
+/**
+ * The report path. A path inside the repository is refused, also through a
+ * link: the report holds site data. A link at the path itself is refused,
+ * because its target can be inside the repository.
+ */
 export const reportPath = (
   out: Option.Option<string>,
   name: string,
@@ -80,10 +85,21 @@ export const reportPath = (
         ? out.value
         : path.join(yield* fs.makeTempDirectory({ prefix: `${name}-` }), "report.json"),
     );
-    const root = path.resolve(repositoryRoot);
-    return Str.startsWith(target, `${root}${path.sep}`)
+    const root = yield* fs.realPath(repositoryRoot);
+    const folder = yield* fs
+      .realPath(path.dirname(target))
+      .pipe(
+        Effect.mapError(
+          () => new ParityUsageError({ message: "The folder of the report does not exist." }),
+        ),
+      );
+    const isLink = yield* fs.readLink(target).pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+    );
+    return isLink || Str.startsWith(`${folder}${path.sep}`, `${root}${path.sep}`)
       ? yield* new ParityUsageError({
-          message: "The report holds site data. Write it outside the repository.",
+          message: "The report holds site data. Write it to a normal file outside the repository.",
         })
-      : target;
+      : path.join(folder, path.basename(target));
   });
