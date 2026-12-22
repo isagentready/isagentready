@@ -5,7 +5,11 @@
  * `docs/development/ui-properties.md`.
  *
  * Bombadil runs this module in its own runtime and runs each extractor in the page, so the
- * module imports only `@antithesishq/bombadil` and `./routes.ts`, which imports `./seededDomains.ts`.
+ * module imports only `@antithesishq/bombadil`, `./site.ts` and `./routes.ts`, which imports
+ * `./seededDomains.ts`.
+ *
+ * Each property of the page ignores a page of another site (`elsewhere`). The error properties
+ * ignore an error of a script of another site (`isSiteError`).
  */
 import { always, eventually, next, now } from "@antithesishq/bombadil";
 import { isAction } from "@antithesishq/bombadil/actions";
@@ -25,13 +29,16 @@ import {
   waitOnce,
 } from "@antithesishq/bombadil/browser/defaults/actions";
 import { DEEP_LINKS, isSeededRankingLink, URL_FIELD_VALUES } from "./routes.ts";
-
-export {
-  noConsoleErrors,
-  noUnhandledPromiseRejections,
-} from "@antithesishq/bombadil/browser/defaults/properties";
+import { isElsewhere, isSiteError } from "./site.ts";
 
 // Extractors. Each runs in the page for each captured state.
+
+/**
+ * True when the page is a page of another site. The history entry holds the requested URL, also
+ * when the browser shows its own error page. Thus an error page for a URL of the website is not
+ * elsewhere, and the properties check it.
+ */
+const elsewhere = extract((state) => isElsewhere(state.navigationHistory.current.url));
 
 const isHtml = extract((state) => state.document.contentType === "text/html");
 
@@ -51,12 +58,32 @@ const documentResponse = extract((state) => {
     : null;
 });
 
-/** The uncaught exceptions since the previous action, as text. */
+/** The uncaught exceptions of the website since the previous action, as text. */
 const exceptions = extract((state) =>
-  state.errors.uncaughtExceptions.map(
-    (exception) =>
-      `${exception.text} ${(exception.remote_object?.description ?? "").split("\n")[0] ?? ""}`,
-  ),
+  state.errors.uncaughtExceptions
+    .filter((exception) =>
+      isSiteError(exception.stacktrace, exception.url, state.navigationHistory.current.url),
+    )
+    .map(
+      (exception) =>
+        `${exception.text} ${(exception.remote_object?.description ?? "").split("\n")[0] ?? ""}`,
+    ),
+);
+
+/** The `console.error` calls of the website since the previous action, as text. */
+const consoleErrors = extract((state) =>
+  state.console
+    .filter(
+      (entry) =>
+        entry.level === "error" &&
+        isSiteError(entry.stackTrace, null, state.navigationHistory.current.url),
+    )
+    .map((entry) =>
+      entry.args
+        .map((argument) => (typeof argument === "string" ? argument : JSON.stringify(argument)))
+        .join(" ")
+        .slice(0, 500),
+    ),
 );
 
 /** The number of fields that show an error state (`aria-invalid="true"`). */
@@ -208,6 +235,12 @@ const landmarks = extract((state) => ({
 // Properties.
 
 /**
+ * The test starts on the website. Without this property, a stack on another host than `SITE_HOST`
+ * would pass each property of the page without a check.
+ */
+export const startsOnSite = now(() => !elsewhere.current);
+
+/**
  * No uncaught exception, as the default property of Bombadil. A rejected promise has its own
  * property (`noUnhandledPromiseRejections`).
  */
@@ -216,6 +249,14 @@ export const noUncaughtExceptions = always(() =>
     (text) => !text.startsWith("Uncaught") || text.startsWith("Uncaught (in promise)"),
   ),
 );
+
+/** No unhandled promise rejection, as the default property of Bombadil. */
+export const noUnhandledPromiseRejections = always(() =>
+  exceptions.current.every((text) => !text.startsWith("Uncaught (in promise)")),
+);
+
+/** No `console.error` call, as the default property of Bombadil. */
+export const noConsoleErrors = always(() => consoleErrors.current.length === 0);
 
 /**
  * No page answers with a status of 400 or more, except:
@@ -227,7 +268,7 @@ export const noUncaughtExceptions = always(() =>
  */
 export const noUnexpectedHttpStatus = always(() => {
   const response = documentResponse.current;
-  if (response === null || response.status < 400) {
+  if (elsewhere.current || response === null || response.status < 400) {
     return true;
   }
   if (response.status === 429) {
@@ -240,7 +281,9 @@ export const noUnexpectedHttpStatus = always(() => {
 });
 
 /** No page is wider than the viewport. The lane runs at a phone and at a desktop viewport. */
-export const noHorizontalOverflow = always(() => horizontalOverflow.current.overflow === 0);
+export const noHorizontalOverflow = always(
+  () => elsewhere.current || horizontalOverflow.current.overflow === 0,
+);
 
 /**
  * The page theme is light or dark. A light or dark choice sets that theme, and the system
@@ -250,7 +293,7 @@ export const themeFollowsChoice = always(() => {
   const { choice, resolved, prefersDark } = theme.current;
   // Each page of a locale has the theme script; another HTML page, such as an error page of the
   // browser, has no theme.
-  if (!isHtml.current || documentFacts.current.pathLocale === null) {
+  if (elsewhere.current || !isHtml.current || documentFacts.current.pathLocale === null) {
     return true;
   }
   if (choice === "system") {
@@ -285,14 +328,14 @@ const themeInteraction = (action: Action | null): boolean => {
 
 export const themeChoiceIsStable = always(
   now(() => {
-    const before = theme.current.choice;
+    const before = elsewhere.current ? null : theme.current.choice;
     // A theme control sets the choice in the update of its view transition. The browser runs
     // that update in a later frame, so the state after the click can still show the old choice,
     // with the new choice in `data-theme-pending`. Then only that choice may show in the state
     // after the next action.
     const pending = themeInteraction(lastAction.current) ? theme.current.pending : null;
     return next(() => {
-      const after = theme.current.choice;
+      const after = elsewhere.current ? null : theme.current.choice;
       return (
         before === null ||
         after === null ||
@@ -306,7 +349,7 @@ export const themeChoiceIsStable = always(
 
 /** Each HTML page has a title, and its language matches the locale of its path. */
 export const documentHasTitleAndLanguage = always(() => {
-  if (!isHtml.current) {
+  if (elsewhere.current || !isHtml.current) {
     return true;
   }
   const { lang, pathLocale, title } = documentFacts.current;
@@ -316,14 +359,18 @@ export const documentHasTitleAndLanguage = always(() => {
 });
 
 /** No text shows a value that the code failed to format (`formattingLeaks`). */
-export const noFormattingLeaks = always(() => formattingLeaks.current.length === 0);
+export const noFormattingLeaks = always(
+  () => elsewhere.current || formattingLeaks.current.length === 0,
+);
 
 /** No chart draws a shape from a `NaN` or `Infinity` coordinate. */
-export const noBrokenChartGeometry = always(() => brokenSvgAttributes.current.length === 0);
+export const noBrokenChartGeometry = always(
+  () => elsewhere.current || brokenSvgAttributes.current.length === 0,
+);
 
 /** Each field with an error state points at a non-empty error text. */
 export const invalidFieldsHaveErrorText = always(
-  () => undescribedInvalidFields.current.length === 0,
+  () => elsewhere.current || undescribedInvalidFields.current.length === 0,
 );
 
 /**
@@ -331,17 +378,20 @@ export const invalidFieldsHaveErrorText = always(
  * handler shows the initial instead, so the property allows one second.
  */
 export const noBrokenImages = always(
-  now(() => brokenImages.current.length > 0).implies(
-    eventually(() => brokenImages.current.length === 0).within(1, "seconds"),
+  now(() => !elsewhere.current && brokenImages.current.length > 0).implies(
+    eventually(() => elsewhere.current || brokenImages.current.length === 0).within(1, "seconds"),
   ),
 );
 
 /** No two elements share an id, so each label and description points at one element. */
-export const idsAreUnique = always(() => duplicateIds.current.length === 0);
+export const idsAreUnique = always(() => elsewhere.current || duplicateIds.current.length === 0);
 
 /** Each HTML page has one `<main>` landmark and one `<h1>`. */
 export const oneMainAndHeading = always(
-  () => !isHtml.current || (landmarks.current.main === 1 && landmarks.current.h1 === 1),
+  () =>
+    elsewhere.current ||
+    !isHtml.current ||
+    (landmarks.current.main === 1 && landmarks.current.h1 === 1),
 );
 
 // Actions.
