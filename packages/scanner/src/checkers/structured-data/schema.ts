@@ -769,7 +769,7 @@ export const siteIdentityCheckpoint = (
         recommendation: "Give the Organization or WebSite node the url of this site.",
       }
     : {
-        ...withMissingProperty(identity, entities),
+        ...withMissingProperty(identity, nodes),
         ...base,
         status: "partial",
         score: siteIdentity.maxScore / 2,
@@ -795,11 +795,8 @@ const missingPropertyTexts = {
  */
 const withMissingProperty = (
   identity: Checkpoint,
-  entities: ReadonlyArray<JsonObject>,
+  nodes: ReadonlyArray<JsonObject>,
 ): Checkpoint => {
-  const nodes = Arr.filter(entities, (entity) =>
-    Arr.some(getTypes(entity), (type) => type === "Organization" || type === "WebSite"),
-  );
   const named = Arr.some(nodes, (node) => hasProp(node, "name"));
   const linked = Arr.some(nodes, (node) => hasProp(node, "url"));
   if (identity.reason_code !== "organization_schema_missing_properties" || named === linked) {
