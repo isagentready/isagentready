@@ -24,7 +24,7 @@ import type { CheckerRules } from "../../checker-rules.ts";
 // ── 1.5 Meta robots ───────────────────────────────────────────────────────
 
 const metaWhy =
-  "Meta robots tags and X-Robots-Tag headers control per-page indexing. Restrictive directives like noindex or noai prevent AI systems from using your content.";
+  "Meta robots tags and X-Robots-Tag headers control per-page indexing. Restrictive directives like noindex or nosnippet can keep your content out of search results and AI answers.";
 const metaRefs = [
   {
     title: "Google - Robots meta tag and X-Robots-Tag",

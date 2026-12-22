@@ -8,8 +8,7 @@ const parsed = parseCatalog(JSON.parse(readFileSync(catalogPath, "utf8")));
 const messages = typeof parsed === "string" ? [] : parsed.messages;
 const byMsgid = new Map(messages.map((message) => [message.msgid, message]));
 
-const v020Schema =
-  "https://raw.githubusercontent.com/cloudflare/agent-skills-discovery-rfc/main/schema/index.schema.json";
+const v020Schema = "https://schemas.agentskills.io/discovery/0.2.0/schema.json";
 
 /**
  * Recommendation texts emitted by `packages/scanner` that must resolve to a

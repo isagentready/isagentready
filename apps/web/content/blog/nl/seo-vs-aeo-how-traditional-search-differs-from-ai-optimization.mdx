@@ -5,6 +5,7 @@ description: "SEO optimaliseert voor rankings en AEO voor citaties. We vergelijk
 tags: ["ai-agents","seo","getting-started"]
 author: "Bart Waardenburg"
 publishedAt: "2026-02-13"
+updatedAt: "2026-12-22"
 readingTime: 12
 order: 17
 ---
@@ -319,9 +320,9 @@ order: 17
 
 <ProseHeading level="h3" id="crawler-access">6. AI-crawlertoegang beheren</ProseHeading>
 
-<ProseText>SEO vereist toegang voor Googlebot, terwijl AEO toegang vereist voor meerdere AI-crawlers met elk eigen regels. OpenAI heeft er drie (OAI-SearchBot, GPTBot, ChatGPT-User), en Google gebruikt Googlebot voor AI Overviews. Anthropic heeft ClaudeBot voor training en een apart systeem voor Claude Search, en Perplexity gebruikt PerplexityBot.</ProseText>
+<ProseText>SEO vereist toegang voor Googlebot, terwijl AEO toegang vereist voor meerdere AI-crawlers met elk eigen regels. OpenAI gebruikt OAI-SearchBot voor zoeken, GPTBot voor training en ChatGPT-User voor verzoeken van gebruikers, en Google gebruikt Googlebot voor AI Overviews. Anthropic heeft ClaudeBot voor training en Claude-SearchBot voor Claude-zoekresultaten, en Perplexity gebruikt PerplexityBot.</ProseText>
 
-<ProseText>Vroeger regelde je in je <InlineCode>robots.txt</InlineCode> één relatie (met Google). Nu regel je er veel meer, en de regels blijven veranderen. Sinds december 2025 negeert OpenAI's ChatGPT-User bot <InlineCode>robots.txt</InlineCode> volledig wanneer een gebruiker zelf een pagina laat ophalen. Naast crawlertoegang laten opkomende agent-protocollen zoals <TextLink href="/nl/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP</TextLink> en <TextLink href="/nl/blog/what-is-webmcp-and-why-your-website-needs-it">WebMCP</TextLink> je gestructureerde functies direct aan AI-agents aanbieden.</ProseText>
+<ProseText>Vroeger regelde je in je <InlineCode>robots.txt</InlineCode> één relatie (met Google). Nu regel je er veel meer, en de regels blijven veranderen. OpenAI zegt nu dat <InlineCode>robots.txt</InlineCode>-regels mogelijk niet gelden voor zijn ChatGPT-User bot, omdat een gebruiker elk verzoek start. Naast crawlertoegang laten opkomende agent-protocollen zoals <TextLink href="/nl/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP</TextLink> en <TextLink href="/nl/blog/what-is-webmcp-and-why-your-website-needs-it">WebMCP</TextLink> je gestructureerde functies direct aan AI-agents aanbieden.</ProseText>
 
 <ProseHeading level="h3" id="freshness-premium">7. De versheidspremie</ProseHeading>
 
@@ -461,7 +462,7 @@ order: 17
 
   <AlertCard icon="ph-robot-bold" iconColor="teal" title="4. AI-CRAWLERTOEGANG">
 
-    <ProseText>Loop je <InlineCode>robots.txt</InlineCode> na voor alle grote AI-crawlers en geef OAI-SearchBot, ClaudeBot, PerplexityBot en Googlebot toegang tot je content.</ProseText>
+    <ProseText>Loop je <InlineCode>robots.txt</InlineCode> na voor alle grote AI-crawlers en geef OAI-SearchBot, Claude-SearchBot, PerplexityBot en Googlebot toegang tot je content.</ProseText>
 
   </AlertCard>
 

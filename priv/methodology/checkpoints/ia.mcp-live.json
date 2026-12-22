@@ -18,12 +18,12 @@
   "references": [
     {
       "title": "MCP specification",
-      "url": "https://spec.modelcontextprotocol.io",
+      "url": "https://modelcontextprotocol.io/specification",
       "kind": "spec"
     }
   ],
   "fix": {
-    "summary": "Make sure that the MCP endpoint answers initialize and tools/list.",
+    "summary": "Make sure that the MCP endpoint answers server/discover (or initialize for an older protocol version) and tools/list.",
     "steps": [
       {
         "order": 1,
@@ -33,7 +33,7 @@
       },
       {
         "order": 2,
-        "action": "Answer initialize and tools/list without auth for public tools.",
+        "action": "Answer server/discover, or initialize for an older protocol version, and tools/list without auth for public tools.",
         "code_example": null,
         "language": null
       }
@@ -59,10 +59,10 @@
     "nl": {
       "name": "Live MCP-verificatie",
       "why": "Een live, alleen-lezen negotiatie bewijst dat de gevonden MCP-metadata naar een bruikbaar protocolendpoint leidt.",
-      "fix_summary": "Zorg dat het MCP-endpoint antwoordt op initialize en tools/list.",
+      "fix_summary": "Zorg dat het MCP-endpoint antwoordt op server/discover (of initialize voor een oudere protocolversie) en tools/list.",
       "steps": [
         "Lever het Streamable HTTP-transport op het endpoint uit de servercard.",
-        "Antwoord op initialize en tools/list zonder auth voor publieke tools."
+        "Antwoord op server/discover, of initialize voor een oudere protocolversie, en tools/list zonder auth voor publieke tools."
       ]
     }
   }

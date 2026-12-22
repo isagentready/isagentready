@@ -1301,6 +1301,20 @@
       }
     },
     {
+      "id": "scanner_add_top_level_schema_https_schemas_5f48cb84",
+      "context": null,
+      "msgid": "Add top-level \"$schema\": \"https://schemas.agentskills.io/discovery/0.2.0/schema.json\" so the index is recognized as v0.2.0.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg op het hoogste niveau \"$schema\": \"https://schemas.agentskills.io/discovery/0.2.0/schema.json\" toe zodat de index wordt herkend als v0.2.0."
+        ]
+      }
+    },
+    {
       "id": "scanner_add_x_frame_options_deny_or_ceb79ad4",
       "context": null,
       "msgid": "Add X-Frame-Options: DENY (or SAMEORIGIN) or use CSP frame-ancestors directive.",
@@ -1550,6 +1564,20 @@
       }
     },
     {
+      "id": "scanner_agent_skills_index_at_url_has_8ab4a4fd",
+      "context": null,
+      "msgid": "Agent Skills index at %{url} has %{total} v0.2.0-shaped skill(s) but no top-level $schema. Add the canonical $schema (https://schemas.agentskills.io/discovery/0.2.0/schema.json) for full credit.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De Agent Skills-index op %{url} bevat %{total} skill(s) in v0.2.0-formaat maar geen $schema op het hoogste niveau. Voeg het canonieke $schema (https://schemas.agentskills.io/discovery/0.2.0/schema.json) toe voor volledige score."
+        ]
+      }
+    },
+    {
       "id": "scanner_agent_skills_index_at_url_has_ad1f4c1e",
       "msgid": "Agent Skills index at %{url} has %{total} v0.2.0-shaped skill(s) but %{schema_note}. Add the canonical $schema (cloudflare/agent-skills-discovery-rfc index.schema.json) for full credit.",
       "context": null,
@@ -1560,6 +1588,20 @@
         ],
         "nl": [
           "De Agent Skills-index op %{url} bevat %{total} skill(s) in v0.2.0-formaat maar %{schema_note}. Voeg het canonieke $schema (cloudflare/agent-skills-discovery-rfc index.schema.json) toe voor volledige score."
+        ]
+      }
+    },
+    {
+      "id": "scanner_agent_skills_index_at_url_has_f36d31c4",
+      "context": null,
+      "msgid": "Agent Skills index at %{url} has %{total} v0.2.0-shaped skill(s) but %{schema_note}. Add the canonical $schema (https://schemas.agentskills.io/discovery/0.2.0/schema.json) for full credit.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De Agent Skills-index op %{url} bevat %{total} skill(s) in v0.2.0-formaat maar %{schema_note}. Voeg het canonieke $schema (https://schemas.agentskills.io/discovery/0.2.0/schema.json) toe voor volledige score."
         ]
       }
     },
@@ -6673,6 +6715,20 @@
       }
     },
     {
+      "id": "scanner_meta_robots_tags_and_x_robots_22617213",
+      "context": null,
+      "msgid": "Meta robots tags and X-Robots-Tag headers control per-page indexing. Restrictive directives like noindex or nosnippet can keep your content out of search results and AI answers.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Meta robots-tags en X-Robots-Tag-headers regelen indexering per pagina. Restrictieve richtlijnen zoals noindex of nosnippet kunnen je content buiten zoekresultaten en AI-antwoorden houden."
+        ]
+      }
+    },
+    {
       "id": "scanner_meta_robots_tags_and_x_robots_d2a17708",
       "context": null,
       "msgid": "Meta robots tags and X-Robots-Tag headers control per-page indexing. Restrictive directives like noindex or noai prevent AI systems from using your content.",
@@ -6753,6 +6809,20 @@
         ],
         "nl": [
           "Migreer naar het SEP-1649 server card-schema met name/serverInfo op het hoogste niveau, een transport-object en capabilities."
+        ]
+      }
+    },
+    {
+      "id": "scanner_migrate_to_v0_2_0_add_522eb7fe",
+      "context": null,
+      "msgid": "Migrate to v0.2.0: add \"$schema\": \"https://schemas.agentskills.io/discovery/0.2.0/schema.json\", rename \"sha256\" to \"digest\" (prefix value with \"sha256:\"), and use type \"skill-md\" or \"archive\".",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Migreer naar v0.2.0: voeg \"$schema\": \"https://schemas.agentskills.io/discovery/0.2.0/schema.json\" toe, hernoem \"sha256\" naar \"digest\" (met voorvoegsel \"sha256:\") en gebruik type \"skill-md\" of \"archive\"."
         ]
       }
     },
@@ -9317,6 +9387,20 @@
         ],
         "nl": [
           "Publiceer een SDK of een CLI in een package-registry. Toon het installatiecommando in een codeblok in je docs. Vermeld de SDK of CLI in llms.txt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_publish_an_svcb_record_under_index_d6aa4f5d",
+      "context": null,
+      "msgid": "Publish an SVCB record under `_index._agents.%{zone}` that points to the registry of your agents, for example your AI Catalog. An index TXT fallback may coexist with a direct SVCB record.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer een SVCB-record onder `_index._agents.%{zone}` dat verwijst naar het register van je agents, bijvoorbeeld je AI Catalog. Een index-TXT-fallback mag naast een direct SVCB-record bestaan."
         ]
       }
     },
@@ -12801,6 +12885,20 @@
       "translations": {
         "nl": [
           "Het verzoek naar een ontbrekend pad werd beperkt met een geldige Retry-After-instructie."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_model_context_protocol_mcp_by_5e009a3f",
+      "context": null,
+      "msgid": "The Model Context Protocol (MCP) by Anthropic is the standard for connecting AI assistants to external tools and data. A discovery document lets AI systems find and connect to your MCP server. SEP-2127 defines the server card: the name, version and description of a server and its remote endpoints.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het Model Context Protocol (MCP) van Anthropic is de standaard om AI-assistenten te koppelen aan externe tools en data. Een ontdekkingsdocument laat AI-systemen je MCP-server vinden en er verbinding mee maken. SEP-2127 definieert de servercard: de naam, versie en beschrijving van een server en zijn remote endpoints."
         ]
       }
     },

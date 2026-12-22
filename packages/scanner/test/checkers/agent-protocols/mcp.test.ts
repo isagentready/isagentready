@@ -74,7 +74,7 @@ describe("4.4 MCP Discovery", () => {
         },
       });
       expect(checkpoint.recommendation).not.toBeNull();
-      expect(checkpoint.code_example).toContain('"endpoint": "https://example.com/mcp"');
+      expect(checkpoint.code_example).toContain('"url": "https://example.com/mcp"');
     }),
   );
 

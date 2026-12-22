@@ -1,0 +1,165 @@
+/**
+ * The advice texts of checkpoints that changed after the Elixir recordings.
+ * A standards review corrects a link, a name or a code example and keeps
+ * each score. The recorded Elixir result holds the old text. Each update
+ * names a checkpoint, a field of that checkpoint, the recorded text and the
+ * current text. The updates name checkpoints and fields only, so this file
+ * can be public.
+ */
+import { isJsonArray, isJsonObject, type JsonValue } from "@isagentready/scanner/json";
+import * as Arr from "effect/Array";
+import * as Rec from "effect/Record";
+import * as Str from "effect/String";
+
+interface AdviceUpdate {
+  readonly id: string;
+  readonly field: string;
+  readonly from: string;
+  readonly to: string;
+}
+
+type JsonObject = Readonly<Record<string, JsonValue>>;
+
+/** The updates, by checkpoint and field. A text can hold `from` more than one time. */
+const adviceUpdates: ReadonlyArray<AdviceUpdate> = [
+  // Standards review of 2026-12-22: the old OpenAI page returns 404.
+  {
+    id: "1.2",
+    field: "references",
+    from: "OpenAI GPTBot documentation",
+    to: "OpenAI crawlers and user agents",
+  },
+  {
+    id: "1.2",
+    field: "references",
+    from: "https://platform.openai.com/docs/bots/gptbot",
+    to: "https://developers.openai.com/api/docs/bots",
+  },
+  // llms.txt v2.1: the file starts with one H1 that names the site.
+  { id: "1.4", field: "code_example", from: "# /llms.txt\n", to: "" },
+  { id: "1.4", field: "code_example", from: "\n## Optional\n", to: "\n## Updates\n" },
+  // No vendor documents a noai directive.
+  {
+    id: "1.5",
+    field: "why",
+    from: "Restrictive directives like noindex or noai prevent AI systems from using your content.",
+    to: "Restrictive directives like noindex or nosnippet can keep your content out of search results and AI answers.",
+  },
+  // Standards review of 2026-12-22: DNS-AID draft name, MCP specification link,
+  // SEP-2127 server card and the Agent Skills discovery schema.
+  {
+    id: "1.14",
+    field: "references",
+    from: "draft-mozleywilliams-dnsop-dnsaid",
+    to: "draft-mozleywilliams-dawn-dnsaid",
+  },
+  {
+    id: "4.4",
+    field: "references",
+    from: "https://spec.modelcontextprotocol.io",
+    to: "https://modelcontextprotocol.io/specification",
+  },
+  {
+    id: "4.18",
+    field: "references",
+    from: "https://spec.modelcontextprotocol.io",
+    to: "https://modelcontextprotocol.io/specification",
+  },
+  {
+    id: "4.20",
+    field: "references",
+    from: "https://spec.modelcontextprotocol.io",
+    to: "https://modelcontextprotocol.io/specification",
+  },
+  {
+    id: "4.4",
+    field: "code_example",
+    from: '"$schema": "https://modelcontextprotocol.io/schema/server-card.json",\n  "name": "My Server",\n  "serverInfo": {"name": "My Server", "version": "1.0.0"},\n  "transport": {"type": "streamable-http", "endpoint": "https://',
+    to: '"$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",\n  "name": "com.example/my-server",\n  "version": "1.0.0",\n  "description": "Search and read product docs.",\n  "remotes": [{"type": "streamable-http", "url": "https://',
+  },
+  {
+    id: "4.4",
+    field: "code_example",
+    from: '/mcp"},\n  "capabilities": {"tools": {"listChanged": false}}\n}',
+    to: '/mcp"}]\n}',
+  },
+  {
+    id: "4.11",
+    field: "code_example",
+    from: '{\n  "$schema": "https://raw.githubusercontent.com/cloudflare/agent-skills-discovery-rfc/main/schema/index.schema.json",\n  "version": "0.2.0",\n  "skills": [\n    {\n      "name": "search-products",\n      "type": "skill-md",\n      "description": "Search the product catalog",\n      "url": "https://example.com/.well-known/agent-skills/search-products/SKILL.md",\n      "digest": "sha256:abc123..."\n    }\n  ]\n}',
+    to: '{\n  "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",\n  "skills": [\n    {\n      "name": "search-products",\n      "type": "skill-md",\n      "description": "Search the product catalog",\n      "url": "https://example.com/.well-known/agent-skills/search-products/SKILL.md",\n      "digest": "sha256:<64 hex>"\n    }\n  ]\n}',
+  },
+  {
+    id: "4.4",
+    field: "references",
+    from: "SEP-1649 server card",
+    to: "SEP-2127 MCP Server Cards",
+  },
+  {
+    id: "4.4",
+    field: "references",
+    from: "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2127",
+    to: "https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2127-mcp-server-cards.md",
+  },
+  {
+    id: "4.18",
+    field: "references",
+    from: "SEP-1649 server card",
+    to: "SEP-2127 MCP Server Cards",
+  },
+  {
+    id: "4.18",
+    field: "references",
+    from: "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2127",
+    to: "https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2127-mcp-server-cards.md",
+  },
+  {
+    id: "4.4",
+    field: "why",
+    from: "SEP-1649 (modelcontextprotocol PR 2127) defines the new server-card.json schema with serverInfo, transport, and capabilities fields.",
+    to: "SEP-2127 defines the server card: the name, version and description of a server and its remote endpoints.",
+  },
+];
+
+const updatedText = (updates: ReadonlyArray<AdviceUpdate>, text: string): string =>
+  Arr.reduce(updates, text, (out, update) => Str.replaceAll(update.from, update.to)(out));
+
+const updatedJson = (updates: ReadonlyArray<AdviceUpdate>, value: JsonValue): JsonValue => {
+  if (typeof value === "string") {
+    return updatedText(updates, value);
+  }
+  if (isJsonArray(value)) {
+    return Arr.map(value, (item) => updatedJson(updates, item));
+  }
+  if (isJsonObject(value)) {
+    return Rec.map(value, (item) => updatedJson(updates, item));
+  }
+  return value;
+};
+
+/** A value of `field` of checkpoint `id` with the current advice texts. */
+export const updatedAdvice = (
+  id: string,
+  field: string,
+  value: JsonValue | undefined,
+): JsonValue | undefined => {
+  const updates = Arr.filter(adviceUpdates, (update) => update.id === id && update.field === field);
+  return value === undefined || updates.length === 0 ? value : updatedJson(updates, value);
+};
+
+const updatedCheckpoint = (value: JsonObject, id: string): JsonObject =>
+  Rec.map(value, (item, field) => updatedAdvice(id, field, withAdviceUpdates(item)) ?? item);
+
+/** A recorded result with the current advice texts in each checkpoint. */
+export const withAdviceUpdates = (value: JsonValue): JsonValue => {
+  if (isJsonArray(value)) {
+    return Arr.map(value, withAdviceUpdates);
+  }
+  if (!isJsonObject(value)) {
+    return value;
+  }
+  const id = value["id"];
+  return typeof id === "string"
+    ? updatedCheckpoint(value, id)
+    : Rec.map(value, (item) => withAdviceUpdates(item));
+};
