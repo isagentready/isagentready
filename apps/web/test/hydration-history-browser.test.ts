@@ -19,12 +19,12 @@ import {
 
 const pages: Promise<HistoryPages> = startHistoryPages();
 
-// The build of the script and the start of Chromium take long on a loaded machine.
+// The build of the script, and the start and the end of Chromium take long on a loaded machine.
 beforeAll(() => pages, 120_000);
 
 afterAll(async () => {
   await (await pages).close();
-});
+}, 60_000);
 
 const openTab = async (): Promise<Page> => (await pages).openTab();
 
