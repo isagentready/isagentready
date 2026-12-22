@@ -21,6 +21,7 @@ import {
   robotMatchTarget,
   runParallel,
 } from "../helpers.ts";
+import { homepageUrl } from "../homepage-url.ts";
 import { interstitialHost } from "../interstitial.ts";
 import { isJsonArray } from "../json.ts";
 import { randomToken } from "../nondeterminism.ts";
@@ -156,13 +157,13 @@ const soft404Probe = (
 /**
  * The page that robots.txt and the probes belong to: the final page. When a
  * page of another site stands before the scanned URL, it is the scanned URL,
- * and the links of the other page do not count.
+ * and the content of the other page does not count.
  */
-const ownPage = (input: CheckerInput): { readonly url: string; readonly html: string } =>
+const ownPage = (input: CheckerInput): Pick<CheckerInput, "url" | "html" | "headers"> =>
   input.rules.discoveryOrigin === "requested" ||
   interstitialHost(input.requestedUrl, input.finalUrl) === undefined
-    ? { url: input.finalUrl, html: input.html }
-    : { url: input.url, html: "" };
+    ? { url: input.finalUrl, html: input.html, headers: input.headers }
+    : { url: input.url, html: "", headers: {} };
 
 /** The paths that the 1.2 rule reads, or `null` when the rule of the version reads none. */
 const crawlerPathsOf = (input: CheckerInput): ReadonlyArray<string> | null => {
@@ -175,20 +176,6 @@ const crawlerPathsOf = (input: CheckerInput): ReadonlyArray<string> | null => {
     }
     default: {
       const exhaustive: never = input.rules.crawlerPaths;
-      return exhaustive;
-    }
-  }
-};
-
-/** The URL whose origin the robots.txt read and the probes use. */
-const discoveryUrl = (input: CheckerInput): string => {
-  switch (input.rules.discoveryOrigin) {
-    case "requested":
-      return input.url;
-    case "homepage":
-      return ownPage(input).url;
-    default: {
-      const exhaustive: never = input.rules.discoveryOrigin;
       return exhaustive;
     }
   }
@@ -233,13 +220,14 @@ const shellUrl = (url: string): string =>
  */
 const checkPage = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetcher> =>
   Effect.gen(function* () {
-    const { url, html, headers, finalUrl, rules } = input;
+    const { url, html, headers, rules } = input;
+    const own = ownPage(input);
     const exampleUrl = shellUrl(url);
     const robots = yield* plainText(`${extractBaseUrl(url)}/robots.txt`);
     const [links, negotiation] = yield* runParallel(
       [
-        checkLinkHeaders(finalUrl, html, headers, exampleUrl, false, "page"),
-        checkContentNegotiation(finalUrl, html, headers, exampleUrl, "page"),
+        checkLinkHeaders(own.url, own.html, own.headers, exampleUrl, false, "page"),
+        checkContentNegotiation(own.url, own.html, own.headers, exampleUrl, "page"),
       ],
       discoveryProbeTimeout,
     );
@@ -259,7 +247,7 @@ const checkPage = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
         crawlerPathsOf(input),
         rules.robotsTxt,
         rules.robotsEvidence,
-        Arr.dedupe([robotMatchTarget(url), robotMatchTarget(ownPage(input).url)]),
+        Arr.dedupe([robotMatchTarget(url), robotMatchTarget(own.url)]),
       ),
       probedCheckpoint(rules, "1.7", okValue(negotiation)),
       checkMetaRobots(html, headers),
@@ -270,10 +258,10 @@ const checkPage = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
 
 const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetcher> =>
   Effect.gen(function* () {
-    const { url, html, headers, finalUrl } = input;
+    const { url, html, headers } = input;
     const own = ownPage(input);
     const homepageBaseUrl = extractBaseUrl(own.url);
-    const probedUrl = discoveryUrl(input);
+    const probedUrl = homepageUrl(input.rules.discoveryOrigin, input.url, input.finalUrl);
     const baseUrl = extractBaseUrl(probedUrl);
     const domain = extractDomain(url);
     const exampleUrl = `https://${domain}/`;
@@ -303,7 +291,13 @@ const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
     const { checkpoints: probed, authenticity } = yield* runProbes(
       [
         [
-          checkLinkHeaders(finalUrl, html, headers, exampleUrl, hasApiSurface(input.surfaces)),
+          checkLinkHeaders(
+            own.url,
+            own.html,
+            own.headers,
+            exampleUrl,
+            hasApiSurface(input.surfaces),
+          ),
           "1.9",
         ],
         [
@@ -318,7 +312,7 @@ const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
           "1.3",
         ],
         [checkLlmsTxt(homepageBaseUrl, sitemapDomain), "1.4"],
-        [checkContentNegotiation(finalUrl, html, headers, exampleUrl), "1.7"],
+        [checkContentNegotiation(own.url, own.html, own.headers, exampleUrl), "1.7"],
         [checkAgentsMd(baseUrl, probedDomain), "1.11"],
         [checkContentContracts(baseUrl, own.html), "1.12"],
         // 1.13 probes a root-level path: that is what agents hit, and a locale

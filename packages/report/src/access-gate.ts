@@ -181,8 +181,11 @@ const fieldOf = (value: unknown, key: string): unknown =>
 
 const failureMessages: Readonly<Record<string, PageFailureMessages>> = pageFailureMessages;
 
-/** The cause of a page that the scanner did not receive, or `undefined` for another failure. */
+/** The cause of a page that the scanner did not receive or did not take as the page, or `undefined`. */
 export const pageFailureCause = (checkpoint: StoredCheckpoint): string | undefined => {
+  if (checkpoint.reason_code === "homepage_interstitial") {
+    return "interstitial";
+  }
   const failure = fieldOf(checkpoint.observed, "page_failure");
   return typeof failure === "string" ? failure : undefined;
 };

@@ -66,6 +66,9 @@ export const changelog202701: ChangelogEntry = {
     "ia.api-errors",
     "ia.author-attribution",
     "ia.tool-definition-security",
+    "ia.training-crawler-blocking",
+    "ia.tdmrep",
+    "ia.ai-txt",
   ],
   retired: [
     "ia.agents-md",

@@ -141,11 +141,11 @@ None of these parts has points or a percentage. The report shows the status of e
 | 5.5 | `ia.x-content-type-options` | hygiene | moved from headline | Same rule. | P (D2) |
 | 5.6 | `ia.frame-protection` | hygiene | moved from headline | Same rule. | P (D2) |
 | 5.9 | `ia.referrer-policy` | hygiene | moved from headline | Same rule. | P (D2) |
-| te.2 | `ia.training-crawler-blocking` | usage preferences | kept | Same rule. | P |
+| te.2 | `ia.training-crawler-blocking` | usage preferences | changed | Same rule. The scanner reads the origin of 1.1. | P |
 | te.6 | `ia.content-usage` | usage preferences | moved from 1.10 | The usage preferences checker reports the declared `Content-Usage` preference (`found` or `not_found`), with no pass or fail. | P |
 | te.7 | `ia.ai-training-token` | usage preferences | new | Reports a robots.txt group for the user agent `__usage_ai-training` and its rules (`found` or `not_found`). | P |
-| te.3 | `ia.tdmrep` | usage preferences | kept | Same rule. | P |
-| te.4 | `ia.ai-txt` | usage preferences | kept | Same rule; the label says "no documented reader". | P |
+| te.3 | `ia.tdmrep` | usage preferences | changed | Same rule. The scanner reads the origin of 1.1. | P |
+| te.4 | `ia.ai-txt` | usage preferences | changed | Same rule; the label says "no documented reader". The scanner reads the origin of 1.1. | P |
 
 ### 1.9 Retired under 2027-01
 

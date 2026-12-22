@@ -44,8 +44,8 @@ export interface CheckerRules {
    */
   readonly robotsEvidence: "agent_classes" | "policy_groups";
   /**
-   * The origin of the robots.txt of 1.1 and 1.2, of the file probes and of
-   * the missing-path probes: the requested URL, or the final homepage URL.
+   * The origin of the robots.txt of 1.1, 1.2 and the usage preferences, of the
+   * file probes and of the missing-path probes: the requested URL, or the final homepage URL.
    */
   readonly discoveryOrigin: "requested" | "homepage";
   /**

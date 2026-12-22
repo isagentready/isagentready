@@ -16,6 +16,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import type { TrainingExposureChecker, TrainingExposureInput } from "../checker.ts";
+import { homepageUrl } from "../homepage-url.ts";
 import type { TrainingExposure, TrainingExposureCheck } from "../checkpoint.ts";
 import { downcase, trim } from "../elixir.ts";
 import { Fetcher } from "../fetcher.ts";
@@ -757,10 +758,15 @@ const runPage = (input: TrainingExposureInput): Effect.Effect<TrainingExposure, 
 
 const runSite = (input: TrainingExposureInput): Effect.Effect<TrainingExposure, never, Fetcher> =>
   Effect.gen(function* () {
-    const baseUrl = extractBaseUrl(input.url);
+    const requestedBaseUrl = extractBaseUrl(input.url);
+    const baseUrl = extractBaseUrl(
+      homepageUrl(input.rules.discoveryOrigin, input.url, input.finalUrl ?? input.url),
+    );
     const checks = yield* runProbes([
       [
-        input.includeCommonCrawl ? checkCommonCrawl(baseUrl) : Effect.succeed(skippedCommonCrawl),
+        input.includeCommonCrawl
+          ? checkCommonCrawl(requestedBaseUrl)
+          : Effect.succeed(skippedCommonCrawl),
         "te.1",
         ccName,
       ],

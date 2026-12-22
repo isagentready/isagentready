@@ -11991,6 +11991,20 @@
       }
     },
     {
+      "id": "scanner_serve_this_page_at_its_own_2147949a",
+      "context": null,
+      "msgid": "Serve this page at its own address without a redirect to another site. Then scan the page again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Toon deze pagina op het eigen adres, zonder doorverwijzing naar een andere site. Scan de pagina daarna opnieuw."
+        ]
+      }
+    },
+    {
       "id": "scanner_serve_this_page_at_its_own_f3cba431",
       "context": null,
       "msgid": "Serve this page at its own address without a redirect to %{host}. If the other page asks for a login, make this page public. If it asks for consent, show that step on this page itself.",

@@ -87,12 +87,12 @@ describe("the origin of the discovery probes", () => {
 describe("the discovery probes of a homepage that ends on a login page of another site", () => {
   const login = `https://host.test/login?next=${encodeURIComponent(`${site}/`)}`;
 
-  it.effect.each(["site", "page"] as const)("read robots.txt of the scanned host (%s)", (target) =>
+  it.effect.each(["site", "page"] as const)("ask only the scanned host (%s)", (target) =>
     Effect.gen(function* () {
       const { result, mock } = yield* runCheckWith(
         site,
-        '<a href="/signup">Sign up</a><a href="/pricing">Pricing</a>',
-        {},
+        '<a href="/pricing">Pricing</a><a href="/llms.txt">Docs</a><link rel="alternate" type="text/markdown" href="/read.md">',
+        { link: '</openapi.json>; rel="service-desc"' },
         {
           [`${site}/robots.txt`]: text("User-agent: *\nDisallow: /signup\nDisallow: /login"),
           "https://host.test/robots.txt": text("User-agent: *\nDisallow: /"),
@@ -101,9 +101,14 @@ describe("the discovery probes of a homepage that ends on a login page of anothe
       );
       expect(checkpoint(result, "1.8").reason_code).toBe("homepage_interstitial");
       expect(checkpoint(result, "1.2").status).toBe("pass");
-      for (const path of ["/robots.txt", "/sitemap.xml", "/llms.txt", "/pricing"]) {
-        expect(mock.count(`https://host.test${path}`)).toBe(0);
-      }
+      // The links and headers of the login page do not count for the scanned host.
+      expect(mock.count(`${site}/read.md`)).toBe(0);
+      expect(checkpoint(result, "1.9").observed).toMatchObject({
+        discovery_links: { advertised_urls: [] },
+      });
+      expect(
+        Arr.filter(mock.calls, ([, called]) => URL.parse(called)?.host === "host.test"),
+      ).toEqual([]);
     }),
   );
 });

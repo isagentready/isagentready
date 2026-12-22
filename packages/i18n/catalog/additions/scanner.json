@@ -8540,6 +8540,20 @@
           "Stuur een geldige Content-Length. De scanner vraagt om een body zonder compressie (Accept-Encoding: identity), dus stuur de body zonder content encoding. Scan de pagina daarna opnieuw."
         ]
       }
+    },
+    {
+      "id": "scanner_serve_this_page_at_its_own_2147949a",
+      "context": null,
+      "msgid": "Serve this page at its own address without a redirect to another site. Then scan the page again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Toon deze pagina op het eigen adres, zonder doorverwijzing naar een andere site. Scan de pagina daarna opnieuw."
+        ]
+      }
     }
   ]
 }

@@ -43,6 +43,10 @@ const dutchExpected: ReadonlyMap<string, string> = new Map([
     "Meaningful text content in the initial HTML response",
     "Betekenisvolle tekst in het eerste HTML-antwoord",
   ],
+  [
+    "This page, without a redirect to another site",
+    "Deze pagina, zonder doorverwijzing naar een andere site",
+  ],
 ]);
 
 /** The expected value of a failed checkpoint, for a page and in the locale of the report. */

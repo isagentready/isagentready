@@ -17,6 +17,7 @@ import {
   type RobotsGroups,
   robotsGroups,
 } from "../access-gate.ts";
+import { validDnsHost } from "../dns-host.ts";
 import { type Context, messageV4, safeReason } from "../parts-v4.ts";
 import { boundedText, lineText } from "../site-text.ts";
 import type { StoredCheckpoint } from "../stored-scan.ts";
@@ -76,15 +77,17 @@ export const pageRemedyMessages = {
   },
 } as const satisfies Readonly<Record<Remedy, GateMessage>>;
 
+interface PageFailureMessages {
+  readonly blocker: GateMessage;
+  readonly remedy: GateMessage;
+}
+
 /**
  * The texts for a page that the scanner did not receive, by the cause in
  * `observed.page_failure`. Three causes have a blocker that does not name the
  * page, so they use the blocker of a site report.
  */
-export const pageFailureMessages: ReadonlyMap<
-  string,
-  { readonly blocker: GateMessage; readonly remedy: GateMessage }
-> = new Map([
+export const pageFailureMessages: ReadonlyMap<string, PageFailureMessages> = new Map([
   [
     "body_too_large",
     {
@@ -177,6 +180,20 @@ export const pageFailureMessages: ReadonlyMap<
       },
     },
   ],
+  [
+    "interstitial_without_host",
+    {
+      blocker: {
+        id: "scanner_this_page_redirects_to_a_page_a213e44c",
+        msgid: "This page redirects to a page that comes before it.",
+      },
+      remedy: {
+        id: "scanner_serve_this_page_at_its_own_2147949a",
+        msgid:
+          "Serve this page at its own address without a redirect to another site. Then scan the page again.",
+      },
+    },
+  ],
 ]);
 
 /**
@@ -230,36 +247,53 @@ const remedies: Readonly<Record<Blocker, Remedy>> = {
   unreachable: "serve_page",
 };
 
-/** The form of each value that a failure text names, as the scanner writes it: a count of bytes and a host. */
-const bindingForms: ReadonlyArray<readonly [name: string, form: RegExp]> = [
-  ["limit", /^[0-9]{1,15}$/],
-  ["host", /^[a-z0-9._-]{1,253}$/],
-];
+/** A body limit in bytes, as the scanner writes it. */
+const byteCount = /^[0-9]{1,15}$/;
 
-/** The values that a failure text names. */
-const namedBindings = (message: GateMessage) =>
-  Arr.filter(bindingForms, ([name]) => Str.includes(`%{${name}}`)(message.msgid));
+/** Each value that a failure text names is valid. */
+const hasValidBindings = (stored: StoredCheckpoint, { blocker }: PageFailureMessages): boolean => {
+  const { limit = "", host = "" } = failureBindings(stored, blocker);
+  return (
+    (!Str.includes("%{limit}")(blocker.msgid) || byteCount.test(limit)) &&
+    (!Str.includes("%{host}")(blocker.msgid) || validDnsHost(host))
+  );
+};
 
-/** The texts of a failure cause. A text that names a value needs a valid value. */
-const failureOf = (stored: StoredCheckpoint, reason: GateReason) => {
-  const cause = reason === "access_error" ? pageFailureCause(stored) : undefined;
+/** The texts of a failure cause. Without a valid host, the text of a redirect names no host. */
+const failureOf = (
+  stored: StoredCheckpoint,
+  cause: string | undefined,
+): PageFailureMessages | undefined => {
   const failure = cause === undefined ? undefined : pageFailureMessages.get(cause);
-  return failure === undefined ||
-    Arr.every(namedBindings(failure.blocker), ([name, form]) =>
-      form.test(failureBindings(stored, failure.blocker)[name] ?? ""),
-    )
-    ? failure
+  if (failure === undefined || hasValidBindings(stored, failure)) {
+    return failure;
+  }
+  return cause === "interstitial"
+    ? pageFailureMessages.get("interstitial_without_host")
     : undefined;
 };
 
-/** True when the texts of the checkpoint name a value that is not valid. */
-const hasInvalidBinding = (stored: StoredCheckpoint, reason: GateReason): boolean => {
-  const texts = pageFailureMessages.get(pageFailureCause(stored) ?? "");
-  return (
-    texts !== undefined &&
-    Arr.isReadonlyArrayNonEmpty(namedBindings(texts.blocker)) &&
-    failureOf(stored, reason) === undefined
-  );
+/**
+ * The checkpoint with texts that hold no value of the site that is not valid.
+ * The texts of a redirect to another site name its host, so they always are
+ * the texts of the gate. Without a valid limit, the text of a large page
+ * would show the placeholder or a site value.
+ */
+const safeCheckpoint = (
+  checkpoint: typeof PageCheckpoint.Type,
+  cause: string | undefined,
+  hasTexts: boolean,
+  texts: { readonly blocker: string; readonly remedy: string },
+): typeof PageCheckpoint.Type => {
+  const safe = { ...checkpoint, details: texts.blocker, recommendation: texts.remedy };
+  switch (cause) {
+    case "interstitial":
+      return { ...safe, fix: { ...checkpoint.fix, summary: texts.remedy } };
+    case "body_too_large":
+      return hasTexts ? checkpoint : safe;
+    default:
+      return checkpoint;
+  }
 };
 
 /** The failed access gate of the report. */
@@ -271,7 +305,8 @@ export const pageGateOf = (
   const reason = gateReasonOf(stored);
   const status = gateStatus(stored);
   const blocker = blockerOf(reason, status);
-  const failure = failureOf(stored, reason);
+  const cause = reason === "access_error" ? pageFailureCause(stored) : undefined;
+  const failure = failureOf(stored, cause);
   const blockerMessage = failure?.blocker ?? pageBlockerMessages[blocker];
   const remedyMessage = failure?.remedy ?? pageRemedyMessages[remedies[blocker]];
   const robots = context.stored.get("1.2");
@@ -282,19 +317,10 @@ export const pageGateOf = (
   const remedy = messageV4(context, remedyMessage, failureBindings(stored, remedyMessage));
   return {
     passed: false,
-    // Without a valid value, the texts of the checkpoint would show the placeholder or a site value.
-    checkpoint: hasInvalidBinding(stored, reason)
-      ? {
-          ...checkpoint,
-          details: message.text,
-          recommendation: remedy.text,
-          // The fix of a page before the scanned page is the advice of the checkpoint.
-          fix:
-            checkpoint.fix.summary === checkpoint.recommendation
-              ? { ...checkpoint.fix, summary: remedy.text }
-              : checkpoint.fix,
-        }
-      : checkpoint,
+    checkpoint: safeCheckpoint(checkpoint, cause, failure !== undefined, {
+      blocker: message.text,
+      remedy: remedy.text,
+    }),
     blocker: {
       reason,
       reason_code: safeReason(stored.reason_code ?? null),

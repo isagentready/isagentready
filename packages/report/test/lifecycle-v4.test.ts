@@ -47,10 +47,20 @@ const changedIds: ReadonlyArray<string> = Arr.reduce(
   },
 ).ids;
 
+/** A scan with each checkpoint and each usage preference. */
+const scan = {
+  ...scan2027(),
+  training_exposure: {
+    checks: Arr.flatMap(version202701.checkpoints, ({ id, role }) =>
+      role === "usage_preference" ? [{ id, name: id, status: "found" }] : [],
+    ),
+  },
+};
+
 describe("report 4.0: the lifecycle of a checkpoint", () => {
   it("marks each checkpoint with a changed rule as revised in 2027-01", () => {
     const report = Result.getOrThrow(
-      buildV4(builder, { texts: catalogTexts, catalog }, scan2027(), "example.com", {
+      buildV4(builder, { texts: catalogTexts, catalog }, scan, "example.com", {
         locale: "en",
       }),
     );
