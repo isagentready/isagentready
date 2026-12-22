@@ -519,32 +519,34 @@ describe("runnerCoverage", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it.live.each(["scan-runner", "tool-runner", "audit-runner"] as const)(
-    "the %s loads the source maps after the window",
-    (surface) =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const sent = recordFetch();
-        const dir = yield* bundleDir({});
-        const bundlePath = `${dir}/index.mjs`;
-        const coverage = runnerCoverage(serverSettings, surface, {
-          inspectorApi: fakeInspector(oneFrameProfile(bundlePath)).api,
-          sourceMapDir: dir,
-        });
-        yield* coverage.start;
-        yield* coverage.beginWindow;
-        // Only a load after the start can see this map.
-        yield* fs.writeFileString(
-          bundlePath,
-          `export const decodeUtf8 = () => 1;\n${inlineMapComment("../packages/scanner/src/utf8.ts")}\n`,
-        );
-        yield* coverage.flush;
-        yield* coverage.stop;
-        const remapped = Arr.some(sent, (request) =>
-          Str.includes('"filePath":"packages/scanner/src/utf8.ts"')(request.body),
-        );
-        expect(remapped).toBe(true);
-      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  it.live.each([
+    ["scan-runner", "after the window", true],
+    ["tool-runner", "after the window", true],
+    ["audit-runner", "at the start", false],
+  ] as const)("the %s loads the source maps %s", ([surface, , remapsLateMap]) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const sent = recordFetch();
+      const dir = yield* bundleDir({});
+      const bundlePath = `${dir}/index.mjs`;
+      const coverage = runnerCoverage(serverSettings, surface, {
+        inspectorApi: fakeInspector(oneFrameProfile(bundlePath)).api,
+        sourceMapDir: dir,
+      });
+      yield* coverage.start;
+      yield* coverage.beginWindow;
+      // Only a load after the start can see this map.
+      yield* fs.writeFileString(
+        bundlePath,
+        `export const decodeUtf8 = () => 1;\n${inlineMapComment("../packages/scanner/src/utf8.ts")}\n`,
+      );
+      yield* coverage.flush;
+      yield* coverage.stop;
+      const remapped = Arr.some(sent, (request) =>
+        Str.includes('"filePath":"packages/scanner/src/utf8.ts"')(request.body),
+      );
+      expect(remapped).toBe(remapsLateMap);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.live("keeps a manual CPU profile window open past 60 s and closes it at 200 s", () =>
@@ -591,15 +593,20 @@ describe("runnerCoverage", () => {
     }),
   );
 
-  it.effect("stops waiting for Fallow Cloud after 10 seconds", () =>
+  // An audit has one time budget for all its pages, and each page waits for the last send.
+  it.effect.each([
+    ["scan-runner", 10],
+    ["tool-runner", 10],
+    ["audit-runner", 2],
+  ] as const)("the %s stops waiting for Fallow Cloud after %i seconds", ([surface, seconds]) =>
     Effect.gen(function* () {
       vi.stubGlobal("fetch", hangingFetch);
       const counted = yield* loadCountedModule;
-      const coverage = runnerCoverage(onSettings, "tool-runner");
+      const coverage = runnerCoverage(onSettings, surface);
       yield* coverage.start;
       counted();
       const flush = yield* Effect.forkChild(coverage.flush, { startImmediately: true });
-      yield* TestClock.adjust("9 seconds");
+      yield* TestClock.adjust(`${seconds - 1} seconds`);
       expect(flush.pollUnsafe()).toBeUndefined();
       yield* TestClock.adjust("1 second");
       yield* Fiber.join(flush);

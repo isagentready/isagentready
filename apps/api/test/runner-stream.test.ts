@@ -146,6 +146,32 @@ describe("makeRunEnding", () => {
     }),
   );
 
+  it.live("settleBegun leaves a container alone until an end began", () =>
+    Effect.gen(function* () {
+      const container = fakeContainer();
+      let tries = 0;
+      const ending = makeRunEnding({
+        running: container.running,
+        destroyWait: "20 millis",
+        // The first two destroys take longer than the limit.
+        destroy: Effect.suspend(() => {
+          tries += 1;
+          return tries <= 2 ? Effect.never : container.destroy;
+        }),
+      });
+      expect(yield* ending.settleBegun).toBe(true);
+      expect(tries).toBe(0);
+      yield* ending.begin({ ended: Effect.void });
+      // The container of the ended run still runs, so a next step must not use it.
+      expect(yield* ending.settleBegun).toBe(false);
+      expect(yield* ending.settleBegun).toBe(true);
+      expect(container.trace).toEqual(["destroy"]);
+      container.start();
+      expect(yield* ending.settleBegun).toBe(true);
+      expect(yield* container.running).toBe(true);
+    }),
+  );
+
   it.live("counts a stop that comes during the wait, and the stop ends that wait", () =>
     Effect.gen(function* () {
       const container = fakeContainer();

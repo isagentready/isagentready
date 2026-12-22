@@ -147,10 +147,26 @@ const shouldProfile = (settings: CoverageSettings | null, surface: RunnerSurface
 const MAX_MANUAL_WINDOW_MS = 200_000;
 
 /**
- * The longest wait for one send of the counts or profile. The send includes the load of the source
- * maps after the profile window. No answer waits for a send.
+ * When a runner loads the source maps of its bundle, and the longest wait for one send of the
+ * counts or profile. The decode of the maps takes seconds of a 1/4 vCPU. No answer waits for a send.
+ *
+ * - `after_window`: a visitor waits for the start of the scan and the tool runner, so they load the
+ *   maps in their send.
+ * - `at_start`: the next step of an audit waits for the send of the last step. An audit has a time
+ *   budget for all its pages, so its send stays short when Fallow Cloud is slow.
  */
-const FLUSH_LIMIT = "10 seconds";
+const SEND_LIMITS: Record<
+  RunnerSurface,
+  {
+    readonly loadMaps: "at_start" | "after_window";
+    readonly flushLimit: "2 seconds" | "10 seconds";
+  }
+> = {
+  "scan-runner": { loadMaps: "after_window", flushLimit: "10 seconds" },
+  "tool-runner": { loadMaps: "after_window", flushLimit: "10 seconds" },
+  "audit-runner": { loadMaps: "at_start", flushLimit: "2 seconds" },
+  "outbound-runner": { loadMaps: "at_start", flushLimit: "2 seconds" },
+};
 const BEGIN_WINDOW_LIMIT = "1 second";
 /** The longest wait for the decode of the source maps. It takes seconds of a 1/4 vCPU, one time. */
 const SOURCE_MAP_LOAD_LIMIT = "5 seconds";
@@ -255,7 +271,7 @@ type RunnerCoverage = {
   readonly start: Effect.Effect<void>;
   /** Starts one manual CPU profile window when CPU profiling is active. It never fails. */
   readonly beginWindow: Effect.Effect<void>;
-  /** Ends any active CPU window and sends counts and profiles, waiting at most `FLUSH_LIMIT`. It never fails. */
+  /** Ends any active CPU window and sends counts and profiles, waiting at most the `flushLimit` of the runner. It never fails. */
   readonly flush: Effect.Effect<void>;
   /** Stops the beacon and CPU profiler and releases the inspector guard. It never fails. */
   readonly stop: Effect.Effect<void>;
@@ -270,9 +286,10 @@ export const runnerCoverage = (
   if (settings === null) {
     return { start: Effect.void, beginWindow: Effect.void, flush: Effect.void, stop: Effect.void };
   }
+  const { loadMaps, flushLimit } = SEND_LIMITS[surface];
   /** Runs a promise of the beacon with a time limit. It never fails. */
   const settle = (run: () => Promise<unknown>): Effect.Effect<void> =>
-    Effect.tryPromise(run).pipe(Effect.timeout(FLUSH_LIMIT), Effect.ignore);
+    Effect.tryPromise(run).pipe(Effect.timeout(flushLimit), Effect.ignore);
   let remap = NO_REMAP;
   const loadMapsOnce = Effect.runSync(
     Effect.cached(
@@ -287,6 +304,9 @@ export const runnerCoverage = (
     beacon ??= coverageBeacon(settings, surface, options?.flushIntervalMs);
     beacon?.start();
     if (profiler === null && shouldProfile(settings, surface)) {
+      if (loadMaps === "at_start") {
+        yield* loadMapsOnce;
+      }
       const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
       profiler = coverageProfiler(
         settings,

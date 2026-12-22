@@ -77,6 +77,11 @@ interface RunEnding<R> {
    * knows no end, and a destroy can fail. `false`: the container still runs.
    */
   readonly settle: Effect.Effect<boolean, never, R>;
+  /**
+   * As `settle`, but it leaves a container alone when no end began: a host that keeps its container
+   * between two steps calls it before a step.
+   */
+  readonly settleBegun: Effect.Effect<boolean, never, R>;
   /** Destroys the container at once, for a scan that must not run on. */
   readonly stop: Effect.Effect<void, never, R>;
   /** Counts the calls of `stop`. A run that waited compares it: a stop can come during the wait. */
@@ -96,6 +101,8 @@ export const makeRunEnding = <R>({
   const boundedDestroy = destroy.pipe(Effect.timeout(destroyWait), Effect.ignore);
   let current: Fiber.Fiber<void> | undefined;
   let stops = 0;
+  /** An end began, and the container is not known to be gone. */
+  let leaving = false;
   const done = Effect.suspend(() =>
     current === undefined ? Effect.void : Effect.asVoid(Fiber.await(current)),
   );
@@ -103,6 +110,10 @@ export const makeRunEnding = <R>({
   const destroyRunning = Effect.flatMap(stopped, (gone) =>
     gone ? Effect.succeed(true) : Effect.andThen(boundedDestroy, stopped),
   );
+  const settle = Effect.map(Effect.andThen(done, destroyRunning), (gone) => {
+    leaving = leaving && !gone;
+    return gone;
+  });
   return {
     begin: ({ ended, stop = Effect.void }) =>
       // The wait does not cancel `ended` at its limit: the cancel of a broken call can hang.
@@ -115,10 +126,12 @@ export const makeRunEnding = <R>({
         Effect.forkDetach,
         Effect.map((fiber) => {
           current = fiber;
+          leaving = true;
         }),
       ),
     done,
-    settle: Effect.andThen(done, destroyRunning),
+    settle,
+    settleBegun: Effect.suspend(() => (leaving ? settle : Effect.succeed(true))),
     stop: Effect.suspend(() => {
       stops += 1;
       return destroy;

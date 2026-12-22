@@ -75,7 +75,9 @@ export const AuditRunnerHostLive = AuditRunnerHost.make(
     const runStep = (request: AuditStepRequest) =>
       Effect.gen(function* () {
         // A new attempt of the run must not use the container that `stop` destroys.
-        yield* ending.done;
+        if (!(yield* ending.settleBegun)) {
+          return yield* new RunnerNotReady({ reason: "the previous container still runs" });
+        }
         yield* ensureStarted;
         yield* pace(request.minIntervalMs);
         const answer = yield* call(container, request.step).pipe(
