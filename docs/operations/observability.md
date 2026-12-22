@@ -33,6 +33,7 @@ A log line never holds a secret, a token, an e-mail address or a query string. T
 
 - The request log of the API Worker writes the method and the path after `redactPath` (`apps/api/src/http/frame/privacy.ts`). The path of a signed token keeps only its route prefix.
 - The scanner writes the scheme, the host and the path of a scanned URL, without the query, the fragment and the user info (`logUrl` in `packages/scanner/src/scanner.ts`).
+- The API Worker writes `MCP call refused` when a limit refuses `scan_website` or `compare_websites`. The line holds the `tool` and the `bucket` (`burst` or `hourly`), not the client address.
 - An error annotation holds a tag or a reason code, not the error message of a dependency.
 - A secret error names the secret, never its value (`packages/monitoring/src/Secrets.ts`).
 
