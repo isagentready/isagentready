@@ -84,7 +84,7 @@ const MetaLine = ({
           target="_blank"
           rel="noopener noreferrer"
           title={m.default_visit_domain_fad5e761({ domain: page.domain })}
-          className="text-base-content hover:underline focus-visible:outline-2 focus-visible:outline-focus-ring max-sm:hidden"
+          className="text-base-content underline decoration-base-content/30 underline-offset-2 hover:decoration-base-content focus-visible:outline-2 focus-visible:outline-focus-ring max-sm:hidden"
         >
           {`https://${page.domain}/`}
         </a>
