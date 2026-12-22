@@ -70,11 +70,16 @@ const exec = (db: DatabaseSync, sql: string) =>
   Effect.try({ try: () => db.exec(sql), catch: toSqlError });
 
 /** One D1 batch: all statements in one transaction. */
-const runBatch = (db: DatabaseSync, statements: ReadonlyArray<Statement.Statement<unknown>>) =>
+const runBatch = (
+  db: DatabaseSync,
+  statements: ReadonlyArray<Statement.Statement<unknown>>,
+  log: Array<RecordedStatement> | undefined,
+) =>
   exec(db, "BEGIN").pipe(
     Effect.andThen(
       Effect.forEach(statements, (statement) => {
         const [sql, params] = statement.compile();
+        log?.push({ sql, params });
         return run(db, sql, params);
       }),
     ),
@@ -96,7 +101,7 @@ const makeLayer = (log?: Array<RecordedStatement>): Layer.Layer<SqlClient.SqlCli
       yield* Effect.addFinalizer(() => Effect.sync(() => db.close()));
       return yield* sqliteContext({
         connection: makeConnection(db, log),
-        batch: SqlBatch.of({ run: (statements) => runBatch(db, statements) }),
+        batch: SqlBatch.of({ run: (statements) => runBatch(db, statements, log) }),
         driver: "node-sqlite-test",
       });
     }),
@@ -106,7 +111,8 @@ const makeLayer = (log?: Array<RecordedStatement>): Layer.Layer<SqlClient.SqlCli
 export const sqliteTestLayer: Layer.Layer<SqlClient.SqlClient | SqlBatch> = makeLayer();
 
 /**
- * As `sqliteTestLayer`, and each single statement goes into `log`. A test
+ * As `sqliteTestLayer`, and each statement goes into `log`, also each
+ * statement of a batch. A test
  * reads the statement of a service call and checks its query plan.
  */
 export const recordingSqliteTestLayer = (

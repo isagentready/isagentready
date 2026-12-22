@@ -575,6 +575,49 @@ describe("PageScanning query plans", () => {
     }).pipe(Effect.provide(recordingLayer)),
   );
 
+  // The cooldown reads only the active page scan and the completions after the
+  // cooldown start, not the full history of the target.
+  const activeRead = (details: ReadonlyArray<string>) =>
+    expect(details).toContainEqual(
+      expect.stringContaining("page_scans_target_active_unique (target_id=?)"),
+    );
+  const recentRead = (details: ReadonlyArray<string>) =>
+    expect(details).toContainEqual(
+      expect.stringContaining("page_scans_target_completed_index (target_id=? AND completed_at>?)"),
+    );
+  const noHistoryRead = (details: ReadonlyArray<string>) =>
+    expect(Arr.filter(details, (detail) => Str.includes("inserted_at_index")(detail))).toEqual([]);
+
+  it.effect("reads the active or recent page scan in two bounded index ranges", () =>
+    Effect.gen(function* () {
+      const pageScanning = yield* PageScanning;
+      yield* pageScanning.activeOrRecentScan("target");
+      const active = yield* planOf(
+        "SELECT * FROM page_scans WHERE target_id = ? AND status IN ('pending', 'running') LIMIT 1",
+      );
+      activeRead(active);
+      noHistoryRead(active);
+      const recent = yield* planOf(
+        "SELECT * FROM page_scans WHERE target_id = ? AND status = 'completed'",
+      );
+      recentRead(recent);
+      noHistoryRead(recent);
+      expect(Arr.filter(recent, (detail) => /TEMP B-TREE/u.test(detail))).toEqual([]);
+    }).pipe(Effect.provide(recordingLayer)),
+  );
+
+  it.effect("checks the plan guard of a new page scan in two bounded index ranges", () =>
+    Effect.gen(function* () {
+      const pageScanning = yield* PageScanning;
+      const row = yield* pageScanning.findOrCreateTarget(page("a.example"));
+      yield* pageScanning.createScans([{ kind: "new", targetId: row.id }], version);
+      const guard = yield* planOf("INSERT INTO page_scans");
+      activeRead(guard);
+      recentRead(guard);
+      noHistoryRead(guard);
+    }).pipe(Effect.provide(recordingLayer)),
+  );
+
   it.effect("reads the history of a target in index order, without a sort", () =>
     Effect.gen(function* () {
       const pageScanning = yield* PageScanning;

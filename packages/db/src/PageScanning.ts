@@ -153,21 +153,41 @@ const make = Effect.gen(function* () {
       });
     });
 
-  const recentCondition = (cooldownStart: number) =>
-    sql`(${isActive} OR (status = 'completed' AND completed_at > ${cooldownStart}))`;
+  // The active and the recent page scans of a target are two separate
+  // conditions. Each one reads a partial index in a bounded range: an active
+  // index, and the completed index from `cooldownStart` on. With one condition
+  // with OR, the planner can choose `page_scans_target_inserted_at_index`
+  // and read the full history of the target.
+  const activeOf = (targetId: string) =>
+    sql`SELECT * FROM page_scans WHERE target_id = ${targetId} AND ${isActive}`;
+  const recentOf = (targetId: string, cooldownStart: number) =>
+    sql`SELECT * FROM page_scans WHERE target_id = ${targetId} AND status = 'completed'
+      AND completed_at > ${cooldownStart}`;
 
-  /** The newest active page scan of a target, or the newest one completed inside the cooldown. */
+  /**
+   * The active page scan of a target, or else the newest page scan completed
+   * inside the cooldown. Two single reads: a target has at most one active
+   * page scan, and the recent read takes the newest completion from the
+   * completed index.
+   */
   const activeOrRecentScan = (
     targetId: string,
     cooldownMs: number = PAGE_SCAN_COOLDOWN_MS,
   ): Effect.Effect<Option.Option<PageScanRow>, QueryError> =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
+      const active = yield* db.first(
+        "pageScanning.activeOrRecentScan",
+        PageScanRow,
+        sql`${activeOf(targetId)} LIMIT 1`,
+      );
+      if (Option.isSome(active)) {
+        return active;
+      }
       return yield* db.first(
         "pageScanning.activeOrRecentScan",
         PageScanRow,
-        sql`SELECT * FROM page_scans WHERE target_id = ${targetId} AND ${recentCondition(now - cooldownMs)}
-            ORDER BY inserted_at DESC, id DESC LIMIT 1`,
+        sql`${recentOf(targetId, now - cooldownMs)} ORDER BY completed_at DESC, id DESC LIMIT 1`,
       );
     });
 
@@ -175,11 +195,10 @@ const make = Effect.gen(function* () {
   const planGuard = (plan: PageScanPlan, cooldownStart: number) => {
     switch (plan.kind) {
       case "new":
-        return sql`NOT EXISTS (SELECT 1 FROM page_scans
-          WHERE target_id = ${plan.targetId} AND ${recentCondition(cooldownStart)})`;
+        return sql`NOT EXISTS (${activeOf(plan.targetId)})
+          AND NOT EXISTS (${recentOf(plan.targetId, cooldownStart)})`;
       case "replace":
-        return sql`NOT EXISTS (SELECT 1 FROM page_scans
-          WHERE target_id = ${plan.targetId} AND ${isActive})`;
+        return sql`NOT EXISTS (${activeOf(plan.targetId)})`;
     }
   };
 
