@@ -95,7 +95,7 @@ const PageHint = ({ domain }: { readonly domain: string | null }): ReactElement 
     className={
       domain === null
         ? "sr-only"
-        : "mt-2 flex w-full flex-wrap items-center gap-x-2 px-5 text-left text-sm leading-5 text-muted"
+        : "mt-2 flex w-full flex-wrap items-center gap-x-2 text-left text-sm leading-5 text-muted sm:px-5"
     }
   >
     {domain !== null && (
