@@ -185,6 +185,33 @@ describe("hydrationHistory", () => {
     expect(go.mock.calls).toEqual([[1]]);
   });
 
+  it("gives a fragment entry the next index and one key without the Navigation API", async () => {
+    // Issue 281. happy-dom has no Navigation API, as an older browser.
+    loadDocument("/en/about");
+    browserEntry({ __TSR_index: 1, __TSR_key: "loaded", key: "loaded" }, "/en/about");
+    const { history, endHydration } = startHistory();
+    await endHydration();
+
+    followFragment("/en/about#team");
+    const { __TSR_index: index, __TSR_key: key } = history.location.state;
+
+    expect(index).toBe(2);
+    expect(window.history.state).toEqual({ __TSR_index: 2, __TSR_key: key, key });
+  });
+
+  it.each([["panel"], [["panel", 1]], [{ panel: "open" }]])(
+    "does not change the state %j of a page script",
+    async (state) => {
+      loadDocument("/en/about");
+      const { endHydration } = startHistory();
+      await endHydration();
+
+      window.history.pushState(state, "", `${origin}/en/about#team`);
+
+      expect(window.history.state).toEqual(state);
+    },
+  );
+
   it("does not go back when the visitor traverses again while a blocker refuses a Back", async () => {
     // Issue 234: the history went back by the distance of the refused Back from the entry of the
     // later traversal, so the browser showed a third page.

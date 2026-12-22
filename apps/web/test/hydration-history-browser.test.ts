@@ -9,8 +9,11 @@ import {
   answer,
   asked,
   endHydration,
+  followFragment,
+  pushRoute,
   registerWaitingBlocker,
   reloadEntry,
+  routerEntry,
   settled,
   startHistoryPages,
   traverse,
@@ -240,6 +243,91 @@ describe("hydrationHistory in Chromium", { timeout: 30_000 }, () => {
 
     expect(await settled(page)).toEqual({ browser: "/en/contact", router: "/en/contact" });
     expect(await page.evaluate(() => Reflect.get(window, "indexes"))).toEqual([[2, 1]]);
+    await page.close();
+  });
+
+  it("gives the entry of a fragment link one key and the next index", async () => {
+    // Issue 281: the entry had no state. The history gave it the index 0, and a new key at each
+    // read, so the router did not find the scroll position of the entry after a Back.
+    const page = await openTab();
+    await reloadEntry(page, privacyAboutContact, 1);
+    await endHydration(page);
+    await settled(page);
+
+    await followFragment(page, "team");
+    const entry = await routerEntry(page);
+    await pushRoute(page, "/en/audits");
+    await traverse(page, -1);
+
+    expect(entry).toEqual({ href: "/en/about#team", index: 2, key: expect.any(String) });
+    expect(await routerEntry(page)).toEqual(entry);
+    await page.close();
+  });
+
+  it("keeps the index for a second click on the same fragment link", async () => {
+    // The browser replaces the entry then, and the new entry has no state again.
+    const page = await openTab();
+    await reloadEntry(page, privacyAboutContact, 1);
+    await endHydration(page);
+    await settled(page);
+
+    await followFragment(page, "team");
+    await followFragment(page, "team");
+
+    expect(await routerEntry(page)).toMatchObject({ href: "/en/about#team", index: 2 });
+    await page.close();
+  });
+
+  it("gives an entry that a page script pushed without a state a key and the next index", async () => {
+    const page = await openTab();
+    await reloadEntry(page, privacyAboutContact, 1);
+    await endHydration(page);
+    await settled(page);
+
+    await page.evaluate(() => window.history.pushState(null, "", "#team"));
+    const entry = await routerEntry(page);
+    await pushRoute(page, "/en/audits");
+    await traverse(page, -1);
+
+    expect(entry).toEqual({ href: "/en/about#team", index: 2, key: expect.any(String) });
+    expect(await routerEntry(page)).toEqual(entry);
+    await page.close();
+  });
+
+  it("asks about a traversal from the entry of a fragment link, and goes back to it", async () => {
+    // Issue 281: the fragment entry had the index 0 of Privacy, so the blocker got no question.
+    const page = await openTab();
+    await reloadEntry(page, ["/en/privacy", "/en/about"], 1);
+    await endHydration(page);
+    await settled(page);
+    await followFragment(page, "team");
+    await page.reload();
+    await registerWaitingBlocker(page);
+
+    await traverse(page, -2);
+    await endHydration(page);
+    await answer(page, 0, true);
+
+    expect(await settled(page)).toEqual({ browser: "/en/about", router: "/en/about" });
+    expect(await routerEntry(page)).toMatchObject({ href: "/en/about#team", index: 2 });
+    expect(await asked(page)).toEqual(["GO /en/privacy"]);
+    await page.close();
+  });
+
+  it("gives the entries before the start of the history an index too", async () => {
+    // The visitor follows a fragment link before the script of the page runs, and reloads. The
+    // history then wrote the index 0 into the entry of the fragment link.
+    const page = await openTab();
+    await reloadEntry(page, ["/en/privacy", "/en/about"], 1);
+    await page.evaluate(() => {
+      // The history of the router does not see this push.
+      History.prototype.pushState.call(window.history, null, "", "#team");
+    });
+    await page.reload();
+    await endHydration(page);
+    await settled(page);
+
+    expect(await routerEntry(page)).toMatchObject({ href: "/en/about#team", index: 2 });
     await page.close();
   });
 });
