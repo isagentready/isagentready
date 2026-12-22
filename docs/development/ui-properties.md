@@ -73,6 +73,24 @@ Bombadil then stops with "the page under test crashed (status crashed, error cod
 
 The headless shell does not restore a page from this cache, so it did not crash. Chromium 159.0.8154.59 still has the fault, and 159.0.8154.112 does not. A page without the code of the website crashes in the same way, and the flags of Bombadil are not necessary. When the crash comes back after an update of Playwright, repeat these steps first.
 
+### Network changes
+
+On Linux, Docker adds a network interface to the host for each container, and removes it at the end. With IPv6, that interface gets an address of its own. When the addresses of the host change, Chromium stops each request that waits for a connection, also a request to `localhost`. It keeps the requests that already have a connection. The rankings page loads many favicons at the same time, so the next request waits.
+
+A container that starts or stops during the exploration can thus cause two violations that are not faults of the website:
+
+- `oneMainAndHeading`: a document request stops, and the browser shows its own error page with `ERR_NETWORK_CHANGED`. The trace has the URL `chrome-error://chromewebdata/`. That page has one `<h1>` and no `<main>`.
+- `noConsoleErrors`: a server function request stops with "TypeError: Failed to fetch". When the request loads a page, the website shows its error page and logs the error. This is correct. A trace does not hold the network error code, so compare the time with `address-changes.log`.
+
+CI turns off IPv6 for `docker0` and for each new interface, so the addresses stay the same. The artifact has the file `address-changes.log`. When it shows a change at the time of a violation, look at the network first. On your own Linux machine, run these commands before the lane:
+
+```bash
+sudo sysctl -w net.ipv6.conf.default.disable_ipv6=1
+sudo sysctl -w net.ipv6.conf.docker0.disable_ipv6=1
+```
+
+The commands apply until the next restart. Docker on macOS runs in a virtual machine, so its containers add no interface to the host.
+
 ## Settings
 
 | Variable                     | Default     | Meaning                                                      |

@@ -251,7 +251,7 @@ const PillForm = ({
         {buttonText}
       </Button>
     </div>
-    <FormError id={inputId} error={error} className="mt-2 px-5" />
+    <FormError id={inputId} error={error} className="mt-2 sm:px-5" />
     {hint}
   </form>
 );
