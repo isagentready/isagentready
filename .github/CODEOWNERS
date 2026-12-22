@@ -12,3 +12,15 @@
 /.env.schema      @BartWaardenburg
 /priv/methodology/  @BartWaardenburg
 /packages/db/migrations/  @BartWaardenburg
+/.agents/         @BartWaardenburg
+/.mwgrc           @BartWaardenburg
+/patches/         @BartWaardenburg
+/package.json     @BartWaardenburg
+/pnpm-workspace.yaml  @BartWaardenburg
+/tools/deploy/    @BartWaardenburg
+/apps/scan-runner/src/containerSettings.ts  @BartWaardenburg
+/pnpm-lock.yaml   @BartWaardenburg
+/tooling/patches/  @BartWaardenburg
+/tooling/rendering/  @BartWaardenburg
+/apps/web/src/Website.ts  @BartWaardenburg
+/apps/web/src/shell/zone-routes.ts  @BartWaardenburg

@@ -202,7 +202,7 @@ The tool pages (`/:locale/tools`) were the first pages after the shell. These po
 
 ### Server code and the browser bundle
 
-- A route file can import a server module that uses Effect when the import is used only in `server.handlers` or in a `createServerFn` handler. The build removes it from the client bundle. Check it: `npx vp build` in `apps/web` fails in the server build on `cloudflare:workers`, but it writes `dist/client` first. Search the client assets for Effect names (for example `TaggedError`, `FiberImpl`).
+- A route file can import a server module that uses Effect when the import is used only in `server.handlers` or in a `createServerFn` handler. The build removes it from the client bundle. Check it: `pnpm exec vp build` in `apps/web` fails in the server build on `cloudflare:workers`, but it writes `dist/client` first. Search the client assets for Effect names (for example `TaggedError`, `FiberImpl`).
 - A module that imports `src/server/env.ts` (`cloudflare:workers`) cannot load in a unit test. Keep the pure server code (parsing, decoding, mapping) in one module and the code that reads the bindings in another (`server/tools.ts` and `server/tool-post.ts`).
 - A server function runs at `/_serverFn/...`, so the locale of the path is not the locale of the page. Send the locale in the data and pass it to a message: `m.some_message({}, { locale })`.
 - The design system fields are uncontrolled (`defaultValue`). To show new values after a result, give the form a new `key`.
