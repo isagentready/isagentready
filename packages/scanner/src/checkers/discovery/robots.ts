@@ -399,7 +399,7 @@ const crawlersRefs = [
     url: "https://developers.google.com/search/docs/crawling-indexing/robots/intro",
   },
   { title: "RFC 9309 - Robots Exclusion Protocol", url: "https://www.rfc-editor.org/rfc/rfc9309" },
-  { title: "OpenAI GPTBot documentation", url: "https://platform.openai.com/docs/bots/gptbot" },
+  { title: "OpenAI crawlers and user agents", url: "https://developers.openai.com/api/docs/bots" },
 ];
 const crawlersCodeExample = `# Cover current and future agents with the default policy.
 User-agent: *

@@ -225,3 +225,43 @@ describe("follows", () => {
     ).toContain("overall_score value -> unclassified");
   });
 });
+
+describe("advice updates", () => {
+  const references = (title: string, url: string): Fields => ({ references: [{ title, url }] });
+
+  it("reads a recorded advice text that a standards review changed as a deliberate correction", () => {
+    expect(
+      causes(
+        result([
+          checkpoint(
+            "1.2",
+            references(
+              "OpenAI GPTBot documentation",
+              "https://platform.openai.com/docs/bots/gptbot",
+            ),
+          ),
+        ]),
+        result([
+          checkpoint(
+            "1.2",
+            references(
+              "OpenAI crawlers and user agents",
+              "https://developers.openai.com/api/docs/bots",
+            ),
+          ),
+        ]),
+      ),
+    ).toEqual(["1.2 references -> deliberate correction"]);
+  });
+
+  it("leaves another change of the same field unclassified", () => {
+    expect(
+      causes(
+        result([checkpoint("1.2", references("OpenAI GPTBot documentation", "https://a.test"))]),
+        result([
+          checkpoint("1.2", references("OpenAI crawlers and user agents", "https://b.test")),
+        ]),
+      ),
+    ).toEqual(["1.2 references -> unclassified"]);
+  });
+});
