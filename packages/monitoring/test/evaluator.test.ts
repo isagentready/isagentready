@@ -61,7 +61,7 @@ const requires = (...ids: ReadonlyArray<string>): EvaluatedPolicy =>
   policy({ requiredChecks: Arr.map(ids, (id) => ({ id, minimum_status: "pass" })) });
 
 describe("a corrected rule of the same methodology", () => {
-  it("gives a neutral notice when a corrected check no longer applies", () => {
+  it("gives a neutral notice when the baseline has no revision and a corrected check no longer applies", () => {
     const [baseline, current] = corrected([["4.22", "pass"]], [["4.22", "skip"]], [90, 60]);
     const result = evaluate(requires("4.22"), baseline, current, NOW);
     expect(result).toMatchObject({
@@ -130,6 +130,23 @@ describe("a corrected rule of the same methodology", () => {
     const result = evaluate(requires("4.22"), baseline, current, NOW);
     expect(result).toMatchObject({ conclusion: "success", severity: "none" });
     expect(result.result).not.toHaveProperty("standards_update");
+  });
+
+  it("compares a baseline with a revision against a scan without one as other rules", () => {
+    const [first, second] = corrected([["4.22", "pass"]], [["4.22", "skip"]]);
+    const result = evaluate(
+      requires("4.22"),
+      { ...first, ruleRevision: 2 },
+      { ...second, ruleRevision: undefined },
+      NOW,
+    );
+    expect(result).toMatchObject({ conclusion: "neutral", methodologyChanged: true });
+  });
+
+  it("compares two scans without a revision as the same rules", () => {
+    const [first, second] = corrected([["4.22", "pass"]], [["4.22", "skip"]]);
+    const result = evaluate(requires("4.22"), first, { ...second, ruleRevision: undefined }, NOW);
+    expect(result).toMatchObject({ conclusion: "failure", methodologyChanged: false });
   });
 
   it("reports a regression between two scans with the same rules", () => {

@@ -179,6 +179,7 @@ The Elixir evaluator compares two scans when their methodology versions are equa
 | Another check also lost its minimum status | `failure`. `violations` holds the other checks only, and `standards_update` holds the corrected checks |
 | No check lost its minimum status | `success` |
 
+- A scan without `rule_revision` has the first rules. The comparison works in both directions: a baseline with a revision and a scan without one also have other rules, for example after a rollback.
 - `from_version` and `to_version` of this `standards_update` are equal.
 - The score and the corrected checks do not raise the severity, because the correction can be their cause.
 - A corrected check that was below its minimum status in the baseline stays a violation.
