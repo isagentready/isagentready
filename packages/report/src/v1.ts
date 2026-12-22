@@ -9,6 +9,7 @@
  */
 import { Bindings } from "@isagentready/scanner/checkpoint";
 import { interpolate } from "@isagentready/scanner/messages";
+import { gradeIn } from "@isagentready/scanner/headline-scoring";
 import { version202701 } from "@isagentready/scanner/methodology-2027-01";
 import { categoryLabel } from "@isagentready/scanner/taxonomy";
 import * as Arr from "effect/Array";
@@ -163,6 +164,7 @@ const v1Profiles = (builder: ReportBuilder, scan: StoredScan): Fields => {
   return Rec.map(profiles, (result, name) => ({
     ...result,
     ...(hasOwnApplicability(stored[name]) ? {} : profileStates[stateOf(name, stored[name])]),
+    grade: result.score === null ? null : gradeIn(version202701.gradeBands, result.score),
   }));
 };
 

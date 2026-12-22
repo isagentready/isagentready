@@ -191,6 +191,23 @@ describe("serialize_scan_report", () => {
       expect(legacyScan(builder, scan, "example.com", timing)["profiles"]).toMatchObject(expected);
     });
 
+    it("have a grade of the bands of the version", () => {
+      const grades = Arr.map([39, 40, 59, 60, 74, 75, 89, 90, 99], (score) => {
+        const report = build(
+          reportScan({
+            methodology_version: "2027-01",
+            profile_results: { ai_search_visibility: { state: "scored", score } },
+          }),
+        );
+        const profiles = report["profiles"];
+        return Predicate.hasProperty(profiles, "ai_search_visibility") &&
+          Predicate.hasProperty(profiles.ai_search_visibility, "grade")
+          ? profiles.ai_search_visibility.grade
+          : undefined;
+      });
+      expect(grades).toEqual(["F", "D", "D", "C", "C", "B", "B", "A", "A"]);
+    });
+
     it("make no claim for a profile without a stored result", () => {
       const missing = build(reportScan({ methodology_version: "2027-01", profile_results: {} }));
       expect(missing["profiles"]).toMatchObject({
