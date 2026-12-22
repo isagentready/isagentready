@@ -12,6 +12,7 @@ import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Order from "effect/Order";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
@@ -313,6 +314,20 @@ type ReserveResult<B extends QuotaBucket> =
   | { readonly _tag: "Denied"; readonly retryAfterSeconds: number; readonly bucket: B };
 
 /**
+ * Gives the units of a request back to each bucket. A refund that fails does
+ * not stop the refunds of the other buckets. The effect then fails after them.
+ */
+export const refundUnits = (
+  buckets: ReadonlyArray<QuotaBucket>,
+  requestId: string,
+): Effect.Effect<void, never, ScanQuota> =>
+  Effect.flatMap(Effect.service(ScanQuota), (quota) =>
+    Effect.forEach(buckets, (bucket) => Effect.exit(quota.refund(bucket.key, requestId))).pipe(
+      Effect.flatMap(Exit.asVoidAll),
+    ),
+  );
+
+/**
  * Takes `units` from each bucket, in key order. When one bucket denies or
  * fails, the buckets before it (and on failure, the current bucket too, in
  * case its reservation was written before the failure) get their units back.
@@ -347,21 +362,10 @@ export const reserveUnits = <B extends QuotaBucket>(
         ),
       );
       if (result._tag === "Denied") {
-        yield* Effect.forEach(taken, (previous) => quota.refund(previous.key, requestId), {
-          discard: true,
-        });
+        yield* refundUnits(taken, requestId);
         return { ...result, bucket };
       }
       taken.push(bucket);
     }
     return { _tag: "Allowed" as const };
   });
-
-/** Gives the units of a request back to each bucket. */
-export const refundUnits = (
-  buckets: ReadonlyArray<QuotaBucket>,
-  requestId: string,
-): Effect.Effect<void, never, ScanQuota> =>
-  Effect.flatMap(Effect.service(ScanQuota), (quota) =>
-    Effect.forEach(buckets, (bucket) => quota.refund(bucket.key, requestId), { discard: true }),
-  );
