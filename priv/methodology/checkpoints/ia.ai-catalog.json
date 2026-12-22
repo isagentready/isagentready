@@ -27,7 +27,7 @@
       },
       {
         "order": 2,
-        "action": "Serve the file as application/json with HTTP 200.",
+        "action": "Serve the file as application/ai-catalog+json with HTTP 200.",
         "code_example": null,
         "language": null
       },
@@ -62,7 +62,7 @@
       "fix_summary": "Publiceer een geldige AI Catalog en vermeld deze in de homepage-head en HTTP Link-header.",
       "steps": [
         "Maak /.well-known/ai-catalog.json met specVersion en entries. Geef elke entry een identifier, een mediatype en precies één same-origin URL of inline datawaarde.",
-        "Lever het bestand als application/json met HTTP 200.",
+        "Lever het bestand als application/ai-catalog+json met HTTP 200.",
         "Voeg een link rel=\"ai-catalog\" toe aan de head van de homepage en een overeenkomstige HTTP Link-header die naar dezelfde catalogus verwijst."
       ],
       "verify_expect": "De head van de homepage en de HTTP Link-header verwijzen naar dezelfde catalogus. Haal die URL op en controleer specVersion en geldige entries; alleen een link vanuit llms.txt voldoet niet aan beide verwijzingen."

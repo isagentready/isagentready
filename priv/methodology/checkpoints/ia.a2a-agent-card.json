@@ -23,12 +23,12 @@
     }
   ],
   "fix": {
-    "summary": "Serve an A2A Agent Card with name, description, url, capabilities and supportedInterfaces.",
+    "summary": "Serve an A2A Agent Card with name, description, version, capabilities, supportedInterfaces, default input and output modes, and skills.",
     "steps": [
       {
         "order": 1,
         "action": "Create /.well-known/agent-card.json with the required A2A 1.0 fields.",
-        "code_example": "{\n  \"name\": \"Example agent\",\n  \"description\": \"Answers questions about Example products\",\n  \"url\": \"https://example.com/a2a\",\n  \"version\": \"1.0.0\",\n  \"capabilities\": {\"streaming\": false},\n  \"supportedInterfaces\": [{\"url\": \"https://example.com/a2a\", \"protocolBinding\": \"JSONRPC\"}],\n  \"skills\": [{\"id\": \"search\", \"name\": \"Search\", \"description\": \"Search the catalog\"}]\n}",
+        "code_example": "{\n  \"name\": \"Example agent\",\n  \"description\": \"Answers questions about Example products\",\n  \"version\": \"1.0.0\",\n  \"capabilities\": {\"streaming\": false},\n  \"supportedInterfaces\": [{\"url\": \"https://example.com/a2a\", \"protocolBinding\": \"JSONRPC\", \"protocolVersion\": \"1.0\"}],\n  \"defaultInputModes\": [\"text/plain\"],\n  \"defaultOutputModes\": [\"text/plain\"],\n  \"skills\": [{\"id\": \"search\", \"name\": \"Search\", \"description\": \"Search the catalog\", \"tags\": [\"search\"]}]\n}",
         "language": "json"
       },
       {
@@ -44,7 +44,7 @@
     }
   },
   "verify": {
-    "command": "curl -sf https://{domain}/.well-known/agent-card.json | jq -e '.name and .url'",
+    "command": "curl -sf https://{domain}/.well-known/agent-card.json | jq -e '.name and (.supportedInterfaces | length > 0)'",
     "expect": "exit code 0"
   },
   "lifecycle": {
@@ -57,7 +57,7 @@
     "nl": {
       "name": "A2A Agent Card",
       "why": "Het Agent2Agent-protocol (A2A) maakt communicatie tussen agents mogelijk. Een Agent Card op /.well-known/agent-card.json beschrijft de mogelijkheden en de ondersteunde A2A-interfaces van de agent.",
-      "fix_summary": "Lever een A2A Agent Card met name, description, url, capabilities en supportedInterfaces.",
+      "fix_summary": "Lever een A2A Agent Card met name, description, version, capabilities, supportedInterfaces, standaard input- en outputmodi, en skills.",
       "steps": [
         "Maak /.well-known/agent-card.json met de verplichte A2A 1.0-velden.",
         "Lever het bestand als application/json met HTTP 200."

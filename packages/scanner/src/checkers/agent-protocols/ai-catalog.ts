@@ -205,7 +205,7 @@ const recommendation = (status: CheckpointStatus): string | null => {
     case "partial":
       return "Advertise the catalog from the homepage head with link rel=ai-catalog and an equivalent HTTP Link header.";
     default:
-      return "Publish a bounded same-origin AI Catalog at /.well-known/ai-catalog.json (Content-Type application/json) with specVersion and entries that each carry a urn:air identifier, a media type and exactly one url or inline data value.";
+      return "Publish a bounded same-origin AI Catalog at /.well-known/ai-catalog.json (Content-Type application/ai-catalog+json) with specVersion and entries that each carry a urn:air identifier, a media type and exactly one url or inline data value.";
   }
 };
 

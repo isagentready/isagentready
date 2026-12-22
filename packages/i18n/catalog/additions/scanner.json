@@ -5936,6 +5936,90 @@
           "Het geverifieerde API-endpoint staat het cross-origin-verzoek zonder inloggegevens toe."
         ]
       }
+    },
+    {
+      "id": "scanner_add_top_level_schema_https_schemas_5f48cb84",
+      "context": null,
+      "msgid": "Add top-level \"$schema\": \"https://schemas.agentskills.io/discovery/0.2.0/schema.json\" so the index is recognized as v0.2.0.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg op het hoogste niveau \"$schema\": \"https://schemas.agentskills.io/discovery/0.2.0/schema.json\" toe zodat de index wordt herkend als v0.2.0."
+        ]
+      }
+    },
+    {
+      "id": "scanner_migrate_to_v0_2_0_add_522eb7fe",
+      "context": null,
+      "msgid": "Migrate to v0.2.0: add \"$schema\": \"https://schemas.agentskills.io/discovery/0.2.0/schema.json\", rename \"sha256\" to \"digest\" (prefix value with \"sha256:\"), and use type \"skill-md\" or \"archive\".",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Migreer naar v0.2.0: voeg \"$schema\": \"https://schemas.agentskills.io/discovery/0.2.0/schema.json\" toe, hernoem \"sha256\" naar \"digest\" (met voorvoegsel \"sha256:\") en gebruik type \"skill-md\" of \"archive\"."
+        ]
+      }
+    },
+    {
+      "id": "scanner_agent_skills_index_at_url_has_8ab4a4fd",
+      "context": null,
+      "msgid": "Agent Skills index at %{url} has %{total} v0.2.0-shaped skill(s) but no top-level $schema. Add the canonical $schema (https://schemas.agentskills.io/discovery/0.2.0/schema.json) for full credit.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De Agent Skills-index op %{url} bevat %{total} skill(s) in v0.2.0-formaat maar geen $schema op het hoogste niveau. Voeg het canonieke $schema (https://schemas.agentskills.io/discovery/0.2.0/schema.json) toe voor volledige score."
+        ]
+      }
+    },
+    {
+      "id": "scanner_agent_skills_index_at_url_has_f36d31c4",
+      "context": null,
+      "msgid": "Agent Skills index at %{url} has %{total} v0.2.0-shaped skill(s) but %{schema_note}. Add the canonical $schema (https://schemas.agentskills.io/discovery/0.2.0/schema.json) for full credit.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De Agent Skills-index op %{url} bevat %{total} skill(s) in v0.2.0-formaat maar %{schema_note}. Voeg het canonieke $schema (https://schemas.agentskills.io/discovery/0.2.0/schema.json) toe voor volledige score."
+        ]
+      }
+    },
+    {
+      "id": "scanner_publish_an_svcb_record_under_index_6e298114",
+      "context": null,
+      "msgid": "Publish an SVCB record under `_index._agents.%{zone}` for your agent index, and let it point to your AI Catalog or to the record of each agent that you serve. An index TXT fallback may coexist with a direct SVCB record.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer een SVCB-record onder `_index._agents.%{zone}` voor je agent-index, en laat het verwijzen naar je AI Catalog of naar het record van elke agent die je aanbiedt. Een index-TXT-fallback mag naast een direct SVCB-record bestaan."
+        ]
+      }
+    },
+    {
+      "id": "scanner_publish_a_bounded_same_origin_ai_e9958fbc",
+      "context": null,
+      "msgid": "Publish a bounded same-origin AI Catalog at /.well-known/ai-catalog.json (Content-Type application/ai-catalog+json) with specVersion and entries that each carry a urn:air identifier, a media type and exactly one url or inline data value.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer een begrensde AI Catalog op dezelfde origin op /.well-known/ai-catalog.json (Content-Type application/ai-catalog+json) met specVersion en entries die elk een urn:air-identifier, een mediatype en precies één url of inline data-waarde bevatten."
+        ]
+      }
     }
   ]
 }

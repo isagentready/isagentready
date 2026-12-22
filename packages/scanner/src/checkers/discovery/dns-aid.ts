@@ -2,7 +2,7 @@
  * Port of `Discovery.DnsAid`: checkpoint 1.14, DNS for AI Discovery
  * (DNS-AID) records.
  *
- * draft-mozleywilliams-dnsop-dnsaid publishes agent endpoints as SVCB (or
+ * draft-mozleywilliams-dawn-dnsaid publishes agent endpoints as SVCB (or
  * HTTPS) records under the `_agents` namespace. The lookups go through DNS
  * over HTTPS (the JSON resolver of Google) with `fetchJson` of the fetcher.
  * No records never lowers the headline score, and a resolver outage gives a
@@ -43,8 +43,8 @@ const why =
 
 const references = [
   {
-    title: "draft-mozleywilliams-dnsop-dnsaid: DNS for AI Discovery",
-    url: "https://datatracker.ietf.org/doc/draft-mozleywilliams-dnsop-dnsaid/",
+    title: "draft-mozleywilliams-dawn-dnsaid: DNS for AI Discovery",
+    url: "https://datatracker.ietf.org/doc/draft-mozleywilliams-dawn-dnsaid/",
   },
   {
     title: "RFC 9460: SVCB and HTTPS resource records",
@@ -169,11 +169,9 @@ const resolveAll = (
 
 const codeExample = (
   zone: string,
-): string => `; DNS-AID example: use only names for services you expose.
+): string => `; DNS-AID example: the index is the well-known entry point.
 ; This example assumes HTTPS over h2 on port 443 at ${zone}.
-_index._agents.${zone}. 3600 IN SVCB 1 ${zone}. alpn="h2" port=443
-_mcp._agents.${zone}.   3600 IN SVCB 1 ${zone}. alpn="h2" port=443
-_a2a._agents.${zone}.   3600 IN SVCB 1 ${zone}. alpn="h2" port=443`;
+_index._agents.${zone}. 3600 IN SVCB 1 ${zone}. alpn="h2" port=443`;
 
 const missing = (zone: string): Checkpoint => ({
   id,
@@ -187,7 +185,7 @@ const missing = (zone: string): Checkpoint => ({
     "No DNS-AID records found: _index._agents, _mcp._agents and _a2a._agents under %{zone} return no SVCB, HTTPS or TXT answers.",
   details_bindings: { zone },
   recommendation:
-    "Publish an SVCB record under `_index._agents.%{zone}` for your agent index. Add `_mcp._agents.%{zone}` and `_a2a._agents.%{zone}` only for protocols you serve. An index TXT fallback may coexist with a direct SVCB record.",
+    "Publish an SVCB record under `_index._agents.%{zone}` for your agent index, and let it point to your AI Catalog or to the record of each agent that you serve. An index TXT fallback may coexist with a direct SVCB record.",
   recommendation_bindings: { zone },
   why,
   code_example: codeExample(zone),

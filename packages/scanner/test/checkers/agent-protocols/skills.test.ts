@@ -12,8 +12,7 @@ import { repeat } from "../../support/text.ts";
 const base = "https://example.com";
 const primary = "https://example.com/.well-known/agent-skills/index.json";
 const fallback = "https://example.com/.well-known/skills/index.json";
-const v020Schema =
-  "https://raw.githubusercontent.com/cloudflare/agent-skills-discovery-rfc/main/schema/index.schema.json";
+const v020Schema = "https://schemas.agentskills.io/discovery/0.2.0/schema.json";
 const validDigest = `sha256:${repeat("a", 64)}`;
 
 const validSkill = {
@@ -105,7 +104,7 @@ describe("Skills (4.11)", () => {
       expect(checkpoint.reason_code).toBe("skills_index_schema_missing");
       expect(checkpoint.observed).toEqual({ url: primary, total: 1, schema: null });
       expect(checkpoint.details).toBe(
-        "Agent Skills index at %{url} has %{total} v0.2.0-shaped skill(s) but no top-level $schema. Add the canonical $schema (cloudflare/agent-skills-discovery-rfc index.schema.json) for full credit.",
+        "Agent Skills index at %{url} has %{total} v0.2.0-shaped skill(s) but no top-level $schema. Add the canonical $schema (https://schemas.agentskills.io/discovery/0.2.0/schema.json) for full credit.",
       );
       expect(interpolateCheckpoint(checkpoint).details).toContain("$schema");
       expect(checkpoint.recommendation).toBe(
@@ -127,7 +126,7 @@ describe("Skills (4.11)", () => {
         schema_note: `non-canonical $schema (${schema})`,
       });
       expect(interpolateCheckpoint(checkpoint).details).toBe(
-        `Agent Skills index at ${primary} has 1 v0.2.0-shaped skill(s) but non-canonical $schema (${schema}). Add the canonical $schema (cloudflare/agent-skills-discovery-rfc index.schema.json) for full credit.`,
+        `Agent Skills index at ${primary} has 1 v0.2.0-shaped skill(s) but non-canonical $schema (${schema}). Add the canonical $schema (https://schemas.agentskills.io/discovery/0.2.0/schema.json) for full credit.`,
       );
     }),
   );

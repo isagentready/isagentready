@@ -36,10 +36,9 @@ const references = [
 ];
 
 const codeExample =
-  '{\n  "$schema": "https://raw.githubusercontent.com/cloudflare/agent-skills-discovery-rfc/main/schema/index.schema.json",\n  "version": "0.2.0",\n  "skills": [\n    {\n      "name": "search-products",\n      "type": "skill-md",\n      "description": "Search the product catalog",\n      "url": "https://example.com/.well-known/agent-skills/search-products/SKILL.md",\n      "digest": "sha256:abc123..."\n    }\n  ]\n}';
+  '{\n  "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",\n  "skills": [\n    {\n      "name": "search-products",\n      "type": "skill-md",\n      "description": "Search the product catalog",\n      "url": "https://example.com/.well-known/agent-skills/search-products/SKILL.md",\n      "digest": "sha256:abc123..."\n    }\n  ]\n}';
 
-const v020Schema =
-  "https://raw.githubusercontent.com/cloudflare/agent-skills-discovery-rfc/main/schema/index.schema.json";
+const v020Schema = "https://schemas.agentskills.io/discovery/0.2.0/schema.json";
 const validTypes: ReadonlyArray<string> = ["skill-md", "archive"];
 // PCRE `$` also matches before a final newline. A fixed-length pattern: linear.
 const digestPattern = new RegExp(`^sha256:[a-f0-9]{64}${endAnchor}`, "i");
@@ -215,12 +214,12 @@ const schemaMissing = (endpoint: string, total: number, schema: LegacySchema): C
   ...(schema.text === null
     ? {
         details:
-          "Agent Skills index at %{url} has %{total} v0.2.0-shaped skill(s) but no top-level $schema. Add the canonical $schema (cloudflare/agent-skills-discovery-rfc index.schema.json) for full credit.",
+          "Agent Skills index at %{url} has %{total} v0.2.0-shaped skill(s) but no top-level $schema. Add the canonical $schema (https://schemas.agentskills.io/discovery/0.2.0/schema.json) for full credit.",
         details_bindings: { url: endpoint, total: String(total) },
       }
     : {
         details:
-          "Agent Skills index at %{url} has %{total} v0.2.0-shaped skill(s) but %{schema_note}. Add the canonical $schema (cloudflare/agent-skills-discovery-rfc index.schema.json) for full credit.",
+          "Agent Skills index at %{url} has %{total} v0.2.0-shaped skill(s) but %{schema_note}. Add the canonical $schema (https://schemas.agentskills.io/discovery/0.2.0/schema.json) for full credit.",
         details_bindings: { url: endpoint, total: String(total), schema_note: schema.note },
       }),
   recommendation: `Add top-level "$schema": "${v020Schema}" so the index is recognized as v0.2.0.`,

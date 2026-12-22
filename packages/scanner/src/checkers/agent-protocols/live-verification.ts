@@ -744,7 +744,9 @@ const mcpCheckpointOf = (
       : "Support current stateless discovery or the legacy handshake, capability listing, valid schemas, and standard JSON-RPC errors without invoking tools.",
   why: "Live read-only negotiation proves that discovered MCP metadata maps to a usable protocol endpoint.",
   code_example: null,
-  references: [{ title: "MCP specification", url: "https://spec.modelcontextprotocol.io" }],
+  references: [
+    { title: "MCP specification", url: "https://modelcontextprotocol.io/specification" },
+  ],
   evidence: {
     invalid_method_sent: status === "pass" ? true : null,
     protocol_version: protocolVersion,

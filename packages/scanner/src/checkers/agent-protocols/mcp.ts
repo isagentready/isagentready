@@ -42,7 +42,7 @@ const mcpWhy =
 
 const mcpReferences: ReadonlyArray<CheckpointReference> = [
   { title: "Model Context Protocol", url: "https://modelcontextprotocol.io" },
-  { title: "MCP specification", url: "https://spec.modelcontextprotocol.io" },
+  { title: "MCP specification", url: "https://modelcontextprotocol.io/specification" },
   {
     title: "SEP-1649 server card",
     url: "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2127",
