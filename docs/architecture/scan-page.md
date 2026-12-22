@@ -85,6 +85,10 @@ The endpoints of the page are internal: `openapi.json` leaves them out, and the 
 
 The page also uses the pipeline: `POST /internal/web/scans` to start a scan with the same checks and limits as `POST /api/v1/scan` (URL check, burst limit 20 a minute, hourly quota 100 per address, the `api` request bucket 100 per hour), and the progress socket `GET /api/v1/scans/{id}/progress` (the scan must exist, burst limit). A browser scan of Phoenix also counted a session bucket of 20 an hour. The port does not: a visitor can drop the cookie, so only the address bucket limits a client.
 
+### Two versions during a deploy
+
+A deploy updates the API Worker before the web Worker (inferred from `alchemy.run.ts`). In that time, and after a rollback of only the web Worker, the earlier web Worker reads the new API. It checks each answer against its own schema and answers 503 when a required field is missing. So an endpoint keeps each field that the web Worker of the release before requires. To remove a field, first release a web Worker that does not require it.
+
 ### Reads of one page view
 
 The reads come from `apps/api/src/scanPage/load.ts` (inferred from the code, not measured on a deploy). The quota buckets are Durable Objects and do not count here.

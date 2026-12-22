@@ -78,7 +78,7 @@ export const Checkpoint = CheckpointV4.mapFields((fields) => ({
   /** The message of the reason code, in the locale of the report. Never the code itself. */
   reason: Schema.NullOr(Schema.String),
 }));
-export const issueFields = [
+const issueFields = [
   "checkpoint_id",
   "name",
   "status",
@@ -88,6 +88,15 @@ export const issueFields = [
   "evidence",
   "recommendation",
 ] as const;
+
+/** An issue of the page of a page scan. */
+export const PageIssueView = IssueV4.mapFields(Struct.pick(issueFields));
+
+/**
+ * An issue of the scan page of a site. The page does not show `potential_gain`. The web Worker of
+ * an earlier release requires it, and it reads this API during a deploy and after its rollback.
+ */
+const SiteIssueView = IssueV4.mapFields(Struct.pick([...issueFields, "potential_gain"]));
 
 /** A step of the agent journey and the headline categories that it groups. */
 const JourneyStepId = Schema.Literals(["find", "read", "act"]);
@@ -119,7 +128,7 @@ const gate = AccessGateV4.mapFields((fields) => ({
 /** The fields of contract 4.0 that the scan page sends to the browser. */
 export const ScanReportView = ReportV4.mapFields((fields) => ({
   ...Struct.pick(fields, headlineFields),
-  issues: Schema.Array(IssueV4.mapFields(Struct.pick(issueFields))),
+  issues: Schema.Array(SiteIssueView),
   access_gate: gate,
   categories: Schema.Array(
     HeadlineCategoryV4.mapFields((category) => ({
@@ -304,7 +313,7 @@ const byShownGain: Order.Order<ReportIssue> = Order.combineAll([
 ]);
 
 /** The issue with bounds on each text. */
-export const issueView = (issue: ReportIssue): ScanReportView["issues"][number] => ({
+export const issueView = (issue: ReportIssue): typeof PageIssueView.Type => ({
   ...Struct.pick(issue, issueFields),
   name: boundedText(issue.name, limits.name),
   recommendation: boundedOptional(issue.recommendation, limits.recommendation),
@@ -334,5 +343,8 @@ export const scanReportView = (report: ReportV4): ScanReportView => ({
     ...panel,
     checkpoints: Arr.map(panel.checkpoints, (cp) => siteCheckpointView(cp, report.domain)),
   })),
-  issues: Arr.map(Arr.sort(report.issues, byShownGain), issueView),
+  issues: Arr.map(Arr.sort(report.issues, byShownGain), (issue) => ({
+    ...issueView(issue),
+    potential_gain: issue.potential_gain,
+  })),
 });
