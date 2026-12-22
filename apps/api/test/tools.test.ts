@@ -12,6 +12,7 @@ import * as Ref from "effect/Ref";
 import * as Str from "effect/String";
 import { consume, refund, ScanQuota } from "../src/scans/quota.ts";
 import { ApiRateLimit } from "../src/http/handlers/scanHandlers.ts";
+import * as TestClock from "effect/testing/TestClock";
 import { ToolRunLeases } from "../src/tools/lease.ts";
 import {
   ToolRunDeadlineExceeded,
@@ -34,7 +35,7 @@ import {
   ToolRunnerGateway,
 } from "../src/tools/run.ts";
 import {
-  makeMemoryToolRunLeases,
+  makeToolRunLeaseStores,
   makeRecorder,
   memoryQuota,
   memoryStore,
@@ -63,12 +64,14 @@ const robotsResult = {
 const gateway = (
   calls: Ref.Ref<ReadonlyArray<ToolRunRequest>>,
   answer: Effect.Effect<ToolRunOutcome, ToolRunnerError>,
+  // The host of the container, which frees the lease after the destroy.
+  onAnswer: (address: string, leaseId: string) => Effect.Effect<void> = () => Effect.void,
 ) =>
   Layer.succeed(ToolRunnerGateway, {
-    run: (request) =>
+    run: (request, leaseId) =>
       Effect.andThen(
         Ref.update(calls, (all) => [...all, request]),
-        answer,
+        Effect.tap(answer, () => onAnswer(request.caller.clientIp, leaseId)),
       ),
   });
 
@@ -408,7 +411,8 @@ describe("review findings", () => {
       const { recorder, calls, services } = yield* setup;
       const release = yield* Deferred.make<void>();
       // One lease store for all runs of the test, as one Durable Object per address.
-      const leases = Layer.succeed(ToolRunLeases, yield* makeMemoryToolRunLeases);
+      const stores = yield* makeToolRunLeaseStores;
+      const leases = Layer.succeed(ToolRunLeases, stores.leases);
       const layer = Layer.mergeAll(
         services,
         openBurst,
@@ -420,6 +424,7 @@ describe("review findings", () => {
             result: robotsResult,
             stats,
           }),
+          stores.free,
         ),
       );
       const run = (clientIp: string) =>
@@ -442,6 +447,53 @@ describe("review findings", () => {
       // The lease ends with the run.
       expect((yield* run("203.0.113.40"))._tag).toBe("Completed");
       expect(yield* Ref.get(calls)).toHaveLength(3);
+    }),
+  );
+
+  it.effect("S2: a next run of the address waits until the container of the last run is gone", () =>
+    Effect.gen(function* () {
+      const { calls, recorder, services } = yield* setup;
+      const stores = yield* makeToolRunLeaseStores;
+      const lastLease = yield* Ref.make("");
+      const layer = Layer.mergeAll(
+        services,
+        openBurst,
+        Layer.succeed(ToolRunLeases, stores.leases),
+        gateway(
+          calls,
+          Effect.succeed({ _tag: "Robots", result: robotsResult, stats }),
+          // The container still runs after the answer.
+          (_address, leaseId) => Ref.set(lastLease, leaseId),
+        ),
+      );
+      const address = "203.0.113.42";
+      const run = robotsFetch(
+        { sessionId: null, clientIp: address },
+        { url: "example.com", path: null },
+      ).pipe(Effect.provide(layer));
+      expect((yield* run)._tag).toBe("Completed");
+
+      const next = yield* Effect.forkChild(run);
+      yield* TestClock.adjust("2 seconds");
+      expect(next.pollUnsafe()).toBeUndefined();
+      expect(yield* Ref.get(calls)).toHaveLength(1);
+      yield* stores.free(address, yield* Ref.get(lastLease));
+      yield* TestClock.adjust("250 millis");
+      expect((yield* Fiber.join(next))._tag).toBe("Completed");
+      expect(yield* Ref.get(calls)).toHaveLength(2);
+
+      // A container that does not end gives "busy" after about 6 seconds, without a unit.
+      const refused = yield* Effect.forkChild(run);
+      yield* TestClock.adjust("7 seconds");
+      expect(yield* Fiber.join(refused)).toEqual({
+        _tag: "Failed",
+        failure: { _tag: "ToolsBusy" },
+      });
+      expect(unitsTaken(recorder, `tools:${address}`)).toBe(2);
+
+      // The lease of a host that stopped ends by its time limit.
+      yield* TestClock.adjust("20 seconds");
+      expect((yield* run)._tag).toBe("Completed");
     }),
   );
 });

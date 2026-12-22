@@ -52,7 +52,7 @@ import {
 import { PageScanWorkflows } from "../../src/scans/pageInitiation.ts";
 import { ProgressSink } from "../../src/scans/pipeline.ts";
 import { consume, type CounterStore, refund, ScanQuota } from "../../src/scans/quota.ts";
-import { acquireLease, releaseLease, ToolRunLeases } from "../../src/tools/lease.ts";
+import { acquireLease, endLease, releaseLease, ToolRunLeases } from "../../src/tools/lease.ts";
 import { ToolRunnerGateway } from "../../src/tools/run.ts";
 
 export interface Recorder {
@@ -156,31 +156,41 @@ export const memoryQuota = (
     });
   });
 
-/** The run leases in memory: one store per address, one call at a time, as the Durable Object. */
-export const makeMemoryToolRunLeases: Effect.Effect<ToolRunLeases["Service"]> = Effect.gen(
-  function* () {
-    const lock = yield* Semaphore.make(1);
-    const stores = new Map<string, Map<string, unknown>>();
-    const store = (address: string) => {
-      const entries = stores.get(address) ?? new Map<string, unknown>();
-      stores.set(address, entries);
-      return memoryStore(entries);
-    };
-    return ToolRunLeases.of({
-      acquire: (address, leaseId) =>
-        lock.withPermits(1)(
-          Effect.flatMap(Clock.currentTimeMillis, (now) =>
-            acquireLease(store(address), { leaseId, now }),
-          ),
+/**
+ * The run leases in memory: one store per address, one call at a time, as the Durable Object.
+ * `free` is the call of the runner host after the destroy of a container.
+ */
+export const makeToolRunLeaseStores = Effect.gen(function* () {
+  const lock = yield* Semaphore.make(1);
+  const stores = new Map<string, Map<string, unknown>>();
+  const store = (address: string) => {
+    const entries = stores.get(address) ?? new Map<string, unknown>();
+    stores.set(address, entries);
+    return memoryStore(entries);
+  };
+  const release = (address: string, leaseId: string, containerGone: boolean) =>
+    lock.withPermits(1)(releaseLease(store(address), { leaseId, containerGone }));
+  const leases = ToolRunLeases.of({
+    acquire: (address, leaseId) =>
+      lock.withPermits(1)(
+        Effect.flatMap(Clock.currentTimeMillis, (now) =>
+          acquireLease(store(address), { leaseId, now }),
         ),
-      release: (address, leaseId) => lock.withPermits(1)(releaseLease(store(address), leaseId)),
-    });
-  },
-);
+      ),
+    end: (address, leaseId) =>
+      lock.withPermits(1)(
+        Effect.flatMap(Clock.currentTimeMillis, (now) =>
+          endLease(store(address), { leaseId, now }),
+        ),
+      ),
+    release: (address, leaseId) => release(address, leaseId, false),
+  });
+  return { leases, free: (address: string, leaseId: string) => release(address, leaseId, true) };
+});
 
 export const memoryToolRunLeases: Layer.Layer<ToolRunLeases> = Layer.effect(
   ToolRunLeases,
-  makeMemoryToolRunLeases,
+  Effect.map(makeToolRunLeaseStores, ({ leases }) => leases),
 );
 
 /** The units taken from a bucket. */

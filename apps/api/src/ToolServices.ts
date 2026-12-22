@@ -5,7 +5,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type { ToolLimits } from "./tools/quota.ts";
-import { ToolRunLeases } from "./tools/lease.ts";
+import { leaseName, ToolRunLeases } from "./tools/lease.ts";
 import { ToolRunnerGateway } from "./tools/run.ts";
 import { ToolRunLease } from "./ToolRunLease.ts";
 import { defaultToolRunLimits, ToolRunnerHost, type ToolRunLimits } from "./ToolRunnerHost.ts";
@@ -55,9 +55,11 @@ export const toolRunnerGatewayLayer = (
     ToolRunnerGateway,
     Effect.map(Effect.context<RuntimeContext | SecureRandom.SecureRandom>(), (context) =>
       ToolRunnerGateway.of({
-        run: (run) =>
+        run: (run, leaseId) =>
           Effect.flatMap(SecureRandom.SecureRandom, (random) => random.uuidV4()).pipe(
-            Effect.flatMap((name) => bindings.hosts.getByName(name).runTool({ run, limits })),
+            Effect.flatMap((name) =>
+              bindings.hosts.getByName(name).runTool({ run, limits, leaseId }),
+            ),
             Effect.provideContext(context),
           ),
       }),
@@ -74,13 +76,18 @@ export const toolRunLeasesLayer = (
       ToolRunLeases.of({
         acquire: (address, leaseId) =>
           bindings.leases
-            .getByName(`tool_run:${address}`)
+            .getByName(leaseName(address))
             .acquire(leaseId)
+            .pipe(Effect.provideContext(context)),
+        end: (address, leaseId) =>
+          bindings.leases
+            .getByName(leaseName(address))
+            .end(leaseId)
             .pipe(Effect.provideContext(context)),
         release: (address, leaseId) =>
           bindings.leases
-            .getByName(`tool_run:${address}`)
-            .release(leaseId)
+            .getByName(leaseName(address))
+            .release({ leaseId, containerGone: false })
             .pipe(Effect.provideContext(context)),
       }),
     ),

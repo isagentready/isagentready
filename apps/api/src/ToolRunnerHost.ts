@@ -14,6 +14,8 @@ import {
 } from "./tools/errors.ts";
 import { describeError, startRunner } from "./scans/runnerStart.ts";
 import { makeRunEnding } from "./scans/runnerStream.ts";
+import { leaseName } from "./tools/lease.ts";
+import { ToolRunLease } from "./ToolRunLease.ts";
 
 /** The waits of one tool run. docs/architecture/tools-runtime.md gives the reasons. */
 export interface ToolRunLimits {
@@ -21,6 +23,13 @@ export interface ToolRunLimits {
   readonly readyWaitMs: number;
   /** The hard stop of the run, from the call to the container. */
   readonly deadlineMs: number;
+}
+
+interface ToolRun {
+  readonly run: ToolRunRequest;
+  readonly limits: ToolRunLimits;
+  /** The lease that the run holds on the address of its caller. */
+  readonly leaseId: string;
 }
 
 export const defaultToolRunLimits: ToolRunLimits = {
@@ -39,40 +48,55 @@ export const defaultToolRunLimits: ToolRunLimits = {
  *
  * The object answers as soon as the tool has its outcome. The runner still
  * sends its function counts then, so the object destroys the container in
- * the background after that send. A run without an outcome destroys the
- * container at once.
+ * the background after that send, and then frees the lease of the address
+ * (`tools/lease.ts`). A run without an outcome destroys the container at once,
+ * and the Worker frees the lease.
  */
 export class ToolRunnerHost extends Cloudflare.DurableObject<
   ToolRunnerHost,
   {
-    runTool: (request: {
-      readonly run: ToolRunRequest;
-      readonly limits: ToolRunLimits;
-    }) => Effect.Effect<ToolRunOutcome, ToolRunnerError, RuntimeContext>;
+    runTool: (request: ToolRun) => Effect.Effect<ToolRunOutcome, ToolRunnerError, RuntimeContext>;
   }
 >()("ToolRunnerHost", {
   errors: [ToolRunnerUnavailable, ToolRunDeadlineExceeded, ToolRunnerCrashed],
 }) {}
+
+/** The longest wait for the counts of the runner. A visitor who starts a next run waits for it. */
+const SEND_WAIT = "5 seconds";
 
 /** The pause between two tries to start a container. */
 const START_RETRY = "1 second";
 
 const describe = describeError;
 
-const hostParts = Effect.all([ToolRunner, Cloudflare.DurableObjectState]);
+const hostParts = Effect.all([ToolRunner, ToolRunLease, Cloudflare.DurableObjectState]);
 
 export const ToolRunnerHostLive = ToolRunnerHost.make(
-  Effect.map(hostParts, ([container, state]) => {
+  Effect.map(hostParts, ([container, leases, state]) => {
     const destroy = container.destroy().pipe(Effect.ignore);
     const ending = makeRunEnding({
       // An unknown state counts as running: a destroy of a container that is gone does no harm.
       running: container.running.pipe(Effect.orElseSucceed(() => true)),
       destroy,
+      endWait: SEND_WAIT,
     });
-    const finish = Effect.andThen(
-      ending.begin({ ended: container.finish() }),
-      state.waitUntil(ending.done),
-    );
+    /** Ends the container after the send of its counts, then frees the lease of the address. */
+    const finish = ({ run, leaseId }: ToolRun) =>
+      Effect.andThen(
+        ending.begin({ ended: container.finish() }),
+        state.waitUntil(
+          Effect.andThen(
+            ending.done,
+            leases
+              .getByName(leaseName(run.caller.clientIp))
+              .release({ leaseId, containerGone: true })
+              .pipe(
+                // The lease then ends by its time limit. The address stays out of the log.
+                Effect.catchCause(() => Effect.logWarning("Tool run lease release failed")),
+              ),
+          ),
+        ),
+      );
 
     /**
      * Starts the container and waits for the program. A start fails while
@@ -97,7 +121,7 @@ export const ToolRunnerHostLive = ToolRunnerHost.make(
         ),
       );
 
-    const runTool = (request: { readonly run: ToolRunRequest; readonly limits: ToolRunLimits }) =>
+    const runTool = (request: ToolRun) =>
       Effect.gen(function* () {
         const startedAt = yield* Clock.currentTimeMillis;
         yield* startReady(request.limits.readyWaitMs);
@@ -123,7 +147,7 @@ export const ToolRunnerHostLive = ToolRunnerHost.make(
           }),
         );
         return outcome;
-      }).pipe(Effect.onExit((exit) => (Exit.isSuccess(exit) ? finish : destroy)));
+      }).pipe(Effect.onExit((exit) => (Exit.isSuccess(exit) ? finish(request) : destroy)));
 
     return Effect.succeed({ runTool });
   }),

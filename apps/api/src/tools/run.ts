@@ -49,7 +49,11 @@ import { refundToolUnits, toolQuotaOnCounters } from "./quota.ts";
 export class ToolRunnerGateway extends Context.Service<
   ToolRunnerGateway,
   {
-    readonly run: (request: ToolRunRequest) => Effect.Effect<ToolRunOutcome, ToolRunnerError>;
+    /** Runs a tool. After an outcome, the host frees the lease when the container is gone. */
+    readonly run: (
+      request: ToolRunRequest,
+      leaseId: string,
+    ) => Effect.Effect<ToolRunOutcome, ToolRunnerError>;
   }
 >()("@isagentready/api/ToolRunnerGateway") {}
 
@@ -110,6 +114,26 @@ const runnerFailure = (
   }
 };
 
+/** The wait for the container of the last run: 24 tries, so about 6 seconds. */
+const ENDING_TRIES = 24;
+const ENDING_RETRY = "250 millis";
+
+/** Takes the lease of the address. It waits only for a run that has its answer already. */
+const takeLease = (
+  leases: ToolRunLeases["Service"],
+  address: string,
+  leaseId: string,
+  tries: number = ENDING_TRIES,
+): Effect.Effect<boolean> =>
+  Effect.flatMap(leases.acquire(address, leaseId), (answer) =>
+    answer === "ending" && tries > 0
+      ? Effect.andThen(
+          Effect.sleep(ENDING_RETRY),
+          Effect.suspend(() => takeLease(leases, address, leaseId, tries - 1)),
+        )
+      : Effect.succeed(answer === "taken"),
+  );
+
 /**
  * One fetch run: target check, quota, then the container. `complete` picks
  * the result of the expected kind from the outcome.
@@ -135,7 +159,7 @@ const fetchRun = <A>(
     }
     const requestId = yield* newRequestId;
     const leases = yield* ToolRunLeases;
-    if (!(yield* leases.acquire(caller.clientIp, requestId))) {
+    if (!(yield* takeLease(leases, caller.clientIp, requestId))) {
       return failed({ _tag: "ToolsBusy" });
     }
     return yield* leasedRun(caller, requestId, request, complete).pipe(
@@ -152,7 +176,7 @@ const leasedRun = <A>(
 ): Effect.Effect<
   { readonly _tag: "Completed"; readonly result: A } | Failed,
   never,
-  ScanQuota | ToolRunnerGateway
+  ScanQuota | ToolRunnerGateway | ToolRunLeases
 > =>
   Effect.gen(function* () {
     const spent = yield* Effect.result(spend("fetch", caller, requestId));
@@ -160,10 +184,12 @@ const leasedRun = <A>(
       return failed(toolFailure(spent.failure));
     }
     const gateway = yield* ToolRunnerGateway;
-    const outcome = yield* Effect.result(gateway.run(request));
+    const outcome = yield* Effect.result(gateway.run(request, requestId));
     if (outcome._tag === "Failure") {
       return yield* runnerFailure(outcome.failure, caller, requestId);
     }
+    // The container still sends its counts. The address keeps its lease until the container is gone.
+    yield* (yield* ToolRunLeases).end(caller.clientIp, requestId);
     const value = outcome.success;
     if (value._tag === "Failed") {
       return failed(value.failure);

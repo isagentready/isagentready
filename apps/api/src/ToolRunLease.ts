@@ -3,7 +3,7 @@ import type { RuntimeContext } from "alchemy/RuntimeContext";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import { counterStoreOf } from "./counterStore.ts";
-import { acquireLease, releaseLease } from "./tools/lease.ts";
+import { acquireLease, endLease, releaseLease, type LeaseAnswer } from "./tools/lease.ts";
 
 /**
  * The fetch run lease of one client address (`tools/lease.ts`). The object
@@ -13,8 +13,12 @@ import { acquireLease, releaseLease } from "./tools/lease.ts";
 export class ToolRunLease extends Cloudflare.DurableObject<
   ToolRunLease,
   {
-    acquire: (leaseId: string) => Effect.Effect<boolean, never, RuntimeContext>;
-    release: (leaseId: string) => Effect.Effect<void, never, RuntimeContext>;
+    acquire: (leaseId: string) => Effect.Effect<LeaseAnswer, never, RuntimeContext>;
+    end: (leaseId: string) => Effect.Effect<void, never, RuntimeContext>;
+    release: (request: {
+      readonly leaseId: string;
+      readonly containerGone: boolean;
+    }) => Effect.Effect<void, never, RuntimeContext>;
   }
 >()("ToolRunLease") {}
 
@@ -25,7 +29,10 @@ export const ToolRunLeaseLive = ToolRunLease.make(
       return {
         acquire: (leaseId: string) =>
           Effect.flatMap(Clock.currentTimeMillis, (now) => acquireLease(store, { leaseId, now })),
-        release: (leaseId: string) => releaseLease(store, leaseId),
+        end: (leaseId: string) =>
+          Effect.flatMap(Clock.currentTimeMillis, (now) => endLease(store, { leaseId, now })),
+        release: (request: { readonly leaseId: string; readonly containerGone: boolean }) =>
+          releaseLease(store, request),
       };
     }),
   ),
