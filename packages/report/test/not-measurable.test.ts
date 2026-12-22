@@ -443,6 +443,56 @@ describe("the remedy of a homepage that the scanner did not receive", () => {
     expect(old?.message.text).toContain("did not receive the homepage");
   });
 
+  const wallScan = scan2027({
+    "1.8": {
+      status: "fail",
+      reason: "homepage_interstitial",
+      observed: { http_status: 200, page_failure: "interstitial" },
+      bindings: { host: "privacy.consent.test" },
+    },
+  });
+
+  const advice = "Serve the homepage at its own address.";
+  const wall: StoredScan = {
+    ...wallScan,
+    categories: Arr.map(wallScan.categories, (category) => ({
+      ...category,
+      checkpoints: Arr.map(category.checkpoints, (checkpoint) =>
+        checkpoint.checkpoint_id === "1.8" ? { ...checkpoint, recommendation: advice } : checkpoint,
+      ),
+    })),
+  };
+
+  it("gives no advice about a firewall for a page before the site", () => {
+    const { checkpoint } = v4(wall).access_gate;
+    expect(checkpoint?.fix.steps).toEqual([]);
+    expect(checkpoint?.fix.summary).toBe(advice);
+    expect(checkpoint?.failure?.expected).toContain("without a redirect");
+    expect(v4(wall, "nl").access_gate.checkpoint?.failure?.expected).toBe(
+      "De homepage van de site, zonder doorverwijzing naar een andere site",
+    );
+    const prompt = buildGatePrompt(v3(wall), v4(wall).access_gate);
+    expect(prompt).toContain("privacy.consent.test");
+    for (const text of [checkpoint?.fix.summary, prompt, renderMarkdown(v3(wall))]) {
+      expect(text).not.toMatch(/WAF|known AI|bot user agent/u);
+    }
+  });
+
+  it("names the host of a page before the site", () => {
+    for (const locale of ["en", "nl"] as const) {
+      const { outcome, overall_score, access_gate: gate } = v4(wall, locale);
+      expect(outcome).toMatchObject({ status: "not_measurable", reason: "access_error" });
+      expect(overall_score).toBeNull();
+      expect(gate.blocker?.message.text).toContain("privacy.consent.test");
+      expect(gate.remedy?.message.text).toContain("privacy.consent.test");
+      expect(gate.remedy?.message.text).not.toContain("HTTP 200");
+    }
+    const dutch = v4(wall, "nl").access_gate;
+    expect(dutch.blocker?.message.text).toContain("De homepage verwijst door");
+    expect(dutch.remedy?.message.text).toContain("Scan de site daarna opnieuw.");
+    expect(Result.isSuccess(decode(v4(wall)))).toBe(true);
+  });
+
   it("keeps the HTTP 200 advice without a known cause", () => {
     for (const cause of [undefined, "other"]) {
       const remedy = v4(unreachable(cause)).access_gate.remedy;

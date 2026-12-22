@@ -914,16 +914,16 @@
       }
     },
     {
-      "id": "web_the_scanner_could_not_load_the_2d8ba521",
+      "id": "web_the_scanner_could_not_read_the_48daede9",
       "context": null,
-      "msgid": "The scanner could not load the homepage.",
+      "msgid": "The scanner could not read the homepage.",
       "plural": null,
       "translations": {
         "en": [
-          "The scanner could not load the homepage."
+          "The scanner could not read the homepage."
         ],
         "nl": [
-          "De scanner kon de homepage niet laden."
+          "De scanner kon de homepage niet lezen."
         ]
       }
     },
@@ -1348,16 +1348,16 @@
       }
     },
     {
-      "id": "web_no_page_09bd1713",
+      "id": "web_not_readable_3281d508",
       "context": null,
-      "msgid": "no page",
+      "msgid": "not readable",
       "plural": null,
       "translations": {
         "en": [
-          "no page"
+          "not readable"
         ],
         "nl": [
-          "geen pagina"
+          "niet leesbaar"
         ]
       }
     },

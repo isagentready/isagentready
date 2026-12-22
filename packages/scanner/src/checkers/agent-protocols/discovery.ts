@@ -5,9 +5,12 @@
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
+import * as Str from "effect/String";
 import type { Checkpoint, CheckpointReference } from "../../checkpoint.ts";
+import { downcase, trim } from "../../elixir.ts";
 import { Fetcher } from "../../fetcher.ts";
 import { isJsonArray, isJsonObject, type JsonValue } from "../../json.ts";
+import { parseUri } from "../../uri.ts";
 import type { JsonObject, Probe } from "./module.ts";
 import {
   atEndpoint,
@@ -169,17 +172,67 @@ const apiCatalogFromJson = (json: JsonValue, endpoint: string): Checkpoint | und
   return undefined;
 };
 
-/** A linkset entry names an API description (`service-desc`): the catalog advertises a REST API. */
-const hasServiceDesc = (json: JsonValue): boolean => {
+const apiFormat = /openapi|swagger|raml|wsdl/;
+const dataMediaTypes: ReadonlySet<string> = new Set([
+  "",
+  "application/json",
+  "application/x-yaml",
+  "application/yaml",
+  "text/x-yaml",
+  "text/yaml",
+]);
+
+// Files that describe no REST API, also when the path names a format.
+const otherFile = /\.(?:atom|html?|md|pdf|rss|txt|xhtml|xsd)$/;
+const agentCard = /\/(?:server|agent)-card(?:\.json)?$/;
+const agentDocument = /^\/\.well-known\/(?:a2a|acp|agent|ai-|api-catalog|mcp|oauth-|openid-|ucp)/;
+
+const otherDocument = (path: string): boolean =>
+  Arr.some([otherFile, agentCard, agentDocument], (pattern) => pattern.test(path));
+
+const canHoldDescription = (media: string, path: string): boolean =>
+  dataMediaTypes.has(media) || (apiFormat.test(path) && !Str.includes(media, "html"));
+
+/**
+ * A `service-desc` link that can describe a REST API. A catalog can also name
+ * an MCP server card, an agent card, a feed or a docs page in this relation.
+ * A link with an API format in its media type counts. Any other link counts
+ * when it has a JSON or YAML type, or no type, or an API format in its path,
+ * and it is no web page and no agent document.
+ */
+const isApiDescription = (link: JsonObject): boolean => {
+  const type = jsonField(link, "type");
+  const href = jsonField(link, "href");
+  const media = typeof type === "string" ? downcase(trim(Str.split(type, ";")[0])) : "";
+  const path = typeof href === "string" ? downcase(parseUri(trim(href)).path ?? "") : "";
+  return apiFormat.test(media) || (canHoldDescription(media, path) && !otherDocument(path));
+};
+
+/** The URLs of the REST API descriptions that a catalog names, at most 100. */
+const apiDescriptions = (json: JsonValue): ReadonlyArray<string> => {
   const linkset = isJsonObject(json) ? jsonField(json, "linkset") : undefined;
-  return (
-    isJsonArray(linkset) &&
-    Arr.some(
-      linkset,
-      (entry) => isJsonObject(entry) && isValidRelationLinks(jsonField(entry, "service-desc")),
-    )
+  const links = Arr.flatMap(isJsonArray(linkset) ? linkset.slice(0, 100) : [], (entry) => {
+    const relation = isJsonObject(entry) ? jsonField(entry, "service-desc") : undefined;
+    return isJsonArray(relation) ? relation.slice(0, 100) : [];
+  });
+  return Arr.take(
+    Arr.dedupe(
+      Arr.flatMap(links, (link) => {
+        const href = isJsonObject(link) && isApiDescription(link) ? jsonField(link, "href") : null;
+        return typeof href === "string" && isValidHttpEndpoint(href) ? [trim(href)] : [];
+      }),
+    ),
+    100,
   );
 };
+
+/** The REST API descriptions in the API catalog of the site. The scan cache holds the catalog. */
+export const catalogApiDescriptions = (baseUrl: string): Probe<ReadonlyArray<string>> =>
+  Effect.gen(function* () {
+    const fetcher = yield* Fetcher;
+    const result = yield* Effect.result(fetcher.fetchJson(baseUrl + apiCatalogPath));
+    return Result.isSuccess(result) ? apiDescriptions(result.success) : [];
+  });
 
 /**
  * `api_catalog/2`: 4.10. With `markServiceDesc` (methodology 2027-01) a
@@ -196,7 +249,7 @@ export const apiCatalog = (baseUrl: string, markServiceDesc = false): Probe<Chec
       : undefined;
     const found =
       markServiceDesc && catalog !== undefined && Result.isSuccess(result)
-        ? { ...catalog, evidence: { service_desc: hasServiceDesc(result.success) } }
+        ? { ...catalog, evidence: { service_desc: apiDescriptions(result.success).length > 0 } }
         : catalog;
     return (
       found ?? {

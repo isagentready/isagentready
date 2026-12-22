@@ -105,7 +105,7 @@ export const englishTexts: RenderTexts = {
     accessShort: {
       access_challenge: "Bot challenge",
       access_blocked: "Access refused",
-      access_error: "Error page",
+      access_error: "Not readable",
       passed: "Accessible",
     },
     remedyTitle: "Let agents in, then rescan",

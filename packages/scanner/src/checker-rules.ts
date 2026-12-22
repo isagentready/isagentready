@@ -14,6 +14,7 @@
  * `CheckerInput.rules`.
  */
 import { type Checkpoint, timeoutCheckpoint } from "./checkpoint.ts";
+import type { SitemapReading } from "./sitemap-reading.ts";
 
 /** The checker rules of one methodology version. */
 export interface CheckerRules {
@@ -28,8 +29,9 @@ export interface CheckerRules {
   readonly probeTimeout: "fail" | "not_measured";
   /**
    * 1.8 and the page fetch: `elixir` passes a page that the scanner did not
-   * receive (status 0); `gate` fails it with `page_unreachable` and fetches
-   * the homepage one more time before it concludes a fail.
+   * receive (status 0); `gate` fails it with `page_unreachable`, fails a page
+   * of another site that sends visitors back with `homepage_interstitial`, and
+   * fetches the homepage one more time before it concludes a fail.
    */
   readonly botAccess: "elixir" | "gate";
   /** 1.1: `elixir`, or the status rules of RFC 9309. */
@@ -41,13 +43,44 @@ export interface CheckerRules {
    * groups that the AI crawlers follow, with their rules (bounded).
    */
   readonly robotsEvidence: "agent_classes" | "policy_groups";
-  /** 1.13: one probe, or one more probe when the first cannot run. */
+  /**
+   * The origin of the robots.txt of 1.1, 1.2 and the usage preferences, of the
+   * file probes and of the missing-path probes: the requested URL, or the final homepage URL.
+   */
+  readonly discoveryOrigin: "requested" | "homepage";
+  /**
+   * 1.3: `elixir` reports the last invalid candidate. `protocol` reports the
+   * best candidate, ignores a web page at a guessed path, and reads gzip files
+   * and URLs with characters outside ASCII.
+   */
+  readonly sitemap: SitemapReading;
+  /**
+   * 1.13: one probe, or one more probe when the first cannot run. With
+   * `retry`, a bot challenge with a 2xx status is no soft 404.
+   */
   readonly soft404: "single" | "retry";
+  /**
+   * 2.3 and 2.8: the surface of the page from the HTML first, or from the
+   * JSON-LD entity first, with the subtypes of schema.org.
+   */
+  readonly pageSurface: "html_first" | "schema_first";
+  /**
+   * 2.7: `exact` compares the plain text and counts every question heading.
+   * `items` ignores quote styles and invisible characters, and lets the
+   * schema leave out the section titles above the FAQ items.
+   */
+  readonly faqMatch: "exact" | "items";
   /** 2.1 and 2.2, or the merged site identity checkpoint. */
   readonly siteIdentity: "split" | "merged";
   /** 2.9: the deadline of the category, or a deadline of its own for each page fetch. */
   readonly trustPages: "shared_deadline" | "own_deadline";
   /** 3.3 and 3.4, or the merged semantic structure checkpoint. */
+  /**
+   * How 3.5, 3.6, 3.10, 3.12, 3.14, 3.15 and the main region read the page:
+   * with the patterns of the Elixir checker on the source text, or as a
+   * browser reads the parsed document.
+   */
+  readonly semanticsReading: "patterns" | "document";
   readonly semanticStructure: "split" | "merged";
   /**
    * The budgets of the agent protocol stages: the time that the category has
@@ -56,12 +89,29 @@ export interface CheckerRules {
   readonly protocolBudgets: "time_left" | "fixed";
   /** The surfaces: from a passed checkpoint, or from an advertisement. */
   readonly surfaces: "passed_evidence" | "advertised";
+  /**
+   * 4.5: the fixed paths only, or also an API description that the API catalog
+   * names. A catalog link to another kind of document is then no REST API.
+   */
+  readonly openApiDiscovery: "fixed_paths" | "api_catalog";
+  /**
+   * 4.22: the prefix of all documented paths, or of the API paths only. A web
+   * file such as `/llms.txt` is no API path.
+   */
+  readonly errorProbeBase: "any_path" | "api_paths";
+  /** 4.1 and 5.10: `execute` as a property only, or also as a method of the tool object. */
+  readonly webMcpExecute: "property" | "property_or_method";
   /** 4.5 for an OpenAPI document without operations. */
   readonly openApiWithoutOperations: "pass" | "partial";
   /** 4.4, 4.18, 4.20 and 4.21 share the catalog and server card in this mode. */
   readonly mcpDiscovery: "legacy" | "catalog";
   readonly ap2Extension: "legacy" | "capabilities";
   readonly webMcpLabels: "legacy" | "explainer";
+  /**
+   * 4.1 script URLs: the Elixir `src` pattern joined to the origin, or the
+   * `script[src]` elements of the parsed page, resolved against its base URL.
+   */
+  readonly scriptUrls: "elixir" | "document";
   /** 4.18: the auth part accepts any string, or a known scheme only. */
   readonly mcpCardAuth: "any_string" | "known_scheme";
   /** 4.29 without a task surface: partial with 0 points, or skip. */
@@ -88,16 +138,25 @@ export const elixirCheckerRules = (version: string): CheckerRules => ({
   robotsTxt: "elixir",
   crawlerPaths: "any_restriction",
   robotsEvidence: "agent_classes",
+  discoveryOrigin: "requested",
+  sitemap: "elixir",
   soft404: "single",
+  pageSurface: "html_first",
+  faqMatch: "exact",
   siteIdentity: "split",
   trustPages: "shared_deadline",
+  semanticsReading: "patterns",
   semanticStructure: "split",
   protocolBudgets: "time_left",
   surfaces: "passed_evidence",
+  openApiDiscovery: "fixed_paths",
+  errorProbeBase: "any_path",
+  webMcpExecute: "property",
   openApiWithoutOperations: "pass",
   mcpDiscovery: "legacy",
   ap2Extension: "legacy",
   webMcpLabels: "legacy",
+  scriptUrls: "elixir",
   mcpCardAuth: "any_string",
   taskAccessWithoutSurface: "partial",
   webMcpScope: "every_form",

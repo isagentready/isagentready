@@ -78,7 +78,7 @@ export const robotsBody = (result: Fetched<TextResult>): string | null =>
  * text/plain body; RFC 9309 (section 2.2.2) lets crawlers parse any 2xx
  * body that is no HTML page, whatever its media type.
  */
-const robotsBodyUnder = (
+export const robotsBodyUnder = (
   result: Fetched<TextResult>,
   rule: CheckerRules["robotsTxt"],
 ): string | null => {

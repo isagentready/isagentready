@@ -9,7 +9,11 @@ import * as Order from "effect/Order";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 import scannerCatalog from "../../i18n/catalog/scanner.json";
-import { blockerMessages, remedyMessages } from "../src/access-gate.ts";
+import {
+  blockerMessages,
+  pageFailureMessages as siteFailureMessages,
+  remedyMessages,
+} from "../src/access-gate.ts";
 import {
   pageBlockerMessages,
   pageFailureMessages,
@@ -40,6 +44,14 @@ const messages = [
   ...Arr.map(
     Rec.toEntries(pageRemedyMessages),
     ([name, message]) => [`page remedy ${name}`, message] as const,
+  ),
+  ...Arr.flatMap(
+    Rec.toEntries(siteFailureMessages),
+    ([name, { blocker, remedy }]) =>
+      [
+        [`site failure blocker ${name}`, blocker],
+        [`site failure remedy ${name}`, remedy],
+      ] as const,
   ),
   ...Arr.flatMap(
     [...pageFailureMessages],

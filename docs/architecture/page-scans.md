@@ -305,7 +305,7 @@ When the page redirects, 1.2 needs access to the requested path and to the final
 
 The links of 1.2, 1.7 and 1.9 and the scripts of 4.1 resolve as in a browser: against the `<base>` element, and not inside a `<template>`. A site scan does not read the `<base>` element for links.
 
-Known limit: 1.2 and te.6 read robots.txt of the origin of the requested URL, as a site scan does. When the page redirects to another origin, the rules of that origin do not count.
+Known limit: 1.2 and te.6 read robots.txt of the origin of the requested URL. A site scan of 2027-01 reads robots.txt for 1.2 from the host that serves the homepage. When the page redirects to another origin, the rules of that origin do not count.
 
 ## Pipeline
 

@@ -2172,20 +2172,6 @@
       }
     },
     {
-      "id": "scanner_the_api_answers_an_unknown_path_cf66d10b",
-      "context": null,
-      "msgid": "the API answers an unknown path with a success status",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "de API beantwoordt een onbekend pad met een successtatus"
-        ]
-      }
-    },
-    {
       "id": "scanner_the_api_key_scheme_does_not_cb53bc24",
       "context": null,
       "msgid": "The API key scheme does not name its scopes.",
@@ -3264,34 +3250,6 @@
       }
     },
     {
-      "id": "scanner_the_scanner_could_not_read_the_4db4d822",
-      "context": null,
-      "msgid": "The scanner could not read the UI resource of the MCP server.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "De scanner kon de UI-resource van de MCP-server niet lezen."
-        ]
-      }
-    },
-    {
-      "id": "scanner_the_ui_resource_of_the_mcp_f74c5c35",
-      "context": null,
-      "msgid": "The UI resource of the MCP server is not a valid MCP App view.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "De UI-resource van de MCP-server is geen geldige MCP App-weergave."
-        ]
-      }
-    },
-    {
       "id": "scanner_the_media_type_is_wrong_288f462f",
       "context": null,
       "msgid": "the media type is wrong",
@@ -3768,20 +3726,6 @@
       }
     },
     {
-      "id": "scanner_the_pricing_link_does_not_lead_2a4041c2",
-      "context": null,
-      "msgid": "The pricing link does not lead to a working pricing page.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "De prijslink leidt niet naar een werkende prijspagina."
-        ]
-      }
-    },
-    {
       "id": "scanner_the_probe_response_is_not_valid_633b1f66",
       "context": null,
       "msgid": "the probe response is not valid",
@@ -4240,20 +4184,6 @@
         ],
         "nl": [
           "de server antwoordde met een eventstream"
-        ]
-      }
-    },
-    {
-      "id": "scanner_the_event_stream_of_the_server_48b39242",
-      "context": null,
-      "msgid": "the event stream of the server is not valid",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "de eventstream van de server is ongeldig"
         ]
       }
     },
@@ -7758,6 +7688,62 @@
       }
     },
     {
+      "id": "scanner_the_homepage_redirects_to_a_page_f1e9b4a1",
+      "context": null,
+      "msgid": "The homepage redirects to a page before the site.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De homepage verwijst door naar een pagina vóór de site."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_homepage_redirects_to_a_page_fe49af35",
+      "context": null,
+      "msgid": "The homepage redirects to a page on %{host} that comes before the site, such as a consent or login page. The scanner read that page and not the site.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De homepage verwijst door naar een pagina op %{host} die vóór de site komt, zoals een toestemmings- of inlogpagina. De scanner heeft die pagina gelezen en niet de site."
+        ]
+      }
+    },
+    {
+      "id": "scanner_serve_the_homepage_at_its_own_5e003ccb",
+      "context": null,
+      "msgid": "Serve the homepage at its own address without a redirect to %{host}. If that page asks for a login, make the homepage public. If it asks for consent, show that step on the homepage itself.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Toon de homepage op het eigen adres, zonder doorverwijzing naar %{host}. Vraagt die pagina om een login, maak de homepage dan openbaar. Vraagt die pagina om toestemming, toon die stap dan op de homepage zelf."
+        ]
+      }
+    },
+    {
+      "id": "scanner_serve_the_homepage_at_its_own_6db2aad7",
+      "context": null,
+      "msgid": "Serve the homepage at its own address without a redirect to %{host}. If that page asks for a login, make the homepage public. If it asks for consent, show that step on the homepage itself. Then scan the site again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Toon de homepage op het eigen adres, zonder doorverwijzing naar %{host}. Vraagt die pagina om een login, maak de homepage dan openbaar. Vraagt die pagina om toestemming, toon die stap dan op de homepage zelf. Scan de site daarna opnieuw."
+        ]
+      }
+    },
+    {
       "id": "scanner_some_ai_crawlers_cannot_fetch_this_6bdcde39",
       "context": null,
       "msgid": "Some AI crawlers cannot fetch this page: %{disallowed}. Full access: %{allowed}.",
@@ -8108,6 +8094,244 @@
       }
     },
     {
+      "id": "scanner_this_page_redirects_to_a_page_a213e44c",
+      "context": null,
+      "msgid": "This page redirects to a page that comes before it.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze pagina verwijst door naar een pagina die ervoor komt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_this_page_redirects_to_a_page_33fbf747",
+      "context": null,
+      "msgid": "This page redirects to a page on %{host} that comes before it, such as a consent or login page. The scanner read that page and not this page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze pagina verwijst door naar een pagina op %{host} die ervoor komt, zoals een toestemmings- of inlogpagina. De scanner heeft die pagina gelezen en niet deze pagina."
+        ]
+      }
+    },
+    {
+      "id": "scanner_serve_this_page_at_its_own_f3cba431",
+      "context": null,
+      "msgid": "Serve this page at its own address without a redirect to %{host}. If the other page asks for a login, make this page public. If it asks for consent, show that step on this page itself.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Toon deze pagina op het eigen adres, zonder doorverwijzing naar %{host}. Vraagt de andere pagina om een login, maak deze pagina dan openbaar. Vraagt de andere pagina om toestemming, toon die stap dan op deze pagina zelf."
+        ]
+      }
+    },
+    {
+      "id": "scanner_serve_this_page_at_its_own_168fe4bd",
+      "context": null,
+      "msgid": "Serve this page at its own address without a redirect to %{host}. If the other page asks for a login, make this page public. If it asks for consent, show that step on this page itself. Then scan the page again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Toon deze pagina op het eigen adres, zonder doorverwijzing naar %{host}. Vraagt de andere pagina om een login, maak deze pagina dan openbaar. Vraagt de andere pagina om toestemming, toon die stap dan op deze pagina zelf. Scan de pagina daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_found_fewer_aria_state_679fc498",
+      "context": null,
+      "msgid": "The scanner found fewer ARIA state attributes (%{states}) than dynamic widgets (%{widgets}) in the server HTML.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner vond minder ARIA-statusattributen (%{states}) dan dynamische widgets (%{widgets}) in de server-HTML."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_found_fewer_aria_state_4a01b4f7",
+      "context": null,
+      "msgid": "The scanner found fewer ARIA state attributes (%{states}) than dynamic widgets (%{widgets}) in the server HTML, and no live region (aria-live, or a role such as status or alert).",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner vond minder ARIA-statusattributen (%{states}) dan dynamische widgets (%{widgets}) in de server-HTML, en geen live region (aria-live, of een rol zoals status of alert)."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_api_catalog_names_an_api_a0fb0805",
+      "context": null,
+      "msgid": "The API catalog names an API description on another origin. The scanner reads only documents on the scanned origin, so this is not measured.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De API-catalogus noemt een API-beschrijving op een andere origin. De scanner leest alleen documenten op de gescande origin, dus dit is niet gemeten."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_openapi_document_names_no_api_18f20ffd",
+      "context": null,
+      "msgid": "the OpenAPI document names no API path",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het OpenAPI-document noemt geen API-pad"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_response_at_url_is_larger_03454842",
+      "context": null,
+      "msgid": "The response at %{url} is larger than 1,000,000 bytes, which is the sitemap limit of this scanner. For a .gz file, the limit applies to the unpacked XML.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het antwoord op %{url} is groter dan 1.000.000 bytes. Dat is de sitemaplimiet van deze scanner. Bij een .gz-bestand geldt de limiet voor de uitgepakte XML."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_cannot_read_the_response_2e42dbd7",
+      "context": null,
+      "msgid": "The scanner cannot read the response at %{url} as XML.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner kan het antwoord op %{url} niet als XML lezen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_the_file_with_an_xml_17aa1d64",
+      "context": null,
+      "msgid": "Check the file with an XML validator. For a .gz file, check that it is a complete gzip file with XML in it.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer het bestand met een XML-validator. Controleer bij een .gz-bestand of het een compleet gzip-bestand met XML is."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_the_first_two_sitemaps_of_12e1f1d9",
+      "context": null,
+      "msgid": "Check the first two sitemaps of this origin in the index: at most 1,000 entries and 1,000,000 bytes, valid XML, URLs on this origin, valid lastmod values, and pages that answer with HTTP 2xx.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer de eerste twee sitemaps van deze origin in de index: maximaal 1.000 items en 1.000.000 bytes, geldige XML, URL's op deze origin, geldige lastmod-waarden en pagina's die met HTTP 2xx antwoorden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_api_answers_an_unknown_path_cf66d10b",
+      "context": null,
+      "msgid": "the API answers an unknown path with a success status",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de API beantwoordt een onbekend pad met een successtatus"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_could_not_read_the_4db4d822",
+      "context": null,
+      "msgid": "The scanner could not read the UI resource of the MCP server.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner kon de UI-resource van de MCP-server niet lezen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_ui_resource_of_the_mcp_f74c5c35",
+      "context": null,
+      "msgid": "The UI resource of the MCP server is not a valid MCP App view.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De UI-resource van de MCP-server is geen geldige MCP App-weergave."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_pricing_link_does_not_lead_2a4041c2",
+      "context": null,
+      "msgid": "The pricing link does not lead to a working pricing page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De prijslink leidt niet naar een werkende prijspagina."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_event_stream_of_the_server_48b39242",
+      "context": null,
+      "msgid": "the event stream of the server is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de eventstream van de server is ongeldig"
+        ]
+      }
+    },
+    {
       "id": "scanner_this_page_answered_the_scanner_with_43f7d892",
       "context": null,
       "msgid": "This page answered the scanner with a bot challenge. The scanner could not read the page, so the page has no result.",
@@ -8314,6 +8538,20 @@
         ],
         "nl": [
           "Stuur een geldige Content-Length. De scanner vraagt om een body zonder compressie (Accept-Encoding: identity), dus stuur de body zonder content encoding. Scan de pagina daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_serve_this_page_at_its_own_2147949a",
+      "context": null,
+      "msgid": "Serve this page at its own address without a redirect to another site. Then scan the page again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Toon deze pagina op het eigen adres, zonder doorverwijzing naar een andere site. Scan de pagina daarna opnieuw."
         ]
       }
     },
@@ -8552,6 +8790,34 @@
         ],
         "nl": [
           "Geef agents een direct taakpad: lever een publieke MCP-server die op tools/list antwoordt en een tool toont die een actie uitvoert. Een CLI zonder geverifieerde MCP-server telt maar gedeeltelijk."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_home_page_of_the_site_93f71ae1",
+      "context": null,
+      "msgid": "The home page of the site, without a redirect to another site",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De homepage van de site, zonder doorverwijzing naar een andere site"
+        ]
+      }
+    },
+    {
+      "id": "scanner_this_page_without_a_redirect_to_0a7534aa",
+      "context": null,
+      "msgid": "This page, without a redirect to another site",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze pagina, zonder doorverwijzing naar een andere site"
         ]
       }
     }

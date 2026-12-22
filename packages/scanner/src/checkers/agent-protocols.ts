@@ -50,6 +50,7 @@ import {
   mcpQuality,
   discoverCatalogCard,
   discoveredQuality,
+  liveProbeCard,
 } from "./agent-protocols/mcp.ts";
 import {
   type DocsPage,
@@ -260,9 +261,9 @@ const advertisedMcpLive = (
     return probeTimeoutCheckpoint(rules, "4.20", 15);
   }
   if (first.mcpAdvertised && checkpoint.status === "skip" && checkpoint.reason_code == null) {
-    return first.mcp.json === null
+    return first.probeCard === null
       ? { ...checkpoint, reason_code: "not_measured_unsupported" }
-      : judgedSkip(checkpoint, first.mcp.json);
+      : judgedSkip(checkpoint, first.probeCard);
   }
   return !first.mcpAdvertised && checkpoint.reason_code !== notMeasuredTimeout
     ? {
@@ -283,14 +284,9 @@ const advertisedMcpLive = (
  * does not support is not measured, so the server never escapes its category.
  */
 const judgedSkip = (checkpoint: Checkpoint, card: JsonObject): Checkpoint => {
-  const transport = card["transport"];
-  const endpoint =
-    typeof transport === "object" && transport !== null && !Arr.isArray(transport)
-      ? Reflect.get(transport, "endpoint")
-      : undefined;
   const missing =
     checkpoint.evidence?.["skip_reason"] === "unsafe_or_missing_endpoint" &&
-    typeof endpoint !== "string" &&
+    card["transport"] === undefined &&
     typeof card["endpoint"] !== "string" &&
     typeof card["url"] !== "string";
   return missing
@@ -505,7 +501,7 @@ const protocolDocuments = (context: Context, budget: number) =>
         },
         { concurrency: "unbounded" },
       );
-      return { ...results, mcpAdvertised: results.mcp.json !== null };
+      return { ...results, mcpAdvertised: results.mcp.json !== null, probeCard: results.mcp.json };
     }
     const catalog = yield* Effect.cached(
       withBudget(
@@ -527,6 +523,7 @@ const protocolDocuments = (context: Context, budget: number) =>
     );
     return {
       mcp,
+      probeCard: mcp.json === null ? null : liveProbeCard(baseUrl, mcp.json),
       mcpAdvertised: discovery.cards.length > 0 || mcp.json !== null,
       aiCatalog: discovery.checkpoint,
       mcpQuality:
@@ -549,7 +546,7 @@ const stageOne = (context: Context, budget: number) => {
         json: null,
       })),
       documents: protocolDocuments(context, budget),
-      openapi: withBudget(openApiCheck(baseUrl), budget, () => ({
+      openapi: withBudget(openApiCheck(baseUrl, rules.openApiDiscovery), budget, () => ({
         checkpoint: probeTimeoutCheckpoint(rules, "4.5", timeoutMaxScores.openapi),
         json: null,
         endpoint: null,
@@ -590,7 +587,13 @@ const stageOne = (context: Context, budget: number) => {
         budget,
         (): DocsProbe => ({ _tag: "TimedOut" }),
       ),
-      externalJs: externalScripts(input, scriptUrls(input.html, baseUrl), budget),
+      externalJs: externalScripts(
+        input,
+        rules.scriptUrls === "document"
+          ? documentScriptUrls(context.doc, pageUrl)
+          : scriptUrls(input.html, baseUrl),
+        budget,
+      ),
     },
     { concurrency: "unbounded" },
   ).pipe(Effect.map(({ documents, ...rest }) => ({ ...rest, ...documents })));
@@ -611,7 +614,7 @@ const stageTwo = (context: Context, first: StageOne, budget: number) =>
       ),
       // A stage 2 timeout of 4.20 leaves no verified session, so 4.25 skips.
       mcpLive: withBudget(
-        verifyMcpSession(context.baseUrl, first.mcp.json, {
+        verifyMcpSession(context.baseUrl, first.probeCard, {
           readAuthStatus: context.input.rules.mcpDiscovery === "catalog",
         }),
         budget,
@@ -626,6 +629,7 @@ const stageTwo = (context: Context, first: StageOne, budget: number) =>
           context.baseUrl,
           first.openapi.json,
           context.input.rules.evidenceTexts,
+          context.input.rules.errorProbeBase,
         ),
         budget,
         "4.22",
@@ -654,7 +658,7 @@ const appsStage = (
 /** The scripts of the page that 4.1 reads, within the budget. */
 const externalScripts = (input: CheckerInput, urls: ReadonlyArray<string>, budget: number) =>
   withBudget(
-    externalJs(urls, input.rules.webMcpLabels === "explainer"),
+    externalJs(urls, input.rules.webMcpLabels === "explainer", input.rules.webMcpExecute),
     budget,
     (): ExternalJs => "none",
   );
@@ -669,7 +673,10 @@ const webMcpCheckpoints = (
   const explainer = input.rules.webMcpLabels === "explainer";
   const [formQuality, surfaceCoverage] = webMcpQuality(doc, declarative);
   return [
-    mergeExternalJs(webMcpDeclarative(input.html, doc, explainer), external),
+    mergeExternalJs(
+      webMcpDeclarative(input.html, doc, explainer, input.rules.webMcpExecute),
+      external,
+    ),
     labelExplainer(formQuality, explainer && declarative),
     labelExplainer(surfaceCoverage, explainer),
   ];

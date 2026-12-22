@@ -23,7 +23,8 @@ import { randomToken } from "./nondeterminism.ts";
 import { origin, sameOrigin } from "./origin.ts";
 import { unicodeSpace } from "./regex.ts";
 import { indexFrom } from "./text-scan.ts";
-import { parseSitemap, type SitemapError } from "./sitemap-xml.ts";
+import { readSitemapSource, type SitemapReading } from "./sitemap-reading.ts";
+import type { SitemapError } from "./sitemap-xml.ts";
 import { mergeUri, newUri, uriToString } from "./uri.ts";
 
 const comparisonBytes = 8_192;
@@ -40,6 +41,7 @@ export interface SampledResponse {
   readonly status: number;
   readonly body?: string;
   readonly final_url?: string;
+  readonly gzip?: Uint8Array;
 }
 
 // ── Body comparison ───────────────────────────────────────────────────────
@@ -380,6 +382,7 @@ const verifyResponseWith = (
   baseUrl: string,
   sitemapUrl: string,
   response: SampledResponse,
+  reading: SitemapReading,
   onIndex: (children: ReadonlyArray<string>) => Effect.Effect<SitemapVerification, never, Fetcher>,
 ): Effect.Effect<SitemapVerification, never, Fetcher> => {
   if (
@@ -389,19 +392,21 @@ const verifyResponseWith = (
   ) {
     return Effect.succeed(failed(["cross_origin_url"]));
   }
-  const parsed = parseSitemap(response.body ?? "");
-  if (!parsed.ok) {
-    return Effect.succeed(failed(parsed.reasons));
-  }
-  return parsed.sitemap.kind === "urlset"
-    ? verifyUrlset(baseUrl, parsed.sitemap.entries)
-    : onIndex(parsed.sitemap.children);
+  return Effect.flatMap(readSitemapSource(response, reading), (parsed) => {
+    if (!parsed.ok) {
+      return Effect.succeed(failed(parsed.reasons));
+    }
+    return parsed.sitemap.kind === "urlset"
+      ? verifyUrlset(baseUrl, parsed.sitemap.entries)
+      : onIndex(parsed.sitemap.children);
+  });
 };
 
 /** Fetches a sitemap and verifies it with `onIndex` for an index. */
 const verifySitemapWith = (
   baseUrl: string,
   sitemapUrl: string,
+  reading: SitemapReading,
   onIndex: (children: ReadonlyArray<string>) => Effect.Effect<SitemapVerification, never, Fetcher>,
 ): Effect.Effect<SitemapVerification, never, Fetcher> =>
   Effect.gen(function* () {
@@ -411,7 +416,7 @@ const verifySitemapWith = (
     const fetcher = yield* Fetcher;
     const response = yield* Effect.result(fetchText(fetcher, sitemapUrl));
     return Result.isSuccess(response)
-      ? yield* verifyResponseWith(baseUrl, sitemapUrl, response.success, onIndex)
+      ? yield* verifyResponseWith(baseUrl, sitemapUrl, response.success, reading, onIndex)
       : failed(["request_failed"]);
   });
 
@@ -419,6 +424,7 @@ const verifySitemapWith = (
 const verifyIndex = (
   baseUrl: string,
   children: ReadonlyArray<string>,
+  reading: SitemapReading,
 ): Effect.Effect<SitemapVerification, never, Fetcher> =>
   Effect.gen(function* () {
     const selected = Arr.filter(children, (url) => sameOrigin(baseUrl, url)).slice(
@@ -430,7 +436,7 @@ const verifyIndex = (
     }
     // `Enum.all?/2` stops at the first invalid child.
     for (const url of selected) {
-      const child = yield* verifySitemapWith(baseUrl, url, nestedIndex);
+      const child = yield* verifySitemapWith(baseUrl, url, reading, nestedIndex);
       if (!child.ok) {
         return failed(["invalid_child_sitemap"]);
       }
@@ -449,9 +455,10 @@ const verifyIndex = (
 const topLevelIndex =
   (
     baseUrl: string,
+    reading: SitemapReading,
   ): ((children: ReadonlyArray<string>) => Effect.Effect<SitemapVerification, never, Fetcher>) =>
   (children) =>
-    verifyIndex(baseUrl, children);
+    verifyIndex(baseUrl, children, reading);
 
 /**
  * `verify_sitemap/3`: fetches and verifies a sitemap. A fetch failure gives
@@ -462,15 +469,16 @@ export const verifySitemap = (
   baseUrl: string,
   sitemapUrl: string,
 ): Effect.Effect<SitemapVerification, never, Fetcher> =>
-  verifySitemapWith(baseUrl, sitemapUrl, topLevelIndex(baseUrl));
+  verifySitemapWith(baseUrl, sitemapUrl, "elixir", topLevelIndex(baseUrl, "elixir"));
 
 /** `verify_sitemap_response/4`: verifies a sitemap response that the caller fetched. */
 export const verifySitemapResponse = (
   baseUrl: string,
   sitemapUrl: string,
   response: SampledResponse,
+  reading: SitemapReading = "elixir",
 ): Effect.Effect<SitemapVerification, never, Fetcher> =>
-  verifyResponseWith(baseUrl, sitemapUrl, response, topLevelIndex(baseUrl));
+  verifyResponseWith(baseUrl, sitemapUrl, response, reading, topLevelIndex(baseUrl, reading));
 
 // ── llms.txt links ────────────────────────────────────────────────────────
 

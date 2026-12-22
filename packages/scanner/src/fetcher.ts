@@ -26,6 +26,7 @@ import {
   UnsafeProtocolHeaders,
 } from "./fetch-errors.ts";
 import { decodeJson } from "./json.ts";
+import { isGzip } from "./gzip.ts";
 import { sameSite } from "./origin.ts";
 import { parseUri, type Uri } from "./uri.ts";
 import { decodeUtf8, sanitizeUtf8 } from "./utf8.ts";
@@ -50,6 +51,8 @@ export interface TextResult {
   readonly headers: Headers;
   readonly status: number;
   readonly content_type: string;
+  /** The bytes of a gzip file. `body` holds the same bytes as text. */
+  readonly gzip?: Uint8Array;
 }
 
 /** `fetch_markdown` result. It has no `headers` and no `final_url`. */
@@ -506,6 +509,7 @@ export const makeFetcher = (
       headers,
       status: response.status,
       content_type: headers["content-type"] ?? "",
+      ...(isGzip(response.body) ? { gzip: response.body } : {}),
     };
   };
 

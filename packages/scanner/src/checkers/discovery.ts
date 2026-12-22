@@ -21,6 +21,8 @@ import {
   robotMatchTarget,
   runParallel,
 } from "../helpers.ts";
+import { homepageUrl } from "../homepage-url.ts";
+import { interstitialHost } from "../interstitial.ts";
 import { isJsonArray } from "../json.ts";
 import { randomToken } from "../nondeterminism.ts";
 import { type MissingPathResult, verifyMissingPath } from "../response-authenticity.ts";
@@ -41,7 +43,7 @@ import {
   checkMetaRobots,
 } from "./discovery/page-signals.ts";
 import { checkPricingPage } from "./discovery/pricing-page.ts";
-import { checkAiCrawlerDirectives, checkRobotsTxt, robotsBody } from "./discovery/robots.ts";
+import { checkAiCrawlerDirectives, checkRobotsTxt, robotsBodyUnder } from "./discovery/robots.ts";
 import { checkLlmsTxt, checkSitemap } from "./discovery/sitemap-llms.ts";
 import { soft404Checkpoint, type Soft404Result, verifySoft404 } from "./discovery/soft-404.ts";
 import { linkedPaths } from "./discovery/linked-paths.ts";
@@ -130,7 +132,12 @@ const soft404Probe = (
   html: string,
   rule: CheckerRules["soft404"],
 ): Effect.Effect<Soft404Result, never, Fetcher> => {
-  const probe = verifySoft404(baseUrl, html, randomToken("discovery.soft_404_missing_path", 12));
+  const probe = verifySoft404(
+    baseUrl,
+    html,
+    randomToken("discovery.soft_404_missing_path", 12),
+    rule,
+  );
   switch (rule) {
     case "single":
       return probe;
@@ -138,7 +145,7 @@ const soft404Probe = (
       return Effect.filterOrElse(
         probe,
         (first) => first._tag !== "RequestFailed",
-        () => verifySoft404(baseUrl, html, randomToken("discovery.soft_404_missing_path", 12)),
+        () => probe,
       );
     default: {
       const exhaustive: never = rule;
@@ -147,13 +154,26 @@ const soft404Probe = (
   }
 };
 
+/**
+ * The page that robots.txt and the probes belong to: the final page. When a
+ * page of another site stands before the scanned URL, it is the scanned URL,
+ * and the content of the other page does not count.
+ */
+const ownPage = (input: CheckerInput): Pick<CheckerInput, "url" | "html" | "headers"> =>
+  input.rules.discoveryOrigin === "requested" ||
+  interstitialHost(input.requestedUrl, input.finalUrl) === undefined
+    ? { url: input.finalUrl, html: input.html, headers: input.headers }
+    : { url: input.url, html: "", headers: {} };
+
 /** The paths that the 1.2 rule reads, or `null` when the rule of the version reads none. */
 const crawlerPathsOf = (input: CheckerInput): ReadonlyArray<string> | null => {
   switch (input.rules.crawlerPaths) {
     case "any_restriction":
       return null;
-    case "linked_paths":
-      return linkedPaths(input.html, input.finalUrl, input.target);
+    case "linked_paths": {
+      const page = ownPage(input);
+      return linkedPaths(page.html, page.url, input.target);
+    }
     default: {
       const exhaustive: never = input.rules.crawlerPaths;
       return exhaustive;
@@ -200,13 +220,14 @@ const shellUrl = (url: string): string =>
  */
 const checkPage = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetcher> =>
   Effect.gen(function* () {
-    const { url, html, headers, finalUrl, rules } = input;
+    const { url, html, headers, rules } = input;
+    const own = ownPage(input);
     const exampleUrl = shellUrl(url);
     const robots = yield* plainText(`${extractBaseUrl(url)}/robots.txt`);
     const [links, negotiation] = yield* runParallel(
       [
-        checkLinkHeaders(finalUrl, html, headers, exampleUrl, false, "page"),
-        checkContentNegotiation(finalUrl, html, headers, exampleUrl, "page"),
+        checkLinkHeaders(own.url, own.html, own.headers, exampleUrl, false, "page"),
+        checkContentNegotiation(own.url, own.html, own.headers, exampleUrl, "page"),
       ],
       discoveryProbeTimeout,
     );
@@ -219,13 +240,14 @@ const checkPage = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
         rules.botAccess,
         input.pageFailure,
         "page",
+        interstitialHost(input.requestedUrl, input.finalUrl),
       ),
       checkAiCrawlerDirectives(
         robots,
         crawlerPathsOf(input),
         rules.robotsTxt,
         rules.robotsEvidence,
-        Arr.dedupe([robotMatchTarget(url), robotMatchTarget(finalUrl)]),
+        Arr.dedupe([robotMatchTarget(url), robotMatchTarget(own.url)]),
       ),
       probedCheckpoint(rules, "1.7", okValue(negotiation)),
       checkMetaRobots(html, headers),
@@ -236,19 +258,23 @@ const checkPage = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
 
 const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetcher> =>
   Effect.gen(function* () {
-    const { url, html, headers, finalUrl } = input;
-    const baseUrl = extractBaseUrl(url);
-    const homepageBaseUrl = extractBaseUrl(finalUrl);
+    const { url, html, headers } = input;
+    const own = ownPage(input);
+    const homepageBaseUrl = extractBaseUrl(own.url);
+    const probedUrl = homepageUrl(input.rules.discoveryOrigin, input.url, input.finalUrl);
+    const baseUrl = extractBaseUrl(probedUrl);
     const domain = extractDomain(url);
     const exampleUrl = `https://${domain}/`;
     const sitemapDomain = parseUri(homepageBaseUrl).host ?? domain;
+    // An example for the owner names the host that the probes use, also `www`.
+    const probedDomain = input.rules.discoveryOrigin === "homepage" ? sitemapDomain : domain;
 
     const robots = yield* plainText(`${baseUrl}/robots.txt`);
-    const body = robotsBody(robots);
+    const body = robotsBodyUnder(robots, input.rules.robotsTxt);
     const robotsCheckpoint = checkRobotsTxt(
       robots,
       baseUrl,
-      domain,
+      probedDomain,
       input.rules.robotsTxt,
       input.rules.evidenceTexts,
     );
@@ -265,17 +291,30 @@ const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
     const { checkpoints: probed, authenticity } = yield* runProbes(
       [
         [
-          checkLinkHeaders(finalUrl, html, headers, exampleUrl, hasApiSurface(input.surfaces)),
+          checkLinkHeaders(
+            own.url,
+            own.html,
+            own.headers,
+            exampleUrl,
+            hasApiSurface(input.surfaces),
+          ),
           "1.9",
         ],
         [
-          checkSitemap(homepageBaseUrl, baseUrl, body, sitemapDomain, input.rules.evidenceTexts),
+          checkSitemap(
+            homepageBaseUrl,
+            baseUrl,
+            body,
+            sitemapDomain,
+            input.rules.evidenceTexts,
+            input.rules.sitemap,
+          ),
           "1.3",
         ],
         [checkLlmsTxt(homepageBaseUrl, sitemapDomain), "1.4"],
-        [checkContentNegotiation(finalUrl, html, headers, exampleUrl), "1.7"],
-        [checkAgentsMd(baseUrl, domain), "1.11"],
-        [checkContentContracts(baseUrl, html), "1.12"],
+        [checkContentNegotiation(own.url, own.html, own.headers, exampleUrl), "1.7"],
+        [checkAgentsMd(baseUrl, probedDomain), "1.11"],
+        [checkContentContracts(baseUrl, own.html), "1.12"],
         // 1.13 probes a root-level path: that is what agents hit, and a locale
         // catch-all that answers 404 under /.well-known/ can still soft-404 at the root.
         [
@@ -285,7 +324,7 @@ const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
           "1.13",
         ],
         [checkDnsAid(domain), "1.14"],
-        [checkPricingPage(homepageBaseUrl, html), "1.15"],
+        [checkPricingPage(homepageBaseUrl, own.html), "1.15"],
       ],
       Effect.map(
         verifyMissingPath(baseUrl, html, {
@@ -305,6 +344,8 @@ const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
         exampleUrl,
         input.rules.botAccess,
         input.pageFailure,
+        "site",
+        interstitialHost(input.requestedUrl, input.finalUrl),
       ),
       authenticity[0],
       authenticity[1],

@@ -5,11 +5,13 @@
  */
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
+import type { CheckerRules } from "../../checker-rules.ts";
 import { downcase, trim } from "../../elixir.ts";
 import { getAttribute } from "../../html/query.ts";
 import { isJsonArray, isJsonObject, type JsonValue } from "../../json.ts";
-import { mergeUri, newUri, type Uri } from "../../uri.ts";
+import { mergeUri, newUri, parseUri, type Uri } from "../../uri.ts";
 import { getTypes, type JsonObject, prop } from "./json-ld.ts";
+import { firstSubtypes, withBaseTypes } from "./schema-subtypes.ts";
 import { hasText, preOrder, type TextTree } from "./text-tree.ts";
 
 export type Surface = "editorial" | "product" | "local_business" | "service";
@@ -31,6 +33,8 @@ export const surfaceLabel = (surface: Surface): string =>
 export interface PageSurface {
   readonly surface: Surface | null;
   readonly pageEntities: ReadonlyArray<JsonObject>;
+  /** The declared subtype to show for a primary type that the page itself does not name. */
+  readonly shownTypes?: ReadonlyMap<string, string>;
 }
 
 const emptySurface: PageSurface = { surface: null, pageEntities: [] };
@@ -137,7 +141,7 @@ const comparableUri = (uri: Uri): Comparable => {
 };
 
 /** `same_document_url?/2`. */
-const sameDocumentUrl = (reference: string, pageUrl: string): boolean => {
+export const sameDocumentUrl = (reference: string, pageUrl: string): boolean => {
   const page = absoluteHttpUri(pageUrl, pageUrl);
   const candidate = page === undefined ? undefined : absoluteHttpUri(reference, pageUrl);
   if (page === undefined || candidate === undefined) {
@@ -258,8 +262,7 @@ const jsonLdPageSurface = (entities: ReadonlyArray<JsonObject>, pageUrl: string)
   return surface === null ? emptySurface : { surface, pageEntities: [entity] };
 };
 
-/** `page_surface/3`. `tree` is the parsed page with the text summary of each element. */
-export const pageSurface = (
+const elixirPageSurface = (
   tree: TextTree,
   entities: ReadonlyArray<JsonObject>,
   pageUrl: string,
@@ -268,4 +271,89 @@ export const pageSurface = (
   return surface === null
     ? jsonLdPageSurface(entities, pageUrl)
     : htmlPageSurface(surface, entities, pageUrl);
+};
+
+// A language with an optional region, such as `nl` or `pt-br`.
+const languagePath = /^([a-z]{2,3})(?:-[a-z]{2})?$/;
+
+const hyphenated = (value: string): string => Str.replaceAll(downcase(value), "_", "-");
+
+/** The root, or the root of the language of the page, such as `/nl/` or `/pt-br/`. */
+const isHomepage = (tree: TextTree, pageUrl: string): boolean => {
+  const path = hyphenated(Str.slice(trimTrailingSlashes(parseUri(pageUrl).path ?? ""), 1));
+  if (path === "") {
+    return true;
+  }
+  const root = Arr.findFirst(tree.elements, (element) => element.tag === "html");
+  const lang = root._tag === "Some" ? hyphenated(trim(getAttribute(root.value, "lang") ?? "")) : "";
+  return path === lang || languagePath.exec(path)?.[1] === Str.split(lang, "-")[0];
+};
+
+/**
+ * The page kind that the microdata of a homepage declares. An `article`
+ * element or an `og:type` does not make a homepage an article or a product
+ * page, and a list of products is no product page.
+ */
+const homepageSurface = (tree: TextTree): Surface | null => {
+  const declared = Arr.flatMap(attributeValues(tree, "itemtype"), itemtypeSurface);
+  const surface = oneSurface(declared);
+  return surface === "product" && declared.length > 1 ? null : surface;
+};
+
+/** The page surface with the declared types of the entities that got a base type. */
+const withShownTypes = (page: PageSurface, declared: ReadonlySet<JsonObject>): PageSurface => ({
+  ...page,
+  shownTypes: new Map(
+    Arr.flatMap(page.pageEntities, (entity) =>
+      declared.has(entity) ? [] : [...firstSubtypes(entity)],
+    ),
+  ),
+});
+
+/**
+ * The surface from the JSON-LD entity of the page, then from the HTML. An
+ * entity with a primary type comes before an entity with one of its subtypes.
+ * A homepage without a matching entity is no article and no product page.
+ */
+const schemaFirstPageSurface = (
+  tree: TextTree,
+  entities: ReadonlyArray<JsonObject>,
+  pageUrl: string,
+): PageSurface => {
+  const typed = Arr.map(entities, withBaseTypes);
+  const surface = htmlPrimarySurface(tree);
+  const candidates = [
+    jsonLdPageSurface(entities, pageUrl),
+    jsonLdPageSurface(typed, pageUrl),
+    ...(surface === null
+      ? []
+      : [htmlPageSurface(surface, entities, pageUrl), htmlPageSurface(surface, typed, pageUrl)]),
+  ];
+  const described = Arr.findFirst(candidates, (candidate) => candidate.pageEntities.length > 0);
+  if (described._tag === "Some") {
+    return withShownTypes(described.value, new Set(entities));
+  }
+  return {
+    surface: isHomepage(tree, pageUrl) ? homepageSurface(tree) : surface,
+    pageEntities: [],
+  };
+};
+
+/** `page_surface/3`. `tree` is the parsed page with the text summary of each element. */
+export const pageSurface = (
+  tree: TextTree,
+  entities: ReadonlyArray<JsonObject>,
+  pageUrl: string,
+  rule: CheckerRules["pageSurface"] = "html_first",
+): PageSurface => {
+  switch (rule) {
+    case "html_first":
+      return elixirPageSurface(tree, entities, pageUrl);
+    case "schema_first":
+      return schemaFirstPageSurface(tree, entities, pageUrl);
+    default: {
+      const exhaustive: never = rule;
+      return exhaustive;
+    }
+  }
 };
