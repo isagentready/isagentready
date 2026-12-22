@@ -69,7 +69,7 @@ export const MonitoringPolicyInput = open(
         Schema.Struct({
           id: Schema.String.annotate({
             description:
-              "The legacy id of a checkpoint, for example 1.1. With stable_core, a core checkpoint. With another profile, a checkpoint of that profile.",
+              "The legacy id of a checkpoint, for example 1.1. A checkpoint that is new in 2027-01 has only a stable id, for example ia.semantic-structure. With stable_core, a core checkpoint. With another profile, a checkpoint of that profile. The methodology of the baseline scan must have the checkpoint.",
           }),
           minimum_status: Schema.Literals(["fail", "partial", "pass"]),
         }),
