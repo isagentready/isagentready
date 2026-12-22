@@ -103,9 +103,11 @@ const hostScript = `
       window.sendToCard({ id: message.id, result: {
         protocolVersion: "2026-01-26",
         hostInfo: { name: "fake-host", version: "1.0.0" },
-        hostCapabilities: { openLinks: {} },
+        hostCapabilities: window.setup.hostCapabilities,
         hostContext: window.setup.hostContext,
       } });
+    } else if (message.method === "ui/open-link" && !window.setup.hostCapabilities.openLinks) {
+      window.sendToCard({ id: message.id, error: { code: -32601, message: "Method not found" } });
     } else if (message.method === "ui/notifications/initialized") {
       window.sendToCard({ method: "ui/notifications/tool-input", params: { arguments: window.setup.args } });
       window.sendToCard({ method: "ui/notifications/tool-result", params: window.setup.result });
@@ -124,6 +126,9 @@ interface Setup {
   readonly result: Fields;
   readonly args?: Fields;
   readonly hostContext?: Fields;
+  readonly hostCapabilities?: Fields;
+  /** A script that runs in the card before the card script. */
+  readonly before?: string;
 }
 
 interface Host {
@@ -152,10 +157,14 @@ const withHost = <A>(
     )(
       Option.getOrElse(
         encode({
-          card: loaded.card,
           args: {},
           hostContext: { theme: "light", locale: "en-US" },
+          hostCapabilities: { openLinks: {} },
           ...setup(loaded),
+          card: Str.replace(
+            "<body>",
+            `<body><script>${setup(loaded).before ?? ""}</script>`,
+          )(loaded.card),
         }),
         () => "null",
       ),
@@ -422,6 +431,142 @@ describe("version 2 of the MCP App scorecard", () => {
           yield* rendered(card, "error");
           expect(yield* textIn(card, "h1")).toBe("The report could not be loaded.");
           expect(yield* textIn(card, ".body")).toBe("Rate limit exceeded.");
+        }),
+    ),
+  );
+
+  it.live("ignores an empty result of the older ChatGPT bridge, and renders the real result", () =>
+    withHost(
+      (loaded) => ({
+        mode: "strict",
+        result: loaded.v4,
+        before: "window.openai = { toolOutput: {} };",
+      }),
+      ({ card, fixtures: loaded }) =>
+        Effect.gen(function* () {
+          yield* rendered(card, "report");
+          expect(yield* textIn(card, ".score-value")).toBe(
+            `${textOf(report(loaded.v4)["overall_score"])}/100`,
+          );
+        }),
+    ),
+  );
+
+  it.live("shows the report address when the host cannot open a link", () =>
+    withHost(
+      (loaded) => ({ mode: "strict", result: loaded.v4, hostCapabilities: {} }),
+      ({ card, fixtures: loaded }) =>
+        Effect.gen(function* () {
+          yield* rendered(card, "report");
+          yield* promise(() => card.locator("a.button").click());
+          yield* promise(() => card.locator(".link-text").waitFor({ timeout: 5000 }));
+          expect(yield* textIn(card, ".link-text")).toBe(
+            `${SITE}${textOf(report(loaded.v4)["report_url"])}`,
+          );
+        }),
+    ),
+  );
+
+  it.live("shows up to 8 issues of contract 3.2 with their ids, as version 1 did", () =>
+    withHost(
+      (loaded) => {
+        const v3 = report(loaded.v3);
+        const first = fieldsOf(listOf(v3["issues"])[0]);
+        const issues = Arr.map(Arr.range(1, 9), (n) => ({
+          ...first,
+          id: `9.${n}`,
+          name: `Issue ${n}`,
+        }));
+        return { mode: "strict", result: { ...loaded.v3, structuredContent: { ...v3, issues } } };
+      },
+      ({ card }) =>
+        Effect.gen(function* () {
+          yield* rendered(card, "report");
+          const names = yield* textsIn(card, ".issue-name");
+          expect(names).toHaveLength(8);
+          expect(names[0]).toBe("9.1: Issue 1");
+        }),
+    ),
+  );
+
+  it.live("says so when a scored report has no priority issue", () =>
+    withHost(
+      (loaded) => ({
+        mode: "strict",
+        result: { ...loaded.v3, structuredContent: { ...report(loaded.v3), issues: [] } },
+      }),
+      ({ card }) =>
+        Effect.gen(function* () {
+          yield* rendered(card, "report");
+          expect(yield* textIn(card, ".issues p")).toBe("No priority issues.");
+        }),
+    ),
+  );
+
+  it.live("renders a report when the host locale is a malformed tag", () =>
+    withHost(
+      (loaded) => ({
+        mode: "strict",
+        result: loaded.v4,
+        hostContext: { theme: "light", locale: "en-US-US" },
+      }),
+      ({ card }) =>
+        Effect.gen(function* () {
+          yield* rendered(card, "report");
+          expect(yield* textsIn(card, ".meta span")).toHaveLength(2);
+        }),
+    ),
+  );
+
+  it.live("explains an incomplete scan without a cause that the report does not give", () =>
+    withHost(
+      (loaded) => ({
+        mode: "strict",
+        result: {
+          ...loaded.v4,
+          structuredContent: {
+            ...report(loaded.v4),
+            outcome: { status: "incomplete", reason: "not_measured" },
+            overall_score: null,
+            letter_grade: null,
+          },
+        },
+      }),
+      ({ card }) =>
+        Effect.gen(function* () {
+          yield* rendered(card, "report");
+          expect(yield* textIn(card, ".notice h2")).toBe("Incomplete scan");
+          expect(yield* textIn(card, ".notice p")).toBe(
+            "The scan is incomplete, so the site has no score. Scan the site again.",
+          );
+        }),
+    ),
+  );
+
+  it.live("reports a height within the maximum height of the host", () =>
+    withHost(
+      (loaded) => ({
+        mode: "strict",
+        result: loaded.v4,
+        hostContext: {
+          theme: "light",
+          locale: "en-US",
+          containerDimensions: { width: 720, maxHeight: 240 },
+        },
+      }),
+      ({ page, card }) =>
+        Effect.gen(function* () {
+          yield* rendered(card, "report");
+          yield* Effect.sleep("200 millis");
+          const sizes = Arr.filter(
+            yield* hostLog(page),
+            (message) => message["method"] === "ui/notifications/size-changed",
+          );
+          expect(sizes.length).toBeGreaterThan(0);
+          for (const size of sizes) {
+            const height = fieldsOf(size["params"])["height"];
+            expect(typeof height === "number" && height <= 240).toBe(true);
+          }
         }),
     ),
   );

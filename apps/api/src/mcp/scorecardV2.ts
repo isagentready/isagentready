@@ -34,7 +34,8 @@ const cardCopy = (locale: Locale): Readonly<Record<string, string>> => ({
   canceled: m.web_the_tool_call_was_canceled_48375cce({}, { locale }),
   unsupported: m.web_this_card_cannot_show_this_report_dea2ad0d({}, { locale }),
   incomplete: m.web_incomplete_scan_dc63e558({}, { locale }),
-  incompleteBody: m.web_a_check_failed_during_the_scan_7287caa6({}, { locale }),
+  incompleteBody: m.web_the_scan_is_incomplete_so_the_06490169({}, { locale }),
+  noIssues: m.web_no_priority_issues_16069f22({}, { locale }),
   notMeasurable: m.web_not_measurable_bd6f7669({}, { locale }),
   notApplicable: m.default_not_applicable_71bf4fd9({}, { locale }),
   unavailable: m.default_unavailable_71d96937({}, { locale }),
@@ -188,6 +189,7 @@ const STYLE = `
       @container (max-width: 26rem) { .button { width: 100%; } }
       a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
       .muted { color: var(--muted); }
+      .link-text { font-size: .8125rem; color: var(--muted); overflow-wrap: anywhere; user-select: all; }
       .stack { display: grid; gap: .375rem; }
       .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 `;
@@ -198,7 +200,7 @@ const SCRIPT = `
         const config = JSON.parse(document.getElementById("scorecard-config").textContent);
         const root = document.getElementById("card");
         const PROTOCOL_VERSION = "2026-01-26";
-        const host = { context: {}, initialized: false, reportLocale: null };
+        const host = { context: {}, capabilities: {}, initialized: false, reportLocale: null };
         let current = { kind: "waiting" };
         let done = false;
         let nextId = 1;
@@ -235,10 +237,8 @@ const SCRIPT = `
           if (typeof value !== "string") return null;
           const date = new Date(value);
           if (Number.isNaN(date.getTime())) return null;
-          // A host locale is a BCP 47 tag. Another value would make Intl throw.
-          const tag = localeTag(host.context.locale);
-          const valid = /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/.test(tag);
-          const locale = valid && tag.startsWith(language()) ? tag : language();
+          // A fixed locale: a malformed locale of the host would make Intl throw.
+          const locale = language() === "nl" ? "nl-NL" : "en-US";
           return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(date);
         };
 
@@ -248,14 +248,25 @@ const SCRIPT = `
           return value.startsWith(config.base + "/") ? value : null;
         };
 
+        // Shows the address under the button, for a host that cannot open the link.
+        const showAddress = (link) => {
+          const actions = link.closest(".actions");
+          if (!actions || actions.nextElementSibling?.classList.contains("link-text")) return;
+          actions.after(el("p", "link-text", link.href));
+        };
+
         const openLink = (event) => {
-          const url = event.currentTarget.href;
-          if (host.initialized) {
+          const link = event.currentTarget;
+          if (host.initialized && isObject(host.capabilities.openLinks)) {
             event.preventDefault();
-            request("ui/open-link", { url });
-          } else if (window.openai && typeof window.openai.openExternal === "function") {
+            request("ui/open-link", { url: link.href }).then((response) => {
+              if (response.error !== undefined) showAddress(link);
+            });
+          } else if (isObject(window.openai) && typeof window.openai.openExternal === "function") {
             event.preventDefault();
-            window.openai.openExternal({ href: url });
+            window.openai.openExternal({ href: link.href });
+          } else {
+            showAddress(link);
           }
         };
 
@@ -339,15 +350,21 @@ const SCRIPT = `
           return section;
         };
 
-        const issueList = (issues) => {
-          const shown = issues.filter(isObject).slice(0, 5);
-          if (shown.length === 0) return null;
+        // Contract 3.2 keeps the list of version 1: 8 issues, each with its id.
+        const issueList = (issues, legacy, scored) => {
+          const shown = issues.filter(isObject).slice(0, legacy ? 8 : 5);
+          if (shown.length === 0 && !scored) return null;
           const section = el("section", "issues");
           section.append(el("h2", null, t("fixFirst")));
+          if (shown.length === 0) {
+            section.append(el("p", "muted", t("noIssues")));
+            return section;
+          }
           const list = el("ol");
           for (const issue of shown) {
             const item = el("li");
-            item.append(el("span", "issue-name", issue.name));
+            const label = legacy && typeof issue.id === "string" ? issue.id + ": " + issue.name : issue.name;
+            item.append(el("span", "issue-name", label));
             if (issue.priority === "high" || issue.priority === "medium") {
               item.append(el("span", "chip chip-" + issue.priority, t(issue.priority)));
             }
@@ -396,7 +413,11 @@ const SCRIPT = `
             if (report.schema_version === "4" && Array.isArray(report.categories)) {
               body.append(categoryList(report.categories));
             }
-            const issues = issueList(Array.isArray(report.issues) ? report.issues : []);
+            const issues = issueList(
+              Array.isArray(report.issues) ? report.issues : [],
+              report.schema_version !== "4",
+              outcome === "scored",
+            );
             if (issues) body.append(issues);
           }
           const url = reportUrl(report.report_url);
@@ -484,10 +505,13 @@ const SCRIPT = `
           return { kind: "unsupported" };
         };
 
-        const show = (result) => {
+        // A fallback path (no bridge) gives only a report or a scan state. An empty
+        // placeholder there must not block the result of the bridge.
+        const show = (result, fallback = false) => {
           if (done) return;
           const next = classify(result);
           if (next === null) return;
+          if (fallback && next.kind !== "report" && next.kind !== "state") return;
           done = true;
           current = next;
           const fromUrl = next.kind === "report" ? localeOfUrl(next.report.report_url) : null;
@@ -506,12 +530,18 @@ const SCRIPT = `
           if (typeof font === "string" && font !== "") document.documentElement.style.setProperty("--font", font);
           // A new theme changes only the styles. A new locale changes the texts.
           if (host.context.locale !== locale) render();
+          reportSize();
         };
 
+        // The size of the content, within a maximum height of the host. The frame
+        // scrolls when the content is taller.
         const reportSize = () => {
           if (!host.initialized) return;
-          const box = document.documentElement.getBoundingClientRect();
-          notify("ui/notifications/size-changed", { width: Math.ceil(box.width), height: Math.ceil(box.height) });
+          const box = document.body.getBoundingClientRect();
+          const limits = isObject(host.context.containerDimensions) ? host.context.containerDimensions : {};
+          const height = Math.ceil(box.height);
+          const max = Number.isFinite(limits.maxHeight) ? limits.maxHeight : height;
+          notify("ui/notifications/size-changed", { width: Math.ceil(box.width), height: Math.min(height, max) });
         };
 
         window.addEventListener("message", (event) => {
@@ -553,8 +583,8 @@ const SCRIPT = `
               return;
             case undefined: {
               // Version 1: a host that sends the result without the bridge.
-              if (isObject(message.params) && isObject(message.params.structuredContent)) show(message.params);
-              else if (isObject(message.structuredContent)) show(message);
+              if (isObject(message.params) && isObject(message.params.structuredContent)) show(message.params, true);
+              else if (isObject(message.structuredContent)) show(message, true);
               return;
             }
             default:
@@ -573,13 +603,13 @@ const SCRIPT = `
               ...(typeof openai.locale === "string" ? { locale: openai.locale } : {}),
             });
           }
-          if (isObject(openai.toolOutput)) show({ structuredContent: openai.toolOutput });
+          if (isObject(openai.toolOutput)) show({ structuredContent: openai.toolOutput }, true);
         };
         window.addEventListener("openai:set_globals", readOpenAiGlobals);
 
         render();
         readOpenAiGlobals();
-        new ResizeObserver(reportSize).observe(document.documentElement);
+        new ResizeObserver(reportSize).observe(document.body);
 
         request("ui/initialize", {
           protocolVersion: PROTOCOL_VERSION,
@@ -587,8 +617,10 @@ const SCRIPT = `
           appCapabilities: { availableDisplayModes: ["inline"] },
         }).then((response) => {
           if (!isObject(response.result)) return;
-          host.initialized = true;
+          if (isObject(response.result.hostCapabilities)) host.capabilities = response.result.hostCapabilities;
           applyContext(response.result.hostContext);
+          // The first message after the answer is the initialized notification.
+          host.initialized = true;
           notify("ui/notifications/initialized", {});
           reportSize();
         });

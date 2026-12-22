@@ -11054,16 +11054,30 @@
       }
     },
     {
-      "id": "web_a_check_failed_during_the_scan_7287caa6",
+      "id": "web_the_scan_is_incomplete_so_the_06490169",
       "context": null,
-      "msgid": "A check failed during the scan, so the site has no score. Scan the site again.",
+      "msgid": "The scan is incomplete, so the site has no score. Scan the site again.",
       "plural": null,
       "translations": {
         "en": [
-          "A check failed during the scan, so the site has no score. Scan the site again."
+          "The scan is incomplete, so the site has no score. Scan the site again."
         ],
         "nl": [
-          "Een controle is tijdens de scan mislukt, daarom heeft de site geen score. Scan de site opnieuw."
+          "De scan is onvolledig, daarom heeft de site geen score. Scan de site opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "web_no_priority_issues_16069f22",
+      "context": null,
+      "msgid": "No priority issues.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "No priority issues."
+        ],
+        "nl": [
+          "Geen problemen met prioriteit."
         ]
       }
     }
