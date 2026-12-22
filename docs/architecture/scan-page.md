@@ -244,7 +244,7 @@ The server HTML of a completed scan with all checkpoints of the current methodol
 
 The stack tests make no assumption about the start time of a container. Each wait follows the scan state on the progress socket (`scanEnd`, `scanPhase`), with no time limit of its own. A time limit applies only to the reaction of a page in Chromium after the scan reached a state (`PAGE_REACTION_MS`, 60 s), which contains no container start.
 
-The browser tests use `playwright` 1.64.1, a root `devDependency`. Only the stack lane (`test/stack`) imports it. `playwright` and `playwright-core` have no install scripts, and `allowBuilds` in `pnpm-workspace.yaml` permits only `esbuild` and `workerd`, so `pnpm install` downloads no browser. A machine that runs the stack lane installs Chromium one time with `pnpm exec playwright install chromium`.
+The browser tests use `playwright`. The root package has it as a `devDependency` for the stack lane (`test/stack`), and each package with a browser test has its own entry. `playwright` and `playwright-core` have no install scripts, and `allowBuilds` in `pnpm-workspace.yaml` permits only `esbuild` and `workerd`, so `pnpm install` downloads no browser. A machine that runs the stack lane installs Chromium one time with `pnpm exec playwright install chromium`.
 
 ## Proof of equal pages
 
