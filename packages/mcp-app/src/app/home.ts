@@ -26,15 +26,25 @@ const addressForm = (ui: Ui, screen: Extract<Screen, { kind: "home" }>): Element
   field.placeholder = "example.com";
   field.value = screen.input;
   add(form, label, field);
-  if (screen.refused) {
+  if (screen.problem !== null) {
     field.setAttribute("aria-invalid", "true");
     field.setAttribute("aria-describedby", ERROR_ID);
-    const error = el("p", "field-error", ui.t("badAddress"));
+    const error = el(
+      "p",
+      "field-error",
+      ui.t(screen.problem === "invalid" ? "badAddress" : "refusedAddress"),
+    );
     error.id = ERROR_ID;
     add(form, error);
   }
   const showReport = (): void => ui.showReport(field.value);
-  add(form, button("button", ui.t("showReport"), showReport));
+  const actions = el("div", "address-actions");
+  add(
+    actions,
+    button("button", ui.t("showReport"), showReport),
+    button("button button-quiet", ui.t("scan"), () => ui.scanAddress(field.value)),
+  );
+  add(form, actions);
   field.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.isComposing) {
       event.preventDefault();
@@ -46,7 +56,9 @@ const addressForm = (ui: Ui, screen: Extract<Screen, { kind: "home" }>): Element
 
 const siteItem = (ui: Ui, site: AppState["sites"][number]): Element => {
   const item = el("li");
-  const open = button("site", "", () => ui.openReport(site.domain));
+  const open = button("site", "", () =>
+    ui.openReport({ domain: site.domain, url: `https://${site.domain}` }),
+  );
   add(open, favicon(ui, site.domain), el("span", "site-name", site.domain));
   if (site.score !== null) {
     const score = el("span", "site-score", `${site.score.value}`);

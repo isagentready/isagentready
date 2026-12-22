@@ -1,9 +1,11 @@
 /**
- * The app view: Home and Report. `state.ts` holds the state, `report.ts` reads
- * the tool results, and the view modules draw a screen.
+ * The app view: Home, Report and Progress. `state.ts` holds the state,
+ * `report.ts` reads the tool results, `scan-flow.ts` starts a scan and waits for
+ * it, and the view modules draw a screen.
  *
  * - All data comes from the tools of the MCP server, through the host.
- * - The view starts no scan when it opens, and it stores nothing.
+ * - Only `scan-flow.ts` starts a scan, after a click on a button with the word
+ *   "Scan". The view stores nothing.
  * - A text of a scanned site goes into the page as a text, never as HTML.
  */
 import {
@@ -23,6 +25,8 @@ import type { AppConfig } from "./config.ts";
 import { homeView } from "./home.ts";
 import { noAnswer, type Report, reportedDomain, type SiteResult, siteResultFor } from "./report.ts";
 import { reportView } from "./report-view.ts";
+import { scanFlow } from "./scan-flow.ts";
+import { scanView } from "./scan-view.ts";
 import {
   type AppState,
   canGoBack,
@@ -34,6 +38,7 @@ import {
   type ReportScreen,
   type Screen,
   settle,
+  type Site,
 } from "./state.ts";
 import { button, icon, scoreText, type Ui } from "./ui.ts";
 
@@ -68,6 +73,17 @@ const brand = (): Element => {
   return box;
 };
 
+const stateName = (screen: Screen): string => {
+  switch (screen.kind) {
+    case "home":
+      return "";
+    case "report":
+      return screen.result.kind;
+    case "scan":
+      return screen.phase.kind;
+  }
+};
+
 /** Whether the screen has no report yet, or one in another language than the view. */
 const needsRead = (result: ReportScreen["result"], language: Ui["language"]): boolean =>
   result.kind === "loading" ||
@@ -77,6 +93,10 @@ const needsRead = (result: ReportScreen["result"], language: Ui["language"]): bo
 
 const reportIn = (result: ReportScreen["result"]): Report | null =>
   result.kind === "report" ? result.report : null;
+
+/** Whether the person waits for a scan. */
+const isWaiting = (screen: Screen): boolean =>
+  screen.kind === "scan" && screen.phase.kind === "running";
 
 const isSameScan = (left: Report | null, right: Report | null): boolean =>
   left !== null &&
@@ -92,14 +112,21 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
   let context: HostContext = emptyContext;
   /** `openai/locale` of the call that opened the view, for a host that gives no locale in its context. */
   let callLocale: string | null = null;
+  /** Stops each timer of the current screen. */
+  let stops: ReadonlyArray<() => void> = [];
   let connected: () => void = () => undefined;
   const nextAnswer = (): Promise<void> =>
     new Promise((resolve) => {
       connected = resolve;
     });
   let connection = nextAnswer();
-  /** Waits for the answer of the host to the connection. After a refusal, it asks the host again. */
-  const whenConnected = async (): Promise<void> => {
+  /**
+   * Waits for the answer of the host to the connection. After a refusal, it asks
+   * the host again. `false`: the answer took too long. A browser can stop the
+   * timers of a view that nobody sees, so the clock decides, not the timer.
+   */
+  const whenConnected = async (): Promise<boolean> => {
+    const stopAt = Date.now() + CONNECTION_MS;
     if (bridge.status() === "refused") {
       connection = nextAnswer();
       bridge.reconnect();
@@ -110,6 +137,7 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     });
     await Promise.race([connection, limit]);
     clearTimeout(timer);
+    return Date.now() < stopAt;
   };
 
   const uiOf = (): Ui => {
@@ -131,13 +159,10 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
         });
       },
       showReport,
+      scanAddress,
       openReport,
-      retry: () => {
-        const { screen } = current(state);
-        if (screen.kind === "report") {
-          show(replace(state, { ...screen, result: { kind: "loading" } }));
-        }
-      },
+      startScan: (site) => void scans.start(site),
+      retry,
     };
   };
 
@@ -147,6 +172,8 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
         return homeView(ui, screen, state.sites);
       case "report":
         return reportView(ui, screen);
+      case "scan":
+        return scanView(ui, screen);
     }
   };
 
@@ -154,9 +181,9 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
   const renderScreen = (): void => {
     const ui = uiOf();
     const { screen } = current(state);
-    document.title = screen.kind === "report" ? screen.domain : PRODUCT;
+    document.title = screen.kind === "home" ? PRODUCT : screen.domain;
     root.dataset["screen"] = screen.kind;
-    root.dataset["state"] = screen.kind === "report" ? screen.result.kind : "";
+    root.dataset["state"] = stateName(screen);
     main.replaceChildren(screenView(ui, screen));
   };
 
@@ -201,8 +228,14 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     }
   };
 
+  const stopTimers = (): void => {
+    stops.forEach((stop) => stop());
+    stops = [];
+  };
+
   /** Shows a new screen. The focus goes to its heading. */
   const show = (next: AppState): void => {
+    stopTimers();
     state = next;
     status.textContent = "";
     render();
@@ -217,7 +250,7 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     }
   };
 
-  const announce = (result: SiteResult): void => {
+  const announce = (result: ReportScreen["result"]): void => {
     const ui = uiOf();
     switch (result.kind) {
       case "report": {
@@ -228,9 +261,6 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
       }
       case "not_found":
         status.textContent = ui.t("noScan");
-        return;
-      case "running":
-        status.textContent = ui.t("running");
         return;
       case "failed":
         status.textContent = `${ui.t("loadFailed")} ${result.text ?? ""}`;
@@ -244,6 +274,12 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
       return;
     }
     const before = reportIn(screen.result);
+    if (result.kind === "running") {
+      if (before === null) {
+        scans.follow(screen);
+      }
+      return;
+    }
     const after = reportIn(result);
     if (before !== null && after === null) {
       // A second read. The report on the screen is better than its failure.
@@ -280,22 +316,40 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
   };
 
   /**
-   * Reads the report of the current screen, or the one of contract 3.2 when the
-   * site has only that one: a scan of an older methodology. The screen gets a new
-   * number, so an answer to an earlier request for it does nothing. A screen that
-   * is gone sends no request.
+   * Reads the report of contract 3.2 when the site has only that one: a scan of
+   * an older methodology. Each other result stays, and a failed read keeps the
+   * reason `contract`: the site has a report. A screen that is gone sends no request.
+   */
+  const withOlder = async (
+    domain: string,
+    newest: SiteResult | null,
+    isShown: () => boolean,
+  ): Promise<SiteResult | null> => {
+    if (newest?.kind !== "failed" || newest.cause.kind !== "contract" || !isShown()) {
+      return newest;
+    }
+    const older = await read(domain, "3.2");
+    return older?.kind === "failed" ? { ...older, cause: newest.cause } : older;
+  };
+
+  /**
+   * Reads the report of the current screen. The screen gets a new number, so an
+   * answer to an earlier request for it does nothing.
    */
   const load = async (screen: ReportScreen): Promise<void> => {
     state = replace(state, screen);
     const { id } = current(state);
     const isShown = (): boolean => current(state).id === id;
-    await whenConnected();
+    const isInTime = await whenConnected();
     if (!isShown()) {
       return;
     }
+    if (!isInTime) {
+      finish(id, noAnswer);
+      return;
+    }
     const newest = await read(screen.domain, "4.0");
-    const isOlder = newest?.kind === "failed" && newest.cause.kind === "contract";
-    const result = isOlder && isShown() ? await read(screen.domain, "3.2") : newest;
+    const result = await withOlder(screen.domain, newest, isShown);
     if (result !== null) {
       finish(id, result);
     }
@@ -318,29 +372,69 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     }
   };
 
-  const openReport = (domain: string): void => {
+  const openReport = ({ domain, url }: Site): void => {
     keepInput();
-    show(open(state, { kind: "report", domain, result: { kind: "loading" } }));
+    const result = { kind: "loading" } as const;
+    show(open(state, { kind: "report", domain, url, recent: false, result }));
   };
 
-  const showReport = (input: string): void => {
+  const scans = scanFlow({
+    state: () => state,
+    update: (next) => {
+      state = next;
+    },
+    show,
+    whileShown: (stop) => {
+      stops = [...stops, stop];
+    },
+    say: (text) => {
+      status.textContent = text;
+    },
+    find: (selector) => main.querySelector<HTMLElement>(selector),
+    focus: (selector) => focus(main, selector),
+    ui: uiOf,
+    announce,
+    whenConnected,
+    callTool: (name, args) => bridge.callTool(name, args),
+    read,
+    withOlder,
+  });
+
+  const retry = (): void => {
+    const { screen } = current(state);
+    if (screen.kind === "report") {
+      show(replace(state, { ...screen, result: { kind: "loading" } }));
+    }
+    if (screen.kind === "scan") {
+      scans.checkAgain(screen);
+    }
+  };
+
+  /** Runs `use` with the address of the field, or tells that it is no address. */
+  const withAddress = (input: string, use: (site: Site) => void): void => {
     const address = addressOf(input);
-    state = replace(state, { kind: "home", input, refused: address === null });
+    const problem = address === null ? "invalid" : null;
+    state = replace(state, { kind: "home", input, problem });
     if (address === null) {
       renderScreen();
       focus(main, "input");
       return;
     }
-    openReport(address.domain);
+    use(address);
   };
+  const showReport = (input: string): void => withAddress(input, openReport);
+  const scanAddress = (input: string): void => withAddress(input, (site) => void scans.start(site));
 
   const applyLocale = (change: () => void): void => {
     const { language } = uiOf();
     change();
     if (uiOf().language !== language) {
       keepInput();
-      // A new number: the answer to a request in the earlier language does nothing.
-      state = replace(state, current(state).screen);
+      const { screen } = current(state);
+      if (screen.kind === "report") {
+        // A new number: the answer to a request in the earlier language does nothing.
+        state = replace(state, screen);
+      }
       // The text for a screen reader has the earlier language, and is no news.
       status.textContent = "";
       redraw(render);
@@ -378,8 +472,9 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
       callLocale = stringOf(result.meta["openai/locale"]) ?? callLocale;
     });
     const address = addressOf(reportedDomain(result) ?? "");
-    if (address !== null) {
-      openReport(address.domain);
+    // A person who waits for a scan keeps that screen. The report is in the conversation too.
+    if (address !== null && !isWaiting(current(state).screen)) {
+      openReport(address);
     }
   };
 
@@ -403,7 +498,12 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
       onHostContext: applyContext,
       // Each request then fails at once, and the person sees that.
       onRefused: () => connected(),
-      onTeardown: () => window.removeEventListener("keydown", onKeyDown),
+      onTeardown: () => {
+        stopTimers();
+        // Without the host, a control can do nothing.
+        root.inert = true;
+        window.removeEventListener("keydown", onKeyDown);
+      },
       onToolResult: openResult,
     },
   });

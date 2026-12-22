@@ -2,38 +2,21 @@
 import { add, el } from "../dom.ts";
 import { formatDate, siteUrl } from "../format.ts";
 import type { Category, Report } from "./report.ts";
-import type { ReportScreen } from "./state.ts";
+import type { ReportScreen, Site } from "./state.ts";
 import {
   button,
   card,
-  favicon,
   gradeTile,
-  heading,
   icon,
+  message,
+  metaLine,
+  openSiteLink,
   scoreText,
+  siteHeader,
   siteLink,
   sitePage,
   type Ui,
 } from "./ui.ts";
-
-/** Short texts on one line. The style puts a dot between them, so each text needs its own element. */
-const metaLine = (tag: "p" | "span", className: string, parts: ReadonlyArray<Element>): Element => {
-  const line = el(tag, className);
-  add(line, ...parts);
-  return line;
-};
-
-const siteHeader = (ui: Ui, domain: string, meta: ReadonlyArray<string>): Element => {
-  const header = el("header", "site-header");
-  const title = el("div", "site-title");
-  add(title, heading(domain));
-  if (meta.length > 0) {
-    const parts = meta.map((part) => el("span", "", part));
-    add(title, metaLine("p", "meta", parts));
-  }
-  add(header, favicon(ui, domain), title);
-  return header;
-};
 
 /** The score on the scale of the grade bands. The bands come from the report. */
 const gradeScale = (bands: Report["bands"], score: number, grade: string): Element => {
@@ -235,9 +218,19 @@ const notMeasurable = (ui: Ui, report: Report): Element =>
     ...(report.remedy === "" ? [] : [el("h3", "", ui.t("howToFix")), el("p", "", report.remedy)]),
   );
 
-const reportParts = (ui: Ui, report: Report): ReadonlyArray<Element> => {
+/** The button that starts a new scan of the site. */
+const scanAgain = (ui: Ui, site: Site): Element => {
+  const actions = el("div", "report-actions");
+  add(
+    actions,
+    button("button button-quiet", ui.t("scanAgain"), () => ui.startScan(site)),
+  );
+  return actions;
+};
+
+const reportParts = (ui: Ui, site: Site, report: Report): ReadonlyArray<Element> => {
   if (report.outcome === "not_measurable") {
-    return [notMeasurable(ui, report)];
+    return [notMeasurable(ui, report), scanAgain(ui, site)];
   }
   const isScored = report.outcome === "scored";
   return [
@@ -245,12 +238,19 @@ const reportParts = (ui: Ui, report: Report): ReadonlyArray<Element> => {
     isScored
       ? scoreCard(ui, report)
       : notice(ui.t("incomplete"), el("p", "", ui.t("incompleteBody"))),
+    scanAgain(ui, site),
     ...(isScored || report.issues.length > 0 ? [issueCard(ui, report.issues)] : []),
     ...(report.categories.length > 0 ? [categoryCard(ui, report.categories)] : []),
   ];
 };
 
-const reportBody = (ui: Ui, report: Report): ReadonlyArray<Element> => {
+/** Tells a person who asked for a scan that the report is of a recent one. */
+const recentNotice = (ui: Ui, report: Report): Element => {
+  const time = formatDate(ui.language, report.scannedAt, "short") ?? "";
+  return notice(ui.t("recentScan"), el("p", "", ui.t("recentScanBody", { time })));
+};
+
+const reportBody = (ui: Ui, screen: ReportScreen, report: Report): ReadonlyArray<Element> => {
   const date = formatDate(ui.language, report.scannedAt);
   const meta = [
     ...(date === null ? [] : [ui.t("scanned", { time: date })]),
@@ -259,7 +259,8 @@ const reportBody = (ui: Ui, report: Report): ReadonlyArray<Element> => {
   const url = siteUrl(ui.base, report.path) ?? sitePage(ui, report.domain);
   return [
     siteHeader(ui, report.domain, meta),
-    ...reportParts(ui, report),
+    ...(screen.recent ? [recentNotice(ui, report)] : []),
+    ...reportParts(ui, screen, report),
     siteLink(ui, url, ui.t("fullReport"), "button"),
   ];
 };
@@ -279,22 +280,12 @@ const skeleton = (ui: Ui): ReadonlyArray<Element> => {
   ];
 };
 
-/** A state without a report: a title, a text and the actions. */
-const message = (title: string, text: string, ...actions: ReadonlyArray<Element>): Element => {
-  const row = el("div", "message-actions");
-  add(row, ...actions);
-  return card("message", el("h2", "", title), el("p", "muted", text), row);
-};
-
 export const reportView = (ui: Ui, screen: ReportScreen): Element => {
   const view = el("div", `report report-${screen.result.kind}`);
   const { domain, result } = screen;
-  const openSite = (): Element =>
-    siteLink(ui, sitePage(ui, domain), ui.t("openSite"), "button button-quiet");
-  const retry = (): Element => button("button", ui.t("tryAgain"), ui.retry);
   switch (result.kind) {
     case "report":
-      add(view, ...reportBody(ui, result.report));
+      add(view, ...reportBody(ui, screen, result.report));
       break;
     case "loading":
       add(view, siteHeader(ui, domain, []), ...skeleton(ui));
@@ -303,21 +294,24 @@ export const reportView = (ui: Ui, screen: ReportScreen): Element => {
       add(
         view,
         siteHeader(ui, domain, []),
-        message(ui.t("noScan"), ui.t("noScanBody"), openSite()),
-      );
-      break;
-    case "running":
-      add(
-        view,
-        siteHeader(ui, domain, []),
-        message(ui.t("running"), ui.t("runningBody"), retry(), openSite()),
+        message(
+          ui.t("noScan"),
+          ui.t("noScanBody"),
+          button("button", ui.t("scan"), () => ui.startScan(screen)),
+          openSiteLink(ui, domain),
+        ),
       );
       break;
     case "failed":
       add(
         view,
         siteHeader(ui, domain, []),
-        message(ui.t("loadFailed"), result.text ?? ui.t("noAnswer"), retry(), openSite()),
+        message(
+          ui.t("loadFailed"),
+          result.text ?? ui.t("noAnswer"),
+          button("button", ui.t("tryAgain"), ui.retry),
+          openSiteLink(ui, domain),
+        ),
       );
   }
   return view;

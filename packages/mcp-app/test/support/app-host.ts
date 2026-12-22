@@ -1,4 +1,5 @@
 /** The app view in happy-dom. The test plays the host. */
+import { vi } from "@effect/vitest";
 import { startApp } from "../../src/app/app.ts";
 import type { AppConfig } from "../../src/app/config.ts";
 import { appCopy } from "../../src/app/copy.ts";
@@ -65,7 +66,13 @@ export const startHost = (): AppHost => {
   });
   endPrevious = () => receive({ id: 999, method: "ui/resource-teardown" });
   /** The view continues after an answer in a promise. */
-  const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+  const settled = async (): Promise<void> => {
+    if (vi.isFakeTimers()) {
+      await vi.advanceTimersByTimeAsync(0);
+    } else {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+  };
   const say = async (message: Fields): Promise<void> => {
     receive(message);
     await settled();
