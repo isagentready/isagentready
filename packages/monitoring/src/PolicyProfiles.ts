@@ -16,6 +16,7 @@ import {
   scannerCheckpointIds,
   storedProfile,
 } from "@isagentready/scanner/methodology";
+import type { CheckpointRole } from "@isagentready/scanner/headline-scoring";
 import { methodology202701, version202701 } from "@isagentready/scanner/methodology-2027-01";
 import { fieldOf, isInteger } from "./Values.ts";
 
@@ -66,15 +67,26 @@ export const storedScore = (scan: ScoredScan, name: string): number | null => {
     : integerOr(fieldOf(storedProfile(scan.profileResults, profile), "score"), null);
 };
 
-/** The checkpoint ids of a scan under `2027-01`. */
-const ids202701: ReadonlySet<string> = new Set(
-  Arr.map(version202701.checkpoints, (checkpoint) => checkpoint.id),
-);
+/** The checkpoint ids of the roles of `2027-01`. */
+const ids202701 = (roles: ReadonlyArray<CheckpointRole>): ReadonlySet<string> =>
+  new Set(
+    Arr.flatMap(version202701.checkpoints, ({ id, role }) =>
+      Arr.contains(roles, role) ? [id] : [],
+    ),
+  );
 
-/** The checkpoint ids of each profile of `2027-01`. It has no `agentic_commerce`. */
-const members202701: ReadonlyMap<string, ReadonlySet<string>> = new Map(
-  Arr.map(Rec.toEntries(version202701.profiles), ([name, ids]) => [name, new Set(ids)] as const),
-);
+/**
+ * The checkpoint ids of each profile of `2027-01`. It has no
+ * `agentic_commerce`. The overall score takes the checks that give the
+ * score, the access gate and the hygiene checks. An owner can want an alert
+ * when HTTPS fails, also when that does not change the score.
+ */
+const members202701: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ...Arr.map(Rec.toEntries(version202701.profiles), ([name, ids]) => [name, new Set(ids)] as const),
+  [STABLE_CORE, ids202701(["headline", "gate", "hygiene"])] as const,
+]);
+
+const hygiene202701 = ids202701(["hygiene"]);
 
 /**
  * True when a policy of the profile can require the checkpoint. Port of
@@ -86,16 +98,13 @@ export const isStablePolicyCheckpoint = (
   name: string,
   methodologyVersion: string | null,
 ): boolean => {
-  const is202701 = methodologyVersion === methodology202701;
+  if (methodologyVersion === methodology202701) {
+    return typeof id === "string" && members202701.get(name)?.has(id) === true;
+  }
   if (name !== STABLE_CORE) {
-    return is202701
-      ? typeof id === "string" && members202701.get(name)?.has(id) === true
-      : isStableCheckpoint(id, name);
+    return isStableCheckpoint(id, name);
   }
   if (typeof id !== "string" || !Arr.contains(scannerCheckpointIds(), id)) {
-    return false;
-  }
-  if (is202701 && !ids202701.has(id)) {
     return false;
   }
   const metadata = checkpoints().get(id);
@@ -105,6 +114,10 @@ export const isStablePolicyCheckpoint = (
     isStableEvidenceTier(metadata.evidence_tier)
   );
 };
+
+/** True when a new policy selects the check by default. A hygiene check of `2027-01` does not change the score. */
+export const isDefaultPolicyCheckpoint = (id: string, methodologyVersion: string | null): boolean =>
+  methodologyVersion !== methodology202701 || !hygiene202701.has(id);
 
 /**
  * True when the profile applies to the scan. Port of `applicable?/2`. A scan
