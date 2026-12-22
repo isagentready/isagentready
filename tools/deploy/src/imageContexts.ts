@@ -24,11 +24,13 @@ export const clearImageContexts = (
     if (!(yield* fs.exists(root))) {
       return;
     }
+    const prefix = `${target.stack}-${target.stage}-`;
+    // The name of a container holds no hyphen. A hyphen in the rest means another stage: the
+    // folders of stage `pr-1-blue` also start with the prefix of stage `pr-1`.
     const contexts = Arr.filter(
       yield* fs.readDirectory(root),
       (name) =>
-        Str.startsWith(`${target.stack}-${target.stage}-`)(name) &&
-        Str.endsWith("-container")(name),
+        Str.startsWith(prefix)(name) && /^[^-]+-container$/.test(Str.slice(prefix.length)(name)),
     );
     yield* Effect.forEach(
       contexts,

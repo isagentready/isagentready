@@ -27,6 +27,7 @@ describe("clearImageContexts", () => {
           "isagentready-preview-ScanRunner-container",
           "isagentready-preview-ToolRunner-container",
           "isagentready-prd-ScanRunner-container",
+          "isagentready-preview-blue-ScanRunner-container",
           "isagentready-preview-Other",
         ],
         write,
@@ -38,6 +39,7 @@ describe("clearImageContexts", () => {
       expect(yield* files("isagentready-preview-ScanRunner-container")).toEqual(cleared);
       expect(yield* files("isagentready-preview-ToolRunner-container")).toEqual(cleared);
       expect(yield* files("isagentready-prd-ScanRunner-container")).toEqual(ALL);
+      expect(yield* files("isagentready-preview-blue-ScanRunner-container")).toEqual(ALL);
       expect(yield* files("isagentready-preview-Other")).toEqual(ALL);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
