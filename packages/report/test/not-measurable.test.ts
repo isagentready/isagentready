@@ -471,6 +471,17 @@ describe("the remedy of a homepage that the scanner did not receive", () => {
     expect(v4(wall, "nl").access_gate.checkpoint?.failure?.expected).toBe(
       "De homepage van de site, zonder doorverwijzing naar een andere site",
     );
+    for (const [locale, expected] of [
+      ["en", "An address on your own site, not on another site"],
+      ["nl", "Een adres op je eigen site, niet op een andere site"],
+    ] as const) {
+      const verify = v4(wall, locale).access_gate.checkpoint?.verify;
+      expect(verify?.command).toBe(
+        "curl -sSL -o /dev/null -w '%{url_effective}\\n' https://example.com/",
+      );
+      expect(verify?.expect).toBe(expected);
+      expect(verify?.rescan).toContain("ia.bot-accessibility");
+    }
     const prompt = buildGatePrompt(v3(wall), v4(wall).access_gate);
     expect(prompt).toContain("privacy.consent.test");
     for (const text of [checkpoint?.fix.summary, prompt, renderMarkdown(v3(wall))]) {

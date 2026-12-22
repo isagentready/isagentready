@@ -10,6 +10,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import type * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
@@ -18,7 +19,11 @@ import { loadPageReport } from "../../reports/builder.ts";
 import { issueCancelToken } from "../../scans/cancel.ts";
 import { failureLogFields } from "../../scans/failureLog.ts";
 import type { InitiationSettings } from "../../scans/initiation.ts";
-import { initiatePageScan, type PageInitiationError } from "../../scans/pageInitiation.ts";
+import {
+  type InitiatedPageScan,
+  initiatePageScan,
+  type PageInitiationError,
+} from "../../scans/pageInitiation.ts";
 import { POLL_INTERVAL_SECONDS } from "../../scans/report.ts";
 import { findPageTarget, pageOf } from "../../scans/pageTargets.ts";
 import { PageScansApi } from "../Api.ts";
@@ -98,11 +103,25 @@ const initiationProblem = (
   }
 };
 
+type StartServices =
+  | HttpServerRequest.HttpServerRequest
+  | ParsedBody
+  | ApiRateLimit
+  | Effect.Services<ReturnType<typeof initiatePageScan>>;
+
 /**
+ * Starts the page scan of the request, or gives the refusal. The API and the
+ * web app use the same checks and limits.
+ *
  * `url` comes only from the body. A query of a request can reach the log of a
  * proxy, and the path of the URL can hold a token.
  */
-const createPageScan = (settings: InitiationSettings) =>
+const submitPageScan = <E, R>(
+  settings: InitiationSettings,
+  respond: (
+    initiated: InitiatedPageScan,
+  ) => Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
+) =>
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const { params } = yield* ParsedBody;
@@ -123,22 +142,42 @@ const createPageScan = (settings: InitiationSettings) =>
     if (initiated._tag === "Failure") {
       return yield* initiationProblem(request, initiated.failure);
     }
-    const { scan, state } = initiated.success;
-    if (state === "cooldown") {
-      return yield* reportResponse(scan, "en");
-    }
-    const token = state === "created" ? yield* issueCancelToken(scan.id) : Option.none();
-    return jsonResponse(
-      {
-        ...scanBody(initiated.success),
-        poll_url: `/api/v2/page-scans/${scan.id}`,
-        retry_after: POLL_INTERVAL_SECONDS,
-        message: "Page scan started.",
-        ...(Option.isSome(token) ? { cancel_token: token.value } : {}),
-      },
-      { status: 202, headers: pollHeaders },
-    );
+    return yield* respond(initiated.success);
   });
+
+const createPageScan = (settings: InitiationSettings) =>
+  submitPageScan(settings, (initiated) =>
+    Effect.gen(function* () {
+      const { scan, state } = initiated;
+      if (state === "cooldown") {
+        return yield* reportResponse(scan, "en");
+      }
+      const token = state === "created" ? yield* issueCancelToken(scan.id) : Option.none();
+      return jsonResponse(
+        {
+          ...scanBody(initiated),
+          poll_url: `/api/v2/page-scans/${scan.id}`,
+          retry_after: POLL_INTERVAL_SECONDS,
+          message: "Page scan started.",
+          ...(Option.isSome(token) ? { cancel_token: token.value } : {}),
+        },
+        { status: 202, headers: pollHeaders },
+      );
+    }),
+  );
+
+/** The start of the page scan form of the web app. The answer says only where the result is. */
+export const startWebPageScan = (
+  settings: InitiationSettings,
+): Effect.Effect<HttpServerResponse.HttpServerResponse, never, StartServices> =>
+  submitPageScan(settings, ({ scan, state, target }) =>
+    Effect.succeed(
+      jsonResponse(
+        { id: scan.id, domain: target.domain, state },
+        { status: state === "cooldown" ? 200 : 202 },
+      ),
+    ),
+  );
 
 const endedMessage = (scan: PageScanRow): string =>
   scan.status === "canceled"

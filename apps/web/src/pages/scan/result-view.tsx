@@ -48,6 +48,7 @@ import type { PageReport } from "./report-copy.ts";
 import { ReportDetails } from "./report-details.tsx";
 import { ReportHeader } from "./report-header.tsx";
 import { ReportHistory } from "./report-history.tsx";
+import type { RescanTarget } from "./rescan-form.tsx";
 
 type ResultProps = {
   readonly page: ScanPage;
@@ -57,8 +58,8 @@ type ResultProps = {
   /** The profile lens, or `null` for all applicable checks. */
   readonly lens: string | null;
   readonly onLens: (lens: string | null) => void;
-  /** The rescan form posts to this action. `null` on a snapshot. */
-  readonly rescanAction: string | null;
+  /** What the rescan forms post. `null` on a snapshot. */
+  readonly rescan: RescanTarget | null;
   /** The outcome of a report form post without JavaScript. */
   readonly leadState?: LeadFormState | undefined;
   /** A notice below the header, for example after a rescan that started no scan. */

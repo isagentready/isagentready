@@ -12,14 +12,11 @@
  * | `leads/unsubscribe` | exempt (RFC 8058 one-click) | signed token authorizes the update |
  */
 import { Scanning } from "@isagentready/db/Scanning";
-import type { Locale } from "@isagentready/report/routes";
-import type { SiteKey } from "@isagentready/scan-page/build";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
-import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
 import { LeadActions, leadActionStatus, type LeadAction } from "../../reportMail/actions.ts";
 import {
@@ -33,28 +30,9 @@ import { scanTarget } from "../../scans/target.ts";
 import { IsAgentReadyApi } from "../Api.ts";
 import { ParsedBody, readParams } from "../frame/body.ts";
 import { clientIp } from "../frame/frame.ts";
-import { jsonResponse, problem, requestPath } from "../frame/problem.ts";
-import { RequestQuota } from "../frame/rateLimit.ts";
+import { jsonResponse } from "../frame/problem.ts";
 import type { GroupLayer } from "../services.ts";
-
-/** The hourly limits of the buckets of this group. */
-export const scanPageLimits = {
-  read: 1_200,
-  check: 600,
-  emailLink: 100,
-} as const;
-
-const searchParams = Effect.map(Effect.service(HttpServerRequest.HttpServerRequest), (request) =>
-  Option.match(HttpServerRequest.toURL(request), {
-    onNone: () => new URLSearchParams(),
-    onSome: (url) => url.searchParams,
-  }),
-);
-
-const localeOf = (value: string | null): Locale => (value === "nl" ? "nl" : "en");
-
-const siteOf = (value: string | null): SiteKey =>
-  value === "webmcpaudit" ? "webmcpaudit" : "isagentready";
+import { localeOf, notFound, scanPageLimits, searchParams, siteOf, withLimit } from "./webReads.ts";
 
 const pageQuery = Effect.map(searchParams, (params): ScanPageQuery => ({
   domain: params.get("domain") ?? "",
@@ -63,40 +41,6 @@ const pageQuery = Effect.map(searchParams, (params): ScanPageQuery => ({
   locale: localeOf(params.get("locale")),
   site: siteOf(params.get("site")),
 }));
-
-/** Spends one unit of a bucket. The result is the `429` answer, or `None` when the unit is spent. */
-const limited = (bucket: string, limit: number) =>
-  Effect.gen(function* () {
-    const request = yield* HttpServerRequest.HttpServerRequest;
-    const quota = yield* RequestQuota;
-    const hit = yield* quota.hit(`${bucket}:${clientIp(request)}`, limit);
-    return hit._tag === "Denied"
-      ? Option.some(
-          problem(requestPath(request.url), 429, "rate_limited", {
-            detail: "Too many requests",
-            extra: { retry_after: hit.retryAfterSeconds },
-            headers: {
-              "retry-after": String(hit.retryAfterSeconds),
-              "cache-control": "no-store",
-            },
-          }),
-        )
-      : Option.none();
-  });
-
-const notFound = Effect.map(Effect.service(HttpServerRequest.HttpServerRequest), (request) =>
-  problem(requestPath(request.url), 404, "not_found", { detail: "Not found" }),
-);
-
-/** Runs the handler after the bucket check. */
-const withLimit = <E, R>(
-  bucket: string,
-  limit: number,
-  handler: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
-) =>
-  Effect.flatMap(limited(bucket, limit), (denied) =>
-    Option.match(denied, { onSome: Effect.succeed, onNone: () => handler }),
-  );
 
 const stringParam = (params: Readonly<Record<string, unknown>>, key: string): string => {
   const value = params[key];

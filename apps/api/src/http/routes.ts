@@ -24,6 +24,7 @@ import { IsAgentReadyApi, PageScansApi } from "./Api.ts";
 import { ApiNegotiation } from "./frame/negotiation.ts";
 import { apiHandlers } from "./handlers/apiHandlers.ts";
 import { pageScanHandlers } from "./handlers/pageScanHandlers.ts";
+import { pageScanPageHandlers } from "./handlers/pageScanPageHandlers.ts";
 import type { RouteRequirements, RouteSettings } from "./services.ts";
 
 /**
@@ -52,7 +53,9 @@ export const workerRoutes = (
   Layer.mergeAll(
     HttpApiBuilder.layer(IsAgentReadyApi).pipe(Layer.provide(apiHandlers(settings))),
     settings.pageScans
-      ? HttpApiBuilder.layer(PageScansApi).pipe(Layer.provide(pageScanHandlers(settings)))
+      ? HttpApiBuilder.layer(PageScansApi).pipe(
+          Layer.provide([pageScanHandlers(settings), pageScanPageHandlers(settings)]),
+        )
       : Layer.empty,
     badgeRoute,
     discoveryRoutes(settings),

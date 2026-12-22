@@ -400,7 +400,7 @@ export const checkpointV4 = (context: Context, rule: VersionCheckpoint): Checkpo
     localizedResult(source === null ? null : withOwnTexts(source, rule), context.locale),
     reason,
     recommendation,
-    context.target,
+    context,
   );
   return {
     checkpoint_id: rule.stableId,

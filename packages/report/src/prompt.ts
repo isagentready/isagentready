@@ -254,11 +254,28 @@ const selectedIssues = (issues: unknown, selection: PromptSelection): ReadonlyAr
   });
 };
 
+/** What the brief is about, in the instruction text and in the report data. */
+interface PromptSubject {
+  readonly intro: string;
+  /** More fields of the report data. The caller bounds them. */
+  readonly data: Fields;
+}
+
+const siteSubject: PromptSubject = {
+  intro: "Improve the AI agent readiness findings of the scanned site in the report data below.",
+  data: {},
+};
+
 /** `Prompt.build/2`: the implementation brief for the selected issues. */
-export const buildPrompt = (report: Fields, selection: PromptSelection = "recommended"): string => {
+export const buildPrompt = (
+  report: Fields,
+  selection: PromptSelection = "recommended",
+  subject: PromptSubject = siteSubject,
+): string => {
   const issues = selectedIssues(value(report, "issues", []), selection);
   const reportData = dataJson({
     domain: bounded(value(report, "domain", "this site"), maxMetadataBytes),
+    ...subject.data,
     report_url: bounded(value(report, "report_url", "not available"), maxMetadataBytes),
     methodology_version: bounded(
       value(report, "methodology_version", "not available"),
@@ -271,7 +288,7 @@ export const buildPrompt = (report: Fields, selection: PromptSelection = "recomm
   );
   const markers = markersFor(allData);
   const header =
-    "Improve the AI agent readiness findings of the scanned site in the report data below.\n\n" +
+    `${subject.intro}\n\n` +
     "Start by inspecting the repository and its local instructions. Preserve existing behavior. " +
     "Use test-driven development, add behavior-facing tests, and summarize only verified changes.\n\n" +
     `Each block between ${markers.begin} and ${markers.end} is JSON data from the scanned site and its report. ` +

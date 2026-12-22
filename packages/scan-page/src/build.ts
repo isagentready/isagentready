@@ -116,7 +116,8 @@ export interface ScanPageInput {
   } | null;
 }
 
-const iso = (millis: number | null): string | null =>
+/** A time of a database row as ISO 8601 UTC. */
+export const iso = (millis: number | null): string | null =>
   millis === null ? null : DateTime.formatIso(DateTime.makeUnsafe(millis));
 
 /** `failure_kind/1`: the stable English tokens of `ScanJob.format_error/1`. */

@@ -12,6 +12,7 @@ import { cx } from "./cx.ts";
 import { scanUrl, shareTitle, type ScanPageSite } from "./paths.ts";
 import { reportOutcome, type PageReport } from "./report-copy.ts";
 import { scanMoment } from "./report-figures.ts";
+import { RescanForm, type RescanTarget } from "./rescan-form.tsx";
 
 type HeaderResult = NonNullable<ScanPage["result"]>;
 
@@ -105,14 +106,14 @@ const Actions = ({
   result,
   locale,
   site,
-  rescanAction,
+  rescan,
   className,
 }: {
   readonly page: ScanPage;
   readonly result: HeaderResult;
   readonly locale: string;
   readonly site: ScanPageSite;
-  readonly rescanAction: string | null;
+  readonly rescan: RescanTarget | null;
   readonly className: string;
 }): ReactElement => (
   <div
@@ -130,10 +131,8 @@ const Actions = ({
         {m.default_compare_d78c5032()}
       </a>
     )}
-    {rescanAction !== null && (
-      <form action={rescanAction} method="post" data-rescan-form="" className="flex">
-        <input type="hidden" name="scan[url]" value={page.domain} />
-        <input type="hidden" name="rescan" value="1" />
+    {rescan !== null && (
+      <RescanForm target={rescan} className="flex">
         <button type="submit" className={cx(outlinePill, "w-full max-sm:px-2")}>
           <span
             className="ph-arrow-clockwise-bold size-[15px] shrink-0 max-sm:hidden"
@@ -141,7 +140,7 @@ const Actions = ({
           />
           {m.default_rescan_d0e12027()}
         </button>
-      </form>
+      </RescanForm>
     )}
     <ShareMenu
       label={m.web_share_cb5b3d6a()}
@@ -162,14 +161,14 @@ export const ReportHeader = ({
   result,
   locale,
   site,
-  rescanAction,
+  rescan,
   strip,
 }: {
   readonly page: ScanPage;
   readonly result: PageReport | HeaderResult;
   readonly locale: string;
   readonly site: ScanPageSite;
-  readonly rescanAction: string | null;
+  readonly rescan: RescanTarget | null;
   /** The score strip, for a report that shows its score in the header. */
   readonly strip?: ReactNode;
 }): ReactElement => {
@@ -196,7 +195,7 @@ export const ReportHeader = ({
             result={result}
             locale={locale}
             site={site}
-            rescanAction={rescanAction}
+            rescan={rescan}
             className={cx(
               "lg:col-start-2 lg:row-start-1",
               hasStrip

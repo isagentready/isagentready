@@ -23,8 +23,8 @@ export type CopyButtonProps = Omit<ComponentPropsWithoutRef<"button">, "classNam
   readonly size?: Size | undefined;
   /** `ghost` matches the ghost `IconButton` in a row of icon actions. */
   readonly variant?: Variant | undefined;
-  /** Shows the word "Copy" on a solid button, not the icon. */
-  readonly withText?: boolean | undefined;
+  /** Shows the word "Copy" on a solid button, not the icon. A text shows in place of the word. */
+  readonly withText?: boolean | string | undefined;
   /** The icon of a button without a word. */
   readonly icon?: CopyIcon | undefined;
   readonly className?: string | undefined;
@@ -86,14 +86,16 @@ export const CopyButton = ({
         className={cx(
           "inline-flex items-center justify-center rounded-full transition-colors duration-200 cursor-pointer",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
-          withText ? textButton : [variants[variant], sizes[size]],
+          withText !== false ? textButton : [variants[variant], sizes[size]],
           className,
         )}
         aria-label={label ?? m.default_copy_to_clipboard_e429fa65()}
       >
-        {withText ? (
+        {withText !== false ? (
           <>
-            <span data-copy-icon="">{m.web_copy_204f9a1a()}</span>
+            <span data-copy-icon="">
+              {typeof withText === "string" ? withText : m.web_copy_204f9a1a()}
+            </span>
             <span className="hidden" data-check-icon="">
               {m.web_copied_2afe717b()}
             </span>

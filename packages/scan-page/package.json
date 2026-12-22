@@ -5,6 +5,8 @@
   "exports": {
     "./model": "./src/model.ts",
     "./build": "./src/build.ts",
+    "./page-scan": "./src/page-scan.ts",
+    "./page-scan-build": "./src/page-scan-build.ts",
     "./stored": "./src/stored.ts"
   },
   "dependencies": {
