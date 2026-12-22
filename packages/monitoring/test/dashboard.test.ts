@@ -28,6 +28,7 @@ const site = (fields: Partial<MonitoredSiteRow> = {}): MonitoredSiteRow => ({
   ownership_checked_at: 1,
   ownership_expires_at: 100,
   ownership_failure_count: 0,
+  ownership_failed_at: null,
   schedule: "daily",
   next_run_at: 50,
   deferred_scheduled_for: null,

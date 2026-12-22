@@ -656,6 +656,56 @@ describe("the monitoring queue consumer", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
+  it.effect(
+    "measures the pause from the counted failure, not from a check without a decision",
+    () =>
+      Effect.gen(function* () {
+        const { ports, layer } = yield* portsOf;
+        const harness = yield* Harness;
+        const setup = yield* verifiedSite("alternating.example.com");
+        const monitoring = yield* Monitoring;
+        const siteNow = Effect.map(monitoring.getSite(setup.site.id), Option.getOrThrow);
+        const start = ((yield* siteNow).ownership_expires_at ?? 0) - 6 * DAY;
+        yield* TestClock.setTime(start);
+        const asked: MonitoringMessage = { _tag: "Recheck", siteId: setup.site.id, attempt: 1 };
+        yield* run(asked, layer);
+        expect(yield* siteNow).toMatchObject({ ownership_failure_count: 1 });
+        // After the pause, a temporary fault moves only the check time. Its retry finds no proof.
+        yield* TestClock.adjust(RECHECK_INTERVAL_MS);
+        const fault = { status: 503, body: "" };
+        yield* Ref.set(harness.replies, new Map([[proofUrl("alternating.example.com"), [fault]]]));
+        yield* run(asked, layer);
+        expect(yield* siteNow).toMatchObject({
+          ownership_checked_at: start + RECHECK_INTERVAL_MS,
+          ownership_failure_count: 1,
+        });
+        yield* Ref.set(harness.replies, new Map());
+        yield* TestClock.adjust(60_000);
+        const retries = yield* Ref.get(ports.sent);
+        expect(tags(retries)).toEqual(["Recheck"]);
+        yield* Effect.forEach(retries, (retry) => run(retry.message, layer));
+        expect(yield* siteNow).toMatchObject({ status: "verified", ownership_failure_count: 2 });
+      }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("writes nothing for a failure in the pause, so a proof in progress still counts", () =>
+    Effect.gen(function* () {
+      const { layer } = yield* portsOf;
+      const setup = yield* verifiedSite("in-progress.example.com");
+      const monitoring = yield* Monitoring;
+      const siteNow = Effect.map(monitoring.getSite(setup.site.id), Option.getOrThrow);
+      yield* TestClock.setTime(((yield* siteNow).ownership_expires_at ?? 0) - 6 * DAY);
+      const asked: MonitoringMessage = { _tag: "Recheck", siteId: setup.site.id, attempt: 1 };
+      yield* run(asked, layer);
+      const counted = yield* siteNow;
+      expect(counted).toMatchObject({ ownership_failure_count: 1 });
+      yield* TestClock.adjust(1000);
+      yield* run(asked, layer);
+      // The compare-and-set of a check that read the row before still matches.
+      expect(yield* siteNow).toEqual(counted);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("counts one failure when the site pauses before its queued rechecks run", () =>
     Effect.gen(function* () {
       const { ports, layer } = yield* portsOf;

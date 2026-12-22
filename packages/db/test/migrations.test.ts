@@ -33,6 +33,7 @@ describe("migrations", () => {
       "0016_drop_browser_probe.sql",
       "0017_report_request_site.sql",
       "0018_page_scans.sql",
+      "0019_ownership_failed_at.sql",
     ]);
   });
 });

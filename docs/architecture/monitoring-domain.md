@@ -136,7 +136,7 @@ The jitter never changes `scheduled_for`. The Durable Object belongs to the app.
 - DNS: only the TXT record of class IN at `_isagentready.<host>`, with the exact owner name, counts. A CNAME and a record of its target never prove the name. After a match, a random sibling name `_isagentready-<16 hex>.<host>` must not give the challenge, so a wildcard record does not pass.
 - The challenge binds the subject id and its version. The record or file of an earlier owner or version never matches. The domain never caches an answer.
 - A recheck counts only an exact failure (a missing file, a missing record, a wrong value). A status, a timeout, a content type or a redirect only moves the check time.
-- The owner can ask for a recheck at each moment, and the check always runs. After a counted failure, a new exact failure counts only when the last check is 5 minutes old or more. A failure before that time changes nothing, so quick rechecks cannot end the ownership. A passed proof always counts at once.
+- The owner can ask for a recheck at each moment, and the check always runs. After a counted failure, a new exact failure counts only when `ownership_failed_at`, the time of the last counted failure, is 5 minutes old or more. A failure before that time writes nothing, so quick rechecks cannot end the ownership. An outcome that does not count, for example a timeout, does not move `ownership_failed_at`. A passed proof always counts at once and clears it.
 
 ## Webhooks and MCP callbacks
 

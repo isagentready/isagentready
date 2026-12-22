@@ -188,10 +188,15 @@ const siteProofOutcome = (
  * read (`changed`).
  */
 /** The unsent alert deliveries of a site that already lost ownership. */
-const lostDeliveries = (siteId: string) =>
+const unsentAlert = (
+  site: MonitoredSiteRow | null,
+): Effect.Effect<ReadonlyArray<NewDelivery>, QueryError, Monitoring> =>
   Effect.gen(function* () {
+    if (site?.status !== "ownership_lost") {
+      return [];
+    }
     const monitoring = yield* Monitoring;
-    const latest = Option.getOrNull(yield* monitoring.latestRun(siteId));
+    const latest = Option.getOrNull(yield* monitoring.latestRun(site.id));
     const unsent = latest === null ? null : yield* monitoring.unsentDeliveriesOfRun(latest.id);
     return unsent?.deliveries ?? [];
   });
@@ -200,8 +205,7 @@ const lostDeliveries = (siteId: string) =>
 const changedResult = (siteId: string): Effect.Effect<RecheckResult, QueryError, Monitoring> =>
   Effect.gen(function* () {
     const site = Option.getOrNull(yield* (yield* Monitoring).getSite(siteId));
-    const deliveries = site?.status === "ownership_lost" ? yield* lostDeliveries(siteId) : [];
-    return { kind: "changed", deliveries };
+    return { kind: "changed", deliveries: yield* unsentAlert(site) };
   });
 
 /**
@@ -211,7 +215,7 @@ const changedResult = (siteId: string): Effect.Effect<RecheckResult, QueryError,
  * must give the unsent deliveries of the alert.
  */
 const isEarly = (site: MonitoredSiteRow, now: number): boolean =>
-  site.status !== "ownership_lost" && inRecheckPause(site, now);
+  site.status !== "ownership_lost" && inRecheckPause(site.ownership_checked_at, now);
 
 export const recheckOwnership = (
   siteId: string,
@@ -240,6 +244,18 @@ export const recheckOwnership = (
     }
     const outcome = yield* siteProofOutcome(site, website, now);
     const change = yield* recheckChange(site, outcome, now);
+    if (change.kind === "ignored") {
+      // The site can change during the request, and the next alarm reads this row.
+      const current = Option.getOrNull(yield* monitoring.getSite(siteId));
+      return current === null
+        ? ({ kind: "missing" } as const)
+        : ({
+            kind: "checked",
+            outcome,
+            site: current,
+            deliveries: yield* unsentAlert(current),
+          } as const);
+    }
     const written =
       change.kind === "ownership_lost"
         ? monitoring.markOwnershipLost({
@@ -254,9 +270,7 @@ export const recheckOwnership = (
               change.changes,
               Arr.map(change.events, (event) => ({ ...event, occurredAt: now })),
             );
-            const deliveries =
-              updated.status === "ownership_lost" ? yield* lostDeliveries(siteId) : [];
-            return { site: updated, deliveries };
+            return { site: updated, deliveries: yield* unsentAlert(updated) };
           });
     return yield* written.pipe(
       Effect.map((result): RecheckResult => ({ kind: "checked", outcome, ...result })),

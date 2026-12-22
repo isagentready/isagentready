@@ -214,10 +214,12 @@ export type RecheckSite = Pick<
   | "ownership_verified_at"
   | "challenge_expires_at"
   | "ownership_failure_count"
+  | "ownership_failed_at"
 >;
 
-/** The writes of a recheck. */
+/** The writes of a recheck. `ignored` writes nothing. */
 export type RecheckChange =
+  | { readonly kind: "ignored" }
   | {
       readonly kind: "update";
       readonly changes: SiteChanges;
@@ -274,30 +276,33 @@ const verifiedChange = (site: RecheckSite, now: number): Effect.Effect<RecheckCh
         ownership_expires_at: expiry,
         challenge_expires_at: expiry,
         ownership_failure_count: 0,
+        ownership_failed_at: null,
       },
       events,
     };
   });
 
-/** True less than `RECHECK_INTERVAL_MS` after the last check of a site. */
-export const inRecheckPause = (
-  site: Pick<MonitoredSiteRow, "ownership_checked_at">,
-  now: number,
-): boolean =>
-  site.ownership_checked_at !== null && now < site.ownership_checked_at + RECHECK_INTERVAL_MS;
+/** True less than `RECHECK_INTERVAL_MS` after `time`. */
+export const inRecheckPause = (time: number | null, now: number): boolean =>
+  time !== null && now < time + RECHECK_INTERVAL_MS;
 
 const failureChange = (site: RecheckSite, now: number): Effect.Effect<RecheckChange> =>
   Effect.gen(function* () {
-    if (site.ownership_failure_count > 0 && inRecheckPause(site, now)) {
+    if (inRecheckPause(site.ownership_failed_at, now)) {
       // The owner can ask for many checks in a short time. They count as one
-      // failure. The check time stays, so they do not extend the pause.
-      return { kind: "update", changes: {}, events: [] };
+      // failure. Without a write, a check that finds the proof at the same
+      // time still passes its compare-and-set.
+      return { kind: "ignored" };
     }
     const failures = site.ownership_failure_count + 1;
     if (failures < OWNERSHIP_FAILURE_LIMIT) {
       return {
         kind: "update",
-        changes: { ownership_checked_at: now, ownership_failure_count: failures },
+        changes: {
+          ownership_checked_at: now,
+          ownership_failure_count: failures,
+          ownership_failed_at: now,
+        },
         events: [],
       };
     }
@@ -305,6 +310,7 @@ const failureChange = (site: RecheckSite, now: number): Effect.Effect<RecheckCha
       status: "ownership_lost",
       ownership_checked_at: now,
       ownership_failure_count: failures,
+      ownership_failed_at: now,
       schedule: null,
       next_run_at: null,
       deferred_scheduled_for: null,

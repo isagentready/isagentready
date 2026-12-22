@@ -270,6 +270,8 @@ export const MonitoredSiteRow = Schema.Struct({
   ownership_checked_at: Schema.NullOr(Schema.Int),
   ownership_expires_at: Schema.NullOr(Schema.Int),
   ownership_failure_count: Schema.Int,
+  /** The time of the last counted proof failure (0019). */
+  ownership_failed_at: Schema.NullOr(Schema.Int),
   schedule: Schema.NullOr(Schema.Literals(["daily", "weekly"])),
   next_run_at: Schema.NullOr(Schema.Int),
   deferred_scheduled_for: Schema.NullOr(Schema.Int),
