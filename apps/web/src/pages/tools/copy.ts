@@ -177,7 +177,7 @@ export const scanCtaDescription = (key: ToolKey, count: number): string => {
     case "llms":
       return m.default_llms_txt_is_one_of_count_35cad1d7({ count });
     case "structured-data":
-      return m.default_structured_data_is_one_of_the_959df2d6({ count });
+      return m.web_structured_data_is_part_of_the_99ba2f9d({ count });
     default: {
       const exhaustive: never = key;
       return exhaustive;

@@ -11080,6 +11080,34 @@
           "Geen problemen met prioriteit."
         ]
       }
+    },
+    {
+      "id": "web_structured_data_is_part_of_the_99ba2f9d",
+      "context": null,
+      "msgid": "Structured data is part of the full scan of %{count} checks. The scan also tests robots.txt, llms.txt, agent protocols and security headers.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Structured data is part of the full scan of %{count} checks. The scan also tests robots.txt, llms.txt, agent protocols and security headers."
+        ],
+        "nl": [
+          "Gestructureerde data is een onderdeel van de volledige scan met %{count} controles. De scan test ook robots.txt, llms.txt, agentprotocollen en beveiligingsheaders."
+        ]
+      }
+    },
+    {
+      "id": "web_after_a_new_scan_read_the_b9d5b042",
+      "context": null,
+      "msgid": "After a new scan, read the result of this checkpoint:",
+      "plural": null,
+      "translations": {
+        "en": [
+          "After a new scan, read the result of this checkpoint:"
+        ],
+        "nl": [
+          "Lees na een nieuwe scan het resultaat van dit checkpoint:"
+        ]
+      }
     }
   ]
 }
