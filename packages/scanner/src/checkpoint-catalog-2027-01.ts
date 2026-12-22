@@ -10,6 +10,7 @@
  */
 import * as Arr from "effect/Array";
 import * as Rec from "effect/Record";
+import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import {
   arPractices,
@@ -18,6 +19,7 @@ import {
   type ChangelogEntry,
   changelog,
   type CheckpointCatalog,
+  matchesOptions,
 } from "./checkpoint-catalog.ts";
 import type { Definition } from "./checkpoint-catalog/definition.ts";
 import { type ScoringDocument, specDocument } from "./checkpoint-catalog/methodology-document.ts";
@@ -234,3 +236,49 @@ export const methodology202701Document = (
     changelog: changelogWith202701(),
     checkpoints: definitions202701(base),
   });
+
+/** The catalog queries that the public surfaces answer. */
+export type PublishedCatalog = Pick<
+  CheckpointCatalog,
+  "list" | "lookup" | "methodology" | "scoring" | "aggregate"
+>;
+
+/**
+ * The catalog of the public surfaces: `2027-01` and every older version. A
+ * query without a version gets `2027-01`. The JSON API, the MCP server and
+ * the A2A interface read this catalog, so they give the same answer.
+ */
+export const publishedCatalog = (base: CheckpointCatalog): PublishedCatalog => {
+  const isCurrent = (version: string | null | undefined): boolean =>
+    (version ?? methodology202701) === methodology202701;
+  return {
+    list: (options = {}) =>
+      isCurrent(options.version)
+        ? Arr.filter(definitions202701(base, options.includeRetired === true), (definition) =>
+            matchesOptions(definition, options),
+          )
+        : base.list(options),
+    lookup: (id, version) => {
+      if (!isCurrent(version)) {
+        return base.lookup(id, version);
+      }
+      const found = Arr.findFirst(
+        definitions202701(base, true),
+        (definition) => definition.id === id || definition.legacy_id === id,
+      );
+      // An id that `2027-01` does not list resolves as in the version before it.
+      return found._tag === "Some" ? Result.succeed(found.value) : base.lookup(id);
+    },
+    methodology: (version) =>
+      isCurrent(version)
+        ? Result.succeed(methodology202701Document(base))
+        : base.methodology(version),
+    scoring: (version) =>
+      isCurrent(version) ? Result.succeed(scoring202701(base)) : base.scoring(version),
+    aggregate: base.aggregate,
+  };
+};
+
+/** True for a version that `publishedCatalog` knows. */
+export const isPublishedVersion = (version: string): boolean =>
+  Arr.contains(versionsWith202701, version);

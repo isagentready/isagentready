@@ -169,7 +169,10 @@ const optionMatches = (expected: string | null | undefined, actual: unknown): bo
   expected === undefined || expected === null || actual === expected;
 
 /** `matches?/2`. */
-const matchesOptions = (raw: RawDefinition, options: ListOptions): boolean =>
+export const matchesOptions = (
+  raw: Pick<Definition, "stage" | "strength" | "category" | "ar_practice_ids">,
+  options: ListOptions,
+): boolean =>
   optionMatches(options.stage, raw.stage) &&
   optionMatches(options.strength, raw.strength) &&
   optionMatches(options.category, raw.category) &&
