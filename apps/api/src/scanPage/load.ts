@@ -17,6 +17,7 @@ import { buildScanPage, type SiteKey } from "@isagentready/scan-page/build";
 import { boundStoredScan } from "@isagentready/scan-page/stored";
 import type { ScanPageModel, ScanState } from "@isagentready/scan-page/model";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import type { Benchmarks } from "@isagentready/db/Benchmarks";
@@ -92,6 +93,36 @@ const comparedScan = (
     return Option.isSome(other) ? yield* storedScanOf(other.value) : Option.none();
   });
 
+/**
+ * The other reads of the page. The scan row decides them and they do not need one another, so they
+ * run together: a visitor waits for the slowest read, not for the sum.
+ */
+const readsOfScan = (domain: string, scan: ScanWithDomain, compareTo: string | null) =>
+  Effect.gen(function* () {
+    const scanning = yield* Scanning;
+    const rankings = yield* Rankings;
+    const completed = scan.status === "completed";
+    // Only a page with a readable document shows the benchmark, so only that page waits for this
+    // read and fails with it.
+    const completedBuilder = yield* Effect.forkChild(pageBuilder(completed));
+    const reads = yield* Effect.all(
+      {
+        stored: storedScanOf(scan),
+        compared: comparedScan(domain, scan, compareTo),
+        history: scanning.publicScanHistory(domain, HISTORY_LIMIT),
+        website: scanning.getWebsiteByDomain(domain),
+        queuePosition:
+          scan.status === "pending" ? scanning.queuePosition(scan.id) : Effect.succeed(0),
+        position: completed ? rankings.rankOf(scan.id) : Effect.succeedNone,
+      },
+      { concurrency: "unbounded" },
+    );
+    const dependencies = Option.isSome(reads.stored)
+      ? yield* Fiber.join(completedBuilder)
+      : yield* pageBuilder(false);
+    return { ...reads, dependencies };
+  });
+
 /** The view model of the scan page. */
 export const loadScanPage = (
   query: ScanPageQuery,
@@ -106,15 +137,8 @@ export const loadScanPage = (
       return { kind: "missing", domain };
     }
     const scan = found.value;
-    const scanning = yield* Scanning;
-    const stored = yield* storedScanOf(scan);
-    const compared = yield* comparedScan(domain, scan, query.compareTo);
-    const history = yield* scanning.publicScanHistory(domain, HISTORY_LIMIT);
-    const website = yield* scanning.getWebsiteByDomain(domain);
-    const queuePosition = scan.status === "pending" ? yield* scanning.queuePosition(scan.id) : 0;
-    const position =
-      scan.status === "completed" ? yield* (yield* Rankings).rankOf(scan.id) : Option.none();
-    const dependencies = yield* pageBuilder(Option.isSome(stored));
+    const { stored, compared, history, website, queuePosition, position, dependencies } =
+      yield* readsOfScan(domain, scan, query.compareTo);
     return buildScanPage(dependencies, {
       locale: query.locale,
       site: query.site,

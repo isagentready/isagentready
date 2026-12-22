@@ -30,6 +30,7 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import { TestClock } from "effect/testing";
 import {
   benchmarkScanStarterLayer,
   consumeBenchmarkBatch,
@@ -47,9 +48,9 @@ import {
 } from "../src/benchmarksRuntime/messages.ts";
 import { benchmarksOutcomesTestRoutes } from "../src/benchmarksOutcomes/testHooks.ts";
 import { ParsedBody } from "../src/http/frame/body.ts";
-import type { InitiationSettings } from "../src/scans/initiation.ts";
+import { initiateScans, type InitiationSettings } from "../src/scans/initiation.ts";
 import { defaultScanLimits } from "../src/scans/quota.ts";
-import { makeRecorder, testServices } from "./support/harness.ts";
+import { makeRecorder, type TestServices, testServices } from "./support/harness.ts";
 
 const initiationSettings = (benchmarkLimit = 25): InitiationSettings => ({
   limits: {
@@ -165,6 +166,98 @@ describe("benchmarkScanStarterLayer", () => {
         const invalid = yield* scanStarter.start("https://localhost/", "report-1");
         expect(invalid).toEqual({ kind: "failed" });
       }).pipe(Effect.provide(starter));
+    }),
+  );
+
+  /** Starts a benchmark scan whose D1 answer is lost. `beforeRead` runs before the read by id. */
+  const startWithLostAnswer = <E>(
+    beforeRead: (scanId: string) => Effect.Effect<unknown, E, TestServices>,
+  ) =>
+    Effect.gen(function* () {
+      const recorder = yield* makeRecorder;
+      return yield* Effect.gen(function* () {
+        const services = yield* Effect.context<TestServices>();
+        const scanning = yield* Scanning;
+        const own = yield* Ref.make("");
+        const lateScanning = Layer.succeed(Scanning, {
+          ...scanning,
+          createScans: (plans, options) =>
+            Effect.andThen(
+              scanning.createScans(plans, options),
+              Effect.fail(new DatabaseError({ operation: "test", message: "connection lost" })),
+            ),
+          getScans: ([scanId = "", ...rest]) =>
+            Ref.set(own, scanId).pipe(
+              Effect.andThen(beforeRead(scanId)),
+              Effect.provide(services),
+              Effect.orDie,
+              Effect.andThen(scanning.getScans([scanId, ...rest])),
+            ),
+        });
+        const starter = benchmarkScanStarterLayer(initiationSettings(25)).pipe(
+          Layer.provide(Layer.merge(Layer.succeedContext(services), lateScanning)),
+        );
+        const start = yield* Effect.flatMap(Effect.service(ScanStarter), (service) =>
+          service.start("https://late.example/", "report-1"),
+        ).pipe(Effect.provide(starter));
+        const site = Option.getOrThrow(yield* scanning.getWebsiteByDomain("late.example"));
+        return { start, own: { kind: "created", scanId: yield* Ref.get(own), websiteId: site.id } };
+      }).pipe(Effect.provide(testServices(recorder)));
+    });
+
+  it.effect("links its own scan when the scan completed before a late D1 answer", () =>
+    Effect.gen(function* () {
+      const { own, start } = yield* startWithLostAnswer((scanId) =>
+        Effect.gen(function* () {
+          const scanning = yield* Scanning;
+          yield* scanning.markRunning(scanId);
+          yield* scanning.completeScan({
+            scanId,
+            overallScore: 70,
+            letterGrade: "C",
+            stableCoreScore: 70,
+            categories: [],
+            ranking: {
+              overallScore: 70,
+              letterGrade: "C",
+              profileResults: null,
+              v1ProfileResults: null,
+              projectionVersion: 2,
+            },
+            documentSha256: new Uint8Array(32),
+          });
+        }),
+      );
+      expect(start).toEqual(own);
+    }),
+  );
+
+  // The failure counts for the wave. A second scan would hide it.
+  it.effect("links its own scan when the scan failed before a late D1 answer", () =>
+    Effect.gen(function* () {
+      const { own, start } = yield* startWithLostAnswer((scanId) =>
+        Effect.flatMap(Effect.service(Scanning), (scanning) =>
+          scanning.failScan(scanId, "The site did not answer."),
+        ),
+      );
+      expect(start).toEqual(own);
+    }),
+  );
+
+  it.effect("does not link the scan of another client that replaced its own scan", () =>
+    Effect.gen(function* () {
+      const { start } = yield* startWithLostAnswer(() =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust("61 seconds");
+          const other = yield* initiateScans(
+            ["https://late.example/"],
+            { kind: "ip", ip: "203.0.113.9" },
+            initiationSettings(),
+          );
+          expect(other.scans[0]?.state).toBe("created");
+        }),
+      );
+      expect(start).toEqual({ kind: "busy" });
     }),
   );
 
@@ -530,9 +623,10 @@ describe("benchmarksOutcomesTestRoutes", () => {
         );
         const seedParams = {
           domain: "cooldown-check.example",
+          industry: "retail",
           cohortVersion: "cohort-cooldown",
           waveVersion: "wave-cooldown",
-          dueForFinalize: true,
+          dueFor: "hook",
         };
         const app = HttpRouter.toWebHandler(benchmarksOutcomesTestRoutes(hookServices, true), {
           disableLogger: true,
@@ -566,6 +660,87 @@ describe("benchmarksOutcomesTestRoutes", () => {
           benchmarks.getObservation(observationId),
         ).pipe(Effect.provide(env));
         expect(Option.isSome(linked) && linked.value.scan_id === started[0]).toBe(true);
+      }),
+    ),
+  );
+
+  it.live("leaves a seeded wave to the hook sweep when the cron sweep runs before each step", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const recorder = yield* makeRecorder;
+        const sent = yield* Ref.make<ReadonlyArray<BenchmarkSend>>([]);
+        const base = Layer.succeedContext(yield* Layer.build(testServices(recorder)));
+        const benchmarksLayer = Benchmarks.layer.pipe(Layer.provide(base));
+        const hookServices = Layer.mergeAll(
+          base,
+          benchmarksLayer,
+          Outcomes.layer.pipe(Layer.provide(base)),
+          recordingQueue(sent),
+          Layer.succeed(CrawlerSourceFetcher, { fetch: () => Effect.die("unused") }),
+        );
+        const app = yield* Effect.acquireRelease(
+          Effect.sync(() =>
+            HttpRouter.toWebHandler(benchmarksOutcomesTestRoutes(hookServices, true), {
+              disableLogger: true,
+            }),
+          ),
+          (handler) => Effect.promise(handler.dispose),
+        );
+        const post = (path: string, params: Readonly<Record<string, unknown>>) =>
+          Effect.promise(() =>
+            app.handler(
+              new Request(`https://api.example/internal/test/runtime/benchmarks/${path}`, {
+                method: "POST",
+              }),
+              Context.make(ParsedBody, { params }),
+            ),
+          ).pipe(
+            Effect.flatMap((response) => Effect.promise((): Promise<unknown> => response.json())),
+          );
+
+        yield* post("seed", {
+          domain: "cron-order.example",
+          industry: "retail",
+          cohortVersion: "cohort-cron-order",
+          waveVersion: "wave-cron-order",
+          dueFor: "hook",
+        });
+
+        yield* Effect.gen(function* () {
+          const idle = { rescansEnqueued: 0, finalized: 0, waiting: 0, failed: 0 };
+          const benchmarks = yield* Benchmarks;
+          const waveStatus = Effect.map(
+            benchmarks.getReportByVersion("wave-cron-order"),
+            Option.map((report) => report.status),
+          );
+
+          // The cron sweep before the first hook sweep.
+          expect(yield* sweepBenchmarks()).toEqual(idle);
+          expect(yield* post("sweep", {})).toEqual({ ...idle, rescansEnqueued: 1, waiting: 1 });
+
+          const observationId = (yield* Ref.get(sent))[0]?.message.observationId ?? "";
+          const rescan = yield* seedCompletedScan("cron-order.example");
+          yield* benchmarks.linkObservationScan(observationId, {
+            id: rescan.scanId,
+            websiteId: rescan.website.id,
+          });
+
+          // The cron sweep between the end of the scan and the last hook sweep.
+          expect(yield* sweepBenchmarks()).toEqual(idle);
+          expect(yield* waveStatus).toEqual(Option.some("collecting"));
+          expect(yield* post("sweep", {})).toEqual({ ...idle, finalized: 1 });
+          expect(yield* waveStatus).toEqual(Option.some("ready"));
+
+          // A wave that is due for the cron is work of the cron sweep.
+          yield* post("seed", {
+            domain: "cron-wave.example",
+            industry: "news",
+            cohortVersion: "cohort-cron-wave",
+            waveVersion: "wave-cron-wave",
+            dueFor: "cron",
+          });
+          expect(yield* sweepBenchmarks()).toEqual({ ...idle, rescansEnqueued: 1, waiting: 1 });
+        }).pipe(Effect.provide(hookServices));
       }),
     ),
   );

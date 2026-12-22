@@ -18,13 +18,13 @@ import { chromium, type Request } from "playwright";
 import Stack from "../../alchemy.run.ts";
 import { visibleDomain } from "../../packages/rankings-page/src/params.ts";
 import { startGate } from "./support/gate.ts";
+import { ordinaryIndustry, ordinaryScore } from "./support/rankingsSeed.ts";
 import {
   HOSTILE_DOMAINS,
-  ORDINARY_SITES,
+  ORDINARY_DOMAINS,
   ordinaryDomain,
-  ordinaryIndustry,
-  ordinaryScore,
-} from "./support/rankingsSeed.ts";
+  SEEDED_REPORT_DOMAINS,
+} from "./ui-properties/spec/seededDomains.ts";
 
 /**
  * The rankings and compare pages, in local workerd and Docker:
@@ -104,10 +104,10 @@ const rowRanks = (html: string): ReadonlyArray<number> =>
   );
 
 const allSites = [
-  ...Arr.map(Arr.range(1, ORDINARY_SITES), (index) => ({
-    domain: ordinaryDomain(index),
-    score: ordinaryScore(index),
-    industry: ordinaryIndustry(index),
+  ...Arr.map(ORDINARY_DOMAINS, (domain, offset) => ({
+    domain,
+    score: ordinaryScore(offset + 1),
+    industry: ordinaryIndustry(offset + 1),
   })),
   ...Arr.map(HOSTILE_DOMAINS, (domain, offset) => ({
     domain,
@@ -117,7 +117,7 @@ const allSites = [
 ];
 
 /** The ranked websites and the two websites with a completed scan that has no rank. */
-const SCANNED_SITES = allSites.length + 2;
+const SCANNED_SITES = SEEDED_REPORT_DOMAINS.length;
 
 const siteOf = (domain: string) =>
   Option.getOrUndefined(Arr.findFirst(allSites, (site) => visibleDomain(site.domain) === domain));

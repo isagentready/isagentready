@@ -37,6 +37,7 @@ packages/db             SQL migrations and queries on effect/sql
 packages/i18n           The Gettext messages as typed message functions. See i18n.md.
 packages/ui             The React design system and its Storybook. See design-system.md.
 packages/scan-progress  The progress messages of a scan and the browser client (no Effect)
+packages/mcp-app        The views of the MCP App, their bridge client and a fake host (no Effect)
 lib/outbound-transport  The SSRF-safe outbound transport for Node (see outbound-transport.md)
 tools/etl               The conversion from PostgreSQL to D1 and R2, a command-line tool
 test/stack              The stack lane
@@ -187,8 +188,8 @@ Two runs of the lane in two worktrees can run at the same time on one machine. E
 
 | Value | Source |
 | --- | --- |
-| The port of the start gate | A free port at each run (`test/stack/lane.ts`, `STACK_GATE_PORT`) |
-| The stage | `test_` and a hash of the worktree path (`ALCHEMY_TEST_STAGE`, unless the caller sets it) |
+| The ports of the start gate and of the fake providers | Each test process binds port 0 and keeps the port until it ends (`test/stack/support/laneServers.ts`) |
+| The stage | `test_` and a hash of the worktree path and the test file path (`ALCHEMY_TEST_STAGE`). When the caller sets a stage, the lane adds a hash of that stage and the test file path |
 | The Alchemy state, the local D1 and R2 data | `.alchemy` in the worktree |
 | The ports of workerd | A free port that the system gives |
 | The Docker container names | The worker name, with a suffix from the state |

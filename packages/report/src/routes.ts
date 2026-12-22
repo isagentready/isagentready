@@ -3,12 +3,11 @@
  * `PublicReport.Contract`: the canonical public domain of a scan, the result
  * paths, and the bare hostname check for shell commands.
  */
-import { downcase, trim } from "@isagentready/scanner/elixir";
-import { canonicalSiteDomain } from "@isagentready/scanner/site-domain";
-import { parseUri } from "@isagentready/scanner/uri";
+import { downcase } from "@isagentready/scanner/elixir";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
+import { publicDomainOf } from "./domain.ts";
 
 /** The locales of the public pages. */
 export const Locale = Schema.Literals(["en", "nl"]);
@@ -20,20 +19,13 @@ export class InvalidPublicDomain extends Schema.TaggedError<InvalidPublicDomain>
   { domain: Schema.String },
 ) {}
 
-const schemePattern = /^https?:\/\//i;
-
 /**
  * `PublicScanRoutes.normalize_domain/1`: the host in lower case without
  * leading `www.` labels. A value without a scheme gets `https://`.
  */
 export const normalizeDomain = (domain: string): Result.Result<string, InvalidPublicDomain> => {
-  const url = schemePattern.test(domain) ? trim(domain) : `https://${trim(domain)}`;
-  const host = parseUri(url).host;
-  if (typeof host !== "string" || host === "") {
-    return Result.fail(new InvalidPublicDomain({ domain }));
-  }
-  const normalized = canonicalSiteDomain(host);
-  return normalized === ""
+  const normalized = publicDomainOf(domain);
+  return normalized === undefined
     ? Result.fail(new InvalidPublicDomain({ domain }))
     : Result.succeed(normalized);
 };

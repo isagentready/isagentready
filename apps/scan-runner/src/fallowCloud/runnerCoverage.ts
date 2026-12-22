@@ -15,10 +15,10 @@
  *   `*.js` chunks into the container image (`@alchemy.run/cloudflare` copies `index.mjs` and `*.js`
  *   only, not `*.map`). `loadSourceMapRemap` maps bundled frames to repository paths.
  * - The host destroys a scan, tool or audit container after its work. These runners take no
- *   timed snapshot (`manual`): they send the counts and profile before each answer
- *   (`RunnerCoverage.flush`), with a time limit. The host keeps the outbound runner warm for 30
- *   seconds after a call, so that runner takes and sends a snapshot every 10 seconds and no call
- *   waits for a send.
+ *   timed snapshot (`manual`): they send the counts and profile one time per answer
+ *   (`RunnerCoverage.flush`), with a time limit. Each runner sends them after its answer, so
+ *   no caller waits for them. The host keeps the outbound runner warm for 30 seconds after a call,
+ *   so that runner takes and sends a snapshot every 10 seconds and no call waits for a send.
  * - A bundle file can hold functions that run only in a Worker or on the deploy machine. A
  *   runner cannot see those calls, so a function outside `apps/scan-runner/` that did not run
  *   goes out as `untracked`, not as `never_called` (`neverCalledPaths`).
@@ -38,6 +38,7 @@ import { loadSourceMapRemap } from "@fallow-cli/beacon/source-map-remap";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
+import * as nodeInspector from "node:inspector";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 /** The project of this repository in Fallow Cloud. */
@@ -145,14 +146,29 @@ const shouldProfile = (settings: CoverageSettings | null, surface: RunnerSurface
  */
 const MAX_MANUAL_WINDOW_MS = 200_000;
 
-/** The longest wait for one send of the counts or profile. A slow Fallow Cloud does not hold a scan longer. */
-const FLUSH_LIMIT = "2 seconds";
-const BEGIN_WINDOW_LIMIT = "1 second";
 /**
- * Budget for decoding bundle source maps once during container `ready()`.
- * `runnerStart` allows 30 seconds for `ready()`, while cold 1/4 vCPU boots can
- * exceed 1 second when decoding inline maps for large bundles.
+ * When a runner loads the source maps of its bundle, and the longest wait for one send of the
+ * counts or profile. The decode of the maps takes seconds of a 1/4 vCPU. No answer waits for a send.
+ *
+ * - `after_window`: a visitor waits for the start of the scan and the tool runner, so they load the
+ *   maps in their send.
+ * - `at_start`: the next step of an audit waits for the send of the last step. An audit has a time
+ *   budget for all its pages, so its send stays short when Fallow Cloud is slow.
  */
+const SEND_LIMITS: Record<
+  RunnerSurface,
+  {
+    readonly loadMaps: "at_start" | "after_window";
+    readonly flushLimit: "2 seconds" | "10 seconds";
+  }
+> = {
+  "scan-runner": { loadMaps: "after_window", flushLimit: "10 seconds" },
+  "tool-runner": { loadMaps: "after_window", flushLimit: "10 seconds" },
+  "audit-runner": { loadMaps: "at_start", flushLimit: "2 seconds" },
+  "outbound-runner": { loadMaps: "at_start", flushLimit: "2 seconds" },
+};
+const BEGIN_WINDOW_LIMIT = "1 second";
+/** The longest wait for the decode of the source maps. It takes seconds of a 1/4 vCPU, one time. */
 const SOURCE_MAP_LOAD_LIMIT = "5 seconds";
 
 type RemapPosition = NonNullable<BeaconConfig["remapPosition"]>;
@@ -193,12 +209,40 @@ const loadRemap = (
     ),
   );
 
+const defaultInspector: InspectorApi = {
+  url: () => nodeInspector.url(),
+  createSession: () => new nodeInspector.Session(),
+};
+
+/**
+ * Runs `load` after the profiler stops and before the beacon reads the profile. The load is then
+ * not a part of the profile.
+ */
+const loadAfterStop = (api: InspectorApi, load: () => Promise<void>): InspectorApi => ({
+  url: () => api.url(),
+  createSession: () => {
+    const session = api.createSession();
+    return {
+      connect: () => session.connect(),
+      disconnect: () => session.disconnect(),
+      post: (method, params, callback) =>
+        session.post(
+          method,
+          params,
+          method === "Profiler.stop"
+            ? (error, result) => void load().finally(() => callback(error, result))
+            : callback,
+        ),
+    };
+  },
+});
+
 /** The manual CPU profiler of a scan, tool or audit runner with a server-ingest key. */
 const coverageProfiler = (
   settings: CoverageSettings,
   surface: RunnerSurface,
   remapPosition: RemapPosition,
-  inspectorApi?: InspectorApi,
+  inspectorApi: InspectorApi,
 ): CpuProfiler =>
   createCpuProfiler(
     {
@@ -227,15 +271,11 @@ type RunnerCoverage = {
   readonly start: Effect.Effect<void>;
   /** Starts one manual CPU profile window when CPU profiling is active. It never fails. */
   readonly beginWindow: Effect.Effect<void>;
-  /** Ends any active CPU window and sends counts and profiles, waiting at most `FLUSH_LIMIT`. It never fails. */
+  /** Ends any active CPU window and sends counts and profiles, waiting at most the `flushLimit` of the runner. It never fails. */
   readonly flush: Effect.Effect<void>;
   /** Stops the beacon and CPU profiler and releases the inspector guard. It never fails. */
   readonly stop: Effect.Effect<void>;
 };
-
-/** Runs a promise of the beacon with a time limit. It never fails. */
-const settle = (run: () => Promise<unknown>): Effect.Effect<void> =>
-  Effect.tryPromise(run).pipe(Effect.timeout(FLUSH_LIMIT), Effect.ignore);
 
 /** The coverage and optional CPU profiler of one runner. */
 export const runnerCoverage = (
@@ -246,14 +286,34 @@ export const runnerCoverage = (
   if (settings === null) {
     return { start: Effect.void, beginWindow: Effect.void, flush: Effect.void, stop: Effect.void };
   }
+  const { loadMaps, flushLimit } = SEND_LIMITS[surface];
+  /** Runs a promise of the beacon with a time limit. It never fails. */
+  const settle = (run: () => Promise<unknown>): Effect.Effect<void> =>
+    Effect.tryPromise(run).pipe(Effect.timeout(flushLimit), Effect.ignore);
+  let remap = NO_REMAP;
+  const loadMapsOnce = Effect.runSync(
+    Effect.cached(
+      Effect.map(loadRemap(surface, options?.sourceMapDir), (loaded) => {
+        remap = loaded;
+      }),
+    ),
+  );
   let beacon: NodeBeacon | null = null;
   let profiler: CpuProfiler | null = null;
   const start = Effect.gen(function* () {
     beacon ??= coverageBeacon(settings, surface, options?.flushIntervalMs);
     beacon?.start();
     if (profiler === null && shouldProfile(settings, surface)) {
-      const remap = yield* loadRemap(surface, options?.sourceMapDir);
-      profiler = coverageProfiler(settings, surface, remap, options?.inspectorApi);
+      if (loadMaps === "at_start") {
+        yield* loadMapsOnce;
+      }
+      const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
+      profiler = coverageProfiler(
+        settings,
+        surface,
+        (filePath, line, column) => remap(filePath, line, column),
+        loadAfterStop(options?.inspectorApi ?? defaultInspector, () => runPromise(loadMapsOnce)),
+      );
     }
     profiler?.start();
   });

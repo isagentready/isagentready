@@ -14,7 +14,8 @@
  *    entries: relative paths and the `exports` of the workspace packages, with the conditions of
  *    the bundle (`import` for an import, `require` for a `require` call). A package from npm, a
  *    Node built-in, deploy-time-only Worker build helpers, and git-ignored generated modules
- *    (`packages/rendering/src/font-data.ts`, `packages/i18n/src/paraglide/`) end the walk.
+ *    (`packages/rendering/src/font-data.ts`, `packages/mcp-app/src/views.json`,
+ *    `packages/i18n/src/paraglide/`) end the walk.
  * 3. An `import type` or `export type` statement adds no code. With `verbatimModuleSyntax`,
  *    `import { type A } from "x"` still runs `x`, so the walk follows it. A re-export of types
  *    only (`export { type A } from "x"`) adds no code.
@@ -50,6 +51,7 @@ const WEB_ROUTES_PREFIX = "apps/web/src/routes/";
 /** Git-ignored generated files and deploy-time-only modules eliminated by `__ALCHEMY_RUNTIME__`. */
 const SKIPPED_MODULES = new Set([
   "packages/rendering/src/font-data.ts",
+  "packages/mcp-app/src/views.json",
   "apps/api/src/config/workerCoverage.ts",
   "apps/web/src/routeTree.gen.ts",
   "apps/web/src/Website.ts",

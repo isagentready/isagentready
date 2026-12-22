@@ -1,132 +1,29 @@
 /**
- * Version 2 of the MCP App scorecard in Chromium. A fake host page loads the
- * card in a sandboxed iframe, as an MCP Apps host does. A strict host sends
- * nothing to the card before the `ui/notifications/initialized` notification.
- * The reports come from the MCP endpoint of the Worker in memory.
+ * Version 2 of the MCP App scorecard in Chromium. The fake host of
+ * `packages/mcp-app` loads the card in a sandboxed iframe with the default
+ * policy of the MCP Apps specification. A strict host sends nothing to the card
+ * before the `ui/notifications/initialized` notification. The reports come from
+ * the MCP endpoint of the Worker in memory.
  */
-import { describe, expect, it } from "@effect/vitest";
+import { afterAll, describe, expect, it } from "@effect/vitest";
+import { fakeHostPage, type HostReply } from "@isagentready/mcp-app/fake-host";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Predicate from "effect/Predicate";
-import * as Ref from "effect/Ref";
-import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
-import { chromium, type FrameLocator, type Page } from "playwright";
-import { burstLimit, faviconDoubles, memoryRequestQuota, serve } from "./support/app.ts";
-import { makeRecorder, testServices } from "./support/harness.ts";
-import { completedWorkflowScan as completedScan, completeResult } from "./support/results.ts";
+import { type Browser, chromium, type FrameLocator, type Page } from "playwright";
+import {
+  type Fields,
+  fieldsOf,
+  jsonOf,
+  listOf,
+  SITE,
+  textOf,
+  viewFixtures,
+} from "./support/mcp-views.ts";
 
-type Fields = Readonly<Record<string, unknown>>;
-
-const V2_URI = "ui://isagentready/score-report-v2.html";
-const SITE = "https://isagentready.com";
-
-const encode = Schema.encodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
-const decode = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
-
-const fieldsOf = (value: unknown): Fields =>
-  Predicate.isObject(value) && !Arr.isArray(value) ? value : {};
-
-const listOf = (value: unknown): ReadonlyArray<unknown> => (Arr.isArray(value) ? value : []);
-
-/** A string or number field as text, or the empty string. */
-const textOf = (value: unknown): string =>
-  typeof value === "string" ? value : typeof value === "number" ? `${value}` : "";
-
-const rpc = (method: string, params: Fields) =>
-  Effect.gen(function* () {
-    const body = Option.getOrElse(encode({ jsonrpc: "2.0", id: 1, method, params }), () => "");
-    const response = yield* serve(
-      new Request(`${SITE}/mcp`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body,
-      }),
-    );
-    const text = yield* Effect.promise(() => response.text());
-    return fieldsOf(fieldsOf(Option.getOrNull(decode(text)))["result"]);
-  });
-
-const toolResult = (args: Fields) =>
-  rpc("tools/call", { name: "get_scan_results", arguments: args });
-
-/** The HTML of version 2 and the results of `get_scan_results` for three reports. */
-const fixtures = Effect.gen(function* () {
-  const recorder = yield* makeRecorder;
-  const open = yield* Ref.make(true);
-  return yield* Effect.gen(function* () {
-    yield* completedScan("isagentready.com", completeResult(["1.2", "2.3", "3.1"]));
-    yield* completedScan("webmcpaudit.com", completeResult(["1.8"]));
-    const read = yield* rpc("resources/read", { uri: V2_URI });
-    return {
-      card: textOf(fieldsOf(listOf(read["contents"])[0])["text"]),
-      v4: yield* toolResult({ domain: "isagentready.com", contract_version: "4.0" }),
-      v4Dutch: yield* toolResult({
-        domain: "isagentready.com",
-        contract_version: "4.0",
-        locale: "nl",
-      }),
-      v3: yield* toolResult({ domain: "isagentready.com" }),
-      blocked: yield* toolResult({ domain: "webmcpaudit.com", contract_version: "4.0" }),
-    };
-  }).pipe(
-    Effect.provide(
-      Layer.mergeAll(
-        testServices(recorder),
-        memoryRequestQuota(new Map()),
-        burstLimit(open),
-        faviconDoubles(),
-      ),
-    ),
-  );
-});
-
-type Fixtures = Effect.Success<typeof fixtures>;
-
-/**
- * The fake host. `strict` answers `ui/initialize` and sends the tool input
- * and the result only after `ui/notifications/initialized`. `legacy` posts
- * the result of version 1 (`{ structuredContent }`) and ignores the bridge.
- */
-const hostScript = `
-  const frame = document.getElementById("frame");
-  window.hostLog = [];
-  window.sendToCard = (message) => frame.contentWindow.postMessage({ jsonrpc: "2.0", ...message }, "*");
-  window.addEventListener("message", (event) => {
-    if (event.source !== frame.contentWindow) return;
-    const message = event.data;
-    window.hostLog.push(message);
-    if (window.setup.mode !== "strict") return;
-    if (message.method === "ui/initialize") {
-      window.sendToCard({ id: message.id, result: {
-        protocolVersion: "2026-01-26",
-        hostInfo: { name: "fake-host", version: "1.0.0" },
-        hostCapabilities: window.setup.hostCapabilities,
-        hostContext: window.setup.hostContext,
-      } });
-    } else if (message.method === "ui/open-link" && !window.setup.hostCapabilities.openLinks) {
-      window.sendToCard({ id: message.id, error: { code: -32601, message: "Method not found" } });
-    } else if (message.method === "ui/open-link" && window.setup.denyLinks) {
-      window.sendToCard({ id: message.id, error: { code: -32000, message: "Link opening denied by user" } });
-    } else if (message.method === "ui/open-link") {
-      window.sendToCard({ id: message.id, result: {} });
-    } else if (message.method === "ui/notifications/size-changed" && window.setup.echoSize) {
-      const containerDimensions = { width: message.params.width, maxHeight: 240 };
-      window.sendToCard({ method: "ui/notifications/host-context-changed", params: { containerDimensions } });
-    } else if (message.method === "ui/notifications/initialized") {
-      window.sendToCard({ method: "ui/notifications/tool-input", params: { arguments: window.setup.args } });
-      window.sendToCard({ method: "ui/notifications/tool-result", params: window.setup.result });
-    }
-  });
-  frame.addEventListener("load", () => {
-    if (window.setup.mode === "legacy") {
-      window.sendToCard(window.setup.legacyMessage ?? { structuredContent: window.setup.result.structuredContent });
-    }
-  });
-  frame.srcdoc = window.setup.card;
-`;
+interface Fixtures extends Readonly<Record<"v4" | "v4Dutch" | "v3" | "blocked", Fields>> {
+  readonly card: string;
+}
 
 interface Setup {
   readonly mode: "strict" | "legacy";
@@ -152,42 +49,59 @@ interface Host {
 
 const promise = <A>(evaluate: () => Promise<A>): Effect.Effect<A> => Effect.promise(evaluate);
 
+/** One browser and one set of reports for the file. Each test has its own page. */
+const shared = Effect.runSync(
+  Effect.cached(
+    Effect.all({
+      browser: promise(() => chromium.launch()),
+      fixtures: Effect.map(Effect.orDie(viewFixtures), ({ card, results }): Fixtures => ({
+        card,
+        ...results,
+      })),
+    }),
+  ),
+);
+
+afterAll(() =>
+  Effect.runPromise(Effect.flatMap(shared, ({ browser }) => promise(() => browser.close()))),
+);
+
+const newPage = (browser: Browser) =>
+  Effect.acquireRelease(
+    promise(() => browser.newPage({ viewport: { width: 760, height: 900 } })),
+    (page) => promise(() => page.close()),
+  );
+
+const denied: HostReply = { kind: "error", code: -32_000, message: "Link opening denied by user" };
+
 /** Runs `body` against a fake host page that loads the card with `setup`. */
 const withHost = <A>(
-  setup: (fixtures: Fixtures) => Setup,
+  setupOf: (fixtures: Fixtures) => Setup,
   body: (host: Host) => Effect.Effect<A>,
 ): Effect.Effect<A> =>
   Effect.gen(function* () {
-    const loaded = yield* Effect.orDie(fixtures);
-    const browser = yield* Effect.acquireRelease(
-      promise(() => chromium.launch()),
-      (opened) => promise(() => opened.close()),
-    );
-    const page = yield* promise(() => browser.newPage({ viewport: { width: 760, height: 900 } }));
-    const data = Str.replaceAll(
-      "<",
-      "\\u003c",
-    )(
-      Option.getOrElse(
-        encode({
-          args: {},
-          hostContext: { theme: "light", locale: "en-US" },
-          hostCapabilities: { openLinks: {} },
-          ...setup(loaded),
-          card: Str.replace(
-            "<body>",
-            `<body><script>${setup(loaded).before ?? ""}</script>`,
-          )(loaded.card),
-        }),
-        () => "null",
-      ),
-    );
-    yield* promise(() =>
-      page.setContent(
-        `<!doctype html><html><body><iframe id="frame" sandbox="allow-scripts" style="width:720px;height:800px"></iframe><script>window.setup = ${data};${hostScript}</script></body></html>`,
-      ),
-    );
-    return yield* body({ page, card: page.frameLocator("#frame"), fixtures: loaded });
+    const { browser, fixtures } = yield* shared;
+    const setup = setupOf(fixtures);
+    const page = yield* newPage(browser);
+    const html = fakeHostPage({
+      view: fixtures.card,
+      protocol:
+        setup.mode === "strict"
+          ? { mode: "strict", toolInput: setup.args ?? {}, toolResult: setup.result }
+          : {
+              mode: "legacy",
+              message: setup.legacyMessage ?? {
+                structuredContent: setup.result["structuredContent"],
+              },
+            },
+      hostContext: setup.hostContext ?? { theme: "light", locale: "en-US" },
+      hostCapabilities: setup.hostCapabilities ?? { openLinks: {} },
+      replies: setup.denyLinks === true ? { "ui/open-link": denied } : {},
+      echoSize: setup.echoSize ?? false,
+      before: setup.before ?? "",
+    });
+    yield* promise(() => page.setContent(html));
+    return yield* body({ page, card: page.frameLocator("iframe"), fixtures });
   }).pipe(Effect.scoped);
 
 /** The messages that the card sent to the host. */
@@ -210,10 +124,10 @@ const sentMessage = (page: Page, predicate: (message: Fields) => boolean) =>
     return {};
   });
 
-const sendToCard = (page: Page, message: Fields) =>
+const sendToView = (page: Page, message: Fields) =>
   promise(() =>
     page.evaluate(
-      (sent) => Reflect.apply(Reflect.get(window, "sendToCard"), window, [sent]),
+      (sent) => Reflect.apply(Reflect.get(window, "sendToView"), window, [sent]),
       message,
     ),
   );
@@ -358,7 +272,7 @@ describe("version 2 of the MCP App scorecard", () => {
           expect(yield* promise(() => html.getAttribute("data-theme"))).toBe("dark");
           expect(yield* promise(() => html.getAttribute("lang"))).toBe("nl");
           expect(yield* textIn(card, "a.button")).toBe("Bekijk het volledige rapport");
-          yield* sendToCard(page, {
+          yield* sendToView(page, {
             method: "ui/notifications/host-context-changed",
             params: { theme: "light" },
           });
@@ -398,7 +312,7 @@ describe("version 2 of the MCP App scorecard", () => {
           expect(opened).toMatchObject({
             params: { url: `${SITE}${textOf(report(loaded.v4)["report_url"])}` },
           });
-          yield* sendToCard(page, {
+          yield* sendToView(page, {
             id: 77,
             method: "ui/resource-teardown",
             params: { reason: "closed" },
@@ -506,7 +420,11 @@ describe("version 2 of the MCP App scorecard", () => {
         Effect.gen(function* () {
           yield* rendered(card, "report");
           yield* promise(() => card.locator("a.button").click());
-          yield* sentMessage(page, (message) => message["method"] === "ui/open-link");
+          const opened = yield* sentMessage(
+            page,
+            (message) => message["method"] === "ui/open-link",
+          );
+          expect(opened["method"]).toBe("ui/open-link");
           yield* Effect.sleep("200 millis");
           expect(yield* countIn(card, ".link-text")).toBe(0);
         }),
@@ -525,7 +443,7 @@ describe("version 2 of the MCP App scorecard", () => {
               yield* hostLog(page),
               (message) => message["method"] === "ui/notifications/size-changed",
             ),
-            (message) => Option.getOrElse(encode(message["params"]), () => ""),
+            (message) => jsonOf(message["params"]),
           );
           expect(sizes.length).toBeGreaterThan(0);
           expect(new Set(sizes).size).toBe(sizes.length);

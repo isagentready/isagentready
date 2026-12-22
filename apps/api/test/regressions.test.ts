@@ -183,6 +183,7 @@ describe("review findings", () => {
           },
         };
         const gateway = Layer.succeed(RunnerGateway, {
+          settle: () => Effect.succeed(true),
           run: () => Effect.succeed({ _tag: "Completed" as const, result }),
         });
         const store = yield* ScanDocumentStore;
