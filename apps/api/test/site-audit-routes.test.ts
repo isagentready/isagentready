@@ -129,10 +129,10 @@ const completeRun = (runId: string) =>
       infrastructureProbes: [],
     });
     const claim = { generation: 0, attempt: 1 };
-    const digest = yield* (yield* ReportStore).putOnce(runId, claim, yield* toJson(report));
+    const stored = yield* (yield* ReportStore).putOnce(runId, claim, yield* toJson(report));
     yield* (yield* SiteAudits).finishRun(
       runId,
-      { status: "completed", reportSha256: digest },
+      { status: "completed", reportSha256: stored.sha256 },
       claim,
     );
   });

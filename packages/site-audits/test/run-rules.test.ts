@@ -285,6 +285,40 @@ describe("the report of an attempt that loses the run after its last read", () =
     }).pipe(Effect.provide(layer)),
   );
 
+  it.effect("decides the status when the same attempt runs its last step again", () =>
+    Effect.gen(function* () {
+      const { orderId, runId } = yield* purchase();
+      yield* failedStart(runId, (put) => Effect.andThen(put, Effect.die("the Worker stopped")));
+      // The site answers now, but the store keeps the first report of the attempt.
+      const outcomes = yield* stepsToEnd(runId);
+      expect(outcomes.at(-1)).toEqual({ kind: "finished", status: "failed" });
+      const run = yield* runOf(runId);
+      const report = Option.getOrThrow(yield* (yield* AuditReports).read(runId, 0));
+      expect([run.status, run.error, report.coverage.scanned]).toEqual([
+        "failed",
+        failureMessage("no_pages"),
+        0,
+      ]);
+      const order = yield* (yield* SiteAudits).getOwnedOrder(
+        orderId,
+        yield* ownerHash(Str.repeat("r", 48)),
+      );
+      expect(Option.getOrThrow(order).order.recheck_deadline).toBeNull();
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("fails the run without a digest when the owner cannot read the stored report", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      const store = yield* ReportStore;
+      yield* claimAuditRun(runId, 1, 0);
+      yield* store.putOnce(runId, { generation: 0, attempt: 1 }, '{"coverage":{"scanned":1}}');
+      expect((yield* stepsToEnd(runId)).at(-1)).toEqual({ kind: "finished", status: "failed" });
+      const run = yield* runOf(runId);
+      expect([run.status, run.report_sha256]).toEqual(["failed", null]);
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("does not replace the report of the next attempt", () =>
     Effect.gen(function* () {
       const { runId } = yield* purchase();
@@ -298,7 +332,8 @@ describe("the report of an attempt that loses the run after its last read", () =
           put,
         ),
       );
-      expect(late).toEqual(Exit.succeed({ kind: "finished", status: "failed" }));
+      // The late step gives the status of the report that the store has.
+      expect(late).toEqual(Exit.succeed({ kind: "finished", status: "completed" }));
       yield* expectSecondReport(runId);
     }).pipe(Effect.provide(layer)),
   );

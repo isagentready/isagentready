@@ -7,7 +7,7 @@
 import { ScanDocumentError } from "@isagentready/db/Errors";
 import { DocumentBucket } from "@isagentready/db/ScanDocumentStore";
 import { putReportObject, readReportText, reportKey } from "./ReportObjects.ts";
-import { AuditReportWire } from "./ReportWire.ts";
+import { decodeReportText } from "./ReportWire.ts";
 import type { AuditReport } from "./Report.ts";
 import { ReportStore } from "./Runs.ts";
 import * as Context from "effect/Context";
@@ -15,7 +15,6 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
-import * as Schema from "effect/Schema";
 
 /**
  * `ReportStore` on R2. An R2 failure gets three more tries; then it is a
@@ -34,8 +33,6 @@ export const reportStoreLayer: Layer.Layer<ReportStore, never, DocumentBucket> =
   ),
 );
 
-const decodeReport = Schema.decodeUnknownOption(Schema.fromJsonString(AuditReportWire));
-
 /** Reads the stored report of a run generation. */
 export class AuditReports extends Context.Service<
   AuditReports,
@@ -53,7 +50,7 @@ export const auditReportsLayer: Layer.Layer<AuditReports, never, DocumentBucket>
     AuditReports.of({
       read: (runId, generation) =>
         Effect.map(readReportText(bucket, reportKey(runId, generation)), (text) =>
-          Option.flatMap(text, decodeReport),
+          Option.flatMap(text, decodeReportText),
         ),
     }),
   ),

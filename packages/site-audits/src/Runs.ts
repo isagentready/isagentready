@@ -48,7 +48,8 @@ import {
 } from "./Engine.ts";
 import type { AuditEngineUnavailable } from "./Errors.ts";
 import { type AuditReport, toJson } from "./Report.ts";
-import { AuditPage } from "./ReportWire.ts";
+import type { StoredText } from "./ReportObjects.ts";
+import { AuditPage, decodeReportText } from "./ReportWire.ts";
 
 /**
  * The store of the finished reports: the R2 object
@@ -58,17 +59,17 @@ import { AuditPage } from "./ReportWire.ts";
 export interface ReportStoreShape {
   /**
    * Stores the report of an attempt when its generation has no report yet, or
-   * has the report of an earlier attempt. Returns the SHA-256 of the stored
-   * report. Two racing last steps so agree on one object and one digest.
+   * has the report of an earlier attempt. Returns the report that the store
+   * has and its SHA-256. Two racing last steps so agree on one report.
    */
-  readonly putOnce: (runId: string, claim: RunClaim, report: string) => Effect.Effect<Uint8Array>;
+  readonly putOnce: (runId: string, claim: RunClaim, report: string) => Effect.Effect<StoredText>;
 }
 
 export class ReportStore extends Context.Service<ReportStore, ReportStoreShape>()(
   "@isagentready/site-audits/ReportStore",
 ) {}
 
-interface StoredReport {
+interface MemoryReport {
   readonly attempt: number;
   readonly report: string;
 }
@@ -76,17 +77,18 @@ interface StoredReport {
 /** An in-memory report store for tests. */
 export const memoryReportStore: Layer.Layer<ReportStore> = Layer.effect(
   ReportStore,
-  Effect.map(Ref.make(new Map<string, StoredReport>()), (reports) => ({
+  Effect.map(Ref.make(new Map<string, MemoryReport>()), (reports) => ({
     putOnce: (runId: string, { generation, attempt }: RunClaim, report: string) =>
       Effect.flatMap(
-        Ref.modify(reports, (known): readonly [string, Map<string, StoredReport>] => {
+        Ref.modify(reports, (known): readonly [string, Map<string, MemoryReport>] => {
           const key = `${runId}/${generation}`;
           const stored = known.get(key);
           return stored === undefined || stored.attempt < attempt
             ? [report, new Map(known).set(key, { attempt, report })]
             : [stored.report, known];
         }),
-        (stored) => sha256(utf8(stored)),
+        (stored) =>
+          Effect.map(sha256(utf8(stored)), (digest) => ({ report: stored, sha256: digest })),
       ),
   })),
 );
@@ -269,6 +271,22 @@ const loadClaimed = (claimed: ClaimedRun) =>
       : ({ kind: "loaded", ...loaded.value } as const);
   });
 
+/** The end of a run with the report that the store has. An unreadable report fails the run without it. */
+const outcomeOf = ({ report, sha256: digest }: StoredText) => {
+  const scanned = Option.map(decodeReportText(report), ({ coverage: pages }) => pages.scanned);
+  return Option.getOrElse(scanned, () => 0) > 0
+    ? ({ status: "completed", reportSha256: digest } as const)
+    : ({
+        status: "failed",
+        error: failureMessage("no_pages"),
+        reportSha256: Option.isSome(scanned) ? digest : null,
+      } as const);
+};
+
+/**
+ * Stores the report and finishes the run. The status comes from the report
+ * that the store has: a step that runs again can build another report.
+ */
 const finishWithReport = (
   run: SiteAuditRunRow,
   report: AuditReport,
@@ -282,11 +300,8 @@ const finishWithReport = (
     if (Option.isSome(current)) {
       return { kind: "stop", reason: current.value };
     }
-    const digest = yield* (yield* ReportStore).putOnce(run.id, claimOf(run), yield* toJson(report));
-    const outcome =
-      report.coverage.scanned === 0
-        ? ({ status: "failed", error: failureMessage("no_pages"), reportSha256: digest } as const)
-        : ({ status: "completed", reportSha256: digest } as const);
+    const stored = yield* (yield* ReportStore).putOnce(run.id, claimOf(run), yield* toJson(report));
+    const outcome = outcomeOf(stored);
     const finished = yield* Effect.result(
       (yield* SiteAudits).finishRun(run.id, outcome, claimOf(run)),
     );
