@@ -39,7 +39,7 @@
       "example_delivery_label": { "en": "Notification", "nl": "Melding" },
       "example_detail": {
         "en": "Our readiness checks now cover new techniques. This site does not fully follow two of them yet.",
-        "nl": "Onze readiness-controles zijn bijgewerkt voor nieuwe technieken. Deze site volgt er twee nog niet volledig."
+        "nl": "Onze controles dekken nu ook nieuwe technieken. Deze site volgt er twee nog niet volledig."
       },
       "example_label": {
         "en": "Example guidance update",
@@ -61,7 +61,7 @@
         "en": "Stay current without tracking every AI development yourself",
         "nl": "Blijf bij zonder elke AI-ontwikkeling zelf te volgen"
       },
-      "eyebrow": { "en": "AI readiness monitoring", "nl": "Monitoring voor AI-readiness" },
+      "eyebrow": { "en": "AI readiness monitoring", "nl": "Monitoring van AI-gereedheid" },
       "heading": {
         "en": "Keep your website ready as AI agents evolve.",
         "nl": "Blijf klaar voor AI-agents terwijl standaarden veranderen."
@@ -121,7 +121,7 @@
       "url_label": { "en": "Website address", "nl": "Websiteadres" },
       "watch_body": {
         "en": "We update readiness checks as proven techniques and best practices evolve.",
-        "nl": "We werken de readiness-controles bij wanneer bewezen technieken en best practices veranderen."
+        "nl": "We werken de controles bij wanneer bewezen technieken en best practices veranderen."
       },
       "watch_title": { "en": "Current AI guidance", "nl": "Actuele AI-richtlijnen" }
     },
@@ -130,7 +130,7 @@
       "activating": { "en": "Starting monitoring...", "nl": "Monitoring starten..." },
       "body": {
         "en": "Choose how often we check your site against the latest readiness guidance and your saved starting point.",
-        "nl": "Kies hoe vaak we je site controleren tegen de nieuwste readiness-richtlijnen en je opgeslagen startpunt."
+        "nl": "Kies hoe vaak we je site controleren met de nieuwste richtlijnen en je opgeslagen startpunt."
       },
       "confirmed_email": {
         "en": "Confirmed email, read-only",
@@ -265,7 +265,7 @@
       },
       "match_partial": {
         "en": "We will alert you if this becomes worse than partial.",
-        "nl": "We melden het als dit resultaat slechter wordt dan gedeeltelijk."
+        "nl": "We melden het als dit resultaat slechter wordt dan deels geslaagd."
       },
       "match_pass": {
         "en": "We will alert you if this no longer passes fully.",
@@ -512,7 +512,7 @@
     {
       "en": "Monitoring workspace",
       "key": "monitoring_workspace_title",
-      "nl": "Monitoringworkspace",
+      "nl": "Monitoringwerkruimte",
       "source": "localized"
     },
     {
@@ -2651,7 +2651,7 @@
       "nl": "Vul een openbaar websiteadres in, bijvoorbeeld https://example.com."
     },
     { "en": "Set up website monitoring", "nl": "Website monitoring instellen" },
-    { "en": "Monitoring workspace", "nl": "Monitoringworkspace" },
+    { "en": "Monitoring workspace", "nl": "Monitoringwerkruimte" },
     {
       "en": "Your private setup access could not be verified.",
       "nl": "Je privétoegang tot deze installatie kon niet worden bevestigd."
@@ -2780,7 +2780,7 @@
     },
     {
       "en": "We will alert you if this becomes worse than partial.",
-      "nl": "We melden het als dit resultaat slechter wordt dan gedeeltelijk."
+      "nl": "We melden het als dit resultaat slechter wordt dan deels geslaagd."
     },
     { "en": "Choose another scan", "nl": "Een andere scan kiezen" },
     { "en": "Use", "nl": "Gebruiken" },
@@ -2788,7 +2788,7 @@
     { "en": "How often should we check?", "nl": "Hoe vaak moeten we controleren?" },
     {
       "en": "Choose how often we check your site against the latest readiness guidance and your saved starting point.",
-      "nl": "Kies hoe vaak we je site controleren tegen de nieuwste readiness-richtlijnen en je opgeslagen startpunt."
+      "nl": "Kies hoe vaak we je site controleren met de nieuwste richtlijnen en je opgeslagen startpunt."
     },
     {
       "en": "We do not email after every check. You hear from us when relevant guidance changes and when an important existing result needs attention or recovers.",
@@ -2972,7 +2972,7 @@
     { "en": "Expiry", "nl": "Vervalt" },
     { "en": "Instructions copied", "nl": "Instructies gekopieerd" },
     { "en": "Could not copy instructions", "nl": "Kopiëren is niet gelukt" },
-    { "en": "AI readiness monitoring", "nl": "Monitoring voor AI-readiness" },
+    { "en": "AI readiness monitoring", "nl": "Monitoring van AI-gereedheid" },
     {
       "en": "Keep your website ready as AI agents evolve.",
       "nl": "Blijf klaar voor AI-agents terwijl standaarden veranderen."
@@ -3041,7 +3041,7 @@
     { "en": "2 new practices need attention", "nl": "2 nieuwe praktijken vragen aandacht" },
     {
       "en": "Our readiness checks now cover new techniques. This site does not fully follow two of them yet.",
-      "nl": "Onze readiness-controles zijn bijgewerkt voor nieuwe technieken. Deze site volgt er twee nog niet volledig."
+      "nl": "Onze controles dekken nu ook nieuwe technieken. Deze site volgt er twee nog niet volledig."
     },
     { "en": "New practices", "nl": "Nieuwe praktijken" },
     { "en": "Markdown for AI agents", "nl": "Markdown voor AI-agents" },
@@ -3066,7 +3066,7 @@
     { "en": "Current AI guidance", "nl": "Actuele AI-richtlijnen" },
     {
       "en": "We update readiness checks as proven techniques and best practices evolve.",
-      "nl": "We werken de readiness-controles bij wanneer bewezen technieken en best practices veranderen."
+      "nl": "We werken de controles bij wanneer bewezen technieken en best practices veranderen."
     },
     { "en": "Applied to your site", "nl": "Toegepast op jouw site" },
     {
@@ -3089,7 +3089,7 @@
     { "en": "No action", "nl": "Geen actie" },
     {
       "en": "The readiness guidance changed. Nothing new currently requires action for this site.",
-      "nl": "De readiness-richtlijnen zijn bijgewerkt. Voor deze site geldt nu geen nieuwe actie."
+      "nl": "De richtlijnen zijn bijgewerkt. Voor deze site is nu geen nieuwe actie nodig."
     },
     {
       "en": "We will keep tracking new techniques and best practices.",

@@ -233,7 +233,7 @@ describe("the compare view model", () => {
         ).toMatchObject({
           state: "select",
           errorA: null,
-          errorB: "Voer twee verschillende domeinen in",
+          errorB: "Vul twee verschillende domeinen in",
         });
         expect(
           yield* view(

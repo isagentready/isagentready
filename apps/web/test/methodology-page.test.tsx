@@ -212,7 +212,7 @@ describe("methodology and checkpoint pages", () => {
     expect(nlHtml).toContain("Toegang en vindbaarheid");
     expect(nlHtml).toContain("Leesbare inhoud");
     expect(nlHtml).toContain("Interactie");
-    expect(nlHtml).toContain("Agent-interfaces");
+    expect(nlHtml).toContain("Agentinterfaces");
     expect(nlHtml).toContain("Toegangscontrole");
     expect(nlHtml).toContain(
       "Als de toegangscontrole faalt, kan de scanner de site niet lezen en krijgt de scan geen score, geen cijfer en geen positie.",

@@ -1559,7 +1559,7 @@
           ""
         ],
         "nl": [
-          "Agent-interfaces"
+          "Agentinterfaces"
         ]
       }
     },
@@ -2642,7 +2642,7 @@
           ""
         ],
         "nl": [
-          "Een AI-catalogus biedt opkomende machineleesbare ontdekkingsmetadata zonder de stabiele readiness-score te beïnvloeden."
+          "Een AI-catalogus biedt opkomende machineleesbare ontdekkingsmetadata zonder de stabiele gereedheidsscore te beïnvloeden."
         ]
       }
     },
@@ -3341,7 +3341,7 @@
           ""
         ],
         "nl": [
-          "BreadcrumbList is niet van toepassing voor homepagina-scans."
+          "BreadcrumbList is niet van toepassing voor homepage-scans."
         ]
       }
     },
@@ -12028,7 +12028,7 @@
           ""
         ],
         "nl": [
-          "Overgeslagen omdat de live MCP-check geen endpoint verifieerde."
+          "Overgeslagen omdat de live MCP-controle geen endpoint verifieerde."
         ]
       }
     },

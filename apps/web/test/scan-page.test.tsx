@@ -693,7 +693,7 @@ describe("contract 4.0", () => {
     expect(htmlNl).toContain("Toegang en vindbaarheid");
     expect(htmlNl).toContain("Leesbare inhoud");
     expect(htmlNl).toContain("Interactie");
-    expect(htmlNl).toContain("Agent-interfaces");
+    expect(htmlNl).toContain("Agentinterfaces");
     expect(htmlNl).not.toContain("AI-zoeksignalen");
     expect(htmlNl).not.toContain("Beveiliging &amp; vertrouwen");
   });
@@ -769,7 +769,7 @@ describe("contract 4.0", () => {
         ["Toegang en vindbaarheid", "active"],
         ["Leesbare inhoud", "done"],
         ["Interactie", "done"],
-        ["Agent-interfaces", "done"],
+        ["Agentinterfaces", "done"],
       ],
     });
   });

@@ -41,7 +41,7 @@
           "A numeric stable-core comparison is withheld because a score, methodology, or detailed evidence is unavailable. This static comparison does not predict agent task success."
         ],
         "nl": [
-          "Een numerieke stable-corevergelijking wordt niet getoond omdat een score, methodologie of gedetailleerd bewijs ontbreekt. Deze statische vergelijking voorspelt niet of een agenttaak slaagt."
+          "Een vergelijking van de stabiele kernscore in cijfers staat hier niet, omdat een score, methodologie of gedetailleerd bewijs ontbreekt. Deze statische vergelijking voorspelt niet of een agenttaak slaagt."
         ]
       }
     },
@@ -55,7 +55,7 @@
           "A private site readiness report with grouped fixes, page evidence and an included recheck."
         ],
         "nl": [
-          "Een privérapport over sitereadiness met gegroepeerde verbeterpunten, bewijs per pagina en een inbegrepen hercontrole."
+          "Een privérapport over de gereedheid van je site, met gegroepeerde verbeterpunten, bewijs per pagina en een inbegrepen hercontrole."
         ]
       }
     },
@@ -629,7 +629,7 @@
           ""
         ],
         "nl": [
-          "AI-readinessbadge voor %{domain}"
+          "Badge voor AI-gereedheid van %{domain}"
         ]
       }
     },
@@ -643,7 +643,7 @@
           ""
         ],
         "nl": [
-          "AI-readinessrichtlijnen bijgewerkt"
+          "AI-richtlijnen bijgewerkt"
         ]
       }
     },
@@ -657,7 +657,7 @@
           ""
         ],
         "nl": [
-          "AI-readinessrichtlijnen zijn bijgewerkt."
+          "De AI-richtlijnen zijn bijgewerkt."
         ]
       }
     },
@@ -671,7 +671,7 @@
           ""
         ],
         "nl": [
-          "AI-readinessrichtlijnen zijn bijgewerkt voor %{domain}"
+          "AI-richtlijnen bijgewerkt voor %{domain}"
         ]
       }
     },
@@ -727,7 +727,7 @@
           ""
         ],
         "nl": [
-          "AI-vaardigheden"
+          "AI-skills"
         ]
       }
     },
@@ -825,7 +825,7 @@
           ""
         ],
         "nl": [
-          "Alle toepasselijke checks"
+          "Alle toepasselijke controles"
         ]
       }
     },
@@ -881,7 +881,7 @@
           ""
         ],
         "nl": [
-          "Alle industrieën"
+          "Alle sectoren"
         ]
       }
     },
@@ -1203,7 +1203,7 @@
           "Audited URLs, status and readiness score"
         ],
         "nl": [
-          "Gecontroleerde URL’s, status en readinessscore"
+          "Gecontroleerde URL’s, status en gereedheidsscore"
         ]
       }
     },
@@ -1371,7 +1371,7 @@
           "Both websites measured %{score}/100 stable-core coverage under methodology %{methodology}. This static comparison does not predict agent task success."
         ],
         "nl": [
-          "Beide websites hebben %{score}/100 stable-coredekking gemeten onder methodologie %{methodology}. Deze statische vergelijking voorspelt niet of een agenttaak slaagt."
+          "Beide websites halen %{score}/100 aan stabiele kerndekking onder methodologie %{methodology}. Deze statische vergelijking voorspelt niet of een agenttaak slaagt."
         ]
       }
     },
@@ -1427,7 +1427,7 @@
           ""
         ],
         "nl": [
-          "Gebouwd door een practitioner"
+          "Gebouwd door iemand uit de praktijk"
         ]
       }
     },
@@ -1763,7 +1763,7 @@
           "Check multiple pages of your website for agent readiness. Get findings per URL and one report with grouped fixes."
         ],
         "nl": [
-          "Controleer meerdere pagina's van je website op agentreadiness. Bekijk de bevindingen per URL in één rapport met gegroepeerde verbeterpunten."
+          "Controleer of meerdere pagina's van je website klaar zijn voor agents. Bekijk de bevindingen per URL in één rapport met gegroepeerde verbeterpunten."
         ]
       }
     },
@@ -2001,7 +2001,7 @@
           "Checkpoint"
         ],
         "nl": [
-          "Controlepunt"
+          "Checkpoint"
         ]
       }
     },
@@ -2379,7 +2379,7 @@
           "Compare %{industry} websites on measured stable-core coverage under each site's stored methodology version."
         ],
         "nl": [
-          "Vergelijk %{industry}-websites op gemeten stable-core-dekking binnen de opgeslagen methodologieversie van elke site."
+          "Vergelijk %{industry}-websites op gemeten stabiele kerndekking binnen de opgeslagen methodologieversie van elke site."
         ]
       }
     },
@@ -2393,7 +2393,7 @@
           "Compare measured stable-core coverage across discovery, structured data, semantics, agent protocols, and security under each site's stored methodology version."
         ],
         "nl": [
-          "Vergelijk gemeten stable-core-dekking voor vindbaarheid, structured data, semantiek, agentprotocollen en beveiliging binnen de opgeslagen methodologieversie van elke site."
+          "Vergelijk gemeten stabiele kerndekking voor vindbaarheid, gestructureerde data, semantiek, agentprotocollen en beveiliging binnen de opgeslagen methodologieversie van elke site."
         ]
       }
     },
@@ -2407,7 +2407,7 @@
           "Compare measured stable-core coverage and purpose profiles under one methodology. This static comparison does not predict agent task success."
         ],
         "nl": [
-          "Vergelijk gemeten stable-coredekking en doelprofielen onder één methodologie. Deze statische vergelijking voorspelt niet of een agenttaak slaagt."
+          "Vergelijk gemeten stabiele kerndekking en doelprofielen onder één methodologie. Deze statische vergelijking voorspelt niet of een agenttaak slaagt."
         ]
       }
     },
@@ -2421,7 +2421,7 @@
           "Compare measured stable-core coverage under each site's stored methodology version."
         ],
         "nl": [
-          "Vergelijk gemeten stable-core-dekking binnen de opgeslagen methodologieversie van elke site."
+          "Vergelijk gemeten stabiele kerndekking binnen de opgeslagen methodologieversie van elke site."
         ]
       }
     },
@@ -2449,7 +2449,7 @@
           "Compare purpose profiles and measured stable-core coverage under one methodology. The static result does not predict citation or agent task outcomes."
         ],
         "nl": [
-          "Vergelijk doelprofielen en gemeten stable-coredekking onder één methodologie. Het statische resultaat voorspelt geen citatie- of agenttaakuitkomsten."
+          "Vergelijk doelprofielen en gemeten stabiele kerndekking onder één methodologie. Het statische resultaat voorspelt niet of een bron wordt geciteerd of een agenttaak slaagt."
         ]
       }
     },
@@ -3352,8 +3352,8 @@
           ""
         ],
         "nl": [
-          "%{count} checkpoint mislukt",
-          "%{count} checkpoints mislukt"
+          "%{count} checkpoint gefaald",
+          "%{count} checkpoints gefaald"
         ]
       }
     },
@@ -3444,8 +3444,8 @@
           ""
         ],
         "nl": [
-          "%{count} checkpoint gedeeltelijk",
-          "%{count} checkpoints gedeeltelijk"
+          "%{count} checkpoint deels geslaagd",
+          "%{count} checkpoints deels geslaagd"
         ]
       }
     },
@@ -3937,7 +3937,7 @@
           "%{domain_a} measured %{score_a}/100 stable-core coverage versus %{domain_b} at %{score_b}/100 under methodology %{methodology}. This static comparison does not predict agent task success."
         ],
         "nl": [
-          "%{domain_a} heeft %{score_a}/100 stable-coredekking gemeten tegenover %{domain_b} met %{score_b}/100 onder methodologie %{methodology}. Deze statische vergelijking voorspelt niet of een agenttaak slaagt."
+          "%{domain_a} haalt %{score_a}/100 aan stabiele kerndekking, %{domain_b} haalt %{score_b}/100, onder methodologie %{methodology}. Deze statische vergelijking voorspelt niet of een agenttaak slaagt."
         ]
       }
     },
@@ -4077,7 +4077,7 @@
           "%{domain} measured %{score}/100 stable-core coverage with methodology grade %{grade} under methodology %{methodology}. This static scan does not predict agent task success."
         ],
         "nl": [
-          "%{domain} heeft %{score}/100 stable-coredekking gemeten met methodologiecijfer %{grade} onder methodologie %{methodology}. Deze statische scan voorspelt niet of een agenttaak slaagt."
+          "%{domain} haalt %{score}/100 aan stabiele kerndekking met methodologiecijfer %{grade} onder methodologie %{methodology}. Deze statische scan voorspelt niet of een agenttaak slaagt."
         ]
       }
     },
@@ -4091,7 +4091,7 @@
           "%{domain} measured %{score}/100 stable-core coverage (methodology grade %{grade}, methodology %{methodology}). This static scan does not predict agent task success."
         ],
         "nl": [
-          "%{domain} heeft %{score}/100 stable-coredekking gemeten (methodologiecijfer %{grade}, methodologie %{methodology}). Deze statische scan voorspelt niet of een agenttaak slaagt."
+          "%{domain} haalt %{score}/100 aan stabiele kerndekking (methodologiecijfer %{grade}, methodologie %{methodology}). Deze statische scan voorspelt niet of een agenttaak slaagt."
         ]
       }
     },
@@ -4693,7 +4693,7 @@
           "Emerging and informational checks are separate from the core readiness score."
         ],
         "nl": [
-          "Opkomende en informatieve checks staan los van de kernscore."
+          "Opkomende en informatieve controles staan los van de kernscore."
         ]
       }
     },
@@ -4805,7 +4805,7 @@
           "Enter a valid email address."
         ],
         "nl": [
-          "Voer een geldig e-mailadres in."
+          "Vul een geldig e-mailadres in."
         ]
       }
     },
@@ -4819,7 +4819,7 @@
           "Enter a valid email address and management token."
         ],
         "nl": [
-          "Voer een geldig e-mailadres en beheertoken in."
+          "Vul een geldig e-mailadres en beheertoken in."
         ]
       }
     },
@@ -4833,7 +4833,7 @@
           ""
         ],
         "nl": [
-          "Voer twee verschillende domeinen in"
+          "Vul twee verschillende domeinen in"
         ]
       }
     },
@@ -4847,7 +4847,7 @@
           ""
         ],
         "nl": [
-          "Voer website-URL in..."
+          "Vul website-URL in..."
         ]
       }
     },
@@ -4861,7 +4861,7 @@
           ""
         ],
         "nl": [
-          "Voer je URL in en ontvang een gedetailleerd AI-gereedheidsrapport in minder dan een minuut. 5 categorieën, concrete aanbevelingen."
+          "Vul je URL in en ontvang een gedetailleerd AI-gereedheidsrapport in minder dan een minuut. 5 categorieën, concrete aanbevelingen."
         ]
       }
     },
@@ -4945,7 +4945,7 @@
           ""
         ],
         "nl": [
-          "Elk gefaald checkpoint bevat een geprioriteerde aanbeveling en kopieerbare code om het te verhelpen. Je rapport bevat per checkpoint geslaagd/gefaald resultaten, specifieke fixes en een radargrafiek van je vijf categoriescores."
+          "Bij elk gefaald checkpoint krijg je een aanbeveling met prioriteit en code die je kunt kopiëren. Je rapport toont per checkpoint of het slaagt of faalt, met concrete oplossingen en een radargrafiek van je vijf categoriescores."
         ]
       }
     },
@@ -5085,7 +5085,7 @@
           "Explore the checks behind measured stable-core coverage."
         ],
         "nl": [
-          "Bekijk de controles achter gemeten stable-core-dekking."
+          "Bekijk de controles achter de gemeten stabiele kerndekking."
         ]
       }
     },
@@ -5141,7 +5141,7 @@
           ""
         ],
         "nl": [
-          "%{failed} mislukt, %{partial} gedeeltelijk"
+          "%{failed} gefaald, %{partial} deels geslaagd"
         ]
       }
     },
@@ -5239,7 +5239,7 @@
           ""
         ],
         "nl": [
-          "Filter op industrie"
+          "Filter op sector"
         ]
       }
     },
@@ -5351,7 +5351,7 @@
           ""
         ],
         "nl": [
-          "FIXEN"
+          "OPLOSSEN"
         ]
       }
     },
@@ -5365,7 +5365,7 @@
           ""
         ],
         "nl": [
-          "Herstel falende checks met AI-agentvaardigheden"
+          "Los gefaalde controles op met AI-skills"
         ]
       }
     },
@@ -5379,7 +5379,7 @@
           ""
         ],
         "nl": [
-          "FIX MET AI-AGENTVAARDIGHEDEN"
+          "LOS OP MET AI-SKILLS"
         ]
       }
     },
@@ -5393,7 +5393,7 @@
           ""
         ],
         "nl": [
-          "Repareer met AI-vaardigheden"
+          "Los op met AI-skills"
         ]
       }
     },
@@ -5547,7 +5547,7 @@
           ""
         ],
         "nl": [
-          "Gratis validator voor gestructureerde data: controleer de JSON-LD op een pagina op Schema.org-types, ontbrekende eigenschappen en parseerfouten, met dezelfde regels als de AI-readiness-scan."
+          "Gratis validator voor gestructureerde data: controleer de JSON-LD op een pagina op Schema.org-types, ontbrekende eigenschappen en parseerfouten, met dezelfde regels als de AI-gereedheidsscan."
         ]
       }
     },
@@ -5953,7 +5953,7 @@
           ""
         ],
         "nl": [
-          "Hoe kan ik mijn AI-gereedheidscore verbeteren?"
+          "Hoe kan ik mijn AI-gereedheidsscore verbeteren?"
         ]
       }
     },
@@ -5967,7 +5967,7 @@
           ""
         ],
         "nl": [
-          "Hoe wordt de AI-gereedheidscore berekend?"
+          "Hoe wordt de AI-gereedheidsscore berekend?"
         ]
       }
     },
@@ -6191,7 +6191,7 @@
           "Industry"
         ],
         "nl": [
-          "Branche"
+          "Sector"
         ]
       }
     },
@@ -6205,7 +6205,7 @@
           "Industry labels may be missing, broad, or inaccurate."
         ],
         "nl": [
-          "Branchelabels kunnen ontbreken, breed of onnauwkeurig zijn."
+          "Sectorlabels kunnen ontbreken, te breed zijn of niet kloppen."
         ]
       }
     },
@@ -6261,7 +6261,7 @@
           ""
         ],
         "nl": [
-          "Installeer onze MCP-server om elke website te scannen vanuit je terminal. Combineer het met AI-agentvaardigheden om falende checks automatisch te herstellen."
+          "Installeer onze MCP-server om elke website te scannen vanuit je terminal. Combineer de server met AI-skills om gefaalde controles automatisch op te lossen."
         ]
       }
     },
@@ -6275,7 +6275,7 @@
           ""
         ],
         "nl": [
-          "Installeer onze open-source skills om elke AI-coderingsagent automatisch falende checks te laten oplossen."
+          "Installeer onze open-source skills om elke AI-codeeragent gefaalde controles automatisch te laten oplossen."
         ]
       }
     },
@@ -6471,7 +6471,7 @@
           "IsAgentReady measures machine-readable web signals used across discovery, structured data, semantics, protocols, and security. These static signals do not predict citation or agent task outcomes."
         ],
         "nl": [
-          "IsAgentReady meet machineleesbare websignalen voor discovery, structured data, semantiek, protocollen en beveiliging. Deze statische signalen voorspellen geen citatie- of agenttaakuitkomsten."
+          "IsAgentReady meet machineleesbare websignalen voor vindbaarheid, gestructureerde data, semantiek, protocollen en beveiliging. Deze statische signalen voorspellen niet of een bron wordt geciteerd of een agenttaak slaagt."
         ]
       }
     },
@@ -6485,7 +6485,7 @@
           "IsAgentReady reports four purpose profiles and measured stable-core coverage across five weighted categories. Weights and grade bands are explicit versioned policy choices. Static scores do not predict agent task success."
         ],
         "nl": [
-          "IsAgentReady rapporteert vier doelprofielen en gemeten stable-coredekking in vijf gewogen categorieen. Gewichten en scorebanden zijn expliciete beleidskeuzes per versie. Statische scores voorspellen geen succesvolle agenttaken."
+          "IsAgentReady rapporteert vier doelprofielen en gemeten stabiele kerndekking in vijf gewogen categorieën. Gewichten en scorebanden zijn expliciete beleidskeuzes per versie. Statische scores voorspellen niet of een agenttaak slaagt."
         ]
       }
     },
@@ -6891,7 +6891,7 @@
           ""
         ],
         "nl": [
-          "Ontdek hoe IsAgentReady AI-agentgereedheid meet over 5 gewogen categorieën. Begrijp de scoring van discovery, structured data, semantiek, protocollen en beveiliging."
+          "Ontdek hoe IsAgentReady AI-agentgereedheid meet over 5 gewogen categorieën. Begrijp de scoring van vindbaarheid, gestructureerde data, semantiek, protocollen en beveiliging."
         ]
       }
     },
@@ -7199,7 +7199,7 @@
           "Mean page readiness"
         ],
         "nl": [
-          "Gemiddelde readiness"
+          "Gemiddelde gereedheid van de pagina's"
         ]
       }
     },
@@ -7227,7 +7227,7 @@
           "Measure published signals and get recommendations across 5 categories. The stable-core score and methodology grade appear only when evidence is complete."
         ],
         "nl": [
-          "Meet gepubliceerde signalen en krijg aanbevelingen in 5 categorieën. De stabiele-kernscore en methodologiegraad verschijnen alleen bij volledig bewijs."
+          "Meet gepubliceerde signalen en krijg aanbevelingen in 5 categorieën. De stabiele kernscore en het methodologiecijfer verschijnen alleen bij volledig bewijs."
         ]
       }
     },
@@ -7255,7 +7255,7 @@
           "Measured stable-core coverage"
         ],
         "nl": [
-          "Gemeten stable-coredekking"
+          "Gemeten stabiele kerndekking"
         ]
       }
     },
@@ -7269,7 +7269,7 @@
           "Measured stable-core coverage is unavailable for at least one scan, so no numeric verdict is shown."
         ],
         "nl": [
-          "Gemeten stable-coredekking is voor minstens een scan niet beschikbaar, daarom wordt geen numeriek oordeel getoond."
+          "De gemeten stabiele kerndekking is voor minstens één scan niet beschikbaar. Daarom staat hier geen oordeel in cijfers."
         ]
       }
     },
@@ -7283,7 +7283,7 @@
           "Measured stable-core coverage is unavailable for %{domain} because the scan is incomplete. The static methodology does not predict agent task success."
         ],
         "nl": [
-          "Gemeten stable-coredekking is niet beschikbaar voor %{domain}, omdat de scan onvolledig is. De statische methodologie voorspelt geen succesvolle agenttaken."
+          "De stabiele kerndekking van %{domain} is niet beschikbaar, omdat de scan onvolledig is. De statische methodologie voorspelt niet of een agenttaak slaagt."
         ]
       }
     },
@@ -7297,7 +7297,7 @@
           "Measured stable-core coverage rankings"
         ],
         "nl": [
-          "Ranglijsten voor gemeten stable-core-dekking"
+          "Ranglijsten voor gemeten stabiele kerndekking"
         ]
       }
     },
@@ -7311,7 +7311,7 @@
           "Measured Stable-Core Coverage Rankings"
         ],
         "nl": [
-          "Ranglijsten voor gemeten stable-core-dekking"
+          "Ranglijsten voor gemeten stabiele kerndekking"
         ]
       }
     },
@@ -7325,7 +7325,7 @@
           "Measured stable-core coverage: %{score}/100 (methodology grade %{grade})"
         ],
         "nl": [
-          "Gemeten stable-coredekking: %{score}/100 (methodologiescore %{grade})"
+          "Gemeten stabiele kerndekking: %{score}/100 (methodologiecijfer %{grade})"
         ]
       }
     },
@@ -7381,7 +7381,7 @@
           "Methodology grade"
         ],
         "nl": [
-          "Methodologiescore"
+          "Methodologiecijfer"
         ]
       }
     },
@@ -7395,7 +7395,7 @@
           "Methodology grade: %{grade}"
         ],
         "nl": [
-          "Methodologiescore: %{grade}"
+          "Methodologiecijfer: %{grade}"
         ]
       }
     },
@@ -7787,7 +7787,7 @@
           ""
         ],
         "nl": [
-          "Nieuwe AI-readinessrichtlijnen vragen aandacht voor %{domain}"
+          "Nieuwe AI-richtlijnen vragen aandacht voor %{domain}"
         ]
       }
     },
@@ -7997,7 +7997,7 @@
           ""
         ],
         "nl": [
-          "Geen toepasselijke checks"
+          "Geen toepasselijke controles"
         ]
       }
     },
@@ -8207,7 +8207,7 @@
           "No measured stable-core score or methodology grade is available for this scan state."
         ],
         "nl": [
-          "Voor deze scanstatus is geen gemeten stabiele-kernscore of methodologiegraad beschikbaar."
+          "Voor deze scanstatus is geen gemeten stabiele kernscore of methodologiecijfer beschikbaar."
         ]
       }
     },
@@ -8445,7 +8445,7 @@
           "Not comparable because a stable-core score is unavailable"
         ],
         "nl": [
-          "Niet vergelijkbaar omdat een stable-corescore niet beschikbaar is"
+          "Niet vergelijkbaar, omdat een stabiele kernscore niet beschikbaar is"
         ]
       }
     },
@@ -8767,7 +8767,7 @@
           "Open your monitoring workspace"
         ],
         "nl": [
-          "Open je monitoringworkspace"
+          "Open je monitoringwerkruimte"
         ]
       }
     },
@@ -9033,7 +9033,7 @@
           ""
         ],
         "nl": [
-          "Gedeeltelijk"
+          "Deels"
         ]
       }
     },
@@ -9047,7 +9047,7 @@
           ""
         ],
         "nl": [
-          "Werkt gedeeltelijk"
+          "Werkt deels"
         ]
       }
     },
@@ -9313,7 +9313,7 @@
           ""
         ],
         "nl": [
-          "Voer een URL in"
+          "Vul een URL in"
         ]
       }
     },
@@ -9327,7 +9327,7 @@
           ""
         ],
         "nl": [
-          "Voer een geldig domein in"
+          "Vul een geldig domein in"
         ]
       }
     },
@@ -9691,7 +9691,7 @@
           "Public rankings of measured stable-core coverage across discovery, structured data, semantics, agent protocols, and security, qualified by stored methodology version."
         ],
         "nl": [
-          "Openbare ranglijsten van gemeten stable-core-dekking voor vindbaarheid, structured data, semantiek, agentprotocollen en beveiliging, met vermelding van de opgeslagen methodologieversie."
+          "Openbare ranglijsten van gemeten stabiele kerndekking voor vindbaarheid, gestructureerde data, semantiek, agentprotocollen en beveiliging, met vermelding van de opgeslagen methodologieversie."
         ]
       }
     },
@@ -10643,7 +10643,7 @@
           "Sampling by industry"
         ],
         "nl": [
-          "Steekproef per branche"
+          "Steekproef per sector"
         ]
       }
     },
@@ -10671,7 +10671,7 @@
           "Sampling frame by industry table"
         ],
         "nl": [
-          "Tabel met steekproefkader per branche"
+          "Tabel met steekproefkader per sector"
         ]
       }
     },
@@ -10811,7 +10811,7 @@
           ""
         ],
         "nl": [
-          "Scan en fix vanuit je editor. Installeer de MCP-server om te scannen en AI-vaardigheden om te fixen."
+          "Scan en los problemen op vanuit je editor. Installeer de MCP-server om te scannen en AI-skills om problemen op te lossen."
         ]
       }
     },
@@ -10825,7 +10825,7 @@
           ""
         ],
         "nl": [
-          "SCAN EN FIX VANUIT JE EDITOR"
+          "SCAN EN LOS OP VANUIT JE EDITOR"
         ]
       }
     },
@@ -11343,7 +11343,7 @@
           "Score unavailable because stable-core evidence is incomplete."
         ],
         "nl": [
-          "Score niet beschikbaar, omdat het stable-corebewijs onvolledig is."
+          "Score niet beschikbaar, omdat het bewijs voor de stabiele kern onvolledig is."
         ]
       }
     },
@@ -11511,7 +11511,7 @@
           "See how %{industry} websites compare on measured stable-core coverage."
         ],
         "nl": [
-          "Bekijk hoe %{industry}-websites zich vergelijken op gemeten stable-core-dekking."
+          "Bekijk hoe %{industry}-websites scoren op gemeten stabiele kerndekking."
         ]
       }
     },
@@ -11973,7 +11973,7 @@
           ""
         ],
         "nl": [
-          "Toon het laatste rankingcijfer en link lezers naar dit rapport"
+          "Toon het laatste cijfer uit de ranglijst en link lezers naar dit rapport"
         ]
       }
     },
@@ -12071,7 +12071,7 @@
           "Site readiness audit"
         ],
         "nl": [
-          "Readinessaudit voor je website"
+          "Gereedheidsaudit voor je website"
         ]
       }
     },
@@ -12421,7 +12421,7 @@
           "Stable checkpoint outcome rates table"
         ],
         "nl": [
-          "Tabel met uitkomstpercentages van stabiele controlepunten"
+          "Tabel met uitkomstpercentages van stabiele checkpoints"
         ]
       }
     },
@@ -12435,7 +12435,7 @@
           "Stable checkpoint outcomes"
         ],
         "nl": [
-          "Uitkomsten van stabiele controlepunten"
+          "Uitkomsten van stabiele checkpoints"
         ]
       }
     },
@@ -12449,7 +12449,7 @@
           "Stable-core coverage for %{domain} is unavailable"
         ],
         "nl": [
-          "Stable-coredekking voor %{domain} is niet beschikbaar"
+          "Stabiele kerndekking voor %{domain} is niet beschikbaar"
         ]
       }
     },
@@ -12477,7 +12477,7 @@
           "Stable-core score and grade when evidence is complete"
         ],
         "nl": [
-          "Stabiele-kernscore en graad bij volledig bewijs"
+          "Stabiele kernscore en cijfer bij volledig bewijs"
         ]
       }
     },
@@ -12533,7 +12533,7 @@
           ""
         ],
         "nl": [
-          "Startniveau: gedeeltelijk"
+          "Startniveau: deels geslaagd"
         ]
       }
     },
@@ -12701,7 +12701,7 @@
           "Structured data such as JSON-LD with Schema.org vocabulary describes what a page represents: product, article, organization, or service. IsAgentReady measures whether that machine-readable signal is present and valid. The static scan does not measure or predict citation outcomes."
         ],
         "nl": [
-          "Structured data zoals JSON-LD met Schema.org-vocabulaire beschrijft wat een pagina voorstelt: product, artikel, organisatie of dienst. IsAgentReady meet of dat machineleesbare signaal aanwezig en geldig is. De statische scan meet of voorspelt geen citatie-uitkomsten."
+          "Gestructureerde data zoals JSON-LD met Schema.org-vocabulaire beschrijft wat een pagina voorstelt: product, artikel, organisatie of dienst. IsAgentReady meet of dat machineleesbare signaal aanwezig en geldig is. De statische scan meet of voorspelt niet of een bron wordt geciteerd."
         ]
       }
     },
@@ -12841,7 +12841,7 @@
           "Technical readiness checks only. No real agents were run and task success was not measured."
         ],
         "nl": [
-          "Alleen technische readinesschecks. Er zijn geen echte agents uitgevoerd en geslaagde taken zijn niet gemeten."
+          "Alleen technische controles van de gereedheid. Er zijn geen echte agents uitgevoerd en er is niet gemeten of taken slagen."
         ]
       }
     },
@@ -13023,7 +13023,7 @@
           "The audit did not complete. The coverage and page errors below explain what happened; they are not a completed readiness assessment."
         ],
         "nl": [
-          "De audit is niet afgerond. De dekking en fouten per pagina hieronder tonen wat er is gebeurd. Dit is geen afgeronde readinessbeoordeling."
+          "De audit is niet afgerond. De dekking en fouten per pagina hieronder tonen wat er is gebeurd. Dit is geen volledige beoordeling van de gereedheid."
         ]
       }
     },
@@ -13037,7 +13037,7 @@
           ""
         ],
         "nl": [
-          "De badge toont het cijfer van de laatste gerankte scan. Caches vernieuwen de badge binnen een uur."
+          "De badge toont het cijfer van de laatste scan in de ranglijst. Caches vernieuwen de badge binnen een uur."
         ]
       }
     },
@@ -13401,7 +13401,7 @@
           "The scan failed, so no measured stable-core score or methodology grade is available."
         ],
         "nl": [
-          "De scan is mislukt, dus er is geen gemeten stabiele-kernscore of methodologiegraad beschikbaar."
+          "De scan is mislukt, dus er is geen gemeten stabiele kernscore of methodologiecijfer beschikbaar."
         ]
       }
     },
@@ -13415,7 +13415,7 @@
           "The scan for %{domain} is still running. No measured stable-core score or methodology grade is available until the scan completes."
         ],
         "nl": [
-          "De scan voor %{domain} loopt nog. Er is geen gemeten stabiele-kernscore of methodologiegraad beschikbaar totdat de scan klaar is."
+          "De scan voor %{domain} loopt nog. Er is geen gemeten stabiele kernscore of methodologiecijfer beschikbaar totdat de scan klaar is."
         ]
       }
     },
@@ -14269,7 +14269,7 @@
           ""
         ],
         "nl": [
-          "Upload Search Console-exports en crawlerlogs om resultaten te vergelijken met wijzigingen in de readiness. Alleen dagtotalen worden bewaard. De geüploade bestanden worden niet opgeslagen."
+          "Upload Search Console-exports en crawlerlogs om resultaten te vergelijken met wijzigingen in de gereedheid. Alleen dagtotalen worden bewaard. De geüploade bestanden worden niet opgeslagen."
         ]
       }
     },
@@ -14465,7 +14465,7 @@
           "Use this link to open your monitoring workspace. It expires in 30 minutes: %{url}"
         ],
         "nl": [
-          "Gebruik deze link om je monitoringworkspace te openen. Deze link verloopt over 30 minuten: %{url}"
+          "Gebruik deze link om je monitoringwerkruimte te openen. Deze link verloopt over 30 minuten: %{url}"
         ]
       }
     },
@@ -14717,7 +14717,7 @@
           ""
         ],
         "nl": [
-          "Bekijk alle rankings"
+          "Bekijk alle ranglijsten"
         ]
       }
     },
@@ -15431,7 +15431,7 @@
           ""
         ],
         "nl": [
-          "Weging %{weight}%"
+          "Gewicht %{weight}%"
         ]
       }
     },
@@ -15445,7 +15445,7 @@
           ""
         ],
         "nl": [
-          "%{weight}% weging"
+          "%{weight}% gewicht"
         ]
       }
     },
@@ -15641,7 +15641,7 @@
           "%{winner} measured %{winner_score}/100 stable-core coverage versus %{loser} at %{loser_score}/100 under methodology %{methodology}, a difference of %{diff} points. This static comparison does not predict agent task success."
         ],
         "nl": [
-          "%{winner} heeft %{winner_score}/100 stable-coredekking gemeten tegenover %{loser} met %{loser_score}/100 onder methodologie %{methodology}, een verschil van %{diff} punten. Deze statische vergelijking voorspelt niet of een agenttaak slaagt."
+          "%{winner} haalt %{winner_score}/100 aan stabiele kerndekking, %{loser} haalt %{loser_score}/100, onder methodologie %{methodology}. Dat is een verschil van %{diff} punten. Deze statische vergelijking voorspelt niet of een agenttaak slaagt."
         ]
       }
     },
@@ -15697,7 +15697,7 @@
           ""
         ],
         "nl": [
-          "Ja. Installeer de IsAgentReady MCP-server om websites direct te scannen vanuit Claude Code, Grok Build, Codex CLI of elke MCP-compatibele editor. Installeer voor het oplossen van problemen onze open-source AI-agentvaardigheden - ze geven je codeeragent stapsgewijze playbooks voor het oplossen van wat de scanner signaleert. Samen vormen ze een scan-fix-verify loop zonder je editor te verlaten."
+          "Ja. Installeer de IsAgentReady MCP-server om websites direct te scannen vanuit Claude Code, Grok Build, Codex CLI of elke MCP-compatibele editor. Installeer onze open-source AI-skills om problemen op te lossen: ze geven je codeeragent een stappenplan voor wat de scanner signaleert. Samen vormen ze een cyclus van scannen, oplossen en controleren zonder je editor te verlaten."
         ]
       }
     },
@@ -15711,7 +15711,7 @@
           ""
         ],
         "nl": [
-          "Ja, IsAgentReady is volledig gratis. Scan elke website en krijg direct resultaten met gedetailleerde scores, checkpoint-niveau geslaagd/gezakt-resultaten en concrete aanbevelingen met codefragmenten."
+          "Ja, IsAgentReady is volledig gratis. Scan elke website. Je krijgt direct gedetailleerde scores, resultaten per checkpoint en concrete aanbevelingen met codefragmenten."
         ]
       }
     },
@@ -15769,7 +15769,7 @@
           ""
         ],
         "nl": [
-          "Je bent bij met nieuwe AI-readinessrichtlijnen voor %{domain}"
+          "Je bent bij met de nieuwe AI-richtlijnen voor %{domain}"
         ]
       }
     },
@@ -15997,7 +15997,7 @@
           "Your report for %{domain} is ready - Measured stable-core coverage: %{score}/100"
         ],
         "nl": [
-          "Je rapport voor %{domain} is klaar - Gemeten stable-coredekking: %{score}/100"
+          "Je rapport voor %{domain} is klaar - Gemeten stabiele kerndekking: %{score}/100"
         ]
       }
     },
