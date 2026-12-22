@@ -436,6 +436,20 @@
       }
     },
     {
+      "id": "scanner_a_universal_commerce_protocol_ucp_profile_6da7110d",
+      "context": null,
+      "msgid": "A Universal Commerce Protocol (UCP) profile at /.well-known/ucp publishes a machine-readable profile of a merchant's commerce capabilities so agents can negotiate purchases.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een profiel van het Universal Commerce Protocol (UCP) op /.well-known/ucp publiceert een machineleesbaar overzicht van de commerce-mogelijkheden van een verkoper, zodat agents aankopen kunnen afstemmen."
+        ]
+      }
+    },
+    {
       "id": "scanner_a_valid_applicable_content_usage_preference_386d60f4",
       "msgid": "A valid applicable Content-Usage preference was found.",
       "context": null,
@@ -1213,6 +1227,20 @@
         ],
         "nl": [
           "Voeg de ontbrekende velden (%{missing_fields}) toe aan je /.well-known/agent.json om te voldoen aan de A2A-specificatie."
+        ]
+      }
+    },
+    {
+      "id": "scanner_add_the_strict_transport_security_header_10137fc8",
+      "context": null,
+      "msgid": "Add the Strict-Transport-Security header with max-age=31536000 (1 year) and includeSubDomains. Check that each subdomain serves HTTPS before you add includeSubDomains. If your domain is on the HSTS preload list (hstspreload.org), also keep the preload directive: without it, the list can remove your domain.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg de Strict-Transport-Security-header toe met max-age=31536000 (1 jaar) en includeSubDomains. Controleer dat elk subdomein HTTPS levert voordat je includeSubDomains toevoegt. Als je domein op de HSTS-preloadlijst staat (hstspreload.org), behoud dan ook de preload-directive: zonder die directive kan de lijst je domein verwijderen."
         ]
       }
     },
@@ -2550,6 +2578,20 @@
       "translations": {
         "nl": [
           "Een onbekend pad verwijst door naar een afzonderlijk geverifieerde, gelinkte bron; een controlepad geeft een echte ontbrekend-status terug."
+        ]
+      }
+    },
+    {
+      "id": "scanner_annotate_paid_operations_in_your_openapi_629c2df6",
+      "context": null,
+      "msgid": "Annotate paid operations in your OpenAPI document with the x-payment-info extension per the Machine Payments Protocol.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Annoteer betaalde operaties in je OpenAPI-document met de x-payment-info-extensie volgens het Machine Payments Protocol."
         ]
       }
     },
@@ -5838,6 +5880,20 @@
         ],
         "nl": [
           "HSTS voorkomt protocol-downgrade-aanvallen door browsers te vertellen altijd HTTPS te gebruiken. AI-agents die redirects volgen profiteren van HSTS omdat het onveilige initiële verbindingen elimineert."
+        ]
+      }
+    },
+    {
+      "id": "scanner_hsts_prevents_protocol_downgrade_attacks_by_60ea4b2e",
+      "context": null,
+      "msgid": "HSTS prevents protocol downgrade attacks by telling browsers to always use HTTPS. After the first HTTPS response, clients that support HSTS skip insecure connections to the site. Only the HSTS preload list also protects the first visit.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "HSTS voorkomt protocol-downgrade-aanvallen door browsers te vertellen altijd HTTPS te gebruiken. Na de eerste HTTPS-response slaan clients met HSTS-ondersteuning onveilige verbindingen naar de site over. Alleen de HSTS-preloadlijst beschermt ook het eerste bezoek."
         ]
       }
     },
@@ -10608,6 +10664,20 @@
       }
     },
     {
+      "id": "scanner_serve_a_universal_commerce_protocol_profile_6a8dda31",
+      "context": null,
+      "msgid": "Serve a Universal Commerce Protocol profile at /.well-known/ucp describing your commerce capabilities.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer een profiel van het Universal Commerce Protocol op /.well-known/ucp dat je commerce-mogelijkheden beschrijft."
+        ]
+      }
+    },
+    {
       "id": "scanner_serve_an_agentic_commerce_protocol_discovery_06ade4f5",
       "context": null,
       "msgid": "Serve an Agentic Commerce Protocol discovery document at /.well-known/acp.json.",
@@ -12572,6 +12642,20 @@
         ],
         "nl": [
           "De live MCP-controle is mislukt: %{cause}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_machine_payments_protocol_mpp_extends_bd1f2a05",
+      "context": null,
+      "msgid": "The Machine Payments Protocol (MPP) extends OpenAPI with x-payment-info on individual operations so agents know which calls are paid and how to settle them.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het Machine Payments Protocol (MPP) breidt OpenAPI uit met x-payment-info op losse operaties zodat agents weten welke aanroepen betaald zijn en hoe zij die afrekenen."
         ]
       }
     },

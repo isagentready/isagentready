@@ -119,6 +119,31 @@ const adviceUpdates: ReadonlyArray<AdviceUpdate> = [
     from: "SEP-1649 (modelcontextprotocol PR 2127) defines the new server-card.json schema with serverInfo, transport, and capabilities fields.",
     to: "SEP-2127 defines the server card: the name, version and description of a server and its remote endpoints.",
   },
+  // HSTS: hstspreload.org does not recommend preload for most sites.
+  {
+    id: "5.3",
+    field: "why",
+    from: "AI agents that follow redirects benefit from HSTS as it eliminates insecure initial connections.",
+    to: "After the first HTTPS response, clients that support HSTS skip insecure connections to the site. Only the HSTS preload list also protects the first visit.",
+  },
+  {
+    id: "5.3",
+    field: "recommendation",
+    from: "If your site is on the HSTS preload list (hstspreload.org), the header is still recommended for first-visit protection.",
+    to: "Check that each subdomain serves HTTPS before you add includeSubDomains. If your domain is on the HSTS preload list (hstspreload.org), also keep the preload directive: without it, the list can remove your domain.",
+  },
+  {
+    id: "5.3",
+    field: "code_example",
+    from: "# Nginx\n",
+    to: '# A domain on the HSTS preload list also keeps "; preload".\n\n# Nginx\n',
+  },
+  {
+    id: "5.3",
+    field: "code_example",
+    from: '; includeSubDomains; preload"',
+    to: '; includeSubDomains"',
+  },
   {
     id: "4.4",
     field: "recommendation",
@@ -163,6 +188,67 @@ const adviceUpdates: ReadonlyArray<AdviceUpdate> = [
     field: "recommendation",
     from: "for your agent index. Add `_mcp._agents.%{zone}` and `_a2a._agents.%{zone}` only for protocols you serve.",
     to: "that points to the registry of your agents, for example your AI Catalog.",
+  },
+  // Commerce: current protocol names and links of MPP, UCP, ACP and AP2.
+  {
+    id: "4.13",
+    field: "why",
+    from: "The Merchant Payments Protocol (MPP)",
+    to: "The Machine Payments Protocol (MPP)",
+  },
+  {
+    id: "4.13",
+    field: "recommendation",
+    from: "per the Merchant Payments Protocol.",
+    to: "per the Machine Payments Protocol.",
+  },
+  {
+    id: "4.13",
+    field: "references",
+    from: "Merchant Payments Protocol",
+    to: "Machine Payments Protocol",
+  },
+  {
+    id: "4.13",
+    field: "references",
+    from: "https://merchantpaymentsprotocol.org",
+    to: "https://mpp.dev",
+  },
+  {
+    id: "4.14",
+    field: "why",
+    from: "Universal Commerce Profile (UCP) at /.well-known/ucp",
+    to: "A Universal Commerce Protocol (UCP) profile at /.well-known/ucp",
+  },
+  {
+    id: "4.14",
+    field: "recommendation",
+    from: "Serve a Universal Commerce Profile at",
+    to: "Serve a Universal Commerce Protocol profile at",
+  },
+  {
+    id: "4.14",
+    field: "references",
+    from: "Universal Commerce Profile",
+    to: "Universal Commerce Protocol",
+  },
+  {
+    id: "4.14",
+    field: "references",
+    from: "https://universalcommerce.org",
+    to: "https://ucp.dev",
+  },
+  {
+    id: "4.15",
+    field: "references",
+    from: "https://agenticcommerce.org",
+    to: "https://www.agenticcommerce.dev",
+  },
+  {
+    id: "4.16",
+    field: "references",
+    from: "https://github.com/google/A2A/blob/main/docs/payments.md",
+    to: "https://ap2-protocol.org",
   },
 ];
 

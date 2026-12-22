@@ -15,16 +15,16 @@
     "title": "agentready.org AR-ACT-08",
     "url": "https://www.agentready.org/#act"
   },
-  "why": "Universal Commerce Profile (UCP) at /.well-known/ucp publishes a machine-readable profile of a merchant's commerce capabilities so agents can negotiate purchases.",
+  "why": "A Universal Commerce Protocol (UCP) profile at /.well-known/ucp publishes a machine-readable profile of a merchant's commerce capabilities so agents can negotiate purchases.",
   "references": [
     {
-      "title": "Universal Commerce Profile",
-      "url": "https://universalcommerce.org",
+      "title": "Universal Commerce Protocol",
+      "url": "https://ucp.dev",
       "kind": "guide"
     }
   ],
   "fix": {
-    "summary": "Serve a Universal Commerce Profile at /.well-known/ucp.",
+    "summary": "Serve a Universal Commerce Protocol profile at /.well-known/ucp.",
     "steps": [
       {
         "order": 1,
@@ -57,8 +57,8 @@
   "i18n": {
     "nl": {
       "name": "UCP",
-      "why": "Een Universal Commerce Profile (UCP) op /.well-known/ucp publiceert een machineleesbaar profiel van de commerce-mogelijkheden van een merchant, zodat agents aankopen kunnen regelen.",
-      "fix_summary": "Lever een Universal Commerce Profile op /.well-known/ucp.",
+      "why": "Een profiel van het Universal Commerce Protocol (UCP) op /.well-known/ucp publiceert een machineleesbaar profiel van de commerce-mogelijkheden van een merchant, zodat agents aankopen kunnen regelen.",
+      "fix_summary": "Lever een profiel van het Universal Commerce Protocol op /.well-known/ucp.",
       "steps": [
         "Beschrijf de commerce-mogelijkheden, betaalhandlers en endpoints in het profiel.",
         "Lever het profiel als JSON met HTTP 200."

@@ -47,6 +47,10 @@ const catalogUpdates: ReadonlyArray<CatalogUpdate> = [
     ],
   },
   {
+    ids: ["ia.acp-manifest", "4.15"],
+    pairs: [["https://agenticcommerce.org", "https://www.agenticcommerce.dev"]],
+  },
+  {
     ids: ["ia.agent-skills-index", "4.11"],
     pairs: [
       [
@@ -91,6 +95,32 @@ const catalogUpdates: ReadonlyArray<CatalogUpdate> = [
     ],
   },
   {
+    ids: ["ia.ap2", "4.16"],
+    pairs: [
+      [
+        "Agent Payments Protocol (AP2) declares payment capability via the A2A Agent Card. The canonical encoding is an entry in the `extensions` array whose `uri` references AP2; agents inspect this array to know your service can transact.",
+        "Agent Payments Protocol (AP2) declares payment capability via the A2A Agent Card. The card lists the AP2 extension in capabilities.extensions; agents inspect this array to know your service can transact.",
+      ],
+      [
+        "Add an AP2 entry to the extensions array of the A2A Agent Card.",
+        "Add the AP2 extension to capabilities.extensions of the A2A Agent Card.",
+      ],
+      [
+        "Add an extensions entry with a uri that points to the AP2 specification.",
+        "Add an entry with the AP2 extension URI to capabilities.extensions. Methodology 2026-10-30 and older do not read capabilities.extensions. They read the legacy top-level extensions entry, or capabilities.payments or capabilities.ap2 set to true.",
+      ],
+      [
+        '"extensions": [{"uri": "https://google.github.io/A2A/extensions/ap2", "required": false}]',
+        '"capabilities": {"extensions": [{"uri": "https://github.com/google-agentic-commerce/ap2/v1", "required": false}]}',
+      ],
+      [
+        "/.well-known/agent-card.json | jq -e '[.extensions[]?.uri | test(\"ap2\")] | any'",
+        '/.well-known/agent-card.json | jq -e \'[.capabilities.extensions[]?.uri | sub("/+$"; "")] | index("https://github.com/google-agentic-commerce/ap2/v1") != null\'',
+      ],
+      ["https://github.com/google/A2A/blob/main/docs/payments.md", "https://ap2-protocol.org"],
+    ],
+  },
+  {
     ids: ["ia.dns-aid", "1.14"],
     pairs: [
       [
@@ -104,6 +134,28 @@ const catalogUpdates: ReadonlyArray<CatalogUpdate> = [
       [
         "https://datatracker.ietf.org/doc/draft-mozleywilliams-dnsop-dnsaid/",
         "https://datatracker.ietf.org/doc/draft-mozleywilliams-dawn-dnsaid/",
+      ],
+    ],
+  },
+  {
+    ids: ["ia.high-value-schema", "2.3"],
+    pairs: [
+      [
+        "Schema types such as Article, Product and FAQPage give agents typed entities to extract instead of free text. They also make the page eligible for rich results.",
+        "Schema types such as Article, Product and FAQPage give agents typed entities to extract instead of free text. Some types, such as Product and Article, also make the page eligible for rich results in Google Search.",
+      ],
+    ],
+  },
+  {
+    ids: ["ia.hsts", "5.3"],
+    pairs: [
+      [
+        "HSTS prevents protocol downgrade attacks by telling browsers to always use HTTPS. AI agents that follow redirects benefit from HSTS as it eliminates insecure initial connections.",
+        "HSTS prevents protocol downgrade attacks by telling browsers to always use HTTPS. After the first HTTPS response, clients that support HSTS skip insecure connections to the site. Only the HSTS preload list also protects the first visit.",
+      ],
+      [
+        "Add the Strict-Transport-Security header to all HTTPS responses.",
+        "Add the Strict-Transport-Security header to all HTTPS responses. If your domain is on the HSTS preload list, also keep the preload directive.",
       ],
     ],
   },
@@ -193,6 +245,25 @@ const catalogUpdates: ReadonlyArray<CatalogUpdate> = [
     ],
   },
   {
+    ids: ["ia.mpp", "4.13"],
+    pairs: [
+      [
+        "The Merchant Payments Protocol (MPP) extends OpenAPI with x-payment-info on individual operations so agents know which calls are paid and how to settle them.",
+        "The Machine Payments Protocol (MPP) extends OpenAPI with x-payment-info on individual operations so agents know which calls are paid and how to settle them.",
+      ],
+      [
+        "Add an x-payment-info object to each paid operation in the OpenAPI document.",
+        "Add an x-payment-info object with offers to each paid operation in the OpenAPI document. Keep the existing responses of the operation and add a 402 response. Give each amount in base units.",
+      ],
+      [
+        '"x-payment-info": {"price": "0.01", "currency": "USD", "protocols": ["x402"]}',
+        '"x-payment-info": {\n  "offers": [\n    {"amount": "100", "currency": "usd", "description": "Generate a report", "intent": "charge", "method": "stripe"}\n  ]\n},\n"responses": {\n  "200": {"description": "The report", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Report"}}}},\n  "402": {"description": "Payment Required"}\n}',
+      ],
+      ["Merchant Payments Protocol", "Machine Payments Protocol"],
+      ["https://merchantpaymentsprotocol.org", "https://mpp.dev"],
+    ],
+  },
+  {
     ids: ["ia.robots-txt", "1.1"],
     pairs: [
       [
@@ -208,6 +279,30 @@ const catalogUpdates: ReadonlyArray<CatalogUpdate> = [
         "https://www.w3.org/community/reports/tdmrep/CG-FINAL-tdmrep-20240202/",
         "https://www.w3.org/community/reports/tdmrep/CG-FINAL-tdmrep-20240510/",
       ],
+    ],
+  },
+  {
+    ids: ["ia.trust-pages", "2.9"],
+    pairs: [
+      [
+        "Google Search Quality Rater Guidelines: E-E-A-T and trust",
+        "Google: Creating helpful, reliable, people-first content",
+      ],
+    ],
+  },
+  {
+    ids: ["ia.ucp", "4.14"],
+    pairs: [
+      [
+        "Universal Commerce Profile (UCP) at /.well-known/ucp publishes a machine-readable profile of a merchant's commerce capabilities so agents can negotiate purchases.",
+        "A Universal Commerce Protocol (UCP) profile at /.well-known/ucp publishes a machine-readable profile of a merchant's commerce capabilities so agents can negotiate purchases.",
+      ],
+      [
+        "Serve a Universal Commerce Profile at /.well-known/ucp.",
+        "Serve a Universal Commerce Protocol profile at /.well-known/ucp.",
+      ],
+      ["Universal Commerce Profile", "Universal Commerce Protocol"],
+      ["https://universalcommerce.org", "https://ucp.dev"],
     ],
   },
   {
