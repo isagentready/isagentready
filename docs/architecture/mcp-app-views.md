@@ -97,9 +97,9 @@ A tool error has its reason in `_meta["io.isagentready/error"]`:
 2. While the scan runs, the view reads `get_scan_results`. It waits 4 seconds between an answer and the next read.
 3. After 120 seconds the view tells that the scan takes longer than normal.
 4. The view stops the reads 5 minutes after the click, after 3 bad answers in a row, at the teardown and when the person leaves the screen. "Check again" starts the reads again, for 5 minutes. It starts no scan.
-5. A report of the host can cover the progress screen. "Back" then continues the reads. It starts no scan.
+5. The host can send a report of a site while the person waits for a scan. The view then keeps the scan on the screen.
 
-A tool error with a `code` shows a text of the view, in the language of the person. A timeout of `scan_website` does not mean that no scan runs. The view then reads the report and starts no second scan. When the host does not connect in 5 minutes, the view starts no scan and tells that.
+A tool error with a `code` shows a text of the view, in the language of the person. A timeout of `scan_website` does not mean that no scan runs. The view then reads the report and starts no second scan. When the host does not connect in 30 seconds, the view starts no scan and tells that.
 
 The resource metadata has `csp.resourceDomains` with the origin of the site, for the favicons. It has no `connectDomains`. The bottom of the page stays free, because ChatGPT keeps its composer over the view in fullscreen.
 

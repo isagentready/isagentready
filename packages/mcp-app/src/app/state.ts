@@ -79,6 +79,11 @@ export const canGoBack = (state: AppState): boolean => state.trail.length > 1;
 export const goBack = (state: AppState): AppState =>
   canGoBack(state) ? { ...state, trail: state.trail.slice(0, -1) } : state;
 
+export const goHome = (state: AppState): AppState => ({
+  ...state,
+  trail: state.trail.slice(0, 1),
+});
+
 export const open = (state: AppState, screen: Screen): AppState => ({
   ...state,
   trail: [...state.trail, { id: state.nextId, screen }],

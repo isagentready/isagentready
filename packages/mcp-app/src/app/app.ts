@@ -94,6 +94,10 @@ const needsRead = (result: ReportScreen["result"], language: Ui["language"]): bo
 const reportIn = (result: ReportScreen["result"]): Report | null =>
   result.kind === "report" ? result.report : null;
 
+/** Whether the person waits for a scan. */
+const isWaiting = (screen: Screen): boolean =>
+  screen.kind === "scan" && screen.phase.kind === "running";
+
 const isSameScan = (left: Report | null, right: Report | null): boolean =>
   left !== null &&
   right !== null &&
@@ -235,16 +239,8 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
   };
 
   const leave = (): void => {
-    if (!canGoBack(state)) {
-      return;
-    }
-    const before = goBack(state);
-    const { screen } = current(before);
-    if (screen.kind === "scan" && screen.phase.kind === "running") {
-      // The report of the host covered the scan, and that stopped the wait.
-      scans.resume(before, screen);
-    } else {
-      show(before);
+    if (canGoBack(state)) {
+      show(goBack(state));
     }
   };
 
@@ -315,17 +311,20 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
 
   /**
    * Reads the report of contract 3.2 when the site has only that one: a scan of
-   * an older methodology. Each other result stays. A screen that is gone sends
-   * no request.
+   * an older methodology. Each other result stays, and a failed read keeps the
+   * reason `contract`: the site has a report. A screen that is gone sends no request.
    */
   const withOlder = async (
     domain: string,
     newest: SiteResult | null,
     isShown: () => boolean,
-  ): Promise<SiteResult | null> =>
-    newest?.kind === "failed" && newest.cause.kind === "contract" && isShown()
-      ? await read(domain, "3.2")
-      : newest;
+  ): Promise<SiteResult | null> => {
+    if (newest?.kind !== "failed" || newest.cause.kind !== "contract" || !isShown()) {
+      return newest;
+    }
+    const older = await read(domain, "3.2");
+    return older?.kind === "failed" ? { ...older, cause: newest.cause } : older;
+  };
 
   /**
    * Reads the report of the current screen. The screen gets a new number, so an
@@ -384,8 +383,7 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     find: (selector) => main.querySelector<HTMLElement>(selector),
     focus: (selector) => focus(main, selector),
     ui: uiOf,
-    announceReport: (report) => announce({ kind: "report", report }),
-    isConnected: () => bridge.status() === "connected",
+    announce,
     whenConnected,
     callTool: (name, args) => bridge.callTool(name, args),
     read,
@@ -464,7 +462,8 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
       callLocale = stringOf(result.meta["openai/locale"]) ?? callLocale;
     });
     const address = addressOf(reportedDomain(result) ?? "");
-    if (address !== null) {
+    // A person who waits for a scan keeps that screen. The report is in the conversation too.
+    if (address !== null && !isWaiting(current(state).screen)) {
       openReport(address);
     }
   };

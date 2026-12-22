@@ -2,7 +2,7 @@
 /** The scan flow of the app view. The test plays the host and the clock. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "@effect/vitest";
 import { type Fields, fieldsOf } from "../src/values.ts";
-import { config, contentOf, results, startHost } from "./support/app-host.ts";
+import { config, contentOf, resultFor, results, startHost } from "./support/app-host.ts";
 
 const { en, nl } = config.copy;
 const SCAN = "scan_website";
@@ -45,7 +45,12 @@ const withScan = async (answer?: unknown): Promise<Host> => {
 
 /** The answer of the read tool for a scan that waits or runs. Only the start gives `started`. */
 const active = (state: "pending" | "running"): Fields => ({
-  structuredContent: { ...contentOf("started"), state, report_url: null },
+  structuredContent: {
+    ...contentOf("started"),
+    domain: "isagentready.com",
+    state,
+    report_url: null,
+  },
 });
 
 const sendReport = (host: Host, name: string): Promise<void> =>
@@ -73,7 +78,7 @@ describe("the start of a scan", () => {
     const host = startHost();
     await host.connect();
     await host.openSite("isagentready.com");
-    await host.answer(results["notFound"]);
+    await host.answer(resultFor("notFound"));
     await host.click(".back");
     await host.press("Enter", host.root.querySelector("input"));
     await host.answer(results["v4"]);
@@ -123,15 +128,17 @@ describe("the start of a scan", () => {
     expect(document.activeElement?.tagName).toBe("INPUT");
   });
 
-  it("marks no other address when the scanner refuses the site of a report", async () => {
+  it("puts the refused address in the field when the field has another one", async () => {
     const host = startHost();
-    await host.connect();
+    await host.connect({ locale: "nl" });
     host.type("isagentready.com");
     await sendReport(host, "blocked");
-    await host.answer(results["notFound"]);
-    await clickButton(host, en.scan);
+    await host.answer(resultFor("notFound", "webmcpaudit.com"));
+    await clickButton(host, nl.scan);
     await host.answer(toolError("Invalid URL", { code: "invalid_url" }));
-    expect([host.state(), host.text("h1")]).toEqual(["scan failed", "webmcpaudit.com"]);
+    expect([host.state(), host.text(".field-error")]).toEqual(["home", nl.refusedAddress]);
+    expect(host.root.querySelector("input")?.value).toBe("https://webmcpaudit.com");
+    expect(host.root.textContent).not.toContain("Invalid URL");
   });
 
   it("starts nothing when the person leaves before the host is connected", async () => {
@@ -146,7 +153,7 @@ describe("the start of a scan", () => {
 
 describe("a running scan", () => {
   it("reads the report each 4 seconds, and shows it", async () => {
-    const host = await withScan(results["started"]);
+    const host = await withScan(resultFor("started"));
     await vi.advanceTimersByTimeAsync(3999);
     expect(callsOf(host, READ)).toBe(0);
     await vi.advanceTimersByTimeAsync(1);
@@ -170,7 +177,7 @@ describe("a running scan", () => {
   });
 
   it("says after 120 seconds that it takes longer, and keeps the focus", async () => {
-    const host = await withScan(results["started"]);
+    const host = await withScan(resultFor("started"));
     const link = host.root.querySelector<HTMLElement>("a.button");
     link?.focus();
     await keepRunning(host, 29);
@@ -185,7 +192,7 @@ describe("a running scan", () => {
   });
 
   it("stops after 5 minutes, and reads again only after a click", async () => {
-    const host = await withScan(results["started"]);
+    const host = await withScan(resultFor("started"));
     await keepRunning(host, 75);
     expect([host.state(), host.text("h2")]).toEqual(["scan stopped", en.scanStopped]);
     const count = host.calls().length;
@@ -200,7 +207,7 @@ describe("a running scan", () => {
   });
 
   it("reads no more after the person leaves", async () => {
-    const host = await withScan(results["started"]);
+    const host = await withScan(resultFor("started"));
     await keepRunning(host, 1);
     await host.press("Escape");
     expect(host.state()).toBe("home");
@@ -212,7 +219,7 @@ describe("a running scan", () => {
   });
 
   it("stops at the teardown, and the controls then do nothing", async () => {
-    const host = await withScan(results["started"]);
+    const host = await withScan(resultFor("started"));
     await host.say({ id: 77, method: "ui/resource-teardown" });
     expect(vi.getTimerCount()).toBe(0);
     expect(host.root.inert).toBe(true);
@@ -221,20 +228,29 @@ describe("a running scan", () => {
     expect(host.sent).toHaveLength(count);
   });
 
-  it("waits on when the person returns from a report of the host", async () => {
-    const host = await withScan(results["started"]);
+  it("keeps the screen when the host sends a report of another site", async () => {
+    const host = await withScan(resultFor("started"));
     await keepRunning(host, 1);
     await sendReport(host, "blocked");
-    await host.answer(results["blocked"]);
-    expect(host.text("h1")).toBe("webmcpaudit.com");
-    await vi.advanceTimersByTimeAsync(10_000);
-    await host.click(".back");
     expect([host.state(), host.text("h1")]).toEqual(["scan running", "isagentready.com"]);
     await vi.advanceTimersByTimeAsync(4000);
-    expect(host.text(".elapsed")).toBe("0:18");
+    expect(host.calls().map((call) => call.args["domain"])).toEqual([
+      undefined,
+      "isagentready.com",
+      "isagentready.com",
+    ]);
     await host.answer(results["v4"]);
     expect([host.state(), host.text("h1")]).toEqual(["report report", "isagentready.com"]);
-    expect(callsOf(host, SCAN)).toBe(1);
+    // Without a wait, the report of the host opens.
+    await sendReport(host, "blocked");
+    expect([host.state(), host.text("h1")]).toEqual(["report loading", "webmcpaudit.com"]);
+  });
+
+  it("goes on after a state of another site", async () => {
+    const host = await withScan(resultFor("started"));
+    await vi.advanceTimersByTimeAsync(4000);
+    await host.answer(results["notFound"]);
+    expect(host.state()).toBe("scan running");
   });
 
   it("reads contract 3.2 when the scan has an older methodology", async () => {
@@ -263,12 +279,11 @@ describe("a running scan", () => {
     expect(callsOf(host, SCAN)).toBe(1);
   });
 
-  it("starts no scan when the host connects after the 5 minutes", async () => {
+  it("starts no scan when the host does not connect in 30 seconds", async () => {
     const host = startHost();
     host.type("isagentready.com");
     await clickButton(host, en.scan);
-    await vi.advanceTimersByTimeAsync(300_000);
-    // No scan started, so none can finish.
+    await vi.advanceTimersByTimeAsync(30_000);
     expect(host.state()).toBe("scan failed");
     await host.connect();
     expect(host.calls()).toEqual([]);
@@ -276,10 +291,20 @@ describe("a running scan", () => {
     expect(callsOf(host, SCAN)).toBe(1);
   });
 
+  it("starts no scan when the browser stopped the timers for more than 5 minutes", async () => {
+    const host = startHost();
+    host.type("isagentready.com");
+    await clickButton(host, en.scan);
+    // The clock goes on, and no timer runs before the answer of the host.
+    vi.setSystemTime(Date.now() + 301_000);
+    await host.connect();
+    expect([host.state(), host.calls().length]).toEqual(["scan failed", 0]);
+  });
+
   it("shows a failed or canceled scan, and scans again after a click", async () => {
-    const host = await withScan(results["started"]);
+    const host = await withScan(resultFor("started"));
     await vi.advanceTimersByTimeAsync(4000);
-    await host.answer(results["notFound"]);
+    await host.answer(resultFor("notFound"));
     expect([host.state(), host.text("h2")]).toEqual(["scan unfinished", en.scanUnfinished]);
     expect(host.status()).toBe(`${en.scanUnfinished} ${en.scanUnfinishedBody}`);
     await clickButton(host, en.scanAgain);
@@ -289,7 +314,7 @@ describe("a running scan", () => {
   });
 
   it("goes on after one bad answer, and stops after three in a row", async () => {
-    const host = await withScan(results["started"]);
+    const host = await withScan(resultFor("started"));
     for (const answer of [toolError("a"), toolError("b"), active("running"), toolError("c")]) {
       await vi.advanceTimersByTimeAsync(4000);
       await host.answer(answer);
@@ -370,6 +395,16 @@ describe("Scan again", () => {
     expect(callsOf(host, SCAN)).toBe(1);
   });
 
+  it("offers a read, not a scan, when it cannot read the stored report", async () => {
+    const host = await withScan(toolError("Another contract", { code: "report_contract" }));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect([host.state(), host.text("h2")]).toEqual(["report failed", en.loadFailed]);
+    expect(host.status()).toContain(en.loadFailed);
+    await clickButton(host, en.tryAgain);
+    expect(host.calls().at(-1)).toMatchObject({ name: READ, args: { contract_version: "4.0" } });
+    expect(callsOf(host, SCAN)).toBe(1);
+  });
+
   it("puts the new report in the place of the old one", async () => {
     const host = await withScan(results["v4"]);
     await clickButton(host, en.scanAgain);
@@ -377,7 +412,7 @@ describe("Scan again", () => {
     await host.click(".back");
     expect(host.state()).toBe("report report");
     await clickButton(host, en.scanAgain);
-    await host.answer(results["started"]);
+    await host.answer(resultFor("started"));
     await vi.advanceTimersByTimeAsync(4000);
     await host.answer(results["v4"]);
     expect(host.state()).toBe("report report");
@@ -430,14 +465,14 @@ describe("the language of a scan", () => {
   it("waits on when the language changes while the scan runs", async () => {
     const host = await withScan();
     await speakDutch(host);
-    await host.answer(results["started"], 0);
+    await host.answer(resultFor("started"), 0);
     await vi.advanceTimersByTimeAsync(4000);
     expect(host.calls().map((call) => call.name)).toEqual([SCAN, READ]);
     expect(host.text(".elapsed")).toBe("0:04");
   });
 
   it("reads the report one time when the language stays", async () => {
-    const host = await withScan(results["started"]);
+    const host = await withScan(resultFor("started"));
     await speakDutch(host);
     await vi.advanceTimersByTimeAsync(4000);
     await host.answer(results["v4Dutch"]);

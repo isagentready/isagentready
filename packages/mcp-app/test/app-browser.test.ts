@@ -69,7 +69,12 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
     state: "limit",
     button: "Scan",
   },
-  "scan without a result": { reply: result("notFound"), state: "unfinished", button: "Scan" },
+  "scan without a result": {
+    reply: result("notFound"),
+    state: "unfinished",
+    site: "docs.isagentready.com",
+    button: "Scan",
+  },
   "scan that does not start": { reply: toolError("Error", {}), state: "failed", button: "Scan" },
   failed: { reply: { kind: "error", code: -32_000, message: "x" }, state: "failed" },
 };
@@ -285,7 +290,12 @@ describe("the app view", () => {
       return count;
     };
     const loading: Scenario = { reply: { kind: "silent" }, state: "loading" };
-    const scanning: Scenario = { reply: result("started"), state: "running", button: "Scan" };
+    const scanning: Scenario = {
+      reply: result("started"),
+      state: "running",
+      site: "docs.isagentready.com",
+      button: "Scan",
+    };
     for (const screen of [loading, scanning]) {
       expect(await animations(screen)).toBeGreaterThan(0);
       expect(await animations(screen, "reduce")).toBe(0);

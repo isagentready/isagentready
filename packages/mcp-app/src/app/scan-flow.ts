@@ -4,14 +4,14 @@
  */
 import { addressOf, isSameSite } from "./address.ts";
 import { type Failure, noAnswer, type Report, type SiteResult, siteResultFor } from "./report.ts";
-import { isSlow, longerWait, newWait, runWait, type Shell } from "./scan-shell.ts";
+import { isOver, isSlow, longerWait, newWait, runWait, type Shell } from "./scan-shell.ts";
 import { scanEnd } from "./scan-view.ts";
 import { type WatchStep, watchScan } from "./scan-watch.ts";
 import {
   type AppState,
   current,
   finishScan,
-  goBack,
+  goHome,
   open,
   replace,
   type ScanScreen,
@@ -26,8 +26,6 @@ interface ScanFlow {
   readonly start: (site: Site) => Promise<void>;
   /** Waits for a scan that someone else started. */
   readonly follow: (site: Site) => void;
-  /** Shows a running scan that another screen covered, and waits on. It starts no scan. */
-  readonly resume: (trail: AppState, screen: ScanScreen) => void;
   /** Reads the report again after the wait ended. It starts no scan. */
   readonly checkAgain: (screen: ScanScreen) => void;
 }
@@ -71,10 +69,7 @@ export const scanFlow = (shell: Shell): ScanFlow => {
       return;
     }
     shell.say(`${ui.t("scanning")}: ${screen.domain}`);
-    // Without a connection, the host got no request, so no scan can finish.
-    runWait(shell, screen, () =>
-      setPhase(screen, shell.isConnected() ? { kind: "stopped" } : { kind: "failed", text: null }),
-    );
+    runWait(shell, screen, () => setPhase(screen, { kind: "stopped" }));
   };
 
   const setPhase = (screen: ScanScreen, phase: ScanScreen["phase"]): void => {
@@ -84,13 +79,13 @@ export const scanFlow = (shell: Shell): ScanFlow => {
 
   const showReport = (screen: ScanScreen, report: Report, recent: boolean): void => {
     shell.show(finishScan(shell.state(), screen, report, recent));
-    shell.announceReport(report);
+    shell.announce({ kind: "report", report });
   };
 
   /** Shows the scan as running, also when it runs for some time. */
-  const showRunning = (state: AppState, screen: ScanScreen): void => {
+  const showRunning = (screen: ScanScreen): void => {
     const next = { ...screen, phase: { kind: "running", slow: isSlow(screen) } } as const;
-    showScan(replace(state, next), next);
+    showScan(replace(shell.state(), next), next);
     wait(next);
   };
 
@@ -114,20 +109,38 @@ export const scanFlow = (shell: Shell): ScanFlow => {
       }),
     );
 
-  /** The scan did not start. A refused address goes back to its field. */
-  const refuse = (screen: ScanScreen, { cause, text }: Failure): void => {
-    const before = goBack(shell.state());
-    const { screen: previous } = current(before);
-    // A report of the host can cover Home, and then the field has another site.
-    const isInField =
-      previous.kind === "home" &&
-      isSameSite(addressOf(previous.input)?.domain ?? "", screen.domain);
-    if (cause.kind === "address" && isInField) {
-      shell.show(replace(before, { ...previous, problem: "refused" }));
-      shell.focus("input");
-      return;
+  /** The scan has a report, but the app cannot read it. "Try again" there only reads. */
+  const showUnread = ({ domain, url }: ScanScreen, result: Failure): void => {
+    shell.show(replace(shell.state(), { kind: "report", domain, url, recent: false, result }));
+    shell.announce(result);
+  };
+
+  /** Shows Home with the refused address in its field, so that the person can correct it. */
+  const correct = ({ domain, url }: ScanScreen): void => {
+    const home = goHome(shell.state());
+    const { screen } = current(home);
+    const typed = screen.kind === "home" ? screen.input : "";
+    const isTyped = isSameSite(addressOf(typed)?.domain ?? "", domain);
+    shell.show(replace(home, { kind: "home", input: isTyped ? typed : url, problem: "refused" }));
+    shell.focus("input");
+  };
+
+  /** The start gave no scan. */
+  const refuse = (screen: ScanScreen, failure: Failure): void => {
+    const { cause, text } = failure;
+    switch (cause.kind) {
+      case "address":
+        correct(screen);
+        return;
+      case "contract":
+        showUnread(screen, failure);
+        return;
+      case "limit":
+        setPhase(screen, cause);
+        return;
+      case "other":
+        setPhase(screen, { kind: "failed", text });
     }
-    setPhase(screen, cause.kind === "limit" ? cause : { kind: "failed", text });
   };
 
   /** The answer of the start. A recent scan gives its report at once. */
@@ -178,6 +191,10 @@ export const scanFlow = (shell: Shell): ScanFlow => {
     const { id } = current(shell.state());
     const isCurrent = (): boolean => current(shell.state()).id === id;
     await shell.whenConnected();
+    if (isCurrent() && isOver(screen)) {
+      // Too long after the click for a scan.
+      setPhase(screen, { kind: "failed", text: null });
+    }
     const result = isCurrent() ? await callScan(site, isCurrent) : null;
     if (result === null || !isCurrent()) {
       return;
@@ -192,8 +209,7 @@ export const scanFlow = (shell: Shell): ScanFlow => {
 
   return {
     start,
-    follow: (site) => showRunning(shell.state(), newScan(site)),
-    resume: showRunning,
-    checkAgain: (screen) => showRunning(shell.state(), { ...screen, ...longerWait(screen) }),
+    follow: (site) => showRunning(newScan(site)),
+    checkAgain: (screen) => showRunning({ ...screen, ...longerWait(screen) }),
   };
 };

@@ -1,8 +1,8 @@
 /** What a flow that waits for a scan uses of the app, and the parts that such flows share. */
 import type { Bridge } from "../bridge.ts";
-import type { Report, SiteResult } from "./report.ts";
+import type { SiteResult } from "./report.ts";
 import { elapsedText } from "./scan-view.ts";
-import { type AppState, markSlow } from "./state.ts";
+import { type AppState, markSlow, type ReportScreen } from "./state.ts";
 import type { Ui } from "./ui.ts";
 
 /** A scan that takes longer gets a line about it. */
@@ -24,8 +24,8 @@ export interface Shell {
   /** Moves the focus to a control of the screen, when the view has the focus. */
   readonly focus: (selector: string) => void;
   readonly ui: () => Ui;
-  readonly announceReport: (report: Report) => void;
-  readonly isConnected: () => boolean;
+  /** Tells the result of a report screen to a screen reader. */
+  readonly announce: (result: ReportScreen["result"]) => void;
   /** Waits for the answer of the host to the connection. */
   readonly whenConnected: () => Promise<void>;
   readonly callTool: Bridge["callTool"];
@@ -49,6 +49,9 @@ export const newWait = (): WaitTimes => ({ startedAt: Date.now(), stopAt: Date.n
 
 /** The same wait with a new limit, for a click on "Check again". */
 export const longerWait = ({ startedAt }: WaitTimes): WaitTimes => ({ ...newWait(), startedAt });
+
+/** A browser can stop the timers of a view that nobody sees, so the limit can be over before its timer runs. */
+export const isOver = ({ stopAt }: WaitTimes): boolean => Date.now() >= stopAt;
 
 export const isSlow = ({ startedAt }: WaitTimes): boolean => Date.now() >= startedAt + SLOW_MS;
 
