@@ -249,70 +249,46 @@ describe("Proof of a pending setup", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
+  /** The proof error of a setup with one changed column. The step restores the column. */
+  const refusalWith = (
+    setupId: string,
+    table: string,
+    column: string,
+    value: string | number | Uint8Array | null,
+  ) =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const set = (to: unknown) => sql`UPDATE ${sql(table)} SET ${sql(column)} = ${to}`;
+      const rows = yield* sql`SELECT ${sql(column)} AS value FROM ${sql(table)}`;
+      yield* set(value);
+      const error = yield* Effect.flip(verifyPendingSetup(setupId));
+      yield* Effect.forEach(rows, (row) => set(row["value"]));
+      return error;
+    });
+
   it.effect("refuses each session and setup that may not verify, before a request", () =>
     Effect.gen(function* () {
       const harness = yield* Harness;
-      const sql = yield* SqlClient.SqlClient;
       const { id } = yield* pendingSetup("setup-denied.example.com", "file");
-      /** The reason with one changed row; the change is undone after the check. */
-      const denied = (
-        change: Effect.Effect<unknown, unknown>,
-        undo: Effect.Effect<unknown, unknown>,
-      ) =>
-        Effect.gen(function* () {
-          yield* change;
-          const error = yield* Effect.flip(verifyPendingSetup(id));
-          yield* undo;
-          return "reason" in error ? error.reason : tag(error);
-        });
-      const [session] = yield* sql<{ idle_expires_at: number; expires_at: number }>`SELECT
-        idle_expires_at, expires_at FROM monitoring_browser_sessions WHERE id = ${id}`;
-      const [setup] = yield* sql<{ expires_at: number; challenge_expires_at: number }>`SELECT
-        expires_at, challenge_expires_at FROM monitoring_pending_setups`;
       const now = 1_000_000;
-      expect(
-        yield* denied(
-          sql`UPDATE monitoring_browser_sessions SET revoked_at = ${now}`,
-          sql`UPDATE monitoring_browser_sessions SET revoked_at = NULL`,
-        ),
-      ).toBe("not_authorized");
-      expect(
-        yield* denied(
-          sql`UPDATE monitoring_browser_sessions SET idle_expires_at = ${now}`,
-          sql`UPDATE monitoring_browser_sessions SET idle_expires_at = ${session?.idle_expires_at ?? 0}`,
-        ),
-      ).toBe("expired");
-      expect(
-        yield* denied(
-          sql`UPDATE monitoring_browser_sessions SET email_digest = ${new Uint8Array(32).fill(1)}`,
-          sql`UPDATE monitoring_browser_sessions SET email_digest =
-            (SELECT email_digest FROM monitoring_pending_setups LIMIT 1)`,
-        ),
-      ).toBe("not_authorized");
-      expect(
-        yield* denied(
-          sql`UPDATE monitoring_pending_setups SET challenge_expires_at = ${now}`,
-          sql`UPDATE monitoring_pending_setups SET challenge_expires_at = ${setup?.challenge_expires_at ?? 0}`,
-        ),
-      ).toBe("expired");
-      expect(
-        yield* denied(
-          sql`UPDATE monitoring_pending_setups SET expires_at = ${now}`,
-          sql`UPDATE monitoring_pending_setups SET expires_at = ${setup?.expires_at ?? 0}`,
-        ),
-      ).toBe("expired");
-      for (const [column, value, undo, reason] of [
-        ["purpose", "access", "setup", "not_authorized"],
-        ["cancelled_at", 1, null, "expired"],
-        ["consumed_at", 1, null, "expired"],
-        ["state", "email_confirmed", "proof_pending", "not_authorized"],
-        ["proof_method", null, "file", "not_authorized"],
-        ["challenge_expires_at", now - 1, setup?.challenge_expires_at ?? 0, "expired"],
-        ["expires_at", now - 1, setup?.expires_at ?? 0, "expired"],
+      const sessions = "monitoring_browser_sessions";
+      const setups = "monitoring_pending_setups";
+      for (const [table, column, value, reason] of [
+        [sessions, "revoked_at", now, "not_authorized"],
+        [sessions, "idle_expires_at", now, "expired"],
+        [sessions, "email_digest", new Uint8Array(32).fill(1), "not_authorized"],
+        [setups, "purpose", "access", "not_authorized"],
+        [setups, "cancelled_at", 1, "expired"],
+        [setups, "consumed_at", 1, "expired"],
+        [setups, "state", "email_confirmed", "not_authorized"],
+        [setups, "proof_method", null, "not_authorized"],
+        [setups, "challenge_expires_at", now, "expired"],
+        [setups, "challenge_expires_at", now - 1, "expired"],
+        [setups, "expires_at", now, "expired"],
+        [setups, "expires_at", now - 1, "expired"],
       ] as const) {
-        const set = (to: string | number | null) =>
-          sql`UPDATE monitoring_pending_setups SET ${sql(column)} = ${to}`;
-        expect([column, yield* denied(set(value), set(undo))]).toEqual([column, reason]);
+        const error = yield* refusalWith(id, table, column, value);
+        expect({ column, value, error }).toMatchObject({ column, value, error: { reason } });
       }
       expect(yield* Effect.flip(verifyPendingSetup(MISSING))).toMatchObject({
         reason: "not_authorized",
