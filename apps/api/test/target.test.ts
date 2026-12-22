@@ -10,6 +10,7 @@ import {
   boundScanInput,
   compareTarget,
   normalizeCompareInput,
+  pageTarget,
   publicDomain,
   scanTarget,
 } from "../src/scans/target.ts";
@@ -694,4 +695,314 @@ describe("compareTarget", () => {
     });
     expect(compareTarget(result.value)).toEqual(result);
   });
+});
+
+const pathOf = (input: string): string => {
+  const target = pageTarget(input);
+  return target.ok ? target.path : `refused: ${target.message}`;
+};
+
+describe("pageTarget", () => {
+  it("returns the website target, the normalized path and the target URL", () => {
+    expect(pageTarget("  HTTP://WWW.Example.COM:8080/Docs/Guide/?token=secret#intro ")).toEqual({
+      ok: true,
+      url: "http://example.com/",
+      domain: "example.com",
+      path: "/Docs/Guide/",
+      targetUrl: "http://example.com/Docs/Guide/",
+    });
+    expect(pageTarget("example.com")).toEqual({
+      ok: true,
+      url: "https://example.com/",
+      domain: "example.com",
+      path: "/",
+      targetUrl: "https://example.com/",
+    });
+    expect(pageTarget("https://bücher.example/Straße")).toEqual({
+      ok: true,
+      url: "https://bücher.example/",
+      domain: "bücher.example",
+      path: "/Stra%C3%9Fe",
+      targetUrl: "https://bücher.example/Stra%C3%9Fe",
+    });
+    expect(pageTarget("https://xn--bcher-kva.example/docs")).toMatchObject({
+      ok: true,
+      domain: "bücher.example",
+      path: "/docs",
+    });
+  });
+
+  it("removes the query and the fragment", () => {
+    expect(
+      Arr.map(
+        [
+          "https://example.com?x=1",
+          "https://example.com/#top",
+          "https://example.com/docs?",
+          "https://example.com/docs#",
+          "https://example.com/docs/?a=%2F#b/../c",
+        ],
+        pathOf,
+      ),
+    ).toEqual(["/", "/", "/docs", "/docs", "/docs/"]);
+  });
+
+  it("removes dot segments, also when they are written as escapes", () => {
+    expect(
+      Arr.map(
+        [
+          "https://example.com/a/./b/../c",
+          "https://example.com/docs/..",
+          "https://example.com/docs/../",
+          "https://example.com/..",
+          "https://example.com/../../a",
+          "https://example.com/.",
+          "https://example.com/a/b/.",
+          "https://example.com/%2E%2E/x",
+          "https://example.com/a/%2e/b",
+          "https://example.com/a/.%2E/b",
+          "https://example.com/a//../b",
+          "https://example.com/a/...b/..c",
+        ],
+        pathOf,
+      ),
+    ).toEqual([
+      "/a/c",
+      "/",
+      "/",
+      "/",
+      "/a",
+      "/",
+      "/a/b/",
+      "/x",
+      "/a/b",
+      "/b",
+      "/a/b",
+      "/a/...b/..c",
+    ]);
+  });
+
+  it("normalizes percent escapes and encodes the characters that a path cannot hold", () => {
+    expect(
+      Arr.map(
+        [
+          "https://example.com/%7e%41%2d",
+          "https://example.com/a%2fb",
+          "https://example.com/%c3%bc",
+          "https://example.com/ü",
+          "https://example.com/a b",
+          "https://example.com/a%20b",
+          'https://example.com/[x]{y}|^`<>"',
+          "https://example.com/;a=1,b:c@d!$&'()*+",
+          "https://example.com/%25",
+          "https://example.com/😀",
+          "https://example.com/a\u202eb",
+        ],
+        pathOf,
+      ),
+    ).toEqual([
+      "/~A-",
+      "/a%2Fb",
+      "/%C3%BC",
+      "/%C3%BC",
+      "/a%20b",
+      "/a%20b",
+      "/%5Bx%5D%7By%7D%7C%5E%60%3C%3E%22",
+      "/;a=1,b:c@d!$&'()*+",
+      "/%25",
+      "/%F0%9F%98%80",
+      "/a%E2%80%AEb",
+    ]);
+  });
+
+  it("keeps the letter case, a final slash and a repeated slash", () => {
+    expect(
+      Arr.map(
+        [
+          "https://example.com/Docs",
+          "https://example.com/docs",
+          "https://example.com/docs/",
+          "https://example.com//docs//api",
+        ],
+        pathOf,
+      ),
+    ).toEqual(["/Docs", "/docs", "/docs/", "//docs//api"]);
+    expect(pageTarget("https://example.com//evil.example/x")).toMatchObject({
+      ok: true,
+      domain: "example.com",
+      targetUrl: "https://example.com//evil.example/x",
+    });
+  });
+
+  it("accepts a path of 1024 bytes and refuses a path of 1025 bytes", () => {
+    const longest = `/${Str.repeat(1023)("a")}`;
+    expect(pathOf(`https://example.com${longest}`)).toBe(longest);
+    expect(pathOf(`https://example.com/${Str.repeat(1024)("a")}`)).toBe(
+      "refused: Path is too long (max 1024 characters)",
+    );
+    // The limit counts the bytes of the normalized path: each encoded byte takes three.
+    expect(pathOf(`https://example.com/${Str.repeat(341)("ü")}`)).toBe(
+      "refused: Path is too long (max 1024 characters)",
+    );
+    expect(pathOf(`https://example.com/${Str.repeat(170)("ü")}`)).toHaveLength(1021);
+  });
+
+  it("gives a target URL that it accepts again for the longest host and the longest path", () => {
+    const label = Str.repeat(56)("𠀀");
+    const host = `${label}.${label}.${label}.${Str.repeat(54)("𠀀")}`;
+    expect(new URL(`https://${host}`).hostname).toHaveLength(253);
+    const target = pageTarget(`https://${host}/${Str.repeat(1023)("a")}`);
+    expect(target).toMatchObject({ ok: true, domain: host });
+    expect(target.ok ? pageTarget(target.targetUrl) : undefined).toEqual(target);
+  });
+
+  it("refuses a path with a control character, a backslash or an invalid escape", () => {
+    const refused = [
+      "https://example.com/a\\b",
+      "https://example.com/a\u0000b",
+      "https://example.com/a\nb",
+      "https://example.com/a\tb",
+      "https://example.com/a\u007fb",
+      "https://example.com/a\u0085b",
+      "https://example.com/a\ud800b",
+      "https://example.com/a\udc00",
+      "https://example.com/%",
+      "https://example.com/%4",
+      "https://example.com/%G1",
+      "https://example.com/%%41",
+      "https://example.com/%FF",
+      "https://example.com/%C3",
+      "https://example.com/%C3%28",
+      "https://example.com/%C3ü",
+      "https://example.com/%C0%AF",
+      "https://example.com/%E0%80%AF",
+      "https://example.com/%ED%A0%80",
+      "https://example.com/%F4%90%80%80",
+      "https://example.com/%80",
+    ];
+    for (const input of refused) {
+      expect(pathOf(input)).toBe("refused: URL has an invalid path");
+    }
+    expect(pathOf("https://example.com/%F4%8F%BF%BF")).toBe("/%F4%8F%BF%BF");
+    expect(pathOf("https://example.com/%5C%00")).toBe("/%5C%00");
+  });
+
+  it("applies each refusal of scanTarget first", () => {
+    for (const input of [
+      "",
+      "ftp://example.com/docs",
+      "localhost/docs",
+      "http://10.0.0.8/docs",
+      "nodot/docs",
+      "https://user:pw@example.com/docs",
+      "https://example.com:99999/docs",
+      `https://example.com/${Str.repeat(2048)("a")}`,
+      "https://exa\\mple.com/docs",
+    ]) {
+      const site = scanTarget(input);
+      expect(site.ok).toBe(false);
+      expect(pageTarget(input)).toEqual(site);
+    }
+  });
+});
+
+const pathTokens = [
+  "a",
+  "Z",
+  "0",
+  "-",
+  "_",
+  "~",
+  ".",
+  "..",
+  "/",
+  "//",
+  "%2e",
+  "%2E",
+  "%2f",
+  "%41",
+  "%7e",
+  "%c3%bc",
+  "%e2%82%ac",
+  "%25",
+  "%20",
+  " ",
+  "ü",
+  "😀",
+  "\u202e",
+  ":",
+  "@",
+  ";",
+  "=",
+  "'",
+  "[",
+  "|",
+  "<",
+  '"',
+];
+
+const pageInput = Schema.Struct({
+  host: hostInput,
+  segments: Schema.Array(Schema.Array(Schema.Literals(pathTokens))),
+  tail: Schema.Literals(["", "/", "?q=1", "#f", "?a#b", "/?"]),
+});
+
+const pageString = (input: typeof pageInput.Type): string => {
+  const site = scanTarget(hostString(input.host));
+  const origin = site.ok ? Str.slice(site.url, 0, -1) : "https://example.com";
+  return `${origin}${Arr.join(
+    Arr.map(input.segments, (segment) => `/${Arr.join(segment, "")}`),
+    "",
+  )}${input.tail}`;
+};
+
+describe("pageTarget properties", () => {
+  it.prop(
+    "returns its own output for its target URL",
+    [pageInput],
+    ([generated]) => {
+      const target = pageTarget(pageString(generated));
+      if (!target.ok) {
+        return;
+      }
+      expect(pageTarget(target.targetUrl)).toEqual(target);
+    },
+    { arbitrary: { runs: 5000 } },
+  );
+
+  it.prop(
+    "gives a path that a WHATWG URL parser keeps as it is, on the host of the website",
+    [pageInput],
+    ([generated]) => {
+      const target = pageTarget(pageString(generated));
+      if (!target.ok) {
+        return;
+      }
+      expect(target.path).toMatch(/^\/[A-Za-z0-9\-._~!$&'()*+,;=:@/%]*$/);
+      expect(Str.split(target.path, "/")).not.toContain(".");
+      expect(Str.split(target.path, "/")).not.toContain("..");
+      const parsed = new URL(target.targetUrl);
+      expect(parsed.pathname).toBe(target.path);
+      expect(parsed.host).toBe(new URL(target.url).host);
+      expect(parsed.search).toBe("");
+      expect(parsed.hash).toBe("");
+    },
+    { arbitrary: { runs: 5000 } },
+  );
+
+  it.prop(
+    "refuses each input that scanTarget refuses, with the same message",
+    [hostInput],
+    ([generated]) => {
+      const input = `${hostString(generated)}/docs`;
+      const site = scanTarget(input);
+      const page = pageTarget(input);
+      if (site.ok) {
+        expect(page).toMatchObject({ url: site.url, domain: site.domain });
+      } else {
+        expect(page).toEqual(site);
+      }
+    },
+    { arbitrary: { runs: 5000 } },
+  );
 });
