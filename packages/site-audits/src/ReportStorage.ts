@@ -18,8 +18,9 @@ import * as Schedule from "effect/Schedule";
 
 /**
  * `ReportStore` on R2. An R2 failure gets three more tries. A write that still
- * fails is a defect: the workflow stops and the stale-audit sweep starts the
- * run again.
+ * fails is a defect: the workflow stops, and the rescue pass starts the run
+ * again or ends it. A read with its tries takes 30 seconds at most, because the
+ * rescue pass reads the reports one after another.
  */
 export const reportStoreLayer: Layer.Layer<ReportStore, never, DocumentBucket> = Layer.effect(
   ReportStore,
@@ -33,6 +34,13 @@ export const reportStoreLayer: Layer.Layer<ReportStore, never, DocumentBucket> =
       readOwn: (runId, claim) =>
         readOwnReport(bucket, runId, claim).pipe(
           Effect.retry({ schedule: Schedule.exponential("1 second"), times: 3 }),
+          Effect.timeoutOrElse({
+            duration: "30 seconds",
+            orElse: () =>
+              Effect.fail(
+                new ScanDocumentError({ scanId: runId, reason: "storage", message: "timeout" }),
+              ),
+          }),
         ),
     }),
   ),

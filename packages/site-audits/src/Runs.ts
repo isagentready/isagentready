@@ -17,8 +17,10 @@
  *   page, so a repeated skip does not skip the next page.
  * - An attempt that is late, because the next attempt claimed the run, writes
  *   nothing and stops.
- * - A Cron Trigger calls `rescueAuditRuns` every few minutes. It fails a run
- *   whose attempts are spent and returns the runs to start again.
+ * - A Cron Trigger calls `rescueAuditRuns` every few minutes. It ends a run
+ *   with a usable stored report or without an attempt left, and returns the
+ *   runs to start again. When R2 does not answer, a run without an attempt left
+ *   waits for a later pass.
  */
 import type { BatchError, QueryError, ScanDocumentError } from "@isagentready/db/Errors";
 import type { SiteAuditRunRow } from "@isagentready/db/Rows";
@@ -515,6 +517,40 @@ export const failAuditRun = (
       ),
   );
 
+type StoredOutcome = ReturnType<typeof outcomeOf>;
+
+/** The end of a run with the report that this attempt stored, when it is readable and has a scanned page. */
+const storedOutcome = ({
+  runId,
+  ...claim
+}: ClaimedRun): Effect.Effect<Option.Option<StoredOutcome>, ScanDocumentError, ReportStore> =>
+  Effect.map(
+    Effect.flatMap(Effect.service(ReportStore), (store) => store.readOwn(runId, claim)),
+    (own) => Option.filter(Option.map(own, outcomeOf), (outcome) => outcome.status === "completed"),
+  );
+
+const failedOutcome = (reason: string): StoredOutcome => ({
+  status: "failed",
+  error: failureMessage(reason),
+  reportSha256: null,
+});
+
+/**
+ * Writes the end of a run. `None`: the attempt does not run the run now, or
+ * its crawl is not at `position` when the call names one.
+ */
+const endWith = (
+  { runId, ...claim }: ClaimedRun,
+  outcome: StoredOutcome,
+  position?: number,
+): Effect.Effect<Option.Option<StoredOutcome["status"]>, QueryError, SiteAudits> =>
+  Effect.flatMap(Effect.service(SiteAudits), (audits) =>
+    audits.finishRun(runId, outcome, claim, position).pipe(
+      Effect.as(Option.some(outcome.status)),
+      Effect.catchTag("@isagentready/db/BatchConflict", () => Effect.succeedNone),
+    ),
+  );
+
 /**
  * Ends the run of an attempt that must stop with `reason`. When the attempt
  * already stored a readable report with a scanned page, the run finishes with
@@ -522,24 +558,19 @@ export const failAuditRun = (
  * status, or `None` when the attempt does not run the run now.
  */
 export const endAuditRun = (
-  { runId, ...claim }: ClaimedRun,
+  claimed: ClaimedRun,
   reason: string,
 ): Effect.Effect<
-  Option.Option<"completed" | "failed">,
+  Option.Option<StoredOutcome["status"]>,
   QueryError | ScanDocumentError,
   SiteAudits | ReportStore
 > =>
-  Effect.gen(function* () {
-    const own = Option.map(yield* (yield* ReportStore).readOwn(runId, claim), outcomeOf);
-    const outcome =
-      Option.isSome(own) && own.value.status === "completed"
-        ? own.value
-        : ({ status: "failed", error: failureMessage(reason), reportSha256: null } as const);
-    return yield* (yield* SiteAudits).finishRun(runId, outcome, claim).pipe(
-      Effect.as(Option.some(outcome.status)),
-      Effect.catchTag("@isagentready/db/BatchConflict", () => Effect.succeedNone),
-    );
-  });
+  Effect.flatMap(storedOutcome(claimed), (stored) =>
+    endWith(
+      claimed,
+      Option.getOrElse(stored, () => failedOutcome(reason)),
+    ),
+  );
 
 /** `@audit_rescue_after`: a running audit without a stored step for this long is abandoned. */
 export const abandonedAfterMillis = 65 * 60_000;
@@ -547,10 +578,25 @@ export const abandonedAfterMillis = 65 * 60_000;
 /** A queued run without a claim for this long has lost its workflow. */
 export const unclaimedAfterMillis = 5 * 60_000;
 
+/** An abandoned run without an attempt left waits this long, from its last step, for an answer of R2. */
+export const storeWaitMillis = 24 * 60 * 60_000;
+
+/**
+ * After this time, a rescue pass handles its other runs as if R2 does not
+ * answer. The pass so ends in time for its restarts. The runs come in the order
+ * of their last step, so the runs at the front end first.
+ */
+const readBudgetMillis = 2 * 60_000;
+
 /** The result of a rescue pass. */
 export interface Rescue {
-  /** Abandoned runs whose attempts are spent: the caller frees the slot and the container of each. */
+  /**
+   * Abandoned runs that do not start again: the attempts are spent, or the
+   * run is completed. The caller frees the slot and the container of each.
+   */
   readonly abandoned: ReadonlyArray<string>;
+  /** The abandoned runs that D1 confirmed as completed: the attempt had stored its report. */
+  readonly completed: ReadonlyArray<string>;
   /** The abandoned runs that D1 confirmed as failed. */
   readonly failed: ReadonlyArray<string>;
   /** Runs to start again: the caller starts one workflow instance for each start. */
@@ -558,47 +604,89 @@ export interface Rescue {
 }
 
 /**
- * Fails an abandoned run. A database error only logs, so the pass continues.
- * When the write did not commit, the next pass tries again if the run is still
- * without progress.
+ * What the rescue did with an abandoned run. `wait`: the next pass looks at it
+ * again. `active`: an instance works on the run, so it is not abandoned.
  */
-const failAbandoned = (run: SiteAuditRunRow): Effect.Effect<boolean, never, SiteAudits> =>
-  failAuditRun(claimOf(run), "abandoned").pipe(
-    Effect.catch((error) =>
-      Effect.logWarning("Failure of an abandoned audit not confirmed").pipe(
-        Effect.annotateLogs({ runId: run.id, error: error._tag }),
-        Effect.as(false),
-      ),
-    ),
+type AbandonedEnd = StoredOutcome["status"] | "restart" | "wait" | "active";
+
+const logAbandoned = (run: SiteAuditRunRow) => (error: QueryError | ScanDocumentError) =>
+  Effect.logWarning("Abandoned audit: no answer of a store").pipe(
+    Effect.annotateLogs({ runId: run.id, error: error._tag }),
   );
 
 /**
+ * Ends an abandoned run with the report that its attempt stored. A run without
+ * such a report starts again, or fails when its attempts are spent. When R2
+ * does not answer, a run with an attempt left starts again, and a run without
+ * one waits: it fails in the first pass after `storeWaitMillis`. A run whose
+ * crawl moved after the pass read it stays as it is. An error only logs, so the
+ * pass continues.
+ */
+const endAbandoned = (
+  run: SiteAuditRunRow,
+  idle: number,
+  canRead: boolean,
+): Effect.Effect<AbandonedEnd, never, SiteAudits | ReportStore> =>
+  Effect.gen(function* () {
+    const spent = run.attempts >= MAX_ATTEMPTS;
+    const stored = canRead
+      ? yield* storedOutcome(claimOf(run)).pipe(Effect.tapError(logAbandoned(run)), Effect.option)
+      : Option.none();
+    if (Option.isNone(stored) && spent && idle < storeWaitMillis) {
+      return "wait";
+    }
+    const own = Option.flatten(stored);
+    if (Option.isNone(own) && !spent) {
+      return "restart";
+    }
+    const outcome = Option.getOrElse(own, () => failedOutcome("abandoned"));
+    return yield* endWith(claimOf(run), outcome, run.crawl_position).pipe(
+      Effect.map(Option.getOrElse(() => "active" as const)),
+      Effect.tapError(logAbandoned(run)),
+      Effect.orElseSucceed(() => "wait" as const),
+    );
+  });
+
+/** The time without progress after which the rescue looks at a run. */
+const lostAfterMillis = (run: SiteAuditRunRow): number =>
+  run.status === "queued" ? unclaimedAfterMillis : abandonedAfterMillis;
+
+/**
  * `Lifeline.rescue_jobs/1`: a running run without progress for 65 minutes
- * fails when its attempts are spent, else it starts again. A queued run
+ * ends when its attempt stored a readable report with a scanned page, or when
+ * its attempts are spent. Else it starts again (`endAbandoned`). A queued run
  * without a claim for 5 minutes starts again.
  */
-export const rescueAuditRuns: Effect.Effect<Rescue, QueryError, SiteAudits> = Effect.gen(
-  function* () {
-    const audits = yield* SiteAudits;
+export const rescueAuditRuns: Effect.Effect<Rescue, QueryError, SiteAudits | ReportStore> =
+  Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
-    const abandoned: Array<string> = [];
-    const failed: Array<string> = [];
-    const restart: Array<WorkflowStart> = [];
-    for (const run of yield* audits.unfinishedRuns) {
-      const idle = now - run.updated_at;
-      if (run.status === "running" && idle >= abandonedAfterMillis) {
-        if (run.attempts >= MAX_ATTEMPTS) {
-          abandoned.push(run.id);
-          if (yield* failAbandoned(run)) {
-            failed.push(run.id);
-          }
-        } else {
-          restart.push(workflowStart(run));
+    const lost = Arr.filter(
+      yield* (yield* SiteAudits).unfinishedRuns,
+      (run) => now - run.updated_at >= lostAfterMillis(run),
+    );
+    const ends = yield* Effect.forEach(lost, (run) =>
+      Effect.gen(function* () {
+        if (run.status === "queued") {
+          return { run, end: "restart" as const };
         }
-      } else if (run.status === "queued" && idle >= unclaimedAfterMillis) {
-        restart.push(workflowStart(run));
-      }
-    }
-    return { abandoned, failed, restart };
-  },
-);
+        const canRead = (yield* Clock.currentTimeMillis) - now < readBudgetMillis;
+        return { run, end: yield* endAbandoned(run, now - run.updated_at, canRead) };
+      }),
+    );
+    const runsWith = (...kinds: ReadonlyArray<AbandonedEnd>) =>
+      Arr.map(
+        Arr.filter(ends, ({ end }) => kinds.includes(end)),
+        ({ run }) => run,
+      );
+    const idsOf = Arr.map((run: SiteAuditRunRow) => run.id);
+    const completed = idsOf(runsWith("completed"));
+    const stopped = runsWith("completed", "failed", "wait");
+    return {
+      abandoned: idsOf(
+        Arr.filter(stopped, (run) => completed.includes(run.id) || run.attempts >= MAX_ATTEMPTS),
+      ),
+      completed,
+      failed: idsOf(runsWith("failed")),
+      restart: Arr.map(runsWith("restart"), workflowStart),
+    };
+  });

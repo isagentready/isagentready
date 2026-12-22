@@ -4,7 +4,7 @@
  * a page and the times of the rescue pass.
  */
 import { describe, expect, it } from "@effect/vitest";
-import { BatchConflict, DatabaseError } from "@isagentready/db/Errors";
+import { BatchConflict, DatabaseError, ScanDocumentError } from "@isagentready/db/Errors";
 import { DocumentBucket, memoryBucket } from "@isagentready/db/ScanDocumentStore";
 import { SiteAudits } from "@isagentready/db/SiteAudits";
 import { methodologyVersion } from "@isagentready/scanner/methodology";
@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import * as TestClock from "effect/testing/TestClock";
@@ -31,6 +32,7 @@ import {
   failureMessage,
   memoryReportStore,
   ReportStore,
+  type Rescue,
   rescueAuditRuns,
   skipAuditPage,
   type StepOutcome,
@@ -712,6 +714,139 @@ describe("the end of a run that must stop", () => {
       }
     }).pipe(Effect.provide(layer)),
   );
+
+  it.effect("finishes an abandoned run with its stored report in the rescue pass", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* claims(runId, 3);
+      yield* put(runId, 3, yield* reportText(1));
+      yield* TestClock.adjust("65 minutes");
+      const rescue = yield* rescueAuditRuns;
+      expect(yield* result(runId)).toEqual(["completed", null, true]);
+      expect([rescue.abandoned, rescue.completed, rescue.failed]).toEqual([[runId], [runId], []]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("keeps an abandoned run for the next pass when the store does not answer", () =>
+    Effect.gen(function* () {
+      const store = yield* ReportStore;
+      const kept = yield* purchase();
+      yield* claims(kept.runId, 3);
+      yield* put(kept.runId, 3, yield* reportText(1));
+      yield* TestClock.adjust("1 millis");
+      const other = yield* purchase();
+      yield* claims(other.runId, 3);
+      yield* TestClock.adjust("65 minutes");
+      const down = new ScanDocumentError({ scanId: "key", reason: "storage", message: "down" });
+      const first = yield* rescueAuditRuns.pipe(
+        Effect.provideService(ReportStore, {
+          ...store,
+          readOwn: (runId, claim) =>
+            runId === kept.runId ? Effect.fail(down) : store.readOwn(runId, claim),
+        }),
+      );
+      expect([first.completed, first.failed]).toEqual([[], [other.runId]]);
+      expect(yield* result(kept.runId)).toEqual(["running", null, false]);
+      expect((yield* rescueAuditRuns).completed).toEqual([kept.runId]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  const noAnswer = (readOwn: ReportStore["Service"]["readOwn"]) =>
+    Effect.flatMap(ReportStore, (store) =>
+      Effect.provideService(rescueAuditRuns, ReportStore, { ...store, readOwn }),
+    );
+  const storageDown = noAnswer(() =>
+    Effect.fail(new ScanDocumentError({ scanId: "key", reason: "storage", message: "down" })),
+  );
+
+  it.effect("fails an abandoned run when the store does not answer for a day", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* claims(runId, 3);
+      yield* TestClock.adjust("1439 minutes");
+      const early = yield* storageDown;
+      expect([early.abandoned, early.failed]).toEqual([[runId], []]);
+      yield* TestClock.adjust("1 minute");
+      expect((yield* storageDown).failed).toEqual([runId]);
+      expect(yield* result(runId)).toEqual(["failed", failureMessage("abandoned"), false]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("reads no more reports after two minutes without an answer, and handles each run", () =>
+    Effect.gen(function* () {
+      const runs = yield* Effect.replicateEffect(purchase(), 6);
+      yield* Effect.forEach(runs, ({ runId }) => claims(runId, 1));
+      yield* TestClock.adjust("65 minutes");
+      const reads = yield* Ref.make(0);
+      const rescue = yield* noAnswer(() =>
+        Ref.update(reads, (count) => count + 1).pipe(
+          Effect.andThen(TestClock.adjust("30 seconds")),
+          Effect.andThen(
+            Effect.fail(new ScanDocumentError({ scanId: "key", reason: "storage", message: "" })),
+          ),
+        ),
+      );
+      expect(yield* Ref.get(reads)).toBe(4);
+      expect(rescue.restart).toHaveLength(6);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("leaves a run alone that stores a page while the rescue looks at it", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* claims(runId, 3);
+      yield* TestClock.adjust("65 minutes");
+      const services = yield* Effect.context<SiteAudits | ReportStore | AuditEngine>();
+      const rescue = yield* noAnswer(() =>
+        auditStep(attempt(runId, 3)).pipe(
+          Effect.provideContext(services),
+          Effect.orDie,
+          Effect.as(Option.none()),
+        ),
+      );
+      expect([rescue.abandoned, rescue.failed, rescue.restart]).toEqual([[], [], []]);
+      const run = yield* runOf(runId);
+      expect([run.status, run.crawl_position]).toEqual(["running", 1]);
+    }).pipe(Effect.provide(layerWith({ "https://example.com/": html("<p>home</p>") }))),
+  );
+
+  it.effect("finishes an abandoned run with its stored report when attempts are left", () =>
+    Effect.gen(function* () {
+      const stored = yield* purchase();
+      yield* claims(stored.runId, 2);
+      yield* put(stored.runId, 2, yield* reportText(1));
+      yield* TestClock.adjust("1 millis");
+      const earlier = yield* purchase();
+      yield* claims(earlier.runId, 2);
+      yield* put(earlier.runId, 1, yield* reportText(1));
+      yield* TestClock.adjust("65 minutes");
+      const restarts = (rescue: Rescue) => Arr.map(rescue.restart, (start) => start.run.id);
+      expect(restarts(yield* storageDown)).toEqual([stored.runId, earlier.runId]);
+      const rescue = yield* rescueAuditRuns;
+      expect([rescue.abandoned, rescue.completed, restarts(rescue)]).toEqual([
+        [stored.runId],
+        [stored.runId],
+        [earlier.runId],
+      ]);
+      expect(yield* result(stored.runId)).toEqual(["completed", null, true]);
+      expect(yield* result(earlier.runId)).toEqual(["running", null, false]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("does not wait longer than 30 seconds for a store that gives no answer", () => {
+    const silent = { ...memoryBucket(new Map()), version: () => Effect.never };
+    return Effect.gen(function* () {
+      const read = yield* Effect.forkChild(
+        Effect.flatMap(ReportStore, (store) =>
+          Effect.flip(store.readOwn("run", { generation: 0, attempt: 1 })),
+        ),
+      );
+      yield* TestClock.adjust("30 seconds");
+      expect(read.pollUnsafe()).toMatchObject({ value: { reason: "storage" } });
+    }).pipe(
+      Effect.provide(reportStoreLayer.pipe(Layer.provide(Layer.succeed(DocumentBucket, silent)))),
+    );
+  });
 
   it.effect("changes nothing for a late attempt that lost the run", () =>
     Effect.gen(function* () {
