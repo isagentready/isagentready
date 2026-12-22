@@ -13,6 +13,7 @@ import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
 import { noTestRoutes } from "../src/config/testLane.ts";
@@ -392,6 +393,18 @@ describe("GET /api/v2/page-scans/{id}", () => {
     ),
   );
 
+  it.effect("does not read the database for a text that is not an id", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`DROP TABLE page_scans`;
+        expect((yield* send("/api/v2/page-scans/docs")).status).toBe(404);
+        expect((yield* send(`/api/v2/page-scans/${UNKNOWN_ID}x`)).status).toBe(404);
+        expectUnavailable(yield* send(`/api/v2/page-scans/${UNKNOWN_ID}`));
+      }),
+    ),
+  );
+
   it.effect("answers 503 for a result that is not readable, and logs no path", () =>
     run(() =>
       Effect.gen(function* () {
@@ -458,6 +471,46 @@ describe("GET /api/v2/page-scans/latest", () => {
 });
 
 describe("page scans and the other endpoints", () => {
+  it.effect("each endpoint answers 503 when a read of the report fails, and logs no path", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const { id } = yield* started(DOCS);
+        yield* complete(id);
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`DROP TABLE benchmark_reports`;
+        const lines: Array<unknown> = [];
+        const logger = Logger.layer([
+          Logger.map(Logger.formatJson, (line) => void lines.push(line)),
+        ]);
+        const requests = [start(DOCS), latest(DOCS), send(`/api/v2/page-scans/${id}`)];
+        for (const request of requests) {
+          const response = yield* Effect.provide(request, logger);
+          expectUnavailable(response);
+          expect(response.body).toMatchObject({ status: 503, error: "unavailable" });
+        }
+        const text = Arr.join(Arr.map(lines, String), "\n");
+        expect(text).toContain("@isagentready/db/DatabaseError");
+        expect(text).not.toContain(SECRET);
+      }),
+    ),
+  );
+
+  it.effect("the target of a domain with other characters than ASCII has the normalized host", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const { id, target } = yield* started("https://xn--bcher-kva.example/news");
+        expect(target).toEqual({
+          url: "https://bücher.example/news",
+          domain: "bücher.example",
+          path: "/news",
+        });
+        yield* complete(id);
+        const report = yield* decode(PageReport, (yield* latest(target.url)).body);
+        expect(report.id).toBe(id);
+      }),
+    ),
+  );
+
   it.effect("a domain with only page scans has no site result", () =>
     run(() =>
       Effect.gen(function* () {

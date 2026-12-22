@@ -336,7 +336,7 @@ Each change is additive. `pnpm api:contract` must report no breaking change.
 | `GET /api/v2/page-scans/{id}?locale=en` | `200 PageReport` for a completed scan. `202 PageScanPending` for a pending or running scan. `200 PageScanEnded` for a failed or canceled scan. `404` for an unknown id. |
 | `GET /api/v2/page-scans/latest?url=https%3A%2F%2Fexample.com%2Fdocs%2F&locale=en` | `200 PageReport` of the newest completed page scan of the target. `404` without one. `422` for a refused URL. `pageTarget` gives the target, so the scheme is part of the key. The `{id}` route accepts only a UUID, so `latest` is not an id. A URL without a scheme is `https://`. |
 | `POST /api/v1/scans/{id}/cancel`, `GET /api/v1/scans/{id}/progress` | Also accept a page scan id |
-| `GET /api/v2/checkpoints`, `/checkpoints/{id}`, `/methodology/{version}` | Each checkpoint of `2027-01` gets `scope` (`page`, `origin` or `site`) |
+| `GET /api/v2/checkpoints`, `/checkpoints/{id}`, `/methodology/{version}` | Planned, after the maintainer agrees on the scopes: each checkpoint of `2027-01` gets `scope` (`page`, `origin` or `site`) |
 
 Each endpoint is in the `api` request bucket. `POST` also takes the burst limit. Only a new or a replaced page scan takes units of the scan quota and of the page scan buckets (see "Abuse limits"). A reused active scan and a result in the cooldown take none, as for a site scan. No endpoint lists the targets of a domain (D9). With the flag off, each new route gives 404.
 
@@ -345,6 +345,9 @@ The endpoints are the group `PageScanGroup` (`apps/api/src/http/groups/PageScanA
 - `POST` reads `url` only from the body. It does not read the query, because the log of a proxy can hold a query, and a path can hold a token.
 - The report of a cooldown answer is in English. `GET` with `locale` gives the other language.
 - A completed page scan whose document is missing or not readable gives `503`, on each endpoint. The log then has the page scan id and the reason, not the path.
+- When the database does not answer, each endpoint gives `503` with `Retry-After`.
+- A body that does not parse gets the `400` of the request frame, as on each endpoint. This answer is not a problem document. See "The request frame" in [api-surface.md](api-surface.md).
+- `target.url` has the normalized domain as its host, for example `https://bücher.example/news`. It is not always a URI of RFC 3986.
 - A `429` with a `reason` has the `RateLimit-*` headers of the limit that is used up. A `429` of the burst limit has no `reason`.
 
 `PageScanAccepted` (`cancel_token` is optional, as in the accepted answer of a site scan):

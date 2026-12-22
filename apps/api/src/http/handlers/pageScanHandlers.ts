@@ -58,6 +58,19 @@ const reportResponse = (scan: PageScanRow, locale: Locale) =>
     });
   });
 
+/** The answer to a request that the database or the scan service cannot serve now. */
+const unavailable = (error: { readonly _tag: string }) =>
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    yield* Effect.logError("Page scan request failed").pipe(
+      Effect.annotateLogs({ error: error._tag }),
+    );
+    return serviceUnavailable(
+      request,
+      "The scan service is temporarily unavailable. Retry after the number of seconds in Retry-After.",
+    );
+  });
+
 /** The response of a page scan that did not start. */
 const initiationProblem = (
   request: HttpServerRequest.HttpServerRequest,
@@ -79,13 +92,7 @@ const initiationProblem = (
         ),
       );
     default:
-      return Effect.as(
-        Effect.logError("Page scan did not start").pipe(Effect.annotateLogs({ error: error._tag })),
-        serviceUnavailable(
-          request,
-          "The scan service is temporarily unavailable. Retry after the number of seconds in Retry-After.",
-        ),
-      );
+      return unavailable(error);
   }
 };
 
@@ -136,11 +143,15 @@ const endedMessage = (scan: PageScanRow): string =>
     ? "The page scan was canceled."
     : (scan.error_message ?? "Scan failed.");
 
+const SCAN_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu;
+
 const getPageScan = (id: string) =>
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const pageScanning = yield* PageScanning;
-    const found = yield* pageScanning.getScanDetail(Str.toLowerCase(id));
+    const found = SCAN_ID.test(id)
+      ? yield* pageScanning.getScanDetail(Str.toLowerCase(id))
+      : Option.none();
     if (Option.isNone(found)) {
       return scanProblem(request, 404, "not_found", "No page scan has this ID.");
     }
@@ -213,7 +224,7 @@ export const pageScanHandlers = (
 ): GroupLayer<"pageScans", "PageScansApi"> =>
   HttpApiBuilder.group(PageScansApi, "pageScans", (group) =>
     group
-      .handle("createPageScan", () => Effect.orDie(createPageScan(settings)))
-      .handle("getLatestPageReport", () => Effect.orDie(getLatestPageReport))
-      .handle("getPageScan", ({ params }) => Effect.orDie(getPageScan(params.id))),
+      .handle("createPageScan", () => Effect.catch(createPageScan(settings), unavailable))
+      .handle("getLatestPageReport", () => Effect.catch(getLatestPageReport, unavailable))
+      .handle("getPageScan", ({ params }) => Effect.catch(getPageScan(params.id), unavailable)),
   );

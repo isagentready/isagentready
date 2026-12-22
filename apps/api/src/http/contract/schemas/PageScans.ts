@@ -11,8 +11,8 @@ const scanId = Schema.String.annotate({ description: "Page scan ID", format: "uu
 const target = open(
   Schema.Struct({
     url: Schema.String.annotate({
-      description: "The URL that the scan reads, without the query and the fragment",
-      format: "uri",
+      description:
+        "The URL that the scan reads, without the query and the fragment. The host is the normalized domain, which can have characters outside ASCII.",
     }),
     domain: Schema.String.annotate({ description: "Normalized domain" }),
     path: Schema.String.annotate({ description: "Normalized path" }),

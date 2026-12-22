@@ -73,7 +73,7 @@ export class PageScanGroup extends HttpApiGroup.make("pageScans")
         responses: {
           202: { description: "The page scan is pending or running", headers: pollHeaders },
           200: { description: "The report of a recent page scan of the target (cooldown)" },
-          400: { description: "Missing required parameter, or a body that does not parse" },
+          400: { description: "Missing required parameter" },
           422: { description: "The URL is refused" },
           429: {
             description: "A limit is used up; reason names it",
@@ -109,7 +109,10 @@ export class PageScanGroup extends HttpApiGroup.make("pageScans")
           200: { description: "The page report" },
           404: { description: "No completed page scan found for this URL" },
           422: { description: "The URL is refused" },
-          503: { description: "The result is not readable now", headers: retryHeaders },
+          503: {
+            description: "Service temporarily unavailable, or a result that is not readable",
+            headers: retryHeaders,
+          },
         },
       }),
     ),
@@ -139,7 +142,10 @@ export class PageScanGroup extends HttpApiGroup.make("pageScans")
           200: { description: "The page report, or the end of a page scan without a report" },
           202: { description: "The page scan is pending or running", headers: pollHeaders },
           404: { description: "No page scan has this ID" },
-          503: { description: "The result is not readable now", headers: retryHeaders },
+          503: {
+            description: "Service temporarily unavailable, or a result that is not readable",
+            headers: retryHeaders,
+          },
         },
       }),
     ),

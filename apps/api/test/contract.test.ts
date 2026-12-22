@@ -156,25 +156,41 @@ describe("toSchema30", () => {
   });
 });
 
-/** The path of each nullable schema with an `enum` that does not list `null`. */
-const nullableEnumsWithoutNull = (value: unknown, path = ""): ReadonlyArray<string> => {
+/** The path of each object in a document that `matches` accepts. */
+const pathsWhere = (
+  matches: (schema: Readonly<Record<string, unknown>>) => boolean,
+  value: unknown,
+  path = "",
+): ReadonlyArray<string> => {
   if (Arr.isArray(value)) {
-    return Arr.flatMap(value, (entry, index) =>
-      nullableEnumsWithoutNull(entry, `${path}/${index}`),
-    );
+    return Arr.flatMap(value, (entry, index) => pathsWhere(matches, entry, `${path}/${index}`));
   }
   if (!Predicate.isObject(value)) {
     return [];
   }
-  const values = value["enum"];
-  const wrong = value["nullable"] === true && Arr.isArray(values) && !Arr.contains(values, null);
+  const schema: Readonly<Record<string, unknown>> = { ...value };
   return [
-    ...(wrong ? [path] : []),
-    ...Arr.flatMap(Record.toEntries(value), ([key, entry]) =>
-      nullableEnumsWithoutNull(entry, `${path}/${key}`),
+    ...(matches(schema) ? [path] : []),
+    ...Arr.flatMap(Record.toEntries(schema), ([key, entry]) =>
+      pathsWhere(matches, entry, `${path}/${key}`),
     ),
   ];
 };
+
+/** The path of each nullable schema with an `enum` that does not list `null`. */
+const nullableEnumsWithoutNull = (document: unknown): ReadonlyArray<string> =>
+  pathsWhere(
+    ({ enum: values, nullable }) =>
+      nullable === true && Arr.isArray(values) && !Arr.contains(values, null),
+    document,
+  );
+
+/** The path of each `enum` with a value two times, which OpenAPI 3.0 does not permit. */
+const enumsWithDuplicates = (document: unknown): ReadonlyArray<string> =>
+  pathsWhere(
+    ({ enum: values }) => Arr.isArray(values) && Arr.dedupe(values).length !== values.length,
+    document,
+  );
 
 describe("the nullable enums (#372)", () => {
   it("finds a nullable enum without null", () => {
@@ -190,6 +206,11 @@ describe("the nullable enums (#372)", () => {
   it("list null in the produced document", () => {
     expect(nullableEnumsWithoutNull(contractDocument(false))).toEqual([]);
     expect(nullableEnumsWithoutNull(contractDocument(true))).toEqual([]);
+  });
+
+  it("list each value one time in the produced document", () => {
+    expect(enumsWithDuplicates(contractDocument(false))).toEqual([]);
+    expect(enumsWithDuplicates(contractDocument(true))).toEqual([]);
   });
 
   it("list null in the committed contract", () => {
