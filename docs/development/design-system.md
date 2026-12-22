@@ -8,6 +8,7 @@ The package `packages/ui` is the React port of the Phoenix components in `lib/is
 
 - A React component renders the same markup, the same classes and the same ARIA attributes as its Phoenix component. Only the LiveView attributes (`phx-*`, `data-phx-*`) are absent.
 - The styles are a copy of `assets/css/app.css`: Tailwind CSS 4, DaisyUI 5 and the same `light` and `dark` themes. `packages/ui/src/styles/app.css` leaves out the LiveView variants and the LiveView wrapper rule. The icon plugin `src/styles/phosphor-icons.ts` is a port of `assets/vendor/phosphoricons.js`.
+- Each visitor loads the stylesheet before the first paint, so keep it small. An icon class (`ph-<name>`) names only its SVG, and one shared rule in `app.css` paints each icon. The `exclude` list of the daisyUI plugin holds the components that the site does not use. Remove a component from that list before you use its classes.
 - A component takes translated text as props. A component that calls Gettext in Phoenix calls the same message of `@isagentready/i18n` (see [the list](#components-with-their-own-messages)).
 - `packages/ui` does not import Effect.
 - A link renders through `LinkProvider` from `@isagentready/ui/link`. Without a provider, a link is a plain `<a>`. The web app gives the router link.
