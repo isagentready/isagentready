@@ -12,6 +12,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
 import { Monitoring } from "@isagentready/db/Monitoring";
+import { opaqueKey } from "../src/EventData.ts";
 import { recheckOwnership } from "../src/OwnershipChecks.ts";
 import {
   activateSite,
@@ -20,6 +21,7 @@ import {
   createPolicy,
   deleteSite,
   getRun,
+  isUuid,
   listRuns,
   runStatusCode,
   updateSite,
@@ -172,6 +174,13 @@ describe("Owner update", () => {
         { kind: "monitoring_resumed", data: {}, at: 2 * NOW },
         { kind: "monitoring_paused", data: {}, at: NOW },
       ]);
+      // The keys hold the time in microseconds, as the events of the Elixir app do.
+      const stored = yield* (yield* Monitoring).events(siteId);
+      expect(Arr.map(stored, (event) => event.event_key)).toEqual([
+        yield* opaqueKey("schedule", 2 * NOW * 1000),
+        yield* opaqueKey("status-resumed", 2 * NOW * 1000),
+        yield* opaqueKey("status-paused", NOW * 1000),
+      ]);
     }).pipe(Effect.provide(flowLayer)),
   );
 
@@ -220,6 +229,15 @@ describe("Owner update", () => {
   );
 });
 
+describe("Site ids", () => {
+  it("accepts the text of one UUID only", () => {
+    expect([isUuid(UNKNOWN), isUuid(Str.toUpperCase(uuidV4Unsafe()))]).toEqual([true, true]);
+    for (const value of [`x${UNKNOWN}`, `${UNKNOWN}x`, "", null, 7, [UNKNOWN]]) {
+      expect([value, isUuid(value)]).toEqual([value, false]);
+    }
+  });
+});
+
 describe("First schedule", () => {
   /** A site without a schedule whose access e-mail has a verified managed channel. */
   const ready = (domain: string) =>
@@ -263,6 +281,8 @@ describe("First schedule", () => {
       );
       for (const change of [
         sql`UPDATE monitoring_channels SET status = 'pending', verified_at = NULL`,
+        sql`UPDATE monitoring_channels SET status = 'disabled', verified_at = 1`,
+        sql`UPDATE monitoring_channels SET status = 'verified', verified_at = NULL`,
         sql`UPDATE monitoring_channels SET status = 'verified', verified_at = 1, access_managed = 0`,
         sql`UPDATE monitoring_channels SET access_managed = 1, target = 'x@example.com', target_key = 'x@example.com'`,
       ]) {
