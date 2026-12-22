@@ -175,6 +175,8 @@ describe("developers hub UX", () => {
     const positions = [
       "POST /api/v1/monitoring/sites.",
       "/verify.",
+      "gives the status verified",
+      "wait until the scan is completed",
       "with POST to /api/v1/monitoring/sites/{site_id}/policies.",
       "with PATCH to /api/v1/monitoring/sites/{site_id}",
       'data-copy-snippet="ci-workflow"',

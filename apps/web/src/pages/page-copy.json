@@ -82,11 +82,11 @@
           "fields": [
             [
               "id",
-              "The stable id in a checkpoint definition, for example ia.robots-txt. In a scan result of API v1 and MCP, the old id. A newer checkpoint has no old id and gives its stable id here."
+              "The stable id in a checkpoint definition, for example ia.robots-txt. A scan result with report contract 3.2 (API v1, and MCP by default) gives the old id here. A checkpoint without an old id gives its stable id."
             ],
             [
               "checkpoint_id",
-              "The stable id in a scan result. A checkpoint without an old id does not have this field."
+              "The stable id in a scan result. With contract 3.2, a checkpoint without an old id does not have this field."
             ],
             [
               "legacy_id",
@@ -127,8 +127,8 @@
           ],
           "ci_steps": [
             "Create a monitored site with POST /api/v1/monitoring/sites. Store the management token and the site ID from the response as the repository secrets ISAGENTREADY_TOKEN and ISAGENTREADY_SITE_ID.",
-            "Publish the challenge from the response at its proof URL. Then send POST /api/v1/monitoring/sites/{site_id}/verify.",
-            "Scan the site. Then send {\"request_id\": \"<UUID>\", \"schema_version\": \"1\", \"profile\": \"stable_core\", \"baseline_scan_id\": \"<scan ID>\", \"required_checks\": [{\"id\": \"1.1\", \"minimum_status\": \"pass\"}]} with POST to /api/v1/monitoring/sites/{site_id}/policies. The job fails when a required check is below its minimum status. A lower score alone does not fail the job.",
+            "Publish the challenge from the response at its proof URL. Then send POST /api/v1/monitoring/sites/{site_id}/verify. Wait until GET /api/v1/monitoring/sites/{site_id} gives the status verified. Before that, it gives HTTP 404.",
+            "Scan the site and wait until the scan is completed. Then send {\"request_id\": \"<UUID>\", \"schema_version\": \"1\", \"profile\": \"stable_core\", \"baseline_scan_id\": \"<scan ID>\", \"required_checks\": [{\"id\": \"1.1\", \"minimum_status\": \"pass\"}]} with POST to /api/v1/monitoring/sites/{site_id}/policies. The job fails when a required check is below its minimum status. A lower score alone does not fail the job.",
             "Send {\"schedule\": \"daily\"} with PATCH to /api/v1/monitoring/sites/{site_id}. The first monitoring scan then starts."
           ],
           "webhooks_heading": "Monitoring webhooks",
@@ -137,7 +137,7 @@
         },
         "probeCommands": [
           "curl -fsSLO https://isagentready.com/tools/discoverability-probe.mjs",
-          "export ISAGENTREADY_SITE_ID=<site-id> PROVIDER=anthropic MODEL=<model>",
+          "export ISAGENTREADY_SITE_ID='<site-id>' PROVIDER=anthropic MODEL='<model>'",
           "read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY",
           "read -rs ISAGENTREADY_TOKEN && export ISAGENTREADY_TOKEN",
           "node discoverability-probe.mjs --dry-run"
@@ -183,11 +183,11 @@
           "fields": [
             [
               "id",
-              "De vaste id in een checkpointdefinitie, bijvoorbeeld ia.robots-txt. In een scanresultaat van API v1 en MCP is dit de oude id. Een nieuwere checkpoint heeft geen oude id en geeft hier de vaste id."
+              "De vaste id in een checkpointdefinitie, bijvoorbeeld ia.robots-txt. Een scanresultaat met rapportcontract 3.2 (API v1, en standaard ook MCP) geeft hier de oude id. Een checkpoint zonder oude id geeft de vaste id."
             ],
             [
               "checkpoint_id",
-              "De vaste id in een scanresultaat. Een checkpoint zonder oude id heeft dit veld niet."
+              "De vaste id in een scanresultaat. Bij contract 3.2 heeft een checkpoint zonder oude id dit veld niet."
             ],
             [
               "legacy_id",
@@ -228,8 +228,8 @@
           ],
           "ci_steps": [
             "Maak een gemonitorde site aan met POST /api/v1/monitoring/sites. Zet het beheertoken en de site-ID uit het antwoord als repository-secrets ISAGENTREADY_TOKEN en ISAGENTREADY_SITE_ID.",
-            "Publiceer de challenge uit het antwoord op de bijbehorende proof-URL. Stuur daarna POST /api/v1/monitoring/sites/{site_id}/verify.",
-            "Scan de site. Stuur daarna {\"request_id\": \"<UUID>\", \"schema_version\": \"1\", \"profile\": \"stable_core\", \"baseline_scan_id\": \"<scan-ID>\", \"required_checks\": [{\"id\": \"1.1\", \"minimum_status\": \"pass\"}]} met POST naar /api/v1/monitoring/sites/{site_id}/policies. De job faalt als een verplichte check onder de minimale status komt. Alleen een lagere score laat de job niet falen.",
+            "Publiceer de challenge uit het antwoord op de bijbehorende proof-URL. Stuur daarna POST /api/v1/monitoring/sites/{site_id}/verify. Wacht tot GET /api/v1/monitoring/sites/{site_id} de status verified geeft. Tot dat moment geeft dit HTTP 404.",
+            "Scan de site en wacht tot de scan klaar is. Stuur daarna {\"request_id\": \"<UUID>\", \"schema_version\": \"1\", \"profile\": \"stable_core\", \"baseline_scan_id\": \"<scan-ID>\", \"required_checks\": [{\"id\": \"1.1\", \"minimum_status\": \"pass\"}]} met POST naar /api/v1/monitoring/sites/{site_id}/policies. De job faalt als een verplichte check onder de minimale status komt. Alleen een lagere score laat de job niet falen.",
             "Stuur {\"schedule\": \"daily\"} met PATCH naar /api/v1/monitoring/sites/{site_id}. Daarna start de eerste monitoringscan."
           ],
           "webhooks_heading": "Monitoringwebhooks",
@@ -238,7 +238,7 @@
         },
         "probeCommands": [
           "curl -fsSLO https://isagentready.com/tools/discoverability-probe.mjs",
-          "export ISAGENTREADY_SITE_ID=<site-id> PROVIDER=anthropic MODEL=<model>",
+          "export ISAGENTREADY_SITE_ID='<site-id>' PROVIDER=anthropic MODEL='<model>'",
           "read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY",
           "read -rs ISAGENTREADY_TOKEN && export ISAGENTREADY_TOKEN",
           "node discoverability-probe.mjs --dry-run"
@@ -286,11 +286,11 @@
           "fields": [
             [
               "id",
-              "The stable id in a checkpoint definition, for example ia.robots-txt. In a scan result of API v1 and MCP, the old id. A newer checkpoint has no old id and gives its stable id here."
+              "The stable id in a checkpoint definition, for example ia.robots-txt. A scan result with report contract 3.2 (API v1, and MCP by default) gives the old id here. A checkpoint without an old id gives its stable id."
             ],
             [
               "checkpoint_id",
-              "The stable id in a scan result. A checkpoint without an old id does not have this field."
+              "The stable id in a scan result. With contract 3.2, a checkpoint without an old id does not have this field."
             ],
             [
               "legacy_id",
@@ -331,8 +331,8 @@
           ],
           "ci_steps": [
             "Create a monitored site with POST /api/v1/monitoring/sites. Store the management token and the site ID from the response as the repository secrets ISAGENTREADY_TOKEN and ISAGENTREADY_SITE_ID.",
-            "Publish the challenge from the response at its proof URL. Then send POST /api/v1/monitoring/sites/{site_id}/verify.",
-            "Scan the site. Then send {\"request_id\": \"<UUID>\", \"schema_version\": \"1\", \"profile\": \"stable_core\", \"baseline_scan_id\": \"<scan ID>\", \"required_checks\": [{\"id\": \"1.1\", \"minimum_status\": \"pass\"}]} with POST to /api/v1/monitoring/sites/{site_id}/policies. The job fails when a required check is below its minimum status. A lower score alone does not fail the job.",
+            "Publish the challenge from the response at its proof URL. Then send POST /api/v1/monitoring/sites/{site_id}/verify. Wait until GET /api/v1/monitoring/sites/{site_id} gives the status verified. Before that, it gives HTTP 404.",
+            "Scan the site and wait until the scan is completed. Then send {\"request_id\": \"<UUID>\", \"schema_version\": \"1\", \"profile\": \"stable_core\", \"baseline_scan_id\": \"<scan ID>\", \"required_checks\": [{\"id\": \"1.1\", \"minimum_status\": \"pass\"}]} with POST to /api/v1/monitoring/sites/{site_id}/policies. The job fails when a required check is below its minimum status. A lower score alone does not fail the job.",
             "Send {\"schedule\": \"daily\"} with PATCH to /api/v1/monitoring/sites/{site_id}. The first monitoring scan then starts."
           ],
           "webhooks_heading": "Monitoring webhooks",
@@ -341,7 +341,7 @@
         },
         "probeCommands": [
           "curl -fsSLO https://webmcpaudit.com/tools/discoverability-probe.mjs",
-          "export ISAGENTREADY_SITE_ID=<site-id> PROVIDER=anthropic MODEL=<model> ISAGENTREADY_BASE_URL=https://webmcpaudit.com",
+          "export ISAGENTREADY_SITE_ID='<site-id>' PROVIDER=anthropic MODEL='<model>' ISAGENTREADY_BASE_URL=https://webmcpaudit.com",
           "read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY",
           "read -rs ISAGENTREADY_TOKEN && export ISAGENTREADY_TOKEN",
           "node discoverability-probe.mjs --dry-run"
@@ -387,11 +387,11 @@
           "fields": [
             [
               "id",
-              "De vaste id in een checkpointdefinitie, bijvoorbeeld ia.robots-txt. In een scanresultaat van API v1 en MCP is dit de oude id. Een nieuwere checkpoint heeft geen oude id en geeft hier de vaste id."
+              "De vaste id in een checkpointdefinitie, bijvoorbeeld ia.robots-txt. Een scanresultaat met rapportcontract 3.2 (API v1, en standaard ook MCP) geeft hier de oude id. Een checkpoint zonder oude id geeft de vaste id."
             ],
             [
               "checkpoint_id",
-              "De vaste id in een scanresultaat. Een checkpoint zonder oude id heeft dit veld niet."
+              "De vaste id in een scanresultaat. Bij contract 3.2 heeft een checkpoint zonder oude id dit veld niet."
             ],
             [
               "legacy_id",
@@ -432,8 +432,8 @@
           ],
           "ci_steps": [
             "Maak een gemonitorde site aan met POST /api/v1/monitoring/sites. Zet het beheertoken en de site-ID uit het antwoord als repository-secrets ISAGENTREADY_TOKEN en ISAGENTREADY_SITE_ID.",
-            "Publiceer de challenge uit het antwoord op de bijbehorende proof-URL. Stuur daarna POST /api/v1/monitoring/sites/{site_id}/verify.",
-            "Scan de site. Stuur daarna {\"request_id\": \"<UUID>\", \"schema_version\": \"1\", \"profile\": \"stable_core\", \"baseline_scan_id\": \"<scan-ID>\", \"required_checks\": [{\"id\": \"1.1\", \"minimum_status\": \"pass\"}]} met POST naar /api/v1/monitoring/sites/{site_id}/policies. De job faalt als een verplichte check onder de minimale status komt. Alleen een lagere score laat de job niet falen.",
+            "Publiceer de challenge uit het antwoord op de bijbehorende proof-URL. Stuur daarna POST /api/v1/monitoring/sites/{site_id}/verify. Wacht tot GET /api/v1/monitoring/sites/{site_id} de status verified geeft. Tot dat moment geeft dit HTTP 404.",
+            "Scan de site en wacht tot de scan klaar is. Stuur daarna {\"request_id\": \"<UUID>\", \"schema_version\": \"1\", \"profile\": \"stable_core\", \"baseline_scan_id\": \"<scan-ID>\", \"required_checks\": [{\"id\": \"1.1\", \"minimum_status\": \"pass\"}]} met POST naar /api/v1/monitoring/sites/{site_id}/policies. De job faalt als een verplichte check onder de minimale status komt. Alleen een lagere score laat de job niet falen.",
             "Stuur {\"schedule\": \"daily\"} met PATCH naar /api/v1/monitoring/sites/{site_id}. Daarna start de eerste monitoringscan."
           ],
           "webhooks_heading": "Monitoringwebhooks",
@@ -442,7 +442,7 @@
         },
         "probeCommands": [
           "curl -fsSLO https://webmcpaudit.com/tools/discoverability-probe.mjs",
-          "export ISAGENTREADY_SITE_ID=<site-id> PROVIDER=anthropic MODEL=<model> ISAGENTREADY_BASE_URL=https://webmcpaudit.com",
+          "export ISAGENTREADY_SITE_ID='<site-id>' PROVIDER=anthropic MODEL='<model>' ISAGENTREADY_BASE_URL=https://webmcpaudit.com",
           "read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY",
           "read -rs ISAGENTREADY_TOKEN && export ISAGENTREADY_TOKEN",
           "node discoverability-probe.mjs --dry-run"

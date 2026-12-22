@@ -119,10 +119,10 @@ The commands need `curl`, `jq` and `uuidgen`.
    The job goes next to the existing deploy job.
 4. The job calls `GET /api/v1/monitoring/sites/:site_id/status` with a bearer token.
 5. The job maps the HTTP status:
-   - 200: no required check failed, and the job passes. This is also the status after a new methodology version, because the two scans are not comparable.
+   - 200: no required check failed, and the job passes. A scan with a score and a new methodology version also gives 200, because the two scans are not comparable.
    - 202: the next scan is pending, and the job passes with a notice.
    - 412: a required check is below its minimum status, and the job fails.
-   - Any other status: the job fails. The status is 404 before the first monitoring scan, and 503 when the latest scan failed.
+   - Any other status: the job fails. The status is 404 before the first monitoring scan, and 503 when the latest scan failed or has no score.
 6. The deploy job gets `needs: readiness`, so it does not start when the check fails.
    GitHub Actions resolves `needs` only between jobs in one workflow file.
    A separate workflow file cannot stop a deploy job in another file.
