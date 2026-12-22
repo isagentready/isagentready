@@ -11,6 +11,20 @@ export const linearScale = (
 };
 
 /**
+ * About `count` round values in the domain of the scale, as `scale.ticks(count)` gives them. d3
+ * computes a tick step as a power of ten, and it multiplies by the inverse of that power. For a
+ * step below about 1e-308, the inverse is infinite, and d3 throws `RangeError: Invalid array
+ * length`. Such a domain gets no ticks, and the chart draws its values without them (issue 222).
+ */
+export const ticksOf = (scale: ScaleLinear<number, number>, count: number): Array<number> => {
+  const [start = 0, end = 0] = scale.domain();
+  const step = Math.abs(end - start) / count;
+  return step > 0 && !Number.isFinite(10 ** -Math.floor(Math.log10(step)))
+    ? []
+    : scale.ticks(count);
+};
+
+/**
  * The extent of the values with padding. `forceZero` starts the extent at zero. The padding stops
  * at the largest finite number, so a huge value does not make an end of the extent infinite.
  * A linear scale needs a finite width. When the values span more than the largest finite number,

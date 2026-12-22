@@ -1,5 +1,8 @@
 // @vitest-environment happy-dom
-/** Guards the bar chart against a huge value, an ID with a special character and a redraw. */
+/**
+ * Guards the bar chart against a huge value, an ID with a special character and a redraw. Guards
+ * the line chart against values with a tiny span.
+ */
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { renderBarChart } from "../src/charts/draw/bar-chart.ts";
 import { renderLineChart } from "../src/charts/draw/line-chart.ts";
@@ -86,6 +89,47 @@ describe("bar chart edges", () => {
       },
       false,
     );
+    expect([...chart.querySelectorAll("text")].map((text) => text.textContent)).not.toContain(
+      "NaN",
+    );
+  });
+
+  it.each([
+    ["subnormal y values", [1e-310, 2e-310]],
+    ["y values near the smallest normal number", [1e-308, 3e-308]],
+    ["y values around zero", [-2e-310, 1e-310]],
+  ] as const)("draws the line and the dots of a series with %s", (_, values) => {
+    // Issue 222: d3 computes a tick step as a power of ten. For a span below about 1e-308, that
+    // power is infinite, and `nice` or `ticks` throws `RangeError: Invalid array length`.
+    const { chart } = resizable(document.body, `line-tiny-${values[0]}`);
+    renderLineChart(
+      chart,
+      {
+        series: [{ key: "a", data: values.map((y, x) => ({ x, y })) }],
+        height: 200,
+        showArea: true,
+        showDots: true,
+        showGrid: true,
+        showCrosshair: false,
+        curve: "linear",
+        animate: false,
+        xType: "number",
+        yFormat: "number",
+      },
+      false,
+    );
+    const dots = [...chart.querySelectorAll(".dot-0")];
+    expect(dots).toHaveLength(2);
+    for (const dot of dots) {
+      expect(Number.isFinite(Number(dot.getAttribute("cx")))).toBe(true);
+      expect(Number.isFinite(Number(dot.getAttribute("cy")))).toBe(true);
+    }
+    // The second value is the larger one, so its dot is higher: the chart keeps the shape.
+    const [low, high] = dots.map((dot) => Number(dot.getAttribute("cy")));
+    expect(high).toBeLessThan(low ?? 0);
+    const shapes = [...chart.querySelectorAll("path")].map((path) => path.getAttribute("d") ?? "");
+    expect(shapes.filter((shape) => shape.startsWith("M")).length).toBeGreaterThanOrEqual(2);
+    expect(shapes.join(" ")).not.toContain("NaN");
     expect([...chart.querySelectorAll("text")].map((text) => text.textContent)).not.toContain(
       "NaN",
     );
