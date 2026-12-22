@@ -33,7 +33,7 @@ The host destroys the container if startup or the readiness check fails.
 
 | Container | Host | Work per call | Instance type | Maximum instances | Maximum container cost for 730 hours |
 | --- | --- | --- | --- | --- | ---: |
-| `ScanRunner` | `ScanRunnerHost` | Scan one URL and stream progress | `basic` | 4 | 4 × 730 × $0.028008 = $81.78 |
+| `ScanRunner` | `ScanRunnerHost` | Scan one URL and stream progress | `basic` | 6 | 6 × 730 × $0.028008 = $122.68 |
 | `ToolRunner` | `ToolRunnerHost` | Run one free tool that needs a fetch | `basic` | 3 | 3 × 730 × $0.028008 = $61.34 |
 | `AuditRunner` | `AuditRunnerHost` | Prepare a site audit or scan its next page | `basic` | 1 | 1 × 730 × $0.028008 = $20.45 |
 | `OutboundRunner` | `OutboundRunnerHost` | Send one monitoring request or check its destination | `lite` | 1 | 1 × 730 × $0.007254 = $5.30 |
@@ -62,9 +62,9 @@ Workflow "Scan"
   run/<n> ────── ScanRunnerHost(scan id).runScan ──> container: ready, then scan (stream)
                  │   progress events ──> ScanProgressHub(scan id) ──> WebSocket subscribers
                  └── result ──> scan document ──> R2 (create only) ──> checksum
-  release ────── free the slot in the scanner queue
   complete ───── read the document from R2, one D1 batch: rows, scores, projection
   fail ───────── D1 conditional update, progress "failed"
+  release ────── wait until the container is gone, then free the slot in the scanner queue
 ```
 
 ## State machine of a scan
@@ -94,8 +94,8 @@ The progress Durable Object has its own phases: `queued`, `starting`, `running`,
 | `starting/<n>` | Progress `starting` | The progress fold ignores a repeated update after a terminal state. |
 | `run/<n>` | Check that the scan still runs. Run the scan. Build the document. `ScanDocumentStore.put`. Return the SHA-256. | `put` writes only when the key is free. A second run keeps the first document and returns its checksum. The step returns the checksum, not the result, so the D1 rows of the next step always come from the stored document. |
 | `complete` | Read the document by its checksum. `completeScan`. | The batch changes a scan only while it is active. A second run finds the scan `completed`, changes nothing, and only publishes `completed` again. |
-| `release` | Free the slot of the scan | A release of a free slot changes nothing. |
 | `fail` | `failScan` with the message | A conditional update |
+| `release` | `ScanRunnerHost.settle` waits until the container is gone. Then free the slot of the scan. | A container that is gone gives no wait. A release of a free slot changes nothing. |
 
 The quota is never touched in a step. Initiation takes the units before the scan exists, so a retried step cannot count a scan two times.
 
@@ -124,7 +124,13 @@ A scanned page is hostile input. JavaScript cannot interrupt synchronous code: a
 3. The host calls `ready()` on the container, with a limit of 30 s. This waits for the port and the program. A failure here is `RunnerNotReady`: the platform has no instance yet, as after a deploy.
 4. The host calls `scan()` and reads the stream. It forwards each progress event to the progress Durable Object. The deadline starts here.
 5. When the deadline passes, the host destroys the container. Destroy ends the process, also when its event loop is blocked. The result is `DeadlineExceeded`.
-6. After each scan the host destroys the container. The instance slot is free at once.
+6. The host answers the workflow at the terminal event of the stream (the result or the failure of the scan).
+7. The runner then sends its function counts and its CPU profile to Fallow Cloud, and ends the stream. This send takes at most 10 s.
+8. The host destroys the container at the end of the stream, or 15 s after the terminal event. The `release` step waits for this destroy before it frees the slot. When that wait breaks or the container still runs after three tries, the step logs it and frees the slot.
+
+When a run ends without a terminal event, the host destroys the container at once.
+
+The runner loads its source maps after it stops the profile of a scan. No scan waits for the maps, and the profile does not contain that load.
 
 The deadline is 150 s. The scanner needs at most `maxDurationMillis`: 20 s for the page, 15 s for each of the five checkers and the training exposure checker, and 3 s more for the agent protocols checker of `2027-01` (18 s), 113 s in total. `ScanJob` also stopped a scan at 150 s.
 
@@ -146,7 +152,7 @@ The container platform has no queue for a free instance. A container start that 
 - One `ScanAdmissionQueue` Durable Object (name `scanner`) holds the slots of the running scans and the queue. It runs one call at a time. `apps/api/src/scans/admission.ts` holds the rules; its unit tests cover the order, the lease and the stale entries.
 - The number of slots is `SCAN_RUNNER_CAPACITY`. The default and the maximum is `SCAN_RUNNER_SLOTS` (4). The container limit `maxInstances` is `SCAN_RUNNER_MAX_INSTANCES` (6), so the slots stay below it. The cost stays bound by the instance limit.
 - The workflow asks for a slot before the `start` step, so a queued scan stays `pending` in D1. Without a slot, the progress shows `queued` with `queue_position`, and the workflow sleeps 10 s and asks again. Only the first scans of the queue can take free slots.
-- The slot has a lease of two deadlines (a run step and one run again after a D1 or R2 error), the not-ready wait and 90 s (405 s). Each later attempt renews it. A running scan that lost its lease goes to the front of the queue, not to the end. The `release` step frees the slot at the end; a release that fails only logs, so the scan result never waits on the queue. A cancel and a stop of the cron job also free the slot or the queue place.
+- The slot has a lease of two deadlines (a run step and one run again after a D1 or R2 error), the not-ready wait and 90 s (405 s). Each later attempt renews it. A running scan that lost its lease goes to the front of the queue, not to the end. The `release` step of a scan that ran is the last step: it frees the slot after `complete` or `fail`. A scan that never got a slot leaves the queue before `fail`. A release that fails only logs, so the scan result never waits on the queue. A cancel and a stop of the cron job also free the slot or the queue place.
 - A queued scan that did not ask for 90 s (3 questions and 60 s) leaves the queue, so a stopped workflow does not block the scans behind it.
 - The longest wait in the queue is 30 minutes. Then the scan fails with "The scanner is busy. Try again later.".
 - The queue holds at most 500 scans. A new scan over that limit fails at once with the same text. The limit also bounds the one stored value of the object (about 50 KB, inferred).
