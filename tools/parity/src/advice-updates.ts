@@ -45,6 +45,80 @@ const adviceUpdates: ReadonlyArray<AdviceUpdate> = [
     from: "Restrictive directives like noindex or noai prevent AI systems from using your content.",
     to: "Restrictive directives like noindex or nosnippet can keep your content out of search results and AI answers.",
   },
+  // Standards review of 2026-12-22: DNS-AID draft name, MCP specification link,
+  // SEP-2127 server card and the Agent Skills discovery schema.
+  {
+    id: "1.14",
+    field: "references",
+    from: "draft-mozleywilliams-dnsop-dnsaid",
+    to: "draft-mozleywilliams-dawn-dnsaid",
+  },
+  {
+    id: "4.4",
+    field: "references",
+    from: "https://spec.modelcontextprotocol.io",
+    to: "https://modelcontextprotocol.io/specification",
+  },
+  {
+    id: "4.18",
+    field: "references",
+    from: "https://spec.modelcontextprotocol.io",
+    to: "https://modelcontextprotocol.io/specification",
+  },
+  {
+    id: "4.20",
+    field: "references",
+    from: "https://spec.modelcontextprotocol.io",
+    to: "https://modelcontextprotocol.io/specification",
+  },
+  {
+    id: "4.4",
+    field: "code_example",
+    from: '"$schema": "https://modelcontextprotocol.io/schema/server-card.json",\n  "name": "My Server",\n  "serverInfo": {"name": "My Server", "version": "1.0.0"},\n  "transport": {"type": "streamable-http", "endpoint": "https://',
+    to: '"$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",\n  "name": "com.example/my-server",\n  "version": "1.0.0",\n  "description": "Search and read product docs.",\n  "remotes": [{"type": "streamable-http", "url": "https://',
+  },
+  {
+    id: "4.4",
+    field: "code_example",
+    from: '/mcp"},\n  "capabilities": {"tools": {"listChanged": false}}\n}',
+    to: '/mcp"}]\n}',
+  },
+  {
+    id: "4.11",
+    field: "code_example",
+    from: '{\n  "$schema": "https://raw.githubusercontent.com/cloudflare/agent-skills-discovery-rfc/main/schema/index.schema.json",\n  "version": "0.2.0",\n  "skills": [\n    {\n      "name": "search-products",\n      "type": "skill-md",\n      "description": "Search the product catalog",\n      "url": "https://example.com/.well-known/agent-skills/search-products/SKILL.md",\n      "digest": "sha256:abc123..."\n    }\n  ]\n}',
+    to: '{\n  "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",\n  "skills": [\n    {\n      "name": "search-products",\n      "type": "skill-md",\n      "description": "Search the product catalog",\n      "url": "https://example.com/.well-known/agent-skills/search-products/SKILL.md",\n      "digest": "sha256:<64 hex>"\n    }\n  ]\n}',
+  },
+  {
+    id: "4.4",
+    field: "references",
+    from: "SEP-1649 server card",
+    to: "SEP-2127 MCP Server Cards",
+  },
+  {
+    id: "4.4",
+    field: "references",
+    from: "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2127",
+    to: "https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2127-mcp-server-cards.md",
+  },
+  {
+    id: "4.18",
+    field: "references",
+    from: "SEP-1649 server card",
+    to: "SEP-2127 MCP Server Cards",
+  },
+  {
+    id: "4.18",
+    field: "references",
+    from: "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2127",
+    to: "https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2127-mcp-server-cards.md",
+  },
+  {
+    id: "4.4",
+    field: "why",
+    from: "SEP-1649 (modelcontextprotocol PR 2127) defines the new server-card.json schema with serverInfo, transport, and capabilities fields.",
+    to: "SEP-2127 defines the server card: the name, version and description of a server and its remote endpoints.",
+  },
 ];
 
 const updatedText = (updates: ReadonlyArray<AdviceUpdate>, text: string): string =>
