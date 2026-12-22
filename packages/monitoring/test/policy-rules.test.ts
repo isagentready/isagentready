@@ -87,6 +87,29 @@ describe("Policy refusals", () => {
     ]);
   });
 
+  it("refuses only the check that the baseline skipped, and only for the stable core", () => {
+    const checkpoint = { name: null, why: null, recommendation: null };
+    const skipped = {
+      ...baseline,
+      evidence: {
+        ...evidence,
+        profileResults: { ai_search_visibility: { applicable: true, score: 80 } },
+        checkpoints: [
+          { ...checkpoint, checkpointId: "1.1", status: "pass" },
+          { ...checkpoint, checkpointId: "1.2", status: "skip" },
+        ],
+      },
+    };
+    const of = (profile: string, id: string) =>
+      problems({
+        baseline: skipped,
+        params: { ...params, profile, required_checks: [{ id, minimum_status: "pass" }] },
+      });
+    expect(of("stable_core", "1.1")).toEqual([]);
+    expect(of("stable_core", "1.2")).toEqual(["required_checks:not_stable"]);
+    expect(of("ai_search_visibility", "1.2")).toEqual([]);
+  });
+
   it("refuses two exceptions for one check and an exception without an expiry", () => {
     const exception = {
       checkpoint_id: "1.1",
@@ -96,7 +119,9 @@ describe("Policy refusals", () => {
     const of = (exceptions: PolicyParams["exceptions"]) =>
       problems({ params: { ...params, exceptions } });
     expect(of([exception, exception])).toEqual(["exceptions:duplicate_ids"]);
-    expect(of([{ ...exception, expires_at: null }])).toEqual(["exceptions:invalid_expiry"]);
+    for (const expires_at of [null, isoMicros(NOW), isoMicros(NOW - DAY)]) {
+      expect(of([{ ...exception, expires_at }])).toEqual(["exceptions:invalid_expiry"]);
+    }
     expect(of([{ reason: "Approved" }])).toEqual(["exceptions:not_required"]);
   });
 
@@ -176,5 +201,8 @@ describe("Policy profiles", () => {
       expect([name, isStablePolicyCheckpoint(null, name)]).toEqual([name, false]);
     }
     expect(isStablePolicyCheckpoint("1.1", "stable_core")).toBe(true);
+    // A core check that another profile does not map, and a check that no scan gives any more.
+    expect(isStablePolicyCheckpoint("3.1", "api_tool_readiness")).toBe(false);
+    expect(isStablePolicyCheckpoint("2.5", "stable_core")).toBe(false);
   });
 });

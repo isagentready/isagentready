@@ -17,6 +17,7 @@ import {
   opaqueKey,
   ownershipVerifiedEvent,
 } from "../src/EventData.ts";
+import { jsonString } from "../src/Json.ts";
 import { checkOptions, eligibleBaselines } from "../src/RecommendedBaseline.ts";
 import { loadScanEvidence } from "../src/ScanEvidence.ts";
 import { completedScan, DAY, verifiedSite } from "./fixtures.ts";
@@ -121,6 +122,13 @@ describe("Event data rules", () => {
   });
 });
 
+describe("JSON text of a string", () => {
+  it("escapes as Jason does, because the subscription id is a hash of the text", () => {
+    expect(jsonString('a"\\\b\f\n\r\t/é😀')).toBe(String.raw`"a\"\\\b\f\n\r\t/é😀"`);
+    expect(jsonString("\u0000\u001f \u007f")).toBe('"\\u0000\\u001F \u007f"');
+  });
+});
+
 describe("Baseline options", () => {
   const checkpoint = (checkpointId: string, status: string) => ({
     checkpointId,
@@ -163,6 +171,17 @@ describe("Baseline options", () => {
         eligible: false,
       },
     ]);
+    const ids = ["3.10", "1.13", "3.9", "1.2", "3.11", "1.1", "2.1"];
+    const sorted = checkOptions(Arr.map(ids, (id) => checkpoint(id, "pass")));
+    expect(Arr.map(sorted, (option) => option.id)).toEqual([
+      "1.1",
+      "1.2",
+      "1.13",
+      "2.1",
+      "3.9",
+      "3.10",
+      "3.11",
+    ]);
     expect(checkOptions([checkpoint("1.1", "skip"), checkpoint("1.2", "missing")])).toEqual([]);
   });
 
@@ -180,10 +199,14 @@ describe("Baseline options", () => {
         score: 80,
         checkpoints: [["1.1", "pass"]],
       });
-      yield* completedScan(setup.website, { at: now, score: 80, checkpoints: [] });
+      const third = yield* completedScan(setup.website, { at: now, score: 80, checkpoints: [] });
       const list = yield* eligibleBaselines(setup.website.id);
       const stale = new Map(Arr.map(list, (item) => [item.scan.id, item.stale] as const));
-      expect([stale.get(first.id), stale.get(second.id)]).toEqual([true, false]);
+      expect(Arr.map([first, second, third], (scan) => stale.get(scan.id))).toEqual([
+        true,
+        false,
+        false,
+      ]);
     }).pipe(Effect.provide(flowLayer)),
   );
 });

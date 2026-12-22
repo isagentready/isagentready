@@ -75,6 +75,7 @@ describe("Alarms", () => {
   it("rechecks the ownership at most every 5 minutes inside the last 7 days", () => {
     expect(ownershipRecheckAt({ ...site, ownership_checked_at: 2 * DAY }, NOW)).toBe(93 * DAY);
     expect(ownershipRecheckAt({ ...site, ownership_expires_at: NOW }, NOW)).toBeNull();
+    expect(ownershipRecheckAt({ ...site, ownership_expires_at: NOW - DAY }, NOW)).toBeNull();
     expect(ownershipRecheckAt({ ...site, ownership_expires_at: null }, NOW)).toBeNull();
   });
 
@@ -86,6 +87,8 @@ describe("Alarms", () => {
     expect(nextAlarmAt({ ...later, schedule: null }, now, true)).toBe(now + 5 * MINUTES);
     expect(nextAlarmAt(site, NOW)).toBe(alarmAt(site));
     expect(nextAlarmAt({ ...site, status: "paused" }, NOW)).toBeNull();
+    // An expired ownership needs no recheck, also after the alarm queued one.
+    expect(nextAlarmAt({ ...site, ownership_expires_at: NOW }, NOW, true)).toBe(alarmAt(site));
   });
 });
 
