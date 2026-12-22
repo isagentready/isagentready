@@ -24,7 +24,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
-import type { DatabaseError, LimitExceeded } from "@isagentready/db/Errors";
+import type { BatchError, DatabaseError, LimitExceeded, QueryError } from "@isagentready/db/Errors";
 import { currentMethodologyVersion as methodologyVersion } from "@isagentready/scanner/current-version";
 import { ProgressSink } from "./pipeline.ts";
 import {
@@ -188,6 +188,52 @@ export const startWorkflow = (workflows: WorkflowControl, scanId: string): Effec
       ),
     ),
   );
+
+/**
+ * Runs a creation batch that took units. `None` means that a plan lost a
+ * race. Units go back only when the batch created nothing. D1 can commit a
+ * batch and still report an error, so `stored` reads the rows by id. When
+ * that read fails too, the units stay taken: the error costs the client its
+ * units, never a free scan. A scan from that read can have ended already.
+ */
+export const createPaid = <A, RC, RS, RF>(batch: {
+  readonly create: Effect.Effect<A, BatchError, RC>;
+  readonly stored: Effect.Effect<Option.Option<A>, QueryError, RS>;
+  readonly refund: Effect.Effect<void, ScanServiceUnavailable, RF>;
+}): Effect.Effect<Option.Option<A>, QueryError | ScanServiceUnavailable, RC | RS | RF> =>
+  Effect.gen(function* () {
+    const created = yield* Effect.result(batch.create);
+    if (created._tag === "Success") {
+      return Option.some(created.success);
+    }
+    const error = created.failure;
+    if (error._tag === "@isagentready/db/BatchConflict") {
+      yield* batch.refund;
+      return Option.none<A>();
+    }
+    const stored = yield* batch.stored.pipe(Effect.mapError(() => error));
+    if (Option.isSome(stored)) {
+      return stored;
+    }
+    yield* batch.refund;
+    return yield* error;
+  });
+
+/**
+ * Starts the workflow of a created scan. A scan from a late read can have
+ * ended, for example when another request replaced it. This request already
+ * paid for one scan, so it takes the `current` scan and creates no second one.
+ */
+export const startCreated = <A extends { readonly scan: Pick<ScanRow, "id" | "status"> }, E, R>(
+  workflows: WorkflowControl,
+  created: A,
+  current: Effect.Effect<A, E, R>,
+): Effect.Effect<A, E, R> =>
+  created.scan.status === "pending" || created.scan.status === "running"
+    ? // A scan can still end before this start. Its workflow then finds a row that is not
+      // active and does nothing.
+      Effect.as(startWorkflow(workflows, created.scan.id), created)
+    : current;
 
 /** `prepare_website_initiation/3`. */
 const prepareWebsite = (website: WebsiteRow, settings: InitiationSettings) =>
