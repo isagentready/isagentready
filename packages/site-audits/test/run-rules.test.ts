@@ -1,0 +1,442 @@
+/**
+ * The rules of the run lifecycle. The tests cover the claim of an attempt and
+ * the stored crawl between steps. They also cover failed writes, the skip of
+ * a page and the times of the rescue pass.
+ */
+import { describe, expect, it } from "@effect/vitest";
+import { BatchConflict, DatabaseError } from "@isagentready/db/Errors";
+import { SiteAudits } from "@isagentready/db/SiteAudits";
+import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
+import * as TestClock from "effect/testing/TestClock";
+import { ownerHash } from "../src/Access.ts";
+import { AuditEngine, localAuditEngine } from "../src/AuditEngine.ts";
+import { AuditEngineUnavailable } from "../src/Errors.ts";
+import {
+  auditStep,
+  claimAuditRun,
+  failureMessage,
+  memoryReportStore,
+  rescueAuditRuns,
+  skipAuditPage,
+  type StepOutcome,
+} from "../src/Runs.ts";
+import { auditLayer } from "./support/layers.ts";
+import { fakeCheckers, fakeTraining, makeNetwork, type Routes } from "./support/network.ts";
+
+const scanOptions = { checkers: fakeCheckers, trainingExposure: fakeTraining };
+
+const html = (body: string) => ({
+  body: `<!doctype html><html lang='en'><head><title>Fixture</title></head><body><main><h1>Page</h1>${body}</main></body></html>`,
+  contentType: "text/html",
+});
+
+const text = (body: string) => ({ body, contentType: "text/plain" });
+
+/** A paid order for `url` and the id of its first queued run. */
+const purchase = (url = "https://example.com/") =>
+  Effect.gen(function* () {
+    const audits = yield* SiteAudits;
+    const order = yield* audits.createOrder({
+      url,
+      ownerHash: yield* ownerHash(Str.repeat("r", 48)),
+      plan: "standard",
+      amountCents: 3900,
+      currency: "eur",
+      maxPages: 100,
+    });
+    yield* audits.attachCheckout(order.id, `cs_${order.id}`, "https://checkout.stripe.com/c/1");
+    const event = yield* audits.applyEvent({
+      kind: "paid",
+      eventId: `evt_${order.id}`,
+      checkoutId: `cs_${order.id}`,
+      paymentIntentId: `pi_${order.id}`,
+    });
+    return { orderId: order.id, runId: Option.getOrThrow(event.run).id };
+  });
+
+const runOf = (runId: string) =>
+  Effect.map(
+    Effect.flatMap(Effect.service(SiteAudits), (audits) => audits.getRunWithOrder(runId)),
+    (found) => Option.getOrThrow(found).run,
+  );
+
+/** The outcomes of the steps of a claimed run, up to the first outcome that is not `continue`. */
+const stepsToEnd = (runId: string) =>
+  Effect.gen(function* () {
+    const outcomes: Array<StepOutcome> = [];
+    for (let index = 0; index < 20; index += 1) {
+      const outcome = yield* auditStep(runId);
+      outcomes.push(outcome);
+      if (outcome.kind !== "continue") {
+        return outcomes;
+      }
+    }
+    return outcomes;
+  });
+
+const layerWith = (routes: Routes) =>
+  Layer.mergeAll(
+    auditLayer(),
+    memoryReportStore,
+    localAuditEngine(scanOptions).pipe(Layer.provideMerge(makeNetwork(routes).layer)),
+  );
+
+/** The write faults of the data layer that a test switches on. */
+interface Faults {
+  saveCrawlStep: DatabaseError | BatchConflict | null;
+  finishRun: DatabaseError | BatchConflict | null;
+}
+
+/** The data layer with the faults of `faults`, a report store and a local engine. */
+const faultyLayer = (faults: Faults, routes: Routes) =>
+  Layer.mergeAll(
+    Layer.effect(
+      SiteAudits,
+      Effect.map(Effect.service(SiteAudits), (audits) =>
+        SiteAudits.of({
+          ...audits,
+          saveCrawlStep: (input) =>
+            faults.saveCrawlStep === null
+              ? audits.saveCrawlStep(input)
+              : Effect.fail(faults.saveCrawlStep),
+          finishRun: (runId, outcome, generation) =>
+            faults.finishRun === null
+              ? audits.finishRun(runId, outcome, generation)
+              : Effect.fail(faults.finishRun),
+        }),
+      ),
+    ).pipe(Layer.provide(auditLayer())),
+    memoryReportStore,
+    localAuditEngine(scanOptions).pipe(Layer.provideMerge(makeNetwork(routes).layer)),
+  );
+
+/** The stored crawl of a run, with the fields of its crawl as data. */
+const StoredState = Schema.Struct({
+  context: Schema.Unknown,
+  crawl: Schema.Record(Schema.String, Schema.Unknown),
+});
+
+const databaseError = new DatabaseError({ operation: "test", message: "unavailable" });
+const conflict = new BatchConflict({ operation: "test" });
+
+describe("the failure message of a run", () => {
+  it("names the time limit only for a timeout", () => {
+    expect(failureMessage("timeout")).toBe("The audit exceeded its time limit. You can retry it.");
+    expect(failureMessage("abandoned")).toBe("The audit could not complete. You can retry it.");
+  });
+});
+
+describe("the claim of an attempt", () => {
+  it.effect("stops a stale generation and keeps the running run of the current generation", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* claimAuditRun(runId, 1, 0);
+      expect(yield* claimAuditRun(runId, 1, 7)).toEqual({
+        kind: "stop",
+        reason: "stale_generation",
+      });
+      expect((yield* runOf(runId)).status).toBe("running");
+    }).pipe(Effect.provide(layerWith({}))),
+  );
+
+  it.effect("stops a repeated claim after a refund of the order", () =>
+    Effect.gen(function* () {
+      const { orderId, runId } = yield* purchase();
+      yield* claimAuditRun(runId, 1, 0);
+      yield* (yield* SiteAudits).applyEvent({
+        kind: "refunded",
+        eventId: "evt_refund",
+        paymentIntentId: `pi_${orderId}`,
+      });
+      expect(yield* claimAuditRun(runId, 1, 0)).toEqual({ kind: "stop", reason: "not_paid" });
+    }).pipe(Effect.provide(layerWith({}))),
+  );
+
+  it.effect("stops when another change wins and the run can be claimed again", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      const audits = yield* SiteAudits;
+      const lost = claimAuditRun(runId, 1, 0).pipe(
+        Effect.provideService(
+          SiteAudits,
+          SiteAudits.of({ ...audits, claimRun: () => Effect.succeedNone }),
+        ),
+      );
+      expect(yield* lost).toEqual({ kind: "stop", reason: "not_claimable" });
+      expect((yield* runOf(runId)).status).toBe("queued");
+    }).pipe(Effect.provide(layerWith({}))),
+  );
+
+  it.effect("fails the run when a claim passes the attempt limit", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      for (const attempt of [1, 2, 3]) {
+        expect((yield* claimAuditRun(runId, attempt, 0)).kind).toBe("claimed");
+      }
+      expect(yield* claimAuditRun(runId, 4, 0)).toEqual({ kind: "stop", reason: "retry_limit" });
+      const run = yield* runOf(runId);
+      expect([run.status, run.error]).toEqual(["failed", failureMessage("retry_limit")]);
+    }).pipe(Effect.provide(layerWith({}))),
+  );
+});
+
+describe("the first step of a run", () => {
+  it.effect("fails the run of an order whose URL is not an audit page", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase("https://example.com/logout");
+      yield* claimAuditRun(runId, 1, 0);
+      expect(yield* auditStep(runId)).toEqual({ kind: "finished", status: "failed" });
+      expect((yield* runOf(runId)).status).toBe("failed");
+    }).pipe(Effect.provide(layerWith({}))),
+  );
+
+  it.effect("returns an unavailable engine as an error and keeps the run for a retry", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* claimAuditRun(runId, 1, 0);
+      expect(yield* Effect.flip(auditStep(runId))).toEqual(
+        new AuditEngineUnavailable({ reason: "not_ready" }),
+      );
+      const run = yield* runOf(runId);
+      expect([run.status, run.crawl_position]).toEqual(["running", 0]);
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          auditLayer(),
+          memoryReportStore,
+          Layer.succeed(
+            AuditEngine,
+            AuditEngine.of({
+              prepare: () => Effect.fail(new AuditEngineUnavailable({ reason: "not_ready" })),
+              nextPage: () => Effect.fail(new AuditEngineUnavailable({ reason: "page_failed" })),
+            }),
+          ),
+        ),
+      ),
+    ),
+  );
+});
+
+describe("the stored crawl between steps", () => {
+  it.effect("stores each page of a crawl and finishes after the last page", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* claimAuditRun(runId, 1, 0);
+      expect(yield* stepsToEnd(runId)).toEqual([
+        { kind: "continue" },
+        { kind: "continue" },
+        { kind: "continue" },
+        { kind: "finished", status: "completed" },
+      ]);
+      const pages = yield* (yield* SiteAudits).crawlPages(runId, 0);
+      expect(pages).toMatchObject([
+        { url: "https://example.com/", status: "completed" },
+        { url: "https://example.com/one", status: "completed" },
+      ]);
+    }).pipe(
+      Effect.provide(
+        layerWith({
+          "https://example.com/": html('<a href="/one">one</a>'),
+          "https://example.com/one": html("<p>one</p>"),
+        }),
+      ),
+    ),
+  );
+
+  it.effect("keeps a robots rule that does not start with a slash", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* claimAuditRun(runId, 1, 0);
+      yield* stepsToEnd(runId);
+      const pages = yield* (yield* SiteAudits).crawlPages(runId, 0);
+      expect(pages[1]).toMatchObject({ url: "https://example.com/x/deny", status: "blocked" });
+    }).pipe(
+      Effect.provide(
+        layerWith({
+          "https://example.com/": html('<a href="/x/deny">deny</a>'),
+          "https://example.com/x/deny": html("<p>deny</p>"),
+          "https://example.com/robots.txt": text("User-agent: *\nDisallow: *deny"),
+        }),
+      ),
+    ),
+  );
+
+  it.effect("keeps an allow rule of robots.txt between two steps", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* claimAuditRun(runId, 1, 0);
+      yield* stepsToEnd(runId);
+      const pages = yield* (yield* SiteAudits).crawlPages(runId, 0);
+      expect(pages).toMatchObject([
+        { url: "https://example.com/", status: "completed" },
+        { url: "https://example.com/one", status: "blocked" },
+      ]);
+    }).pipe(
+      Effect.provide(
+        layerWith({
+          "https://example.com/": html('<a href="/one">one</a>'),
+          "https://example.com/one": html("<p>one</p>"),
+          "https://example.com/robots.txt": text("User-agent: *\nDisallow: /\nAllow: /$"),
+        }),
+      ),
+    ),
+  );
+
+  it.effect("stores a page that the engine marks as the last one", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* claimAuditRun(runId, 1, 0);
+      const engine = yield* AuditEngine;
+      const outcome = yield* auditStep(runId).pipe(
+        Effect.andThen(auditStep(runId)),
+        Effect.provideService(
+          AuditEngine,
+          AuditEngine.of({
+            ...engine,
+            nextPage: (input) =>
+              Effect.map(engine.nextPage(input), (step) => ({ ...step, done: true })),
+          }),
+        ),
+      );
+      expect(outcome).toEqual({ kind: "continue" });
+      expect(yield* (yield* SiteAudits).crawlPages(runId, 0)).toHaveLength(1);
+    }).pipe(Effect.provide(layerWith({ "https://example.com/": html("<p>home</p>") }))),
+  );
+
+  it.effect("continues a stored crawl whose robots.txt is unavailable", () =>
+    Effect.gen(function* () {
+      const audits = yield* SiteAudits;
+      const { runId } = yield* purchase();
+      yield* claimAuditRun(runId, 1, 0);
+      expect(yield* auditStep(runId)).toEqual({ kind: "continue" });
+      // The first step stored the crawl. The test stores it again with robots.txt unavailable.
+      const stored = yield* Schema.decodeUnknownEffect(StoredState)(
+        (yield* runOf(runId)).crawl_state,
+      );
+      yield* audits.saveCrawlStep({
+        runId,
+        generation: 0,
+        position: 1,
+        state: { ...stored, crawl: { ...stored.crawl, robotsState: "unavailable" } },
+        progress: {},
+        page: null,
+        newUrls: [],
+      });
+      expect(yield* auditStep(runId)).toEqual({ kind: "continue" });
+      const pages = yield* audits.crawlPages(runId, 0);
+      expect(pages[0]).toMatchObject({ url: "https://example.com/", status: "blocked" });
+    }).pipe(Effect.provide(layerWith({ "https://example.com/": html("<p>home</p>") }))),
+  );
+
+  it.effect("fails the run when the stored crawl does not decode", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* claimAuditRun(runId, 1, 0);
+      yield* (yield* SiteAudits).saveCrawlStep({
+        runId,
+        generation: 0,
+        position: 0,
+        state: { context: "broken" },
+        progress: {},
+        page: null,
+        newUrls: [],
+      });
+      expect(yield* auditStep(runId)).toEqual({ kind: "finished", status: "failed" });
+      expect((yield* runOf(runId)).status).toBe("failed");
+    }).pipe(Effect.provide(layerWith({}))),
+  );
+});
+
+describe("a failed write of a step", () => {
+  const routes = { "https://example.com/": html("<p>home</p>") };
+
+  it.effect("returns a database error of a step write and continues after a conflict", () => {
+    const faults: Faults = { saveCrawlStep: null, finishRun: null };
+    return Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* claimAuditRun(runId, 1, 0);
+      faults.saveCrawlStep = databaseError;
+      expect(yield* Effect.flip(auditStep(runId))).toEqual(databaseError);
+      faults.saveCrawlStep = conflict;
+      expect(yield* auditStep(runId)).toEqual({ kind: "continue" });
+    }).pipe(Effect.provide(faultyLayer(faults, routes)));
+  });
+
+  it.effect("returns a database error of the last write and finishes after a conflict", () => {
+    const faults: Faults = { saveCrawlStep: null, finishRun: null };
+    return Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* claimAuditRun(runId, 1, 0);
+      expect(yield* auditStep(runId)).toEqual({ kind: "continue" });
+      expect(yield* auditStep(runId)).toEqual({ kind: "continue" });
+      faults.finishRun = databaseError;
+      expect(yield* Effect.flip(auditStep(runId))).toEqual(databaseError);
+      faults.finishRun = conflict;
+      expect(yield* auditStep(runId)).toEqual({ kind: "finished", status: "completed" });
+    }).pipe(Effect.provide(faultyLayer(faults, routes)));
+  });
+});
+
+describe("the skip of a page", () => {
+  it.effect("stops for a run that is not running or does not exist", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* claimAuditRun(runId, 1, 0);
+      yield* stepsToEnd(runId);
+      const pagesBefore = yield* (yield* SiteAudits).crawlPages(runId, 0);
+      for (const id of [runId, "00000000-0000-4000-8000-000000000000"]) {
+        expect(yield* skipAuditPage(id, "runner_stopped")).toEqual({
+          kind: "stop",
+          reason: "not_running",
+        });
+      }
+      expect(yield* (yield* SiteAudits).crawlPages(runId, 0)).toEqual(pagesBefore);
+    }).pipe(Effect.provide(layerWith({ "https://example.com/": html("<p>home</p>") }))),
+  );
+
+  it.effect("fails the run with the reason of the skip on the first step", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* claimAuditRun(runId, 1, 0);
+      expect(yield* skipAuditPage(runId, "timeout")).toEqual({
+        kind: "finished",
+        status: "failed",
+      });
+      expect((yield* runOf(runId)).error).toBe(failureMessage("timeout"));
+    }).pipe(Effect.provide(layerWith({}))),
+  );
+});
+
+describe("the times of the rescue pass", () => {
+  const restarted = Effect.map(rescueAuditRuns, (rescue) =>
+    Arr.map(rescue.restart, (start) => start.run.id),
+  );
+
+  it.effect("restarts a running run after exactly 65 minutes without a step", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* claimAuditRun(runId, 1, 0);
+      yield* TestClock.adjust("10 minutes");
+      expect(yield* restarted).toEqual([]);
+      yield* TestClock.adjust("54 minutes");
+      expect(yield* restarted).toEqual([]);
+      yield* TestClock.adjust("1 minute");
+      expect(yield* restarted).toEqual([runId]);
+    }).pipe(Effect.provide(layerWith({}))),
+  );
+
+  it.effect("restarts a queued run after exactly 5 minutes without a claim", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* TestClock.adjust("4 minutes");
+      expect(yield* restarted).toEqual([]);
+      yield* TestClock.adjust("1 minute");
+      expect(yield* restarted).toEqual([runId]);
+    }).pipe(Effect.provide(layerWith({}))),
+  );
+});
