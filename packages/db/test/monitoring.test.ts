@@ -567,6 +567,19 @@ describe("Monitoring evaluation", () => {
       }).pipe(Effect.provide(layer)),
   );
 
+  it.effect.each([true, false])("stores a changed methodology as %s", (methodologyChanged) =>
+    Effect.gen(function* () {
+      const monitoring = yield* Monitoring;
+      const { run } = yield* evaluatedSetup;
+      const stored = yield* monitoring.persistEvaluation({
+        run,
+        ...evaluation(run),
+        methodologyChanged,
+      });
+      expect(stored.run.methodology_changed).toBe(methodologyChanged);
+    }).pipe(Effect.provide(layer)),
+  );
+
   // The access-managed e-mail channel does not count against the limit of ten,
   // so a site can have eleven verified channels. Each gets its delivery.
   it.effect("creates one delivery for each verified channel, also above ten", () =>
