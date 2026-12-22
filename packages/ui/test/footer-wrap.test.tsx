@@ -2,6 +2,7 @@
  * The footer holds version names such as "2027-01" and "AGPL-3.0". A browser can break a line after
  * the hyphen, so "2027-" and "01" end up on two lines. The bottom row also has dividers between
  * the items, and a divider must not stand alone at the start or the end of a line.
+ * A Dutch label is longer than the English one, and a label must stay inside its column.
  */
 import { overwriteGetLocale } from "@isagentready/i18n";
 import { chromium, type Browser } from "playwright";
@@ -15,6 +16,8 @@ type Layout = {
   readonly brokenTokens: ReadonlyArray<string>;
   /** The number of visible dividers without an item on the same line at both sides. */
   readonly danglingDividers: number;
+  /** Each label that is wider than its column. */
+  readonly wideLabels: ReadonlyArray<string>;
 };
 
 /** Runs in the page: each hyphenated token of the footer text that covers more than one line. */
@@ -64,6 +67,17 @@ const countDanglingDividers = (): number => {
   return spans.length + lines.length;
 };
 
+/** Runs in the page: each label of a link group that ends past the right edge of its column. */
+const findWideLabels = (): ReadonlyArray<string> =>
+  [...document.querySelectorAll("[data-footer-navigation] :is(h2, li a)")]
+    .filter((label) => {
+      const column = label.closest("[data-footer-navigation]") ?? label;
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      return range.getBoundingClientRect().right > column.getBoundingClientRect().right + 0.5;
+    })
+    .map((label) => label.textContent ?? "");
+
 /** Runs in the page: the number of items that draw a line before themselves. */
 const countDrawnLines = (): number =>
   [...document.querySelectorAll("footer *")].filter(
@@ -99,8 +113,9 @@ describe("the footer", () => {
     );
     const brokenTokens = await page.evaluate(findBrokenTokens);
     const danglingDividers = await page.evaluate(countDanglingDividers);
+    const wideLabels = await page.evaluate(findWideLabels);
     drawnLines = await page.evaluate(countDrawnLines);
-    const layout = { brokenTokens, danglingDividers };
+    const layout = { brokenTokens, danglingDividers, wideLabels };
     await page.close();
     return layout;
   };
@@ -141,5 +156,17 @@ describe("the footer", () => {
   ])("shows no divider alone at a line edge in %s at %i px", async (locale, width) => {
     const { danglingDividers } = await measure(locale, width);
     expect(danglingDividers).toBe(0);
+  });
+
+  it.each([
+    ["nl", 390],
+    ["en", 1024],
+    ["nl", 1024],
+    ["nl", 1152],
+    ["nl", 1280],
+    ["nl", 1440],
+  ])("keeps each label inside its column in %s at %i px", async (locale, width) => {
+    const { wideLabels } = await measure(locale, width);
+    expect(wideLabels).toEqual([]);
   });
 });
