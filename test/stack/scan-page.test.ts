@@ -17,6 +17,7 @@ import Stack from "../../alchemy.run.ts";
 import { olderScan } from "../../packages/scan-page/test/fixtures.ts";
 import { startGate } from "./support/gate.ts";
 import { internalHeaders } from "./support/internal.ts";
+import { navigate } from "./support/navigate.ts";
 import { cancelScan, getScan, postScan, recordProgress } from "./support/scanClient.ts";
 import type { ScanProgressState } from "../../packages/scan-progress/src/client.ts";
 
@@ -143,7 +144,7 @@ const launch: Effect.Effect<Browser, never, Scope.Scope> = Effect.acquireRelease
 const openPage = (browser: Browser, url: string): Effect.Effect<BrowserPage> =>
   Effect.gen(function* () {
     const page = yield* Effect.promise(() => browser.newPage());
-    yield* Effect.promise(() => page.goto(url));
+    yield* navigate(page, url);
     return page;
   });
 
