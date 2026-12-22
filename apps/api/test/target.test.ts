@@ -849,8 +849,8 @@ describe("pageTarget", () => {
 
   it("gives a target URL that it accepts again for the longest host and the longest path", () => {
     const label = Str.repeat(56)("𠀀");
-    const host = `${label}.${label}.${label}.com`;
-    expect(new URL(`https://${host}`).hostname).toHaveLength(195);
+    const host = `${label}.${label}.${label}.${Str.repeat(54)("𠀀")}`;
+    expect(new URL(`https://${host}`).hostname).toHaveLength(253);
     const target = pageTarget(`https://${host}/${Str.repeat(1023)("a")}`);
     expect(target).toMatchObject({ ok: true, domain: host });
     expect(target.ok ? pageTarget(target.targetUrl) : undefined).toEqual(target);
