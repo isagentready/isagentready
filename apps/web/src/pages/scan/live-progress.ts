@@ -9,7 +9,9 @@ import {
   subscribeToScanProgress,
   type ScanPhase,
 } from "@isagentready/scan-progress/client";
+import type { ScanState } from "@isagentready/scan-page/model";
 import { useEffect, useRef, useState } from "react";
+import type { ApiResult } from "../../server/api-client.ts";
 import { pollScanState } from "./server-functions.ts";
 
 /** The progress that the scanning view shows. */
@@ -94,6 +96,11 @@ const phaseOfStatus = (status: string): ScanPhase => {
   }
 };
 
+/** The server function that gives the state of a scan. */
+export type PollScanState = (input: {
+  readonly data: { readonly scanId: string };
+}) => Promise<ApiResult<ScanState>>;
+
 /**
  * Follows the progress of one scan. `onTerminal` runs one time, when the scan completes, fails or
  * is canceled.
@@ -102,11 +109,15 @@ export const useLiveProgress = (
   scanId: string,
   initial: LiveProgress,
   onTerminal: (phase: ScanPhase) => void,
+  /** Asks the state of the scan. A page scan has an endpoint of its own. */
+  pollState: PollScanState = pollScanState,
 ): LiveProgress => {
   const [progress, setProgress] = useState(initial);
   const terminalHandler = useRef(onTerminal);
+  const pollHandler = useRef(pollState);
   useEffect(() => {
     terminalHandler.current = onTerminal;
+    pollHandler.current = pollState;
   });
   useEffect(() => {
     let stopped = false;
@@ -126,7 +137,7 @@ export const useLiveProgress = (
       }
     };
     const poll = async (): Promise<void> => {
-      const state = await pollScanState({ data: { scanId } }).catch(() => null);
+      const state = await pollHandler.current({ data: { scanId } }).catch(() => null);
       if (stopped || !pollingActive) {
         return;
       }

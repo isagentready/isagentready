@@ -175,6 +175,79 @@ describe("serialize_scan_report", () => {
     });
   });
 
+  describe("the profiles of a scan under 2027-01", () => {
+    const profile_results = {
+      ai_search_visibility: { state: "scored", score: 48, grade: "D" },
+      browser_agent_usability: { state: "unavailable", score: null, grade: null },
+      api_tool_readiness: { state: "not_applicable", score: null, grade: null },
+    };
+    const scan = reportScan({ methodology_version: "2027-01", profile_results });
+
+    it("tell which profile applies, in the scan and in the rankings", () => {
+      const expected = {
+        ai_search_visibility: { score: 48, applicable: true, completeness: "complete" },
+        browser_agent_usability: { score: null, applicable: false, completeness: "incomplete" },
+        api_tool_readiness: { score: null, applicable: false, completeness: "not_applicable" },
+        // The version has no commerce profile.
+        agentic_commerce: { score: null, applicable: false, completeness: "not_applicable" },
+      };
+      expect(build(scan)["profiles"]).toMatchObject(expected);
+      expect(legacyScan(builder, scan, "example.com", timing)["profiles"]).toMatchObject(expected);
+    });
+
+    it("have a grade of the bands of the version", () => {
+      const grades = Arr.map([39, 40, 59, 60, 74, 75, 89, 90, 99], (score) => {
+        const report = build(
+          reportScan({
+            methodology_version: "2027-01",
+            profile_results: { ai_search_visibility: { state: "scored", score } },
+          }),
+        );
+        const profiles = report["profiles"];
+        return Predicate.hasProperty(profiles, "ai_search_visibility") &&
+          Predicate.hasProperty(profiles.ai_search_visibility, "grade")
+          ? profiles.ai_search_visibility.grade
+          : undefined;
+      });
+      expect(grades).toEqual(["F", "D", "D", "C", "C", "B", "B", "A", "A"]);
+    });
+
+    it("make no claim for a profile without a stored result", () => {
+      const missing = build(reportScan({ methodology_version: "2027-01", profile_results: {} }));
+      expect(missing["profiles"]).toMatchObject({
+        ai_search_visibility: { applicable: false, completeness: "incomplete" },
+        agentic_commerce: { applicable: false, completeness: "not_applicable" },
+      });
+    });
+
+    it("keep the applicability of a stored result without a state", () => {
+      const stored = reportScan({
+        methodology_version: "2027-01",
+        profile_results: {
+          ai_search_visibility: { score: 100, applicable: true, complete: true },
+          api_tool_readiness: { score: null, applicable: false, complete: true },
+        },
+      });
+      expect(legacyScan(builder, stored, "example.com", timing)["profiles"]).toMatchObject({
+        ai_search_visibility: { score: 100, applicable: true, completeness: "complete" },
+        api_tool_readiness: { score: null, applicable: false, completeness: "not_applicable" },
+      });
+    });
+
+    it("do not change for a scan of an older version", () => {
+      const older = reportScan({
+        profile_results: {
+          ai_search_visibility: { score: 48, applicable: true, complete: true },
+          api_tool_readiness: { score: null, applicable: false, complete: true },
+        },
+      });
+      expect(build(older)["profiles"]).toMatchObject({
+        ai_search_visibility: { score: 48, grade: "C", applicable: true, completeness: "complete" },
+        api_tool_readiness: { grade: null, applicable: false, completeness: "not_applicable" },
+      });
+    });
+  });
+
   it("keeps the deprecated browser task list, always empty", () => {
     const report = build(reportScan());
     expect(report.browser_tasks).toEqual([]);

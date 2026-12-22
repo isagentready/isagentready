@@ -837,6 +837,29 @@ describe("the body of a server function call", () => {
     expect(dashboard.headers.get("content-security-policy")).not.toContain("connect-src 'none'");
   });
 
+  it("keeps a page scan out of a referrer and out of a search index", async () => {
+    const id = "0f3c1a52-7d6e-4b8a-9c2d-1e5f6a7b8c90";
+    const headersOf = async (path: string) => {
+      const { headers } = await handleRequest(
+        get(`https://isagentready.com${path}`),
+        withScanRoute(setup().dependencies),
+      );
+      return [headers.get("referrer-policy"), headers.get("x-robots-tag")];
+    };
+    for (const path of [
+      `/en/scan/example.com/pages/${id}`,
+      `/nl/scan/example.com/pages/${id}?export=markdown`,
+      // The router decodes the path, so these URLs show the same report.
+      `/en/scan/example.com/%70ages/${id}`,
+      `/en/scan/example.com%2Fpages%2F${id}`,
+    ]) {
+      expect(await headersOf(path), path).toEqual(["no-referrer", "noindex"]);
+    }
+    for (const path of ["/en/scan/example.com", `/en/scan/example.com/snapshots/${id}`]) {
+      expect(await headersOf(path), path).not.toContain("no-referrer");
+    }
+  });
+
   it("applies private monitoring headers on host redirects, 413 and 500 responses", async () => {
     const { dependencies } = setup();
     const redirect = await handleRequest(

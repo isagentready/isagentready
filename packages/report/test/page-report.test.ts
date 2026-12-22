@@ -423,6 +423,10 @@ describe("the report of a page without a score", () => {
       expect(dutch?.checkpoint.failure?.expected).toBe(
         "Deze pagina, zonder doorverwijzing naar een andere site",
       );
+      expect(dutch?.checkpoint.verify.command).toMatch(/^curl -sSL .*url_effective.* 'https:/u);
+      expect(dutch?.checkpoint.verify.expect).toBe(
+        "Een adres op je eigen site, niet op een andere site",
+      );
       // One valid host is enough, and the scan can miss the cause.
       for (const others of [
         { details_bindings: { host: "a b" } },

@@ -201,7 +201,7 @@ const AgentPanel = ({
   );
 };
 
-const StepCard = ({
+export const StepCard = ({
   title,
   text,
   className,

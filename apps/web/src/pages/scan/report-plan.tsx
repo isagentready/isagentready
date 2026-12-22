@@ -9,17 +9,27 @@ import {
 import type { ReactElement } from "react";
 import { CheckpointDetail, FixDetails, fixCode } from "./checkpoint-detail.tsx";
 import { MoreRows } from "./more-rows.tsx";
-import { shownGain, type PageCheckpoint, type PageIssue, type PageReport } from "./report-copy.ts";
+import {
+  shownGain,
+  type PageCheckpoint,
+  type PageIssue,
+  type PageReport,
+  type ReportResults,
+} from "./report-copy.ts";
 import { allCheckpoints } from "./report-figures.ts";
 import { actionOf } from "./report-summary.tsx";
+import { RescanForm, type RescanTarget } from "./rescan-form.tsx";
 
-const checkpointOf = (report: PageReport, issue: PageIssue): PageCheckpoint | undefined =>
+/** The report of a plan. A report without letters has no grade bands. */
+type PlanReport = ReportResults & Pick<PageReport, "grade_bands">;
+
+const checkpointOf = (report: PlanReport, issue: PageIssue): PageCheckpoint | undefined =>
   allCheckpoints(report).find((checkpoint) => checkpoint.checkpoint_id === issue.checkpoint_id);
 
-const categoryLabel = (report: PageReport, issue: PageIssue): string | null =>
+const categoryLabel = (report: PlanReport, issue: PageIssue): string | null =>
   report.categories.find((category) => category.id === issue.category)?.label ?? null;
 
-const gradeAt = (report: PageReport, score: number): string | null =>
+const gradeAt = (report: PlanReport, score: number): string | null =>
   report.grade_bands
     .toSorted((left, right) => right.min_score - left.min_score)
     .find((band) => score >= band.min_score)?.grade ?? null;
@@ -28,7 +38,7 @@ const gradeAt = (report: PageReport, score: number): string | null =>
  * The points of the category before and after the fix. The headline score is the sum of the
  * category points, so a fix adds the same number of points to its category.
  */
-const categoryChange = (report: PageReport, issue: PageIssue): NextFixEstimate["category"] => {
+const categoryChange = (report: PlanReport, issue: PageIssue): NextFixEstimate["category"] => {
   const category = report.categories.find((item) => item.id === issue.category);
   const impact = issue.score_impact;
   if (category?.state !== "scored" || impact === null) return null;
@@ -43,7 +53,7 @@ const categoryChange = (report: PageReport, issue: PageIssue): NextFixEstimate["
   };
 };
 
-const estimateOf = (report: PageReport, issue: PageIssue): NextFixEstimate | null => {
+const estimateOf = (report: PlanReport, issue: PageIssue): NextFixEstimate | null => {
   const impact = issue.score_impact;
   return impact === null
     ? null
@@ -78,16 +88,8 @@ const planCode = (
   return code === null ? null : { title: `${code.title}, ${domain}`, text: code.text };
 };
 
-const RescanButton = ({
-  action,
-  domain,
-}: {
-  readonly action: string;
-  readonly domain: string;
-}): ReactElement => (
-  <form action={action} method="post" data-rescan-form="">
-    <input type="hidden" name="scan[url]" value={domain} />
-    <input type="hidden" name="rescan" value="1" />
+const RescanButton = ({ target }: { readonly target: RescanTarget }): ReactElement => (
+  <RescanForm target={target}>
     <button
       type="submit"
       className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-primary bg-primary px-3.5 py-2 text-[13px] font-semibold leading-[17px] text-primary-content hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring pointer-coarse:min-h-11"
@@ -95,7 +97,7 @@ const RescanButton = ({
       <span className="ph-arrow-clockwise-bold size-3.5 shrink-0" aria-hidden="true" />
       {m.web_rescan_after_deploy_f0ace920()}
     </button>
-  </form>
+  </RescanForm>
 );
 
 const FirstFix = ({
@@ -103,13 +105,13 @@ const FirstFix = ({
   issue,
   showGain,
   domain,
-  rescanAction,
+  rescan,
 }: {
-  readonly report: PageReport;
+  readonly report: PlanReport;
   readonly issue: PageIssue;
   readonly showGain: boolean;
   readonly domain: string;
-  readonly rescanAction: string | null;
+  readonly rescan: RescanTarget | null;
 }): ReactElement => {
   const checkpoint = checkpointOf(report, issue);
   const title = actionOf(report, issue);
@@ -126,7 +128,7 @@ const FirstFix = ({
       code={planCode(checkpoint, domain)}
       estimate={showGain ? estimateOf(report, issue) : null}
       verification={verificationOf(checkpoint)}
-      rescan={rescanAction === null ? null : <RescanButton action={rescanAction} domain={domain} />}
+      rescan={rescan === null ? null : <RescanButton target={rescan} />}
     >
       {checkpoint !== undefined && (
         <FixDetails checkpoint={checkpoint} showVerification={false} className="mt-6" />
@@ -140,7 +142,7 @@ const IssueRow = ({
   issue,
   showGain,
 }: {
-  readonly report: PageReport;
+  readonly report: PlanReport;
   readonly issue: PageIssue;
   readonly showGain: boolean;
 }): ReactElement => {
@@ -171,12 +173,12 @@ export const ActionPlan = ({
   report,
   showGain,
   domain,
-  rescanAction,
+  rescan,
 }: {
-  readonly report: PageReport;
+  readonly report: PlanReport;
   readonly showGain: boolean;
   readonly domain: string;
-  readonly rescanAction: string | null;
+  readonly rescan: RescanTarget | null;
 }): ReactElement | null => {
   const [first, ...rest] = report.issues;
   if (first === undefined) return null;
@@ -189,13 +191,7 @@ export const ActionPlan = ({
       <h2 id="action-plan-heading" className="sr-only">
         {m.web_action_plan_347f564c()}
       </h2>
-      <FirstFix
-        report={report}
-        issue={first}
-        showGain={showGain}
-        domain={domain}
-        rescanAction={rescanAction}
-      />
+      <FirstFix report={report} issue={first} showGain={showGain} domain={domain} rescan={rescan} />
       {rest.length > 0 && (
         <div className="mt-4 rounded-[20px] border border-border bg-base-200 px-4 pt-4 pb-2.5 sm:px-[26px] sm:pt-[22px]">
           <h3 className="border-b border-border pb-[18px] text-[20px] font-bold leading-6 text-base-content">

@@ -148,26 +148,31 @@ const PanelCard = ({ panel }: { readonly panel: Panel }): ReactElement => {
   );
 };
 
+/** The signals never change the score of the report. */
+export const signalsNote = (score: number | null): string =>
+  score === null
+    ? m.web_they_help_you_plan_ahead_and_d08b4b0f()
+    : m.web_they_help_you_plan_ahead_and_75e4b5d4({ score });
+
 /** The panels that never change the score. */
 export const Signals = ({
-  report,
+  panels,
+  note,
   className,
 }: {
-  readonly report: PageReport;
+  readonly panels: ReadonlyArray<Panel>;
+  /** What the signals do not change. */
+  readonly note: string;
   readonly className: string;
 }): ReactElement | null =>
-  report.panels.length === 0 ? null : (
+  panels.length === 0 ? null : (
     <section id="report-panels" className={className}>
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
         <h2 className={sectionHeading}>{m.web_signals_we_track_but_never_score_656c2572()}</h2>
-        <p className={cx(sectionNote, "lg:w-[360px] lg:shrink-0")}>
-          {report.overall_score === null
-            ? m.web_they_help_you_plan_ahead_and_d08b4b0f()
-            : m.web_they_help_you_plan_ahead_and_75e4b5d4({ score: report.overall_score })}
-        </p>
+        <p className={cx(sectionNote, "lg:w-[360px] lg:shrink-0")}>{note}</p>
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
-        {report.panels.map((panel) => (
+        {panels.map((panel) => (
           <PanelCard key={panel.id} panel={panel} />
         ))}
       </div>

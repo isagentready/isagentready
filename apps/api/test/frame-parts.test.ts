@@ -132,7 +132,13 @@ describe("rateRule (RateLimiter.rate_check_path/2)", () => {
     ["/API/v2/methodology/%FF/SCORING/", { bucket: "api", advertise: true }],
     ["//FAVICON/%FF/", undefined],
   ])("%s", (path, expected) => {
-    expect(rateRule(path)).toEqual(expected);
+    expect(rateRule(path, true)).toEqual(expected);
+  });
+
+  it("has no quota for the internal start of a page scan while page scans are off", () => {
+    expect(rateRule("/internal/web/page-scans", true)).toEqual({ bucket: "api", advertise: true });
+    expect(rateRule("/internal/web/page-scans", false)).toBeUndefined();
+    expect(rateRule("/internal/web/scans", false)).toEqual({ bucket: "api", advertise: true });
   });
 });
 

@@ -12,10 +12,10 @@ import { EmptyState } from "@isagentready/ui/features/empty-state";
 import { Hero } from "@isagentready/ui/features/hero";
 import { ScanForm } from "@isagentready/ui/features/scan-form";
 import { categoryIcon } from "@isagentready/ui/helpers";
-import { useState, type ReactElement } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import { ScanEntryForm } from "../../slots/scan-entry.tsx";
 import { cx } from "./cx.ts";
-import { categoryDesign, stepDesign } from "./report-copy.ts";
+import { categoryDesign, stepDesign, type PageCategory } from "./report-copy.ts";
 import { DomainText } from "./report-header.tsx";
 import type { PageFailure } from "./route-data.ts";
 import {
@@ -23,6 +23,7 @@ import {
   POLL_INTERVAL_MS,
   useLiveProgress,
   type LiveProgress,
+  type PollScanState,
 } from "./live-progress.ts";
 
 /** The steps of `build_steps/0` for legacy scans, in the order of the scanner. */
@@ -36,6 +37,15 @@ const legacyStepCategories = [
 ] as const;
 
 const legacyLabels = new Map<string, () => string>(legacyStepCategories);
+
+type ProgressCategory = {
+  readonly id: PageCategory["id"];
+  readonly label: () => string;
+  /** The label below the segment of the progress bar. */
+  readonly short: () => string;
+  readonly detail: () => string;
+  readonly checkers: ReadonlyArray<string>;
+};
 
 /**
  * The four headline categories of methodology 2027-01 in the order of the report
@@ -72,7 +82,20 @@ const headlineProgressCategories = [
     detail: () => m.web_mcp_api_catalogs_and_agent_cards_b174a5d4(),
     checkers: ["agent_protocols", "security"],
   },
-] as const;
+] as const satisfies ReadonlyArray<ProgressCategory>;
+
+/** The steps of a page scan: a page has no Agent interfaces category. */
+const pageProgressCategories: ReadonlyArray<ProgressCategory> = [
+  { ...headlineProgressCategories[0], detail: m.web_robots_txt_for_this_page_and_6974d405 },
+  {
+    ...headlineProgressCategories[1],
+    detail: m.web_fetchable_html_headings_and_structured_data_1b167625,
+  },
+  {
+    ...headlineProgressCategories[2],
+    detail: m.web_labelled_forms_semantic_buttons_and_machine_1588e8f5,
+  },
+];
 
 const headlineCheckerLabels: ReadonlyMap<string, () => string> = new Map([
   ["structured_data", () => m.scanner_readable_content_6d4d8afe()],
@@ -82,6 +105,23 @@ const headlineCheckerLabels: ReadonlyMap<string, () => string> = new Map([
   ["discovery", () => m.scanner_access_and_discovery_d295a9ee()],
   ["training_exposure", () => m.scanner_ai_usage_preferences_739c7490()],
 ]);
+
+/** The labels of the page steps. A checker of the signals has no step, so it has no label. */
+const pageCheckerLabels: ReadonlyMap<string, () => string> = new Map(
+  ["structured_data", "semantics", "discovery"].flatMap((checker) => {
+    const label = headlineCheckerLabels.get(checker);
+    return label === undefined ? [] : [[checker, label] as const];
+  }),
+);
+
+/** The steps that a scan shows: a site scan, a page scan, or a scan before methodology 2027-01. */
+type StepSet = "site" | "page" | "legacy";
+
+const checkerLabels: Readonly<Record<StepSet, ReadonlyMap<string, () => string>>> = {
+  site: headlineCheckerLabels,
+  page: pageCheckerLabels,
+  legacy: legacyLabels,
+};
 
 const isTerminalStep = (status: string | undefined): boolean =>
   status === "done" || status === "error";
@@ -117,11 +157,12 @@ type ProgressStep = {
 
 /** Marks a step done only after every checker feeding it finishes, with at most one step active. */
 const headlineStepStatuses = (
+  categories: ReadonlyArray<ProgressCategory>,
   steps: Readonly<Record<string, string>>,
   current: string | null,
 ): ReadonlyArray<ProgressStep> => {
   let hasActive = false;
-  return headlineProgressCategories.map((category) => {
+  return categories.map((category) => {
     const raw = rawCategoryStatus(steps, category.checkers);
     const runs = raw === "active" && !hasActive && mayRun(category.checkers, current);
     const status = raw === "active" && !runs ? "pending" : raw;
@@ -158,14 +199,15 @@ const legacyStepStatuses = (
   });
 };
 
-/** The progress steps shown during a scan: four 2027-01 categories, or the six legacy categories. */
-export const progressSteps = (
-  progress: LiveProgress,
-  reported: boolean,
-): ReadonlyArray<ProgressStep> =>
-  reported
-    ? headlineStepStatuses(progress.steps, progress.checker)
-    : legacyStepStatuses(progress.steps, progress.checker);
+/** The progress steps shown during a scan: its 2027-01 categories, or the six legacy categories. */
+export const progressSteps = (progress: LiveProgress, set: StepSet): ReadonlyArray<ProgressStep> =>
+  set === "legacy"
+    ? legacyStepStatuses(progress.steps, progress.checker)
+    : headlineStepStatuses(
+        set === "page" ? pageProgressCategories : headlineProgressCategories,
+        progress.steps,
+        progress.checker,
+      );
 
 const checkerMessageSubtitle = (category: string, message: string | null): string => {
   if (message?.includes("timed out")) {
@@ -181,7 +223,7 @@ const checkerMessageSubtitle = (category: string, message: string | null): strin
 };
 
 /** The translated subtitle for the current scan progress state. */
-export const progressSubtitle = (progress: LiveProgress, reported: boolean): string => {
+export const progressSubtitle = (progress: LiveProgress, set: StepSet): string => {
   if (progress.phase === "queued") {
     return progress.queuePosition >= 1
       ? m.web_queued_position_position_2b08b607({ position: progress.queuePosition })
@@ -194,8 +236,7 @@ export const progressSubtitle = (progress: LiveProgress, reported: boolean): str
     return m.web_scan_complete_95e63c2d();
   }
   if (progress.checker !== null) {
-    const labelMap = reported ? headlineCheckerLabels : legacyLabels;
-    const label = labelMap.get(progress.checker)?.();
+    const label = checkerLabels[set].get(progress.checker)?.();
     if (label !== undefined) {
       return checkerMessageSubtitle(label, progress.message);
     }
@@ -255,12 +296,12 @@ const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text
 const progressStepLabel = (
   progress: LiveProgress,
   steps: ReadonlyArray<ProgressStep>,
-  reported: boolean,
+  set: StepSet,
 ): string => {
   const index = steps.findIndex((step) => step.status === "active");
   const step = steps[index];
   return step === undefined
-    ? progressSubtitle(progress, reported)
+    ? progressSubtitle(progress, set)
     : m.web_step_step_of_total_checking_category_733fec37({
         step: index + 1,
         total: steps.length,
@@ -390,36 +431,40 @@ const WaitNotice = ({ progress }: { readonly progress: LiveProgress }): ReactEle
   );
 };
 
-/** `render_scanning/1` with the live progress. */
-export const ScanningView = ({
-  page,
+/** The card of a pending or running scan, with its live progress. */
+export const ProgressCard = ({
+  scan,
+  queuePosition,
+  stepSet,
+  pollState,
   onTerminal,
+  heading,
+  intro,
 }: {
-  readonly page: ScanPage;
+  readonly scan: { readonly id: string; readonly status: string };
+  readonly queuePosition: number;
+  readonly stepSet: StepSet;
+  readonly pollState?: PollScanState | undefined;
   readonly onTerminal: (phase: ScanPhase) => void;
+  /** The heading of the page, with what the scan reads. */
+  readonly heading: ReactNode;
+  readonly intro: string;
 }): ReactElement => {
-  const status = page.scan.status === "pending" ? "pending" : "running";
+  const status = scan.status === "pending" ? "pending" : "running";
   const progress = useLiveProgress(
-    page.scan.id,
-    initialProgress(status, page.queue_position),
+    scan.id,
+    initialProgress(status, queuePosition),
     onTerminal,
+    pollState,
   );
-  const reported = page.scan.progress_steps === "reported";
-  const steps = progressSteps(progress, reported);
-  const stepHeading = progressStepLabel(progress, steps, reported);
+  const steps = progressSteps(progress, stepSet);
+  const stepHeading = progressStepLabel(progress, steps, stepSet);
   const announcement = useProgressAnnouncement(steps);
   return (
     <section className="content-product px-4 pb-16 pt-16 sm:px-6 sm:pt-24 lg:pb-20">
       <div className="mx-auto w-full max-w-[744px] rounded-[24px] border border-border bg-base-200 px-5 pb-8 pt-7 shadow-[0_30px_60px_-36px_#16181f1f] sm:px-9 sm:pb-9 sm:pt-8">
-        <h1 className="font-display text-[38px] font-extrabold leading-none tracking-[-0.03em] text-base-content sm:mt-[18px] sm:text-[52px]">
-          <span>{m.default_scanning_e933f5c4()}</span>{" "}
-          <span className="text-primary hyphens-none wrap-anywhere">
-            <DomainText domain={page.domain} />
-          </span>
-        </h1>
-        <p className="mt-2.5 max-w-[560px] text-base leading-[155%] text-muted">
-          {m.web_we_fetch_your_site_the_way_bc6fd3ba()}
-        </p>
+        {heading}
+        <p className="mt-2.5 max-w-[560px] text-base leading-[155%] text-muted">{intro}</p>
         <WaitNotice progress={progress} />
         <p role="status" aria-live="polite" className="sr-only" data-scan-live-region="">
           {announcement}
@@ -472,6 +517,35 @@ export const ScanningView = ({
   );
 };
 
+/** The type of the heading of a scan in progress. */
+export const progressHeading =
+  "font-display text-[38px] font-extrabold leading-none tracking-[-0.03em] text-base-content sm:mt-[18px] sm:text-[52px]";
+
+/** `render_scanning/1` with the live progress. */
+export const ScanningView = ({
+  page,
+  onTerminal,
+}: {
+  readonly page: ScanPage;
+  readonly onTerminal: (phase: ScanPhase) => void;
+}): ReactElement => (
+  <ProgressCard
+    scan={page.scan}
+    queuePosition={page.queue_position}
+    stepSet={page.scan.progress_steps === "reported" ? "site" : "legacy"}
+    onTerminal={onTerminal}
+    heading={
+      <h1 className={progressHeading}>
+        <span>{m.default_scanning_e933f5c4()}</span>{" "}
+        <span className="text-primary hyphens-none wrap-anywhere">
+          <DomainText domain={page.domain} />
+        </span>
+      </h1>
+    }
+    intro={m.web_we_fetch_your_site_the_way_bc6fd3ba()}
+  />
+);
+
 /** `render_not_found/1`. */
 export const MissingView = ({
   domain,
@@ -515,23 +589,37 @@ export const ScanFormView = ({
   locale,
   value,
   error,
+  target,
 }: {
+  /** The form scans one page. */
+  readonly target?: "page" | undefined;
   readonly locale: string;
   readonly value: string;
   readonly error: string;
 }): ReactElement => (
-  <Hero size="lg" editorial title={m.default_scan_a_website_1240d944()}>
-    <div className="max-w-2xl mx-auto w-full" data-scan-form-error="">
+  <Hero
+    size="lg"
+    editorial
+    title={target === "page" ? m.web_scan_a_page_bb259134() : m.default_scan_a_website_1240d944()}
+  >
+    {/* The hero centers its text. An error of two lines reads from its icon. */}
+    <div
+      className="max-w-2xl mx-auto w-full [&_[role=alert]]:text-left [&_[role=alert]>span]:shrink-0"
+      data-scan-form-error=""
+    >
       <ScanForm
         action={`/${locale}/scan`}
         method="post"
         name="scan[url]"
         placeholder={m.default_enter_website_url_ef09c32b()}
-        buttonText={m.web_scan_now_1d74dd36()}
+        buttonText={target === "page" ? m.web_scan_this_page_5dd98b21() : m.web_scan_now_1d74dd36()}
         value={value}
         error={error}
         toolName={null}
       />
+      {target === "page" && (
+        <input type="hidden" form="scan-form" name="scan[target]" value="page" />
+      )}
     </div>
   </Hero>
 );

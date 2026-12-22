@@ -18,6 +18,7 @@ import { MonitoringGroup } from "./groups/MonitoringApi.ts";
 import { OutcomesGroup } from "./groups/OutcomesApi.ts";
 import { RankingsGroup } from "./groups/RankingsApi.ts";
 import { PageScanGroup } from "./groups/PageScanApi.ts";
+import { PageScanPageGroup } from "./groups/PageScanPageApi.ts";
 import { ScanGroup } from "./groups/ScanApi.ts";
 import { ToolGroup } from "./groups/ToolApi.ts";
 import { ScanPageGroup } from "./groups/ScanPageApi.ts";
@@ -47,4 +48,5 @@ export class IsAgentReadyApi extends HttpApi.make("IsAgentReadyApi")
 /** The endpoints of page scans. `workerRoutes` serves them only while page scans are on. */
 export class PageScansApi extends HttpApi.make("PageScansApi")
   .add(PageScanGroup)
+  .add(PageScanPageGroup)
   .middleware(ApiNegotiation) {}

@@ -84,7 +84,7 @@ export type PageInitiationError =
   | DatabaseError
   | LimitExceeded;
 
-interface InitiatedPageScan extends PageScanDetail {
+export interface InitiatedPageScan extends PageScanDetail {
   readonly state: InitiationState;
 }
 

@@ -101,6 +101,21 @@ describe("foundSubstrings", () => {
     },
     heavyTestTimeout,
   );
+
+  it(
+    "takes linear time for one long needle in a repetitive text",
+    () => {
+      expectLinearTime(
+        1_000,
+        (size) => {
+          const half = Str.repeat("a", size);
+          return { text: Str.repeat("a", size * 4), needle: `${half}b${half}` };
+        },
+        ({ text: haystack, needle }) => foundSubstrings(haystack, [needle]),
+      );
+    },
+    heavyTestTimeout,
+  );
 });
 
 const tags = ["div", "section", "h2", "h3", "p", "span", "br", "script", "summary", "button"];

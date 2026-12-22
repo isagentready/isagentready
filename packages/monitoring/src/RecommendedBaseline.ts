@@ -16,7 +16,11 @@ import type { Scanning } from "@isagentready/db/Scanning";
 import { currentMethodologyVersion } from "@isagentready/scanner/current-version";
 import type { NotFound } from "./Errors.ts";
 import type { EvaluatedCheckpoint } from "./Evaluator.ts";
-import { isStablePolicyCheckpoint, STABLE_CORE } from "./PolicyProfiles.ts";
+import {
+  isDefaultPolicyCheckpoint,
+  isStablePolicyCheckpoint,
+  STABLE_CORE,
+} from "./PolicyProfiles.ts";
 import { loadScanEvidence } from "./ScanEvidence.ts";
 
 const CANDIDATE_LIMIT = 20;
@@ -76,7 +80,9 @@ export const checkOptions = (
               name: checkpoint.name,
               category: checkpoint.category ?? null,
               minimumStatus: checkpoint.status,
-              selected: selectable,
+              selected:
+                selectable &&
+                isDefaultPolicyCheckpoint(checkpoint.checkpointId, methodologyVersion),
               eligible: selectable,
             },
           ]

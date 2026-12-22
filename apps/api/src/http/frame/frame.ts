@@ -23,6 +23,7 @@ import * as Option from "effect/Option";
 import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
+import { PageScansEnabled } from "../../scans/kind.ts";
 import { linkHeader } from "../../discovery/agentResources.ts";
 import { baseUrlOf, siteForHost } from "../../discovery/sites.ts";
 import { ParsedBody, parseBody } from "./body.ts";
@@ -149,7 +150,7 @@ const respond = <E, R>(
   R | RequestQuota
 > =>
   Effect.gen(function* () {
-    const rule = rateRule(path);
+    const rule = rateRule(path, yield* PageScansEnabled);
     if (rule === undefined) {
       return {
         response: yield* route(app, request, path, matched),

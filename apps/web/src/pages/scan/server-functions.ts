@@ -9,11 +9,13 @@ import type {
   ScanState,
   ScanTargetCheck,
 } from "@isagentready/scan-page/model";
+import type { PageScanModel } from "@isagentready/scan-page/page-scan";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import {
   createApiClient,
   type ApiResult,
+  type PageScanQuery,
   type ScanExport,
   type ScanPageQuery,
   type ScanStart,
@@ -60,6 +62,33 @@ export const pollScanState = createServerFn({ method: "GET" })
   .validator((input: unknown) => ({ scanId: text(input, "scanId", 64) }))
   .handler(async ({ data }): Promise<ApiResult<ScanState>> =>
     api().scanState(data.scanId, currentVisitor()),
+  );
+
+const pageScanQuery = (input: unknown): PageScanQuery => ({
+  domain: text(input, "domain", 300),
+  scanId: text(input, "scanId", 64),
+  locale: text(input, "locale") === "nl" ? "nl" : "en",
+});
+
+/** The data of the page of a page scan. */
+export const loadPageScan = createServerFn({ method: "GET" })
+  .validator(pageScanQuery)
+  .handler(async ({ data }): Promise<ApiResult<PageScanModel>> =>
+    api().pageScan(data, currentVisitor()),
+  );
+
+/** The state of one page scan for the polling fallback. */
+export const pollPageScanState = createServerFn({ method: "GET" })
+  .validator((input: unknown) => ({ scanId: text(input, "scanId", 64) }))
+  .handler(async ({ data }): Promise<ApiResult<ScanState>> =>
+    api().pageScanState(data.scanId, currentVisitor()),
+  );
+
+/** The prompt of a completed page report, for the copy action. */
+export const loadPageScanPrompt = createServerFn({ method: "GET" })
+  .validator(pageScanQuery)
+  .handler(async ({ data }): Promise<ApiResult<Pick<ScanExport, "text">>> =>
+    api().pageScanExport(data, "prompt", currentVisitor()),
   );
 
 /** The URL check of the scan form while the visitor types. */

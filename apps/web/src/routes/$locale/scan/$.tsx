@@ -7,21 +7,24 @@ import type { ScanPageSite } from "../../../pages/scan/paths.ts";
 import { scanExportResponse, postResponse, withStatus } from "../../../pages/scan/requests.ts";
 import {
   headInputOf,
+  pageScanData,
+  pageScanQueryOf,
   type PageFailure,
   pageQueryOf,
   postOfServerContext,
   routeData,
-  scanNav,
+  scanRouteNav,
 } from "../../../pages/scan/route-data.ts";
-import { ScanPageView } from "../../../pages/scan/scan-page.tsx";
-import { loadScanPage } from "../../../pages/scan/server-functions.ts";
+import { ScanRouteView } from "../../../pages/scan/route-view.tsx";
+import { loadPageScan, loadScanPage } from "../../../pages/scan/server-functions.ts";
 import { pageHead } from "../../../shell/head.ts";
 import { PageFooter } from "../../../shell/page-layout.tsx";
 
 /**
- * `/:locale/scan/*domain_path`: a port of `ScanLive`. The latest scan of a domain, or one stored
- * scan at `<domain>/snapshots/<scan id>`. `POST` handles the scan form and the report form without
- * JavaScript; `GET ?export=` downloads the Markdown or the prompt of a completed report.
+ * `/:locale/scan/*domain_path`: a port of `ScanLive`. The latest scan of a domain, one stored
+ * scan at `<domain>/snapshots/<scan id>`, or a scan of one page at `<domain>/pages/<scan id>`.
+ * `POST` handles the scan forms and the report form without JavaScript; `GET ?export=` downloads
+ * the Markdown or the prompt of a completed report.
  */
 
 /** Sets the status of a missing or failed page on the server. In the browser it does nothing. */
@@ -40,22 +43,34 @@ const pageStatus = createIsomorphicFn()
   })
   .client(() => undefined);
 
-type Search = { readonly compare_to?: string };
+/** The data of a site scan path, or `null` for another path. */
+const scanPageOf = async (
+  query: ReturnType<typeof pageQueryOf>,
+): Promise<Awaited<ReturnType<typeof loadScanPage>> | null> =>
+  query === null ? null : loadScanPage({ data: query });
+
+/** The data of a page scan path, or `null` for another path. */
+const pageScanOf = async (
+  query: ReturnType<typeof pageScanQueryOf>,
+): Promise<Awaited<ReturnType<typeof loadPageScan>> | null> =>
+  query === null ? null : loadPageScan({ data: query });
+
+type Search = {
+  readonly compare_to?: string;
+  /** The page scan of this path was started before, and its result is recent. */
+  readonly notice?: "recent";
+};
 
 const PageView = (): ReactElement => {
   const context = Route.useRouteContext();
   const data = Route.useLoaderData();
+  const { notice } = Route.useSearch();
   const site: ScanPageSite = context.shell.siteKey;
+  const { locale } = context;
   return (
     <>
       {data !== undefined && "model" in data && (
-        <ScanPageView
-          model={data.model}
-          locale={context.locale}
-          site={site}
-          post={data.post}
-          failure={data.failure}
-        />
+        <ScanRouteView data={data} locale={locale} site={site} repeated={notice === "recent"} />
       )}
       <PageFooter context={context} />
     </>
@@ -63,26 +78,30 @@ const PageView = (): ReactElement => {
 };
 
 export const Route = createFileRoute("/$locale/scan/$")({
-  validateSearch: (search: Readonly<Record<string, unknown>>): Search =>
-    typeof search["compare_to"] === "string" ? { compare_to: search["compare_to"] } : {},
+  validateSearch: (search: Readonly<Record<string, unknown>>): Search => ({
+    ...(typeof search["compare_to"] === "string" ? { compare_to: search["compare_to"] } : {}),
+    ...(search["notice"] === "recent" ? { notice: "recent" } : {}),
+  }),
   loaderDeps: ({ search }) => ({ compareTo: search.compare_to ?? null }),
   beforeLoad: async ({ params, context, search, ...rest }) => {
-    const query = pageQueryOf(
-      params._splat,
-      search.compare_to,
-      context.locale,
-      context.shell.siteKey,
-    );
-    const scanPage = query === null ? null : await loadScanPage({ data: query });
-    const model = scanPage?.ok === true ? scanPage.data : null;
+    const { locale } = context;
+    const site = context.shell.siteKey;
+    const [scanPage, pageScan] = await Promise.all([
+      scanPageOf(pageQueryOf(params._splat, search.compare_to, locale, site)),
+      pageScanOf(pageScanQueryOf(params._splat, locale, site)),
+    ]);
     return {
-      nav: scanNav(model, context.shell.siteKey),
+      nav: scanRouteNav(scanPage, pageScan !== null, site),
       scanPage,
+      pageScan,
       scanPost: postOfServerContext(Reflect.get(rest, "serverContext")),
     };
   },
   loader: ({ context }) => {
-    const data = routeData(context.scanPage, context.scanPost);
+    const data =
+      context.pageScan === null
+        ? routeData(context.scanPage, context.scanPost)
+        : pageScanData(context.pageScan, context.scanPost);
     if (data.notFound) {
       pageStatus("not-found");
     }
@@ -94,16 +113,14 @@ export const Route = createFileRoute("/$locale/scan/$")({
   head: ({ match, loaderData }) =>
     pageHead(
       match,
-      routeHead(match.context.shell.siteKey, match.context.locale, ...headInputOf(loaderData)),
+      routeHead(match.context.shell.siteKey, match.context.locale, headInputOf(loaderData)),
     ),
   server: {
     handlers: {
       GET: ({ request, params, next }) => scanExportResponse(request, params, () => next()),
       POST: ({ request, params, next }) =>
         postResponse(request, params, (context) =>
-          Promise.resolve(next({ context })).then((result) =>
-            withStatus(result, context.scanPostStatus),
-          ),
+          Promise.resolve(next({ context })).then((result) => withStatus(result, context)),
         ),
     },
   },
