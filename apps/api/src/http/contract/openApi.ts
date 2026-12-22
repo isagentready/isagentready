@@ -3,9 +3,9 @@
  *
  * Effect writes OpenAPI 3.1. The published contract (`/openapi.json`) is
  * OpenAPI 3.0.3, which its consumers read today. `toOpenApi30` converts the
- * 3.1 document: a `null` branch becomes `nullable`, `examples` becomes
- * `example`, and the `x-` annotations of `jsonSchema.ts` become the
- * keywords that they stand for.
+ * 3.1 document: a `null` branch becomes `nullable` and gives `null` in the
+ * `enum`, `examples` becomes `example`, and the `x-` annotations of
+ * `jsonSchema.ts` become the keywords that they stand for.
  */
 import * as Arr from "effect/Array";
 import type * as OpenApi from "effect/http-api/OpenApi";
@@ -38,7 +38,18 @@ const unionKey = (node: Json): "anyOf" | "oneOf" | undefined => {
   return Arr.isArray(node["oneOf"]) ? "oneOf" : undefined;
 };
 
-/** `anyOf: [X, {type: "null"}]` to X with `nullable: true`. */
+/**
+ * Adds `null` to an `enum`. OpenAPI 3.0.3 refuses a `null` value that the
+ * `enum` does not list, also when the schema is `nullable`.
+ */
+const listNull = (node: Json): Json => {
+  const values = node["enum"];
+  return Arr.isArray(values) && !Arr.contains(values, null)
+    ? { ...node, enum: Arr.append(values, null) }
+    : node;
+};
+
+/** `anyOf: [X, {type: "null"}]` to X with `nullable: true`, and `null` in the `enum` of X. */
 const liftNullable = (node: Json): Json => {
   const key = unionKey(node);
   const members = key === undefined ? [] : node[key];
@@ -56,7 +67,7 @@ const liftNullable = (node: Json): Json => {
   }
   return "$ref" in only
     ? { ...outer, allOf: [only], nullable: true }
-    : { ...only, ...outer, nullable: true };
+    : listNull({ ...only, ...outer, nullable: true });
 };
 
 /** `type: ["string", "null"]` to `type: "string"` with `nullable: true`. */

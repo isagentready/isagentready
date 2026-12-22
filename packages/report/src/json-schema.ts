@@ -264,8 +264,11 @@ export const jsonSchemaDocument = (schema: Schema.Top): JsonSchema => ({
 /**
  * `OpenApiContract.to_openapi/1`: converts the JSON Schema subset to OpenAPI
  * 3.0. A non-null `const` becomes a one-value `enum`. A type list with one
- * type besides `"null"` becomes that type with `nullable`, and `null` leaves
- * its `enum`. The `$schema` keyword stays; the caller removes it.
+ * type besides `"null"` becomes that type with `nullable`. `null` stays in its
+ * `enum`: OpenAPI 3.0.3 refuses a `null` value that the `enum` does not list,
+ * also when the schema is `nullable`. Elixir removed it. `null` goes last,
+ * because a client generator takes the first value as the example. The
+ * `$schema` keyword stays; the caller removes it.
  */
 export const toOpenApi = (value: JsonSchemaValue): JsonSchemaValue => {
   if (isList(value)) {
@@ -292,8 +295,9 @@ export const toOpenApi = (value: JsonSchemaValue): JsonSchemaValue => {
   converted["type"] = single;
   converted["nullable"] = Arr.contains(type, "null");
   const values = converted["enum"];
-  if (isList(values)) {
-    converted["enum"] = Arr.filter(values, (item) => item !== null);
+  if (isList(values) && Arr.contains(values, null)) {
+    const nonNullValues = Arr.filter(values, (item) => item !== null);
+    converted["enum"] = Arr.append(nonNullValues, null);
   }
   return converted;
 };

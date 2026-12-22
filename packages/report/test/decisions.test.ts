@@ -377,6 +377,14 @@ describe("schema and query decisions", () => {
     });
   });
 
+  it("keeps null in the enum of a nullable OpenAPI schema, as the last value (#372)", () => {
+    expect(toOpenApi({ type: ["string", "null"], enum: [null, "a", "b"] })).toEqual({
+      type: "string",
+      nullable: true,
+      enum: ["a", "b", null],
+    });
+  });
+
   it("applies each string list filter and the retired flag", () => {
     const all = Result.getOrThrow(listCheckpoints(catalog, {})).count;
     for (const filter of [

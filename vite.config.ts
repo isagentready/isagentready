@@ -46,7 +46,7 @@ const elixirPaths = [
 
 /**
  * Copies of `priv/static` (apps/web/scripts/sync-static.ts). The source stays the Phoenix file.
- * The contract of the Phoenix application stays byte for byte as Phoenix served it.
+ * The contract keeps the text format of the Phoenix application, so a diff shows only real changes.
  */
 const copiedPaths = ["apps/web/public/**", "apps/api/contract/openapi.json"];
 
