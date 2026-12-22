@@ -1588,7 +1588,11 @@ export const makeReportBuilder = (dependencies: ReportDependencies): ReportBuild
     return {
       ...report,
       issues: [],
-      access_blockers: [...report.access_blockers, { kind: "access_gate", provider: "", title }],
+      // A stored report already has the blocker of the gate.
+      access_blockers: [
+        ...Arr.filter(report.access_blockers, (blocker) => blocker.kind !== "access_gate"),
+        { kind: "access_gate", provider: "", title },
+      ],
       categories: Arr.map(report.categories, (category) => ({
         ...category,
         percentage: null,

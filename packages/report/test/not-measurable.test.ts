@@ -325,6 +325,25 @@ describe("the other outputs of a not-measurable scan", () => {
     );
   });
 
+  it("names the blocker one time when the scan has a stored report", () => {
+    const scan: StoredScan = {
+      ...notMeasurableScan(),
+      waf_info: { detected: true, provider: "Cloudflare" },
+    };
+    const stored: StoredScan = {
+      ...scan,
+      public_snapshot: Result.getOrThrow(builder.snapshotBundle(scan, "example.com")),
+    };
+    for (const locale of ["en", "nl"] as const) {
+      const blockers = v3(stored, locale).access_blockers;
+      expect(Arr.map(blockers, (blocker) => blocker.kind)).toEqual([
+        "bot_protection",
+        "access_gate",
+      ]);
+      expect(blockers).toEqual(v3(scan, locale).access_blockers);
+    }
+  });
+
   it("gives API v1 only the gate checkpoint and no issue", () => {
     const report = Result.getOrThrow(
       buildV1(builder, notMeasurableScan(), "example.com", {
