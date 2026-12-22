@@ -2172,6 +2172,20 @@
       }
     },
     {
+      "id": "scanner_the_api_answers_an_unknown_path_cf66d10b",
+      "context": null,
+      "msgid": "the API answers an unknown path with a success status",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de API beantwoordt een onbekend pad met een successtatus"
+        ]
+      }
+    },
+    {
       "id": "scanner_the_api_key_scheme_does_not_cb53bc24",
       "context": null,
       "msgid": "The API key scheme does not name its scopes.",

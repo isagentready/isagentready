@@ -18,6 +18,7 @@ import type { FetcherOperation, JsonResponse } from "../../../src/fetcher.ts";
 import { parseDocument } from "../../../src/html/parser.ts";
 import type { JsonValue } from "../../../src/json.ts";
 import { Nondeterminism, defaultNondeterminism } from "../../../src/nondeterminism.ts";
+import { reasonCodeParts } from "../../../src/reason-codes.ts";
 import { makeStubFetcher } from "../../support/stub-fetcher.ts";
 import { repeat } from "../../support/text.ts";
 import { checkpointWith, textOf } from "./fixtures.ts";
@@ -273,6 +274,66 @@ describe("ApiHygiene", () => {
         expect(checkpoint.evidence?.["response_headers"]).toEqual({ "x-ratelimit-limit": "10" });
       }),
     );
+
+    it.effect("gives a listed reason code for a soft 404", () =>
+      Effect.gen(function* () {
+        const checkpoint = yield* probeWith(specJson, {
+          status: 200,
+          final_url: missingUrl,
+          headers: { "content-type": "application/json" },
+          body: { data: [] },
+        });
+
+        // `reasonSlug` removes the digits. Stored reports and API clients have this code.
+        expect(checkpoint.reason_code).toBe("api_error_soft_in_api");
+        expect(reasonCodeParts("api_error_soft_in_api")).toEqual({
+          kind: "family",
+          family: "api_error",
+          cause: "soft_404_in_api",
+        });
+      }),
+    );
+
+    describe("the grade of each answer", () => {
+      const structured: JsonValue = { title: "Not found" };
+      const unstructured: JsonValue = { data: [] };
+      const json = "application/json";
+      const html = "text/html";
+
+      it.effect.each<
+        readonly [number, string, JsonValue, Checkpoint["status"], number, string | null]
+      >([
+        [200, json, unstructured, "fail", 0, "api_error_soft_in_api"],
+        [200, json, structured, "fail", 0, "api_error_soft_in_api"],
+        [200, html, null, "fail", 0, "api_error_soft_in_api"],
+        [204, json, null, "fail", 0, "api_error_soft_in_api"],
+        [299, json, unstructured, "fail", 0, "api_error_soft_in_api"],
+        [301, json, unstructured, "fail", 0, "api_error_non_json_error"],
+        [400, json, structured, "partial", 5, "api_error_json_without_error_fields_or_wrong"],
+        [404, json, structured, "pass", 10, null],
+        [404, json, unstructured, "partial", 5, "api_error_json_without_error_fields_or_wrong"],
+        [404, html, structured, "fail", 0, "api_error_non_json_error"],
+        [410, json, structured, "pass", 10, null],
+        [499, json, structured, "partial", 5, "api_error_json_without_error_fields_or_wrong"],
+        [500, json, structured, "fail", 0, "api_error_non_json_error"],
+      ])("HTTP %i, %s, %j gives %s with score %i", ([http, type, body, status, score, code]) =>
+        Effect.gen(function* () {
+          const checkpoint = yield* probeWith(specJson, {
+            status: http,
+            final_url: missingUrl,
+            headers: { "content-type": type },
+            body,
+          });
+
+          expect([checkpoint.status, checkpoint.score, checkpoint.max_score]).toEqual([
+            status,
+            score,
+            10,
+          ]);
+          expect(checkpoint.reason_code).toBe(code);
+        }),
+      );
+    });
 
     it.effect("grades JSON without error fields, other statuses and redirects", () =>
       Effect.gen(function* () {

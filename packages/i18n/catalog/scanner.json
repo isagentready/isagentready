@@ -12814,6 +12814,20 @@
       }
     },
     {
+      "id": "scanner_the_api_answers_an_unknown_path_cf66d10b",
+      "msgid": "the API answers an unknown path with a success status",
+      "context": null,
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de API beantwoordt een onbekend pad met een successtatus"
+        ]
+      }
+    },
+    {
       "id": "scanner_the_api_catalog_has_entries_that_7c80a4db",
       "msgid": "The API catalog has entries that are not valid.",
       "context": null,

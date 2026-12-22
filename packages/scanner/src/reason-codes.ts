@@ -289,6 +289,8 @@ export const reasonCodeFamilies: ReadonlyArray<ReasonCodeFamily> = [
       "json_without_error_fields_or_wrong_status",
       "non_json_error",
       "paths_not_a_map",
+      // The code is `api_error_soft_in_api`: `reasonSlug` removes the digits.
+      "soft_404_in_api",
     ],
   },
   { prefix: "mcp_live", reasons: liveReasons },

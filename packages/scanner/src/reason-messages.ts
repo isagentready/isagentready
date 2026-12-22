@@ -309,6 +309,7 @@ const causeMessages: Readonly<Record<string, string>> = {
   response_status_not_documented: "the response status is not in the document",
   robots_excluded: "robots.txt excludes the URL",
   robots_unavailable: "robots.txt was not available",
+  soft_404_in_api: "the API answers an unknown path with a success status",
   sse_response: "the server answered with an event stream",
   sse_transport_not_safely_supported: "our probe does not support the SSE transport safely",
   timeout: "the request timed out",
