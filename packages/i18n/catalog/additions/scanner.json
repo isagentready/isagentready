@@ -5938,6 +5938,20 @@
       }
     },
     {
+      "id": "scanner_meta_robots_tags_and_x_robots_22617213",
+      "context": null,
+      "msgid": "Meta robots tags and X-Robots-Tag headers control per-page indexing. Restrictive directives like noindex or nosnippet can keep your content out of search results and AI answers.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Meta robots-tags en X-Robots-Tag-headers regelen indexering per pagina. Restrictieve richtlijnen zoals noindex of nosnippet kunnen je content buiten zoekresultaten en AI-antwoorden houden."
+        ]
+      }
+    },
+    {
       "id": "scanner_the_homepage_redirects_from_https_to_d9e72537",
       "context": null,
       "msgid": "The homepage redirects from HTTPS to HTTP. The scanner does not follow a redirect to an insecure URL.",

@@ -192,8 +192,7 @@ const llmsRefs = [
   },
 ];
 
-const llmsCodeExample = (domain: string): string => `# /llms.txt
-# ${domain}
+const llmsCodeExample = (domain: string): string => `# ${domain}
 
 > ${domain} - your site description here.
 
@@ -201,7 +200,7 @@ const llmsCodeExample = (domain: string): string => `# /llms.txt
 - [Getting Started](https://${domain}/docs/getting-started)
 - [API Reference](https://${domain}/docs/api)
 
-## Optional
+## Updates
 - [Blog](https://${domain}/blog)
 - [Changelog](https://${domain}/changelog)`;
 

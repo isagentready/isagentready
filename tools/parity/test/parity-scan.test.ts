@@ -7,6 +7,7 @@
 import { fileURLToPath } from "node:url";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ipv4 } from "@isagentready/outbound-transport/ip-address";
+import { isJsonObject } from "@isagentready/scanner/json";
 import { describe, expect, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
@@ -14,6 +15,7 @@ import * as Layer from "effect/Layer";
 import { Command } from "effect/cli";
 import { Fetcher, makeFetcher } from "@isagentready/scanner/fetcher";
 import { parityScanCommand } from "../src/command.ts";
+import { withAdviceUpdates } from "../src/advice-updates.ts";
 import { compareResults } from "../src/compare.ts";
 import { replaySession } from "../src/replay.ts";
 import { runSite, semanticsIsPorted } from "../src/run.ts";
@@ -39,7 +41,13 @@ describe("pnpm parity:scan on synthetic recordings", () => {
     (site) =>
       Effect.gen(function* () {
         const session = yield* replaySession(`${recordings}/${site}`, options);
-        const outcome = yield* runSite(session, yield* semanticsIsPorted);
+        // The recorded advice texts get the corrections of later standards reviews.
+        const recorded =
+          session.result === undefined ? undefined : withAdviceUpdates(session.result);
+        const outcome = yield* runSite(
+          { ...session, result: isJsonObject(recorded) ? recorded : undefined },
+          yield* semanticsIsPorted,
+        );
         expect(outcome.kind).toBe("compared");
         if (outcome.kind === "compared") {
           expect(outcome.replayNotes).toEqual([]);

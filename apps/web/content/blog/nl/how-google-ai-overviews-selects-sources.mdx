@@ -5,6 +5,7 @@ description: "Google zegt dat AI Overviews 'geen speciale vereisten' hebben. We 
 tags: ["ai-agents","seo","google"]
 author: "Bart Waardenburg"
 publishedAt: "2026-02-06"
+updatedAt: "2026-12-22"
 readingTime: 11
 order: 19
 ---
@@ -197,7 +198,7 @@ order: 19
 
 <ProseList type="ul">
 
-  <li><strong>Google-Extended</strong> is een robots.txt user-agent token uitsluitend voor het verzamelen van trainingsdata voor AI-modellen.</li>
+  <li><strong>Google-Extended</strong> is een robots.txt-producttoken, geen aparte crawler. Het bepaalt of Google je content gebruikt voor de training van zijn foundation models en voor grounding buiten Google Search.</li>
 
   <li><strong>AI Overviews gebruiken de standaard Googlebot</strong> om pagina's te crawlen, niet Google-Extended.</li>
 
@@ -207,7 +208,7 @@ order: 19
 
 </ProseList>
 
-<ProseText>De <TextLink href="https://www.playwire.com/blog/ai-training-vs-ai-search-crawlers-does-blocking-ai-training-crawlers-hurt-your-ai-referral-traffic" target="_blank">analyse van Playwire</TextLink> bevestigt dat je trainingscrawlers kunt blokkeren zonder AI-zoekzichtbaarheid kwijt te raken. Dat beleid kan nog schuiven, want begin 2026 verkent Google <TextLink href="https://searchengineland.com/google-may-give-sites-a-way-to-opt-out-of-ai-search-generative-features-468063" target="_blank">manieren om sites zich apart te laten afmelden</TextLink> voor AI Overviews zonder uit gewoon zoeken te verdwijnen.</ProseText>
+<ProseText>De <TextLink href="https://www.playwire.com/blog/ai-training-vs-ai-search-crawlers-does-blocking-ai-training-crawlers-hurt-your-ai-referral-traffic" target="_blank">analyse van Playwire</TextLink> bevestigt dat je trainingscrawlers kunt blokkeren zonder AI-zoekzichtbaarheid kwijt te raken. Om je content buiten de grounding van AI Overviews en AI Mode te houden, verwijst Google nu naar de <TextLink href="https://developers.google.com/crawling/docs/google-extended" target="_blank">Search generative AI-instelling</TextLink> in Google Search Console, niet naar een robots.txt-token.</ProseText>
 
 <ProseHeading level="h2" id="most-cited-domains">Meest geciteerde domeinen in AI Overviews</ProseHeading>
 

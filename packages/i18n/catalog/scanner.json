@@ -6743,6 +6743,20 @@
       }
     },
     {
+      "id": "scanner_meta_robots_tags_and_x_robots_22617213",
+      "context": null,
+      "msgid": "Meta robots tags and X-Robots-Tag headers control per-page indexing. Restrictive directives like noindex or nosnippet can keep your content out of search results and AI answers.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Meta robots-tags en X-Robots-Tag-headers regelen indexering per pagina. Restrictieve richtlijnen zoals noindex of nosnippet kunnen je content buiten zoekresultaten en AI-antwoorden houden."
+        ]
+      }
+    },
+    {
       "id": "scanner_meta_robots_tags_and_x_robots_d2a17708",
       "context": null,
       "msgid": "Meta robots tags and X-Robots-Tag headers control per-page indexing. Restrictive directives like noindex or noai prevent AI systems from using your content.",

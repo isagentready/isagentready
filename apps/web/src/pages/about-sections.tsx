@@ -173,7 +173,7 @@ const signals: ReadonlyArray<readonly [label: () => string, measured: boolean]> 
 ];
 
 const checks: ReadonlyArray<readonly [title: () => string, text: () => string]> = [
-  [m.default_every_ai_bot_individually_c5bbf491, m.default_we_parse_your_robots_txt_for_fbf95287],
+  [m.default_every_ai_bot_individually_c5bbf491, m.default_we_parse_your_robots_txt_for_3e22154c],
   [m.default_emerging_protocols_dc26aa40, m.default_we_report_supported_a2a_agent_card_8c6b9115],
   [
     m.default_actionable_code_snippets_d149074c,
