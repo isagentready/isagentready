@@ -157,6 +157,21 @@ describe("the claim of an attempt", () => {
     }).pipe(Effect.provide(layerWith({}))),
   );
 
+  it.effect("stops when another change wins and the run can be claimed again", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      const audits = yield* SiteAudits;
+      const lost = claimAuditRun(runId, 1, 0).pipe(
+        Effect.provideService(
+          SiteAudits,
+          SiteAudits.of({ ...audits, claimRun: () => Effect.succeedNone }),
+        ),
+      );
+      expect(yield* lost).toEqual({ kind: "stop", reason: "not_claimable" });
+      expect((yield* runOf(runId)).status).toBe("queued");
+    }).pipe(Effect.provide(layerWith({}))),
+  );
+
   it.effect("fails the run when a claim passes the attempt limit", () =>
     Effect.gen(function* () {
       const { runId } = yield* purchase();

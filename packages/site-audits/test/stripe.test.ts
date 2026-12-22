@@ -1,6 +1,7 @@
 /** Port of `test/isagentready/site_audits/checkout_test.exs`, plus the bounds of the signature check. */
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as Str from "effect/String";
@@ -301,6 +302,31 @@ describe("checkout session", () => {
         ),
       ),
     );
+
+  it.effect("is unavailable when Stripe gives no answer within 15 seconds", () =>
+    Effect.gen(function* () {
+      const checkout = yield* StripeCheckout;
+      const started = yield* Effect.forkChild(Effect.flip(checkout.create(order, "nl")));
+      yield* TestClock.adjust("14999 millis");
+      expect(started.pollUnsafe()).toBeUndefined();
+      yield* TestClock.adjust("1 millis");
+      expect(yield* Fiber.join(started)).toEqual(new CheckoutUnavailable());
+    }).pipe(
+      Effect.provide(
+        stripeCheckoutLayer.pipe(
+          Layer.provide(
+            Layer.merge(
+              Layer.succeed(
+                HttpClient.HttpClient,
+                HttpClient.make(() => Effect.never),
+              ),
+              Layer.succeed(SiteAuditSettings, settings),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 
   it.effect("posts an idempotent request and accepts only a trusted session URL", () =>
     Effect.gen(function* () {
