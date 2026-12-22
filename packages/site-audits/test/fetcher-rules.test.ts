@@ -17,6 +17,7 @@ import { auditUserAgent } from "@isagentready/scanner/identity";
 import * as Arr from "effect/Array";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import type * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import {
@@ -148,7 +149,7 @@ describe("the run cache", () => {
     }),
   );
 
-  it.effect("keeps body text up to a total string length of 48 000 000 in one run", () =>
+  it.effect("keeps body text up to a total of 48 000 000 bytes in one run", () =>
     Effect.gen(function* () {
       const cache = newRunCache();
       const full = counted({ body: Str.repeat("x", 48_000_000) });
@@ -161,6 +162,59 @@ describe("the run cache", () => {
       yield* cached(cache, cache.texts, "extra", extra.request);
       expect(extra.runs.count).toBe(2);
       expect(cache.budget).toEqual({ entries: 1, bytes: 48_000_000 });
+    }),
+  );
+
+  it.effect("counts the UTF-8 bytes of body text, not its string length", () =>
+    Effect.gen(function* () {
+      const cache = newRunCache();
+      // One million characters of two bytes each.
+      const body = Str.repeat("\u00e9", 1_000_000);
+      for (let index = 0; index < 25; index += 1) {
+        yield* cached(cache, cache.texts, `page ${index}`, Effect.succeed({ body }));
+      }
+      expect(cache.budget).toEqual({ entries: 24, bytes: 48_000_000 });
+    }),
+  );
+
+  it.effect("counts the bytes of the JSON text of a parsed answer, and at least 64 bytes", () =>
+    Effect.gen(function* () {
+      const cache = newRunCache();
+      const counts = <A>(entries: Map<string, Exit.Exit<A, FetchError>>, key: string, value: A) =>
+        Effect.gen(function* () {
+          const before = cache.budget.bytes;
+          yield* cached(cache, entries, key, Effect.succeed(value));
+          return cache.budget.bytes - before;
+        });
+      const response = (body: Schema.Json) => ({ status: 200, final_url: "", headers: {}, body });
+
+      // {"list":["...",{"...":1}]}: two texts of 2 000 bytes, and 20 other bytes.
+      const text = Str.repeat("\u00e9", 1_000);
+      const json = { list: [text, { [text]: 1 }] };
+      expect(yield* counts(cache.jsons, "value", json)).toBe(4_020);
+      expect(yield* counts(cache.jsonResponses, "value", response(json))).toBe(4_020);
+      // {"x":"..."}: 40 control characters with an escape of 6 bytes each, and 8 other bytes.
+      expect(yield* counts(cache.jsons, "escapes", { x: Str.repeat("\u0000", 40) })).toBe(248);
+      // The key "body" of a site value is not the body of a response.
+      expect(yield* counts(cache.jsons, "body", { body: "", rest: json })).toBe(4_039);
+      expect(yield* counts(cache.jsons, "small", [])).toBe(64);
+      // A text counts the same bytes in each map.
+      expect(yield* counts(cache.jsons, "text", text)).toBe(2_000);
+      expect(yield* counts(cache.jsonResponses, "text", response(text))).toBe(2_000);
+    }),
+  );
+
+  it.effect("does not keep a JSON answer whose JSON text cannot be made", () =>
+    Effect.gen(function* () {
+      // On some versions of Node a very deep nesting fails too. A cycle fails on each version.
+      const endless: Array<Schema.Json> = [];
+      endless.push(endless);
+      const cache = newRunCache();
+      const answer = counted<Schema.Json>(endless);
+      yield* cached(cache, cache.jsons, "endless", answer.request);
+      yield* cached(cache, cache.jsons, "endless", answer.request);
+      expect(answer.runs.count).toBe(2);
+      expect(cache.budget).toEqual({ entries: 0, bytes: 0 });
     }),
   );
 
