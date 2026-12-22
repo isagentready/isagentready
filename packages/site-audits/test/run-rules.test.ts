@@ -6,7 +6,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { BatchConflict, DatabaseError, ScanDocumentError } from "@isagentready/db/Errors";
 import { DocumentBucket, memoryBucket } from "@isagentready/db/ScanDocumentStore";
-import { SiteAudits } from "@isagentready/db/SiteAudits";
+import { MAX_FAILED_RUNS, SiteAudits } from "@isagentready/db/SiteAudits";
 import { methodologyVersion } from "@isagentready/scanner/methodology";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -848,6 +848,34 @@ describe("the end of a run that must stop", () => {
     );
   });
 
+  it.effect("ends an abandoned run of a refunded order, which cannot start again", () =>
+    Effect.gen(function* () {
+      const refunded = Effect.gen(function* () {
+        const { orderId, runId } = yield* purchase();
+        yield* claims(runId, 1);
+        yield* (yield* SiteAudits).applyEvent({
+          kind: "refunded",
+          eventId: `evt_refund_${runId}`,
+          paymentIntentId: `pi_${orderId}`,
+        });
+        return runId;
+      });
+      const stored = yield* refunded;
+      yield* put(stored, 1, yield* reportText(1));
+      yield* TestClock.adjust("1 millis");
+      const empty = yield* refunded;
+      yield* TestClock.adjust("65 minutes");
+      const rescue = yield* rescueAuditRuns;
+      expect(rescue).toEqual({
+        abandoned: [stored, empty],
+        completed: [stored],
+        failed: [empty],
+        restart: [],
+      });
+      expect((yield* rescueAuditRuns).abandoned).toEqual([]);
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("changes nothing for a late attempt that lost the run", () =>
     Effect.gen(function* () {
       const { runId } = yield* purchase();
@@ -856,6 +884,206 @@ describe("the end of a run that must stop", () => {
       yield* claimAuditRun(runId, 2, 0);
       expect(yield* endAuditRun(attempt(runId, 1), "timeout")).toEqual(Option.none());
       expect(yield* result(runId)).toEqual(["running", null, false]);
+    }).pipe(Effect.provide(layer)),
+  );
+});
+
+describe("a report that is stored while another instance fails the run", () => {
+  const layer = Layer.mergeAll(
+    auditLayer(),
+    Layer.mergeAll(reportStoreLayer, auditReportsLayer).pipe(
+      Layer.provide(Layer.succeed(DocumentBucket, memoryBucket(new Map()))),
+    ),
+    localAuditEngine(scanOptions).pipe(
+      Layer.provideMerge(makeNetwork({ "https://example.com/": html("<p>home</p>") }).layer),
+    ),
+  );
+  type Services = SiteAudits | ReportStore | AuditEngine;
+  const last = (runId: string) => ({ runId, generation: 0, attempt: 3 });
+  const state = (runId: string) =>
+    Effect.map(runOf(runId), (run) => [run.status, run.error, run.report_sha256 !== null]);
+  const failed = ["failed", failureMessage("timeout"), false];
+
+  /** The last attempt of a paid run. */
+  const lastAttempt = Effect.gen(function* () {
+    const bought = yield* purchase();
+    yield* Effect.forEach([1, 2, 3], (number) => claimAuditRun(bought.runId, number, 0));
+    return bought;
+  });
+
+  /** Ends the run of `claimed`. `meanwhile` runs after the first look in the store. */
+  const endWhile = (
+    claimed: ReturnType<typeof last>,
+    meanwhile: Effect.Effect<unknown, unknown, Services>,
+  ) =>
+    Effect.gen(function* () {
+      const store = yield* ReportStore;
+      const services = yield* Effect.context<Services>();
+      const reads = yield* Ref.make(0);
+      return yield* endAuditRun(claimed, "timeout").pipe(
+        Effect.provideService(ReportStore, {
+          ...store,
+          readOwn: (...own) =>
+            Effect.gen(function* () {
+              const found = yield* store.readOwn(...own);
+              if ((yield* Ref.getAndUpdate(reads, (count) => count + 1)) === 0) {
+                yield* meanwhile.pipe(Effect.provideContext(services), Effect.orDie);
+              }
+              return found;
+            }),
+        }),
+      );
+    });
+
+  const put = (claimed: ReturnType<typeof last>, scanned: number) =>
+    Effect.gen(function* () {
+      const text = yield* reportText(scanned);
+      yield* (yield* ReportStore).putOnce(claimed.runId, claimed, text);
+    });
+
+  it.effect("completes the run when the report comes before the failure", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* lastAttempt;
+      expect(yield* endWhile(last(runId), put(last(runId), 1))).toEqual(Option.some("completed"));
+      expect(yield* state(runId)).toEqual(["completed", null, true]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("completes the run when the report comes after the failure", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* lastAttempt;
+      const store = yield* ReportStore;
+      const services = yield* Effect.context<Services>();
+      const outcomes = yield* stepsToEnd(runId, 3).pipe(
+        Effect.provideService(ReportStore, {
+          ...store,
+          putOnce: (...report) =>
+            Effect.andThen(
+              endAuditRun(last(runId), "timeout").pipe(
+                Effect.provideContext(services),
+                Effect.orDie,
+              ),
+              store.putOnce(...report),
+            ),
+        }),
+      );
+      expect(Arr.last(outcomes)).toEqual(Option.some({ kind: "finished", status: "completed" }));
+      const run = yield* runOf(runId);
+      const report = Option.getOrThrow(yield* (yield* AuditReports).read(runId, 0));
+      expect([run.status, run.error]).toEqual(["completed", null]);
+      expect(Option.map(Option.fromNullishOr(run.report_sha256), hex)).toEqual(
+        Option.some(hex(yield* sha256(utf8(yield* toJson(report))))),
+      );
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("completes the run in the rescue when the two instances stopped", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* lastAttempt;
+      yield* endAuditRun(last(runId), "timeout");
+      yield* put(last(runId), 1);
+      yield* TestClock.adjust("59 minutes");
+      const rescue = yield* rescueAuditRuns;
+      expect([rescue.completed, rescue.abandoned, rescue.restart]).toEqual([[runId], [], []]);
+      expect(yield* state(runId)).toEqual(["completed", null, true]);
+      expect((yield* rescueAuditRuns).completed).toEqual([]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("finds the report of a run behind many other failed runs", () =>
+    Effect.gen(function* () {
+      yield* Effect.replicateEffect(
+        Effect.gen(function* () {
+          const { runId } = yield* lastAttempt;
+          yield* endAuditRun(last(runId), "timeout");
+        }),
+        MAX_FAILED_RUNS,
+      );
+      yield* TestClock.adjust("1 minute");
+      const { runId } = yield* lastAttempt;
+      yield* endAuditRun(last(runId), "timeout");
+      yield* put(last(runId), 1);
+      const pass = Effect.andThen(TestClock.adjust("5 minutes"), rescueAuditRuns);
+      const passes = [yield* pass, yield* pass];
+      expect(Arr.flatMap(passes, ({ completed }) => completed)).toEqual([runId]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("does not look at a run that failed more than an hour ago, or without a report", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* lastAttempt;
+      yield* endAuditRun(last(runId), "timeout");
+      expect((yield* rescueAuditRuns).completed).toEqual([]);
+      yield* put(last(runId), 1);
+      yield* TestClock.adjust("61 minutes");
+      expect((yield* rescueAuditRuns).completed).toEqual([]);
+      expect(yield* state(runId)).toEqual(failed);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("keeps the failure for a report without a scanned page", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* lastAttempt;
+      expect(yield* endWhile(last(runId), put(last(runId), 0))).toEqual(Option.some("failed"));
+      expect(yield* state(runId)).toEqual(failed);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("keeps the failure when the order gets a refund", () =>
+    Effect.gen(function* () {
+      const { orderId, runId } = yield* lastAttempt;
+      const refund = Effect.flatMap(SiteAudits, (audits) =>
+        audits.applyEvent({
+          kind: "refunded",
+          eventId: "evt_refund",
+          paymentIntentId: `pi_${orderId}`,
+        }),
+      );
+      const end = endWhile(last(runId), Effect.andThen(put(last(runId), 1), refund));
+      expect(yield* end).toEqual(Option.some("failed"));
+      expect(yield* state(runId)).toEqual(failed);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("leaves a run that its owner started again alone", () =>
+    Effect.gen(function* () {
+      const { orderId, runId } = yield* purchase();
+      yield* claimAuditRun(runId, 1, 0);
+      const audits = yield* SiteAudits;
+      const owner = yield* ownerHash(Str.repeat("r", 48));
+      const ended = yield* endWhile(firstAttempt(runId), put(firstAttempt(runId), 1)).pipe(
+        Effect.provideService(
+          SiteAudits,
+          SiteAudits.of({
+            ...audits,
+            finishRun: (...finish) =>
+              Effect.tap(audits.finishRun(...finish), () => audits.retryRun(orderId, owner)),
+          }),
+        ),
+      );
+      expect(ended).toEqual(Option.some("failed"));
+      const run = yield* runOf(runId);
+      expect([run.status, run.generation, run.report_sha256]).toEqual(["queued", 1, null]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("keeps the failure when the store does not answer the second time", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* lastAttempt;
+      const store = yield* ReportStore;
+      const down = new ScanDocumentError({ scanId: "key", reason: "storage", message: "down" });
+      const ended = yield* Effect.flatMap(Ref.make(false), (asked) =>
+        endAuditRun(last(runId), "timeout").pipe(
+          Effect.provideService(ReportStore, {
+            ...store,
+            readOwn: () =>
+              Effect.flatMap(Ref.getAndSet(asked, true), (again) =>
+                again ? Effect.fail(down) : Effect.succeedNone,
+              ),
+          }),
+        ),
+      );
+      expect(ended).toEqual(Option.some("failed"));
     }).pipe(Effect.provide(layer)),
   );
 });
