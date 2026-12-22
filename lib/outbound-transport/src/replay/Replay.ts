@@ -7,6 +7,7 @@
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import { bytesText } from "../Bytes.ts";
 import {
   type ClientReason,
@@ -311,11 +312,20 @@ export const makeReplay = (recording: Recording, options: ReplayOptions = {}): R
       return yield* opened(entry);
     });
 
-  const takeDns = (host: string, family: "inet" | "inet6"): DnsEntry | undefined =>
-    Arr.findFirst(
-      file.dns,
-      (entry) => !usedDns.has(entry.id) && entry.host === host && entry.family === family,
-    ).pipe((found) => (found._tag === "Some" ? found.value : undefined));
+  /**
+   * The first unused answer of the host. After all answers are used, the last answer that
+   * finished repeats: a request that the recording does not hold also resolves its host, so
+   * the answers can run out before the recorded requests do. A host that never answered
+   * stalls again.
+   */
+  const takeDns = (host: string, family: "inet" | "inet6"): DnsEntry | undefined => {
+    const answers = Arr.filter(file.dns, (entry) => entry.host === host && entry.family === family);
+    return Arr.findFirst(answers, (entry) => !usedDns.has(entry.id)).pipe(
+      Option.orElse(() => Arr.findLast(answers, (entry) => entry.result !== null)),
+      Option.orElse(() => Arr.last(answers)),
+      Option.getOrUndefined,
+    );
+  };
 
   const resolve = (
     host: string,
