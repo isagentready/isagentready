@@ -3,14 +3,24 @@
  * and the active scan cases of `job_lifecycle_test.exs`.
  */
 import { describe, expect, it } from "@effect/vitest";
+import { DatabaseError } from "@isagentready/db/Errors";
 import { Scanning } from "@isagentready/db/Scanning";
 import * as Arr from "effect/Array";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
-import { initiateScans, type InitiationSettings, ScanWorkflows } from "../src/scans/initiation.ts";
+import {
+  initiateScans,
+  type InitiationSettings,
+  ScanCreationFailed,
+  ScanWorkflows,
+  startWorkflow,
+  workflowStartFailed,
+} from "../src/scans/initiation.ts";
 import { defaultScanLimits, type ScanActor } from "../src/scans/quota.ts";
 import {
   makeRecorder,
@@ -185,6 +195,55 @@ describe("initiateScans", () => {
         }),
       { failStart: true },
     ),
+  );
+});
+
+describe("the log lines of a failed workflow start", () => {
+  const text = "https://example.com/private?token=secret";
+
+  /** Runs an effect and gives its log lines as one text. */
+  const logOf = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.gen(function* () {
+      const lines: Array<string> = [];
+      const capture = Logger.layer([
+        Logger.map(Logger.formatJson, (line) => {
+          lines.push(line);
+        }),
+      ]);
+      yield* effect.pipe(Effect.provide(capture));
+      return Arr.join(lines, "\n");
+    });
+
+  it.effect("workflowStartFailed logs and gives the tag of the cause, never its text", () =>
+    Effect.gen(function* () {
+      const cause = Cause.fail(new DatabaseError({ operation: "test", message: text }));
+      const log = yield* logOf(
+        Effect.gen(function* () {
+          const error = yield* Effect.flip(workflowStartFailed("scan-1", cause));
+          expect(error.reason).toBe("workflow_start:@isagentready/db/DatabaseError");
+        }),
+      );
+      expect(log).toContain("scan-1");
+      expect(log).toContain("workflow_start:@isagentready/db/DatabaseError");
+      expect(log).not.toContain("private");
+    }),
+  );
+
+  it.effect("startWorkflow logs a fixed reason for any error", () =>
+    Effect.gen(function* () {
+      const log = yield* logOf(
+        startWorkflow(
+          {
+            isLive: () => Effect.succeed(false),
+            start: () => Effect.fail(new ScanCreationFailed({ reason: text })),
+          },
+          "scan-1",
+        ),
+      );
+      expect(log).toContain("scan-1");
+      expect(log).toContain("workflow_start");
+      expect(log).not.toContain("private");
+    }),
   );
 });
 

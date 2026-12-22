@@ -203,6 +203,14 @@ The first run found one difference: OTP 28 accepts a port with more than 5 digit
 - `test/limits.test.ts`: 50 000 chunks in one read, 20 000 interim responses, a URL of 500 000 characters and 200 000 dot segments. These inputs overflowed the stack before the loops replaced the recursion.
 - `test/recordings.test.ts`: the replay seams and the parity check on two synthetic recordings.
 
+### DNS answers in a replay
+
+A replay uses each recorded DNS answer of a host and a family one time, in the recorded order. A lookup after the last answer is a DNS miss in the report, because the recording does not hold it. The lookup still gets the last answer that finished. A host without such an answer gives no answer.
+
+A scanner change can add a request that the recording does not hold. That request also resolves its host and takes the next recorded answer. So the recorded requests can need more answers than the recording holds, and the repeat gives them one.
+
+The replay sees the host of a lookup, not its request. When the recorded answers of one host differ, an added request can still move an answer to another request.
+
 ### Synthetic recordings
 
 `lib/outbound-transport/test/recordings/generate.exs` scans two local fixture sites with the Elixir recorder. Every host name resolves to 127.0.0.1, so nothing leaves the machine. The public test lane replays the recordings.

@@ -18,6 +18,7 @@
     "@isagentready/i18n": "workspace:*",
     "@isagentready/leads": "workspace:*",
     "@isagentready/mail": "workspace:*",
+    "@isagentready/mcp-app": "workspace:*",
     "@isagentready/monitoring": "workspace:*",
     "@isagentready/monitoring-page": "workspace:*",
     "@isagentready/outbound-transport": "workspace:*",

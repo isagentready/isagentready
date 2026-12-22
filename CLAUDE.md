@@ -8,7 +8,7 @@ Node 24.11.1 or later, pnpm 11, and Docker for the runner containers.
 
 ```bash
 pnpm install                 # Installs workspace dependencies, patches oxlint and tsrs, and writes the font data
-pnpm generate                # Writes font data and compiles the message catalog. pnpm check, test, fallow, test:stack, stack:dev and tools/deploy/bin/stack-deploy run it first
+pnpm generate                # Writes font data, builds the MCP App views and compiles the message catalog. pnpm check, test, fallow, test:stack, stack:dev and tools/deploy/bin/stack-deploy run it first
 pnpm check                   # vp check --deny-warnings: format, lint and tsrs type check
 pnpm test                    # vp test: unit tests of each package
 pnpm test:stack              # Full stack tests in local workerd and Docker
@@ -37,7 +37,7 @@ A log line holds no token, e-mail address, or query string. See [docs/operations
 ## Folders
 
 - `apps/`: deployable units. `apps/api` (Worker), `apps/scan-runner` (containers), `apps/web` (TanStack Start Worker).
-- `packages/`: product code. `packages/scanner` imports only `effect` and `parse5` and does no I/O. `packages/db` holds SQL migrations and queries. `packages/scan-progress` holds scan progress messages and the browser client, which imports no Effect. `packages/report` builds the public report and exports; it imports only `effect` and the scanner. See [docs/architecture/public-report.md](docs/architecture/public-report.md).
+- `packages/`: product code. `packages/scanner` imports only `effect` and `parse5` and does no I/O. `packages/db` holds SQL migrations and queries. `packages/scan-progress` holds scan progress messages and the browser client, which imports no Effect. `packages/report` builds the public report and exports; it imports only `effect` and the scanner. See [docs/architecture/public-report.md](docs/architecture/public-report.md). `packages/mcp-app` holds the MCP App views, the bridge client and a fake host; its browser code imports no Effect. See [docs/architecture/mcp-app-views.md](docs/architecture/mcp-app-views.md).
 - `lib/`: standalone libraries without product imports. `lib/outbound-transport` is the SSRF-safe HTTP transport for Node; see [docs/development/outbound-transport.md](docs/development/outbound-transport.md).
 - `tools/`: command-line tools (`scan`, `benchmarks`, `deploy`, `env`).
 - `alchemy.run.ts`: the stack definition. It imports the entry modules of the apps.

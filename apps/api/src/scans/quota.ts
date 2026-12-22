@@ -12,6 +12,7 @@ import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Order from "effect/Order";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
@@ -26,6 +27,10 @@ export interface ScanLimits {
   readonly monitorScansPerSitePerHour: number;
   readonly monitorScansGlobalPerHour: number;
   readonly benchmarkScansGlobalPerHour: number;
+  /** New page scans of one domain, over all clients. */
+  readonly pageScansPerDomainPerHour: number;
+  /** New page scans of one domain by one client address. */
+  readonly pageScansPerDomainAndIpPerHour: number;
 }
 
 export const defaultScanLimits: ScanLimits = {
@@ -34,6 +39,8 @@ export const defaultScanLimits: ScanLimits = {
   monitorScansPerSitePerHour: 2,
   monitorScansGlobalPerHour: 100,
   benchmarkScansGlobalPerHour: 25,
+  pageScansPerDomainPerHour: 60,
+  pageScansPerDomainAndIpPerHour: 10,
 };
 
 /** `scan_actor()` of `RateLimit`. */
@@ -43,9 +50,19 @@ export type ScanActor =
   | { readonly kind: "monitor"; readonly siteId: string }
   | { readonly kind: "benchmark"; readonly reportId: string };
 
+/** The actors with a client address. Only they start page scans. */
+export type ClientActor = Extract<ScanActor, { readonly ip: string }>;
+
 interface QuotaBucket {
   readonly key: string;
   readonly limit: number;
+}
+
+/** The limit that denies a page scan: the scan quota of the client, or a budget of the domain. */
+type PageScanLimit = "scan_quota" | "page_scan_budget";
+
+interface PageScanBucket extends QuotaBucket {
+  readonly reason: PageScanLimit;
 }
 
 const byKey = Order.mapInput(Order.String, (bucket: QuotaBucket) => bucket.key);
@@ -94,6 +111,36 @@ export const scanBuckets = (actor: ScanActor, limits: ScanLimits): ReadonlyArray
     }
   }
 };
+
+/**
+ * The buckets of a new page scan, sorted by key: the buckets of a site scan
+ * of the client, the budget of the domain, and the budget of the domain for
+ * the client address. A page scan and a site scan share the client buckets.
+ */
+export const pageScanBuckets = (
+  actor: ClientActor,
+  domain: string,
+  limits: ScanLimits,
+): ReadonlyArray<PageScanBucket> =>
+  Arr.sort(
+    [
+      ...Arr.map(scanBuckets(actor, limits), (bucket): PageScanBucket => ({
+        ...bucket,
+        reason: "scan_quota",
+      })),
+      {
+        key: `page_scan_site:${domain}`,
+        limit: limits.pageScansPerDomainPerHour,
+        reason: "page_scan_budget" as const,
+      },
+      {
+        key: `page_scan_site_ip:${domain}:${actor.ip}`,
+        limit: limits.pageScansPerDomainAndIpPerHour,
+        reason: "page_scan_budget" as const,
+      },
+    ],
+    byKey,
+  );
 
 /** The answer of one counter. */
 const ConsumeResult = Schema.Union([
@@ -261,19 +308,38 @@ const causeKind = (cause: Cause.Cause<unknown>): string => {
   return error instanceof Error ? error.name : typeof error;
 };
 
+/** The answer of a reservation. A denial names the bucket that denied. */
+type ReserveResult<B extends QuotaBucket> =
+  | { readonly _tag: "Allowed" }
+  | { readonly _tag: "Denied"; readonly retryAfterSeconds: number; readonly bucket: B };
+
+/**
+ * Gives the units of a request back to each bucket. A refund that fails does
+ * not stop the refunds of the other buckets. The effect then fails after them.
+ */
+export const refundUnits = (
+  buckets: ReadonlyArray<QuotaBucket>,
+  requestId: string,
+): Effect.Effect<void, never, ScanQuota> =>
+  Effect.flatMap(Effect.service(ScanQuota), (quota) =>
+    Effect.forEach(buckets, (bucket) => Effect.exit(quota.refund(bucket.key, requestId))).pipe(
+      Effect.flatMap(Exit.asVoidAll),
+    ),
+  );
+
 /**
  * Takes `units` from each bucket, in key order. When one bucket denies or
  * fails, the buckets before it (and on failure, the current bucket too, in
  * case its reservation was written before the failure) get their units back.
  */
-export const reserveUnits = (
-  buckets: ReadonlyArray<QuotaBucket>,
+export const reserveUnits = <B extends QuotaBucket>(
+  buckets: ReadonlyArray<B>,
   requestId: string,
   units: number,
-): Effect.Effect<ConsumeResult, never, ScanQuota> =>
+): Effect.Effect<ReserveResult<B>, never, ScanQuota> =>
   Effect.gen(function* () {
     const quota = yield* ScanQuota;
-    const taken: Array<QuotaBucket> = [];
+    const taken: Array<B> = [];
     for (const bucket of buckets) {
       const result = yield* quota.consume(bucket, { requestId, units }).pipe(
         Effect.onError((cause) =>
@@ -296,21 +362,10 @@ export const reserveUnits = (
         ),
       );
       if (result._tag === "Denied") {
-        yield* Effect.forEach(taken, (previous) => quota.refund(previous.key, requestId), {
-          discard: true,
-        });
-        return result;
+        yield* refundUnits(taken, requestId);
+        return { ...result, bucket };
       }
       taken.push(bucket);
     }
     return { _tag: "Allowed" as const };
   });
-
-/** Gives the units of a request back to each bucket. */
-export const refundUnits = (
-  buckets: ReadonlyArray<QuotaBucket>,
-  requestId: string,
-): Effect.Effect<void, never, ScanQuota> =>
-  Effect.flatMap(Effect.service(ScanQuota), (quota) =>
-    Effect.forEach(buckets, (bucket) => quota.refund(bucket.key, requestId), { discard: true }),
-  );

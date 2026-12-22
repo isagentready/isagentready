@@ -6,6 +6,7 @@ import {
   consume,
   expire,
   HOUR_MS,
+  pageScanBuckets,
   refund,
   reserveUnits,
   ScanQuota,
@@ -33,6 +34,23 @@ describe("scanBuckets", () => {
     expect(scanBuckets({ kind: "monitor", siteId: "m" }, defaultScanLimits)).toEqual([
       { key: "scan_monitor_global", limit: 100 },
       { key: "scan_monitor_site:m", limit: 2 },
+    ]);
+  });
+});
+
+describe("pageScanBuckets", () => {
+  it("adds the budgets of the domain to the buckets of the client, sorted by key", () => {
+    expect(
+      pageScanBuckets(
+        { kind: "browser", sessionId: "s", ip: "1.2.3.4" },
+        "example.com",
+        defaultScanLimits,
+      ),
+    ).toEqual([
+      { key: "page_scan_site:example.com", limit: 60, reason: "page_scan_budget" },
+      { key: "page_scan_site_ip:example.com:1.2.3.4", limit: 10, reason: "page_scan_budget" },
+      { key: "scan:1.2.3.4", limit: 100, reason: "scan_quota" },
+      { key: "scan_session:s", limit: 20, reason: "scan_quota" },
     ]);
   });
 });
