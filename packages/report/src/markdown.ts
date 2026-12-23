@@ -8,6 +8,7 @@
  * value from a scanned site cannot start a new line, a heading or a list item
  * (see "Deliberate differences" in docs/architecture/public-report.md).
  */
+import { methodology202701 } from "@isagentready/scanner/methodology-2027-01";
 import { profileLabel, profiles as profileNames } from "@isagentready/scanner/methodology";
 import { trim } from "@isagentready/scanner/elixir";
 import { truncateBytes } from "@isagentready/scanner/text";
@@ -276,27 +277,52 @@ const checkpointScoreContext = (checkpoint: unknown): string => {
   }
 };
 
-const checkpointLine = (checkpoint: unknown): string =>
-  `- ${escape(value(checkpoint, "id", "unknown"))} ${escape(value(checkpoint, "name", "Unnamed checkpoint"))}` +
-  `: ${escape(value(checkpoint, "status", "unknown"))} (${checkpointScoreContext(checkpoint)})` +
-  `${contractLabels(checkpoint, "; ")}\n${checkpointFix(checkpoint)}`;
+/**
+ * One checkpoint. With `readsApplicable`, a failed check that does not apply
+ * has no fix.
+ */
+const checkpointLine =
+  (readsApplicable: boolean) =>
+  (checkpoint: unknown): string => {
+    const applies = !(
+      readsApplicable &&
+      isFailing(checkpoint) &&
+      value(checkpoint, "applicable") === false
+    );
+    const status = applies ? escape(value(checkpoint, "status", "unknown")) : "not applicable";
+    return (
+      `- ${escape(value(checkpoint, "id", "unknown"))} ${escape(value(checkpoint, "name", "Unnamed checkpoint"))}` +
+      `: ${status} (${checkpointScoreContext(checkpoint)})` +
+      `${contractLabels(checkpoint, "; ")}\n${applies ? checkpointFix(checkpoint) : ""}`
+    );
+  };
 
-const categorySection = (category: unknown): string => {
+const categoryScore = (category: unknown, available: boolean): string => {
   const score = value(category, "score");
   const percentage = value(category, "percentage");
+  if (!available || !isInteger(score)) {
+    return "Unavailable (incomplete evidence)";
+  }
+  // The headline of 2027-01 comes from other categories.
+  return isInteger(percentage)
+    ? `${score}/${textOf(value(category, "max_score", 0))} (${percentage}%)`
+    : "Not scored under this methodology";
+};
+
+const categorySection = (report: Fields, category: unknown): string => {
+  const available = value(category, "available", true) !== false;
+  // In a category without evidence, `applicable` is `false` for each check and
+  // says nothing about the site. The text of an older report stays the same.
+  const readsApplicable = available && value(report, "methodology_version") === methodology202701;
   const checkpoints = value(category, "checkpoints", []);
   const list = Arr.isArray(checkpoints) ? checkpoints : [];
-  const summary =
-    value(category, "available", true) === false || !isInteger(score) || !isInteger(percentage)
-      ? "Unavailable (incomplete evidence)"
-      : `${score}/${textOf(value(category, "max_score", 0))} (${percentage}%)`;
   const label = Arr.some(list, (checkpoint) => fieldOf(checkpoint, "score_role") !== null)
     ? "Core score"
     : "Score";
   return (
     `### ${escape(value(category, "label", value(category, "id", "Unknown category")))}` +
-    `\n\n- ${label}: ${summary}\n` +
-    Arr.join(Arr.map(list, checkpointLine), "") +
+    `\n\n- ${label}: ${categoryScore(category, available)}\n` +
+    Arr.join(Arr.map(list, checkpointLine(readsApplicable)), "") +
     "\n"
   );
 };
@@ -305,7 +331,10 @@ const categoriesSection = (report: Fields): string => {
   const categories = value(report, "categories", []);
   const body =
     Arr.isArray(categories) && categories.length > 0
-      ? Arr.join(Arr.map(categories, categorySection), "")
+      ? Arr.join(
+          Arr.map(categories, (category) => categorySection(report, category)),
+          "",
+        )
       : "No category results.\n";
   return `## Category results\n\n${body}\n`;
 };

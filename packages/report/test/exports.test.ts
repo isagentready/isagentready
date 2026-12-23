@@ -6,11 +6,15 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
+import * as Rec from "effect/Record";
+import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import { renderMarkdown } from "../src/markdown.ts";
 import { buildPrompt, isRecommended } from "../src/prompt.ts";
 import type { StoredScan } from "../src/stored-scan.ts";
 import { hasUnsafeCharacter } from "../src/text.ts";
+import { builder } from "./support/builder.ts";
+import { notMeasurableScan, scan2027 } from "./support/scan-2027.ts";
 import { checkpoint, contractScan, reportScan, v3 } from "./support/scans.ts";
 
 const byteSize = (text: string): number => new TextEncoder().encode(text).length;
@@ -114,6 +118,85 @@ const markdownReport = {
   ],
   browser_journeys: { included_in_score: false, evidence: [] },
 };
+
+describe("the markdown of a scan under 2027-01", () => {
+  const profile_results = {
+    ai_search_visibility: { state: "scored", score: 84, grade: "B" },
+    browser_agent_usability: { state: "unavailable", score: null, grade: null },
+    api_tool_readiness: { state: "not_applicable", score: null, grade: null },
+  };
+  const website: StoredScan = {
+    ...scan2027({ "4.5": { status: "fail" }, "1.3": { status: "fail" } }),
+    profile_results,
+  };
+  const withApi: StoredScan = { ...website, surface_classification: { surfaces: ["api"] } };
+  /** The lines of one checkpoint in the category results. */
+  const linesOf = (scan: StoredScan, id: string): string => {
+    const [, results = ""] = Str.split("## Category results")(renderMarkdown(v3(scan)));
+    return Option.getOrElse(
+      Arr.findFirst(Str.split("\n- ")(results), Str.startsWith(`${id} `)),
+      () => "",
+    );
+  };
+
+  it("gives no fix for a check that does not apply to the site", () => {
+    expect(linesOf(website, "4.5")).toContain(": not applicable (");
+    expect(linesOf(website, "4.5")).not.toContain("- Fix:");
+    expect(linesOf(website, "4.5")).not.toContain("- Verify");
+  });
+
+  it("gives the fix for a failed check that applies", () => {
+    expect(linesOf(website, "1.3")).toContain(": fail (");
+    expect(linesOf(website, "1.3")).toContain("- Fix:");
+    expect(linesOf(withApi, "4.5")).toContain(": fail (");
+    expect(linesOf(withApi, "4.5")).toContain("- Fix:");
+  });
+
+  it("keeps the fix of the access gate, also from a stored report", () => {
+    const blocked = notMeasurableScan();
+    const stored: StoredScan = {
+      ...blocked,
+      public_snapshot: Result.getOrThrow(builder.snapshotBundle(blocked, "example.com")),
+    };
+    for (const scan of [blocked, stored]) {
+      expect(linesOf(scan, "1.8")).toContain(": fail (");
+      expect(linesOf(scan, "1.8")).toContain("- Fix:");
+    }
+  });
+
+  it("shows the profiles as report contract 4.0 does, also from an older stored report", () => {
+    const older = { score: 84, grade: "A", applicable: null, completeness: "legacy_unknown" };
+    const bundle = Result.getOrThrow(builder.snapshotBundle(website, "example.com"));
+    const stored: StoredScan = {
+      ...website,
+      public_snapshot: {
+        ...bundle,
+        reports: Rec.map(bundle.reports, (reports) => ({
+          ...reports,
+          "3": { ...v3(website), profiles: Rec.map(profile_results, () => older) },
+        })),
+      },
+    };
+    for (const scan of [website, stored]) {
+      expect(renderMarkdown(v3(scan))).toContain(
+        "## Purpose profiles\n\n" +
+          "- AI search visibility: 84/100 (methodology grade B, complete)\n" +
+          "- Browser agent usability: Score unavailable (incomplete evidence)\n" +
+          "- API and tool readiness: Not applicable\n" +
+          "- Agentic commerce: Not applicable\n",
+      );
+    }
+  });
+
+  it("does not call the evidence of a complete scan incomplete", () => {
+    const scored = renderMarkdown(v3(website));
+    expect(scored).toContain("core: Not scored under this methodology");
+    expect(scored).not.toContain("core: Unavailable (incomplete evidence)");
+    expect(renderMarkdown(v3(notMeasurableScan()))).toContain(
+      "core: Unavailable (incomplete evidence)",
+    );
+  });
+});
 
 describe("markdown", () => {
   it("renders a deterministic canonical report", () => {

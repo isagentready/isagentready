@@ -21,10 +21,11 @@ import type { CheckpointCatalog } from "@isagentready/scanner/checkpoint-catalog
 import { round, trim } from "@isagentready/scanner/elixir";
 import { requirementsHold } from "@isagentready/scanner/headline-scoring";
 import type { MessageDomain } from "@isagentready/scanner/messages";
-import { version202701 } from "@isagentready/scanner/methodology-2027-01";
+import { methodology202701, version202701 } from "@isagentready/scanner/methodology-2027-01";
 import { translate } from "@isagentready/scanner/messages";
 import { blockerAccessTitle, failedGate, isVisibleBehindFailedGate } from "./access-gate.ts";
 import { headlineProjection, isContractV4Scan, storedSurfaces } from "./generation.ts";
+import { profileOf202701 } from "./profiles-2027-01.ts";
 import { buildV4 } from "./v4.ts";
 import {
   checkpointMetadata,
@@ -840,10 +841,14 @@ export const makeReportBuilder = (dependencies: ReportDependencies): ReportBuild
   const publicProfiles = (results: unknown, version: string): Record<string, ProfileResult> => {
     const stored = isFields(results) ? results : {};
     return Rec.fromEntries(
-      Arr.map(profileNames, (profile) => [
-        profile,
-        profileResult(fieldsOf(storedProfile(stored, profile)), version),
-      ]),
+      Arr.map(profileNames, (profile) => {
+        const own = fieldsOf(storedProfile(stored, profile));
+        const result = profileResult(own, version);
+        return [
+          profile,
+          version === methodology202701 ? profileOf202701(profile, own, result) : result,
+        ];
+      }),
     );
   };
 
@@ -853,7 +858,8 @@ export const makeReportBuilder = (dependencies: ReportDependencies): ReportBuild
     unavailable: TermSet,
     version: string,
   ): Record<string, ProfileResult> => {
-    if (unavailable.size === 0) {
+    // The state of a profile under 2027-01 already follows its missing evidence.
+    if (unavailable.size === 0 || version === methodology202701) {
       return { ...profiles };
     }
     const out: Record<string, ProfileResult> = {};
@@ -1449,8 +1455,12 @@ export const makeReportBuilder = (dependencies: ReportDependencies): ReportBuild
   const upgradeToV3 = (report: Fields, scan: StoredScan): ReportV3 | null => {
     const label = methodologyLabel(scan);
     const storedProfiles = fieldOf(report, "profiles");
+    // Older code stored the profiles of a scan under 2027-01 without their state
+    // and with the grades of the older versions.
     const profileSource =
-      storedProfiles === null || storedProfiles === false ? scan.profile_results : storedProfiles;
+      storedProfiles === null || storedProfiles === false || isContractV4Scan(scan)
+        ? scan.profile_results
+        : storedProfiles;
     const unavailable = unavailableCategoryIds(report, scan);
     const stored = withoutContractFields(report);
     const categories = presentKey(stored, "categories");

@@ -20,6 +20,7 @@ Labels in this document: "measured" is a value from a run of a command on this b
 | `contract.ts` | `PublicReport.Contract`, `PublicReport.PracticeEvidence` | `enrich`, `onlyFailing`, `definitionVersion`, `specAlignment`, `isFailing` |
 | `routes.ts` | `PublicScanRoutes`, the domain rules of `Contract` | `normalizeDomain`, `latestPath`, `snapshotPath`, `validateDomain`, `domainPattern`, `fillVerify`, `verifyDomain`, `Locale` |
 | `markdown.ts` | `PublicReport.Markdown` | `renderMarkdown` |
+| `profiles-2027-01.ts` | none | `profileOf202701`: the 3.2 fields of a purpose profile of a scan under `2027-01` |
 | `prompt.ts` | `PublicReport.Prompt` | `buildPrompt`, `isRecommended` |
 | `diff.ts` | `PublicReport.Diff`, `Comparison.build/2` | `compareScans`, `buildComparison` |
 | `presenter.ts` | `ResultPresenter` | `present` |
