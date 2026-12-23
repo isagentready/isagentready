@@ -61,6 +61,7 @@ export const changelog202701: ChangelogEntry = {
     "ia.image-alt",
     "ia.lang-attribute",
     "ia.form-autocomplete",
+    "ia.button-names",
     "ia.document-title",
     "ia.aria-hidden",
     "ia.widget-state",
