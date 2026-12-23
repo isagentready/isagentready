@@ -12,6 +12,7 @@ This guide tells a page unit how to build a page on the web shell in `apps/web`.
 | `src/shell/pipeline.ts` | Host redirects, `/health`, the root redirect, the locale and legacy redirects, the forward to the API Worker, and the response headers (CSP with a nonce, HSTS, `Link`, `Cache-Control`). |
 | `src/routes/__root.tsx` | The document: `<html lang>`, the static head, the theme script, the skip link, the 404 and 500 pages. |
 | `src/routes/$locale/route.tsx` | The layout of each page: the navigation, the WebMCP tools, `<main id="main-content">` and the flash notices. |
+| `src/shell/navigation-loading.tsx` | The loading sign on the navigation island. It shows when a client navigation takes longer than 300 ms. |
 | `src/shell/head.ts` | `pageHead`: the head of a page from its data. |
 | `src/shell/page-layout.tsx` | `PageFooter`: the footer that each page renders at its end, as each Phoenix page does. |
 | `src/shell/page-nav.ts` | `PageNav`: the breadcrumb, the scan headline and the WebMCP tool set of a page. |

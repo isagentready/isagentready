@@ -19,6 +19,7 @@ import { defaultShellConfig, shellSite, type PageContext } from "./context.ts";
 import { pathWithoutLocale } from "./head.ts";
 import { useHydrationEnd } from "./hydration-history.ts";
 import { isLeadPath } from "./leads-private.ts";
+import { NavigationLoading } from "./navigation-loading.tsx";
 import { scanDomainFromPath, scanPath, type PageNav } from "./page-nav.ts";
 import { renderRouterLink } from "./router-link.tsx";
 import { WebMcpTools } from "./web-mcp.tsx";
@@ -180,6 +181,7 @@ export const PageLayout = (): ReactElement => {
         navScanBand={nav.scanBand}
         navScanGrade={nav.scanGrade}
         navBreadcrumb={nav.breadcrumb}
+        loadingSign={<NavigationLoading />}
         onScan={(url) => {
           const target = scanPath(context.locale, url);
           if (leadRoute) {
