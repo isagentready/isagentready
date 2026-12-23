@@ -147,16 +147,19 @@ const settings: PipelineSettings = {
   maxQueueWaitMs: 60_000,
 };
 
-/** Creates one scan through the initiation and runs its workflow to the end. */
-const runScan = (
-  recorder: Recorder,
-  script: Script,
-  domain = "site.example.com",
-  config: PipelineSettings = settings,
-  settle: Settle = () => Effect.succeed(true),
-) =>
+/**
+ * The registration of the scan workflow with a scripted gateway. The engine
+ * keeps one registration for each workflow name, and each run continues in the
+ * scope of the last one. Scans that run at the same time share one
+ * registration, as in the Worker. If not, the first scan that ends closes the
+ * scope and interrupts the other scans.
+ */
+const scanWorkflow = (script: Script, calls: Ref.Ref<number>, settle?: Settle) =>
+  ScanWorkflow.toLayer(scanPipeline).pipe(Layer.provide(scriptedGateway(script, calls, settle)));
+
+/** Creates one scan through the initiation and runs its registered workflow to the end. */
+const executeScan = (domain: string, config: PipelineSettings) =>
   Effect.gen(function* () {
-    const calls = yield* Ref.make(0);
     const initiated = yield* initiateScans(
       [domain],
       { kind: "ip", ip: "192.0.2.1" },
@@ -166,17 +169,26 @@ const runScan = (
       },
     );
     const scanId = initiated.scans[0]?.scan.id ?? "";
-    yield* ScanWorkflow.execute({ scanId }).pipe(
-      Effect.provide(
-        ScanWorkflow.toLayer(scanPipeline).pipe(
-          Layer.provide(scriptedGateway(script, calls, settle)),
-        ),
-      ),
-      Effect.provideService(PipelineConfig, config),
-    );
+    yield* ScanWorkflow.execute({ scanId }).pipe(Effect.provideService(PipelineConfig, config));
     const scanning = yield* Scanning;
     const scan = Option.getOrUndefined(yield* scanning.getScan(scanId));
-    return { scanId, scan, calls: yield* Ref.get(calls) };
+    return { scanId, scan };
+  });
+
+/** Runs one scan with its own registration. Do not run two of these at the same time. */
+const runScan = (
+  recorder: Recorder,
+  script: Script,
+  domain = "site.example.com",
+  config: PipelineSettings = settings,
+  settle?: Settle,
+) =>
+  Effect.gen(function* () {
+    const calls = yield* Ref.make(0);
+    const ended = yield* executeScan(domain, config).pipe(
+      Effect.provide(scanWorkflow(script, calls, settle)),
+    );
+    return { ...ended, calls: yield* Ref.get(calls) };
   });
 
 const withPipeline = <A, E>(
@@ -1365,9 +1377,9 @@ describe("scan workflow with the scanner queue", () => {
         });
         const scans = yield* Effect.forEach(
           ["one.example.com", "two.example.com", "three.example.com"],
-          (domain) => runScan(recorder, [slowRun], domain, single),
+          (domain) => executeScan(domain, single),
           { concurrency: "unbounded" },
-        );
+        ).pipe(Effect.provide(scanWorkflow([slowRun], yield* Ref.make(0))));
         expect(Arr.map(scans, ({ scan }) => scan?.status)).toEqual([
           "completed",
           "completed",

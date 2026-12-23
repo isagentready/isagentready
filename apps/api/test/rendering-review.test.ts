@@ -76,10 +76,11 @@ const baseLayer = (
     WorkflowEngine.layerMemory,
   );
 
+const reportWorkflow = ReportWorkflow.toLayer(reportPipeline);
+
+/** Runs one report with its own registration. Do not run two of these at the same time. */
 const runReport = (requestId: string) =>
-  ReportWorkflow.execute({ requestId }).pipe(
-    Effect.provide(ReportWorkflow.toLayer(reportPipeline)),
-  );
+  ReportWorkflow.execute({ requestId }).pipe(Effect.provide(reportWorkflow));
 
 /**
  * The production store compresses and hashes on the thread pool of Node.
@@ -253,7 +254,7 @@ describe("render gate lease", () => {
         const fibers: Array<Fiber.Fiber<void, unknown>> = [];
         for (const domain of ["a.example.com", "b.example.com", "c.example.com", "d.example.com"]) {
           const request = yield* reportRequest(yield* completedScan(domain), `o@${domain}`);
-          fibers.push(yield* Effect.forkChild(runReport(request.id)));
+          fibers.push(yield* Effect.forkChild(ReportWorkflow.execute({ requestId: request.id })));
         }
         // The clock moves only when the runs have no work left. A loop that
         // moves the clock each second also moves it while a run waits for
@@ -272,7 +273,11 @@ describe("render gate lease", () => {
         expect(yield* Ref.get(peak)).toBeLessThanOrEqual(settings.capacity);
         expect(yield* Ref.get(uncovered)).toEqual([]);
       }).pipe(
-        Effect.provide(baseLayer(recorder, scanRecorder, overrides)),
+        // One registration for all runs, as in the Worker. The engine continues
+        // each run in the scope of the last registration.
+        Effect.provide(
+          reportWorkflow.pipe(Layer.provideMerge(baseLayer(recorder, scanRecorder, overrides))),
+        ),
         // Every fiber of the block, the layers included, runs on the counted
         // scheduler. A task leaves the count when it starts, so the check in
         // `advanceSettled` does not count its own task.
