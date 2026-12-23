@@ -31,7 +31,12 @@ import type { ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
 import type { Scanning } from "@isagentready/db/Scanning";
 import type * as SecureRandom from "effect/crypto/SecureRandom";
 import { deliverChannelEmail } from "@isagentready/monitoring/Channels";
-import { deliverEmail, deliverMcpEvent, deliverWebhook } from "@isagentready/monitoring/Deliveries";
+import {
+  deliverEmail,
+  deliverMcpEvent,
+  deliverWebhook,
+  nextSeenAttempts,
+} from "@isagentready/monitoring/Deliveries";
 import type { DeliveryStep } from "@isagentready/monitoring/Deliveries";
 import { EVALUATION_RETRY_SECONDS, evaluateRun } from "@isagentready/monitoring/Evaluation";
 import {
@@ -124,7 +129,7 @@ const deliveryMessages = (input: {
   ),
 ];
 
-/** The follow-up of a delivery step: a retry is a later message, without the state that a sweep saw. */
+/** The follow-up of a delivery step: a retry is a later message. */
 const deliveryFollowUp = (step: DeliveryStep, retry: MonitoringMessage): ReadonlyArray<Send> =>
   step.kind === "retry" ? [after(retry, step.delaySeconds)] : [];
 
@@ -237,6 +242,19 @@ type RuntimeServices =
   | ScanStarter;
 
 /** Runs one message of the queue. */
+/** The message of the next attempt of an e-mail or a webhook. */
+const nextDelivery = ({
+  _tag,
+  deliveryId,
+  seenAttempts,
+}: Extract<
+  MonitoringMessage,
+  { readonly _tag: "EmailDelivery" | "WebhookDelivery" }
+>): MonitoringMessage => {
+  const next = nextSeenAttempts(seenAttempts);
+  return { _tag, deliveryId, ...(next === undefined ? {} : { seenAttempts: next }) };
+};
+
 export const handleMessage = (
   message: MonitoringMessage,
 ): Effect.Effect<void, RuntimeError, RuntimeServices> => {
@@ -249,11 +267,11 @@ export const handleMessage = (
       return recheck(message);
     case "EmailDelivery":
       return Effect.flatMap(deliverEmail(message.deliveryId, message.seenAttempts), (step) =>
-        send(deliveryFollowUp(step, { _tag: "EmailDelivery", deliveryId: message.deliveryId })),
+        send(deliveryFollowUp(step, nextDelivery(message))),
       );
     case "WebhookDelivery":
       return Effect.flatMap(deliverWebhook(message.deliveryId, message.seenAttempts), (step) =>
-        send(deliveryFollowUp(step, { _tag: "WebhookDelivery", deliveryId: message.deliveryId })),
+        send(deliveryFollowUp(step, nextDelivery(message))),
       );
     case "McpDelivery":
       return Effect.flatMap(deliverMcpEvent(message), (step) =>

@@ -205,7 +205,7 @@ const confirmationScenarios = {
 } as const;
 
 describe("the monitoring queue consumer", () => {
-  it.effect("plans the next attempt of a stranded e-mail without the state of the sweep", () =>
+  it.effect("plans the next attempt of a stranded e-mail with the guard of the sweep", () =>
     Effect.gen(function* () {
       const { ports, layer } = yield* portsOf;
       const setup = yield* verifiedSite("stranded-mail.example.com");
@@ -229,7 +229,7 @@ describe("the monitoring queue consumer", () => {
       yield* Ref.set((yield* Harness).mailFailures, 1);
       if (again !== undefined) yield* run(again.message, layer);
       expect(yield* emails).toEqual([
-        { message: { _tag: "EmailDelivery", deliveryId }, delaySeconds: 60 },
+        { message: { _tag: "EmailDelivery", deliveryId, seenAttempts: 2 }, delaySeconds: 60 },
       ]);
     }).pipe(Effect.provide(flowLayer)),
   );
@@ -910,7 +910,7 @@ describe("the monitoring queue consumer", () => {
         return Arr.filter(messages, (message) => message._tag === "McpDelivery");
       });
       yield* TestClock.adjust(11 * 60_000);
-      expect(yield* sweptMcp).toEqual([{ _tag: "McpDelivery", deliveryId, attempt: 1 }]);
+      expect(yield* sweptMcp).toMatchObject([{ _tag: "McpDelivery", deliveryId, attempt: 1 }]);
       // A worker claims the event and stops before the send.
       const claim = yield* (yield* McpEvents).claimDelivery(deliveryId);
       const updatedAt = Option.getOrThrow(claim).delivery.updated_at;

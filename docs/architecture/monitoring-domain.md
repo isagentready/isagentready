@@ -255,12 +255,13 @@ A worker can claim a delivery and stop before the end. The queue can also lose t
 | an MCP event with a claim that did not end | 20 minutes after the claim | one time with attempt 8, the last one |
 | an MCP event whose last attempt failed | 70 minutes after that attempt | one time with attempt 8, the last one |
 
-- **State of the row.** A message of this job for a claimed delivery has the state that the job saw (`seenAttempts` or `updatedAt`). The claim needs the same state. So two messages take one attempt, and a late message does not disturb a planned attempt.
-- **No second e-mail.** A stopped worker can have sent the e-mail. Each attempt uses the delivery id as the idempotency key, and the mail provider honors a key for one day. The job gives a claimed e-mail or webhook again only in the 23 hours after the alert, and the claim checks this again.
+- **State of the row.** Each message of this job has the state that the job saw (`seenAttempts` or `updatedAt`). The claim needs the same state. So two messages take one attempt, and a late message does not disturb a planned attempt.
+- **No second e-mail.** A stopped worker can have sent the e-mail. Each attempt uses the delivery id as the idempotency key, and the mail provider honors a key for one day. The job gives a claimed e-mail or webhook again only in the 23 hours after the alert. The claim checks this again, also for the retries of that attempt.
 - **Second event.** A receiver of a webhook or an MCP event can get the same event two times. The event id is the same.
+- **Attempt limits.** The job gives no attempt above the limit. A message that the queue still holds can add an attempt after the last one, as before this job. The row then ends as `failed` or `delivered`. An MCP event has the number of the message as its attempt number. When the queue repeats a message after a worker stopped, the receiver can get more than 8 requests.
 - **Last attempt of an MCP event.** The row has no attempt count. The claim of attempt 8 stores `failed` before the send, and a good answer changes it to `delivered`. A worker that stops in this attempt leaves the event `failed`.
 - **State of an MCP event.** `updated_at` holds the state of a pending row: equal to `inserted_at` without a claim, later during a claim, and earlier when the next attempt is planned (see `McpEvents.finishDelivery`).
-- **What stays pending.** A claimed e-mail or webhook stays pending when its 23 hours end or its attempts are used up. An operator finds it through the log line of the dead-letter queue.
+- **What stays pending.** A claimed e-mail or webhook stays pending when its 23 hours end or its attempts are used up. The dead-letter queue names it in a log line only when its message used up the retries of the queue. In the other cases, only the row in D1 shows it.
 
 The e-mail of an expired ownership is not sent after a new proof. `deliverEmail` reads the site again as the last step before the send. Known limit: a proof that is stored during the request to the mail provider comes too late, and the owner gets the e-mail.
 

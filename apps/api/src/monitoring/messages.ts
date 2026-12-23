@@ -40,7 +40,7 @@ const Recheck = Schema.TaggedStruct("Recheck", {
   ifDue: Schema.optionalKey(Schema.Boolean),
 });
 
-/** The attempts of a delivery that the sweep saw. Only a message of the sweep has it. */
+/** The attempts of a delivery that the sweep saw, also for the retries of a claimed delivery. */
 const seenAttempts = Schema.optionalKey(Schema.Int);
 
 /** Send one alert e-mail: `deliverEmail`. */

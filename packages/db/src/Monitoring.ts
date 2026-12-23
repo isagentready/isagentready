@@ -162,9 +162,9 @@ const UnsentMcpDelivery = Schema.Struct({
 });
 
 /**
- * The state of a claimed delivery that the sweep saw. A claim for the sweep
- * holds only when no worker changed the row after it, and only for a row whose
- * insert is after `insertedAfter`.
+ * The state of a delivery that the sweep saw. A claim for the sweep holds only
+ * when no worker claimed the row after it. A row with an attempt also needs an
+ * insert after `insertedAfter`.
  */
 export interface ResendGuard {
   readonly attempts: number;
@@ -1142,7 +1142,7 @@ const make = Effect.gen(function* () {
       const guard =
         resend === null
           ? sql`1 = 1`
-          : sql`attempts = ${resend.attempts} AND inserted_at > ${resend.insertedAfter}`;
+          : sql`attempts = ${resend.attempts} AND (attempts = 0 OR inserted_at > ${resend.insertedAfter})`;
       const results = yield* db.batch("monitoring.claimDelivery", [
         sql`UPDATE monitoring_deliveries SET status = 'failed', last_error = 'channel_not_verified',
               updated_at = ${now}
@@ -1538,8 +1538,9 @@ const make = Effect.gen(function* () {
    * The site that waits longest comes first, so the limit hides no kind of
    * late site behind another kind. The alarm of a slot has a jitter, so a due
    * slot is not always late. It sorts as if it had the longest jitter
-   * (`slotJitterMs`), behind each expiry and each recheck that is late. So the
-   * order of a slot can be wrong by that jitter at most.
+   * (`slotJitterMs`). So a slot that is not late yet comes after each expiry and
+   * each recheck that is late. The place of a late slot in the order can be
+   * wrong by that jitter at most.
    */
   const lateSites = (
     before: number,

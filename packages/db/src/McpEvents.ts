@@ -187,7 +187,7 @@ const make = Effect.gen(function* () {
       const results = yield* db.batch("mcpEvents.claimDelivery", [
         // A delivery of a subscription that may no longer receive events is skipped.
         sql`UPDATE mcp_event_deliveries SET status = 'skipped', updated_at = max(${now}, inserted_at + 1)
-            WHERE id = ${id} AND status = 'pending' AND NOT EXISTS (
+            WHERE id = ${id} AND status = 'pending' AND (${seen} IS NULL OR updated_at = ${seen}) AND NOT EXISTS (
               SELECT 1 FROM mcp_event_subscriptions AS s JOIN monitored_sites AS m ON m.id = s.monitored_site_id
               WHERE s.id = mcp_event_deliveries.subscription_id AND ${authorized(now)})`,
         sql`UPDATE mcp_event_deliveries SET status = ${claimed}, updated_at = max(${now}, inserted_at + 1)

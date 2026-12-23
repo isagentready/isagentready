@@ -64,7 +64,7 @@ export const MCP_MAX_ATTEMPTS = 8;
  */
 export const RESEND_WINDOW_MS = 82_800_000;
 
-/** The guard of a message of the sweep, or `null` for another message. */
+/** The guard of a message with `seenAttempts`, or `null` for another message. */
 const resendGuard = (attempts: number | undefined): Effect.Effect<ResendGuard | null> =>
   attempts === undefined
     ? Effect.succeed(null)
@@ -72,6 +72,14 @@ const resendGuard = (attempts: number | undefined): Effect.Effect<ResendGuard | 
         attempts,
         insertedAfter: now - RESEND_WINDOW_MS,
       }));
+
+/**
+ * The `seenAttempts` of the message of the next attempt. After an attempt that
+ * the sweep gave to a claimed delivery, the next message has the same guard, so
+ * it does not send after `RESEND_WINDOW_MS`. The other messages have no guard.
+ */
+export const nextSeenAttempts = (seenAttempts: number | undefined): number | undefined =>
+  seenAttempts === undefined || seenAttempts === 0 ? undefined : seenAttempts + 1;
 
 /** The lease of a claim. A message that meets a live claim waits this long. */
 const LEASE_SECONDS = 120;
@@ -338,8 +346,9 @@ const unclaimedEvent = (input: {
  * skips an alert of another site, another event name, or an alert from
  * before the subscription. `attempt` is the attempt number of the queue
  * message (1 for the first). The last attempt is final before the send, so no
- * worker sends an event more than `MCP_MAX_ATTEMPTS` times. `updatedAt` comes
- * from a message of the sweep.
+ * worker sends after it. The row stores no attempt count. When the queue repeats
+ * an attempt after a worker stopped, the receiver can get more than
+ * `MCP_MAX_ATTEMPTS` requests. `updatedAt` comes from a message of the sweep.
  */
 export const deliverMcpEvent = (input: {
   readonly deliveryId: string;

@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
@@ -12,7 +13,12 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
 import { McpEvents } from "@isagentready/db/McpEvents";
 import { Monitoring } from "@isagentready/db/Monitoring";
-import { deliverEmail, deliverMcpEvent, deliverWebhook } from "../src/Deliveries.ts";
+import {
+  deliverEmail,
+  deliverMcpEvent,
+  deliverWebhook,
+  nextSeenAttempts,
+} from "../src/Deliveries.ts";
 import { evaluateRun } from "../src/Evaluation.ts";
 import { unsentDeliveryMessages } from "../src/Jobs.ts";
 import { channels, deliveryId, HOOK, runWithScan } from "./delivery-helpers.ts";
@@ -225,6 +231,64 @@ describe("Messages of the sweep that come late or two times", () => {
   );
 });
 
+describe("The retry of an attempt that the sweep gave", () => {
+  it.effect("sends no e-mail when the mail provider can have lost the key", () =>
+    Effect.gen(function* () {
+      const harness = yield* Harness;
+      const { email } = yield* queuedAlert("late-retry.example.com");
+      yield* stopped(deliverEmail(email));
+      yield* TestClock.adjust(23 * HOUR - 5 * MINUTE);
+      yield* Ref.set(harness.mailFailures, 1);
+      expect(yield* deliverEmail(email, 1)).toEqual({ kind: "retry", delaySeconds: 60 });
+      const next = nextSeenAttempts(1);
+      expect(next).toBe(2);
+      // The queue holds the message of the next attempt for 70 minutes.
+      yield* TestClock.adjust(70 * MINUTE);
+      expect(yield* deliverEmail(email, next)).toEqual({ kind: "done", status: "final" });
+      expect(yield* Ref.get(harness.mail)).toHaveLength(1);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("goes out for an old delivery that had no attempt before the sweep", () =>
+    Effect.gen(function* () {
+      const harness = yield* Harness;
+      const { email } = yield* queuedAlert("old-first.example.com");
+      yield* TestClock.adjust(3 * DAY);
+      yield* Ref.set(harness.mailFailures, 1);
+      expect(yield* deliverEmail(email, 0)).toEqual({ kind: "retry", delaySeconds: 30 });
+      const next = nextSeenAttempts(0);
+      expect(next).toBeUndefined();
+      expect(yield* deliverEmail(email, next)).toEqual({ kind: "done", status: "delivered" });
+    }).pipe(Effect.provide(flowLayer)),
+  );
+});
+
+describe("A second message of the sweep for a delivery without a claim", () => {
+  it.effect("does nothing while the next attempt is planned", () =>
+    Effect.gen(function* () {
+      const harness = yield* Harness;
+      const ids = yield* queuedAlert("first-sweep.example.com");
+      const { deliveryId: id } = yield* queuedRegression("mcp-first-sweep.example.com");
+      yield* Ref.set(harness.mailFailures, 1);
+      yield* Ref.set(
+        harness.replies,
+        new Map([
+          [HOOK, [{ status: 503 }]],
+          [CALLBACK, [{ status: 503 }]],
+        ]),
+      );
+      yield* TestClock.adjust(10 * MINUTE);
+      const messages = yield* unsentDeliveryMessages();
+      expect(yield* swept).toEqual(sorted([ids.email, ids.webhook, id]));
+      expect(yield* consume(messages)).toEqual(["retry", "retry", "retry"]);
+      yield* TestClock.adjust(1000);
+      expect(yield* consume(messages)).toEqual(["final", "final", "final"]);
+      expect(yield* requestCount).toBe(2);
+      expect(yield* Ref.get(harness.mail)).toEqual([]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+});
+
 describe("An MCP event that a worker claimed and nobody finished", () => {
   it.effect("goes out through the sweep with the last attempt", () =>
     Effect.gen(function* () {
@@ -244,11 +308,38 @@ describe("An MCP event that a worker claimed and nobody finished", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
+  it.effect("is not skipped by a late message of the sweep while the ownership is renewed", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const { deliveryId: id, setup } = yield* queuedRegression("mcp-renewed.example.com");
+      const expiresIn = (ms: number) =>
+        Effect.flatMap(
+          Clock.currentTimeMillis,
+          (now) =>
+            sql`UPDATE monitored_sites SET ownership_expires_at = ${now + ms} WHERE id = ${setup.site.id}`,
+        );
+      yield* answerWith(CALLBACK, 503);
+      yield* TestClock.adjust(MINUTE);
+      yield* stopped(deliverMcpEvent({ deliveryId: id, attempt: 1 }));
+      yield* TestClock.adjust(20 * MINUTE);
+      const messages = yield* unsentDeliveryMessages();
+      yield* deliverMcpEvent({ deliveryId: id, attempt: 2 });
+      yield* expiresIn(-1000);
+      expect(yield* consume(messages)).toEqual(["final"]);
+      yield* expiresIn(DAY);
+      yield* answerWith(CALLBACK, 200);
+      expect(yield* deliverMcpEvent({ deliveryId: id, attempt: 3 })).toEqual({
+        kind: "done",
+        status: "delivered",
+      });
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("starts at the first attempt when no worker claimed the event", () =>
     Effect.gen(function* () {
       const { deliveryId: id } = yield* queuedRegression("mcp-new.example.com");
       yield* TestClock.adjust(3 * DAY);
-      expect((yield* unsentDeliveryMessages()).mcpDeliveries).toEqual([{ id, attempt: 1 }]);
+      expect((yield* unsentDeliveryMessages()).mcpDeliveries).toMatchObject([{ id, attempt: 1 }]);
     }).pipe(Effect.provide(flowLayer)),
   );
 
