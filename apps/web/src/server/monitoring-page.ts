@@ -1,6 +1,6 @@
 /**
  * The data of a monitoring page: the view of the session from the API
- * Worker, the notice of the last post (read once), and the cookies to clear.
+ * Worker, and the notice of the last post (read once, then its cookie clears).
  * The route loaders call `loadMonitoring`; it runs on the server.
  *
  * Every answer is private: the response gets `cache-control: private,

@@ -181,7 +181,14 @@ const pageView = (
     : { view, status: 200 };
 };
 
-/** The data, the HTTP status and the `Set-Cookie` values of a GET of a monitoring page. */
+/**
+ * The data, the HTTP status and the `Set-Cookie` values of a GET of a monitoring page.
+ *
+ * A GET never clears the session cookie, also when the session of the request
+ * has ended. Another answer can set a newer cookie after the browser sent this
+ * request, and the server cannot see that cookie. The API Worker refuses an
+ * ended session on each request, so the old cookie gives no access.
+ */
 export const loadPage = async (
   api: ApiFetcher,
   request: Request,
@@ -200,12 +207,7 @@ export const loadPage = async (
   return {
     load: { view, notice },
     status,
-    cookies: [
-      ...(notice === null ? [] : [clearNoticeCookie()]),
-      ...(answer?.sessionValid === false && sessionToken(request) !== ""
-        ? [clearSessionCookie()]
-        : []),
-    ],
+    cookies: notice === null ? [] : [clearNoticeCookie()],
   };
 };
 
