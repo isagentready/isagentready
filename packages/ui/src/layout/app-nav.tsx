@@ -5,6 +5,7 @@ import {
   type ComponentPropsWithoutRef,
   type FormEvent,
   type ReactElement,
+  type ReactNode,
 } from "react";
 import { Eyebrow } from "../atoms/eyebrow.tsx";
 import { IconButton } from "../atoms/icon-button.tsx";
@@ -57,6 +58,8 @@ export type AppNavProps = Omit<ComponentPropsWithoutRef<"header">, "className" |
   /** Called with the URL of the scan search. */
   readonly onScan?: ((url: string) => void) | undefined;
   readonly className?: string | undefined;
+  /** The loading sign of a navigation. It lies on the lower edge of the island. */
+  readonly loadingSign?: ReactNode;
 };
 
 const dispatchToSubNav = (type: string, focusTarget: string | null): void => {
@@ -756,6 +759,7 @@ export const AppNav = ({
   navUrlError,
   navBreadcrumb,
   onScan,
+  loadingSign,
   className,
   ...rest
 }: AppNavProps): ReactElement => {
@@ -796,6 +800,7 @@ export const AppNav = ({
             aria-hidden="true"
           />
           <NavActions locale={locale} siteConfig={siteConfig} />
+          {loadingSign}
         </div>
         <SubNav
           locale={locale}

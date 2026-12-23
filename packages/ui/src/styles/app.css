@@ -1113,6 +1113,66 @@ body {
     0 2px 6px rgb(0 0 0 / 35%);
 }
 
+/* The loading sign of a navigation: a line on the lower edge of the island. It is out of the flow,
+   so it moves nothing. The backdrop filter of the island makes it the containing block. */
+.nav-loading {
+  position: absolute;
+  right: 1.75rem;
+  bottom: -1px;
+  left: 1.75rem;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 999px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.nav-loading[data-shown] {
+  opacity: 1;
+  transition: opacity 100ms ease;
+}
+
+/* The band starts in the middle and keeps its strong part on the line, so the first frame shows
+   it too. */
+.nav-loading[data-shown]::before {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--color-primary), transparent);
+  content: "";
+  animation: nav-loading-slide 1.2s ease-in-out -0.6s infinite alternate;
+}
+
+@keyframes nav-loading-slide {
+  from {
+    transform: translateX(-45%);
+  }
+  to {
+    transform: translateX(45%);
+  }
+}
+
+/* Without motion, the line is still. */
+@media (prefers-reduced-motion: reduce) {
+  .nav-loading[data-shown] {
+    transition: none;
+  }
+
+  .nav-loading[data-shown]::before {
+    animation: none;
+  }
+}
+
+/* Forced colors remove a gradient, so the line is a border in a color of the system. */
+@media (forced-colors: active) {
+  .nav-loading[data-shown] {
+    border-bottom: 2px solid CanvasText;
+  }
+
+  .nav-loading[data-shown]::before {
+    content: none;
+  }
+}
+
 /* ── Segmented Indicator ─────────────────────────── */
 /* Custom transition curve + dark-mode oklch(from ...) override.
    All other styling is Tailwind on the <.tabs> component. */
