@@ -420,6 +420,18 @@ describe("contract 4.0 ScanPageModel", () => {
     expect(ids(view.issues)).toEqual(ids(report.issues));
   });
 
+  it("sends the gain of each issue, which the web Worker of the release before requires", () => {
+    const report = scan2027({
+      "1.2": { status: "fail", reason: "ai_crawlers_all_disallowed" },
+      "1.3": { status: "fail" },
+    });
+    const { issues } = viewOf(report);
+    expect(issues.length).toBeGreaterThan(0);
+    // The API Worker goes live first. The web Worker then still refuses a page without this field.
+    const PreviousIssues = Schema.Array(Schema.Struct({ potential_gain: Schema.Int }));
+    expect(Schema.is(PreviousIssues)(issues)).toBe(true);
+  });
+
   it("groups the categories by journey step and counts the checkpoints of each step", () => {
     const view = viewOf(
       scan2027({ "1.2": { status: "fail", reason: "ai_crawlers_all_disallowed" } }),

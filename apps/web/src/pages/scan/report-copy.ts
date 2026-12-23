@@ -30,9 +30,11 @@ export type PageCategory = Omit<
   "grade" | "points_lost" | "score" | "max_score"
 >;
 export type PageCheckpoint = PageCategory["checkpoints"][number];
-export type PageIssue = PageReport["issues"][number];
+/** An issue of a site report or of a page report. A page report has no `potential_gain`, and no page shows it. */
+export type PageIssue = Omit<PageReport["issues"][number], "potential_gain">;
 /** The results that a site report and a page report share. */
-export type ReportResults = Pick<PageReport, "outcome" | "issues" | "journey"> & {
+export type ReportResults = Pick<PageReport, "outcome" | "journey"> & {
+  readonly issues: ReadonlyArray<PageIssue>;
   readonly categories: ReadonlyArray<PageCategory>;
 };
 export type JourneyStepId = PageReport["journey"][number]["step"];
