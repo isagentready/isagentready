@@ -55,14 +55,11 @@ type ToolServices =
  */
 const TOOL_SESSION_HEADER = "x-tool-session-token";
 
-/** The earlier name. The web Worker sends it until each API Worker reads the new name. */
-const EARLIER_TOOL_SESSION_HEADER = "x-tool-session";
-
 /** A session id is a UUID, as `ScanSessionId` makes it. Anything else counts as no session. */
 const sessionPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export const toolCaller = (headers: Readonly<Record<string, string | undefined>>): ToolCaller => {
-  const session = headers[TOOL_SESSION_HEADER] ?? headers[EARLIER_TOOL_SESSION_HEADER] ?? "";
+  const session = headers[TOOL_SESSION_HEADER] ?? "";
   return {
     clientIp: clientKey(headers["cf-connecting-ip"]),
     sessionId: sessionPattern.test(session) ? session : null,

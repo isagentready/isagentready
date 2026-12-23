@@ -15,13 +15,16 @@ import { makeRecorder, testServices } from "./support/harness.ts";
 describe("toolCaller", () => {
   it("reads the address of Cloudflare and accepts only a UUID as the session", () => {
     const session = "0b6f2c1e-6a1d-4c3e-9f7a-2b1c3d4e5f60";
-    // The web Worker sends the second name until the next release.
-    for (const name of ["x-tool-session-token", "x-tool-session"]) {
-      expect(toolCaller({ "cf-connecting-ip": "203.0.113.5", [name]: session })).toEqual({
-        clientIp: "203.0.113.5",
-        sessionId: session,
-      });
-    }
+    const address = { "cf-connecting-ip": "203.0.113.5" };
+    expect(toolCaller({ ...address, "x-tool-session-token": session })).toEqual({
+      clientIp: "203.0.113.5",
+      sessionId: session,
+    });
+    // The platform does not redact this name, so the API Worker does not read it.
+    expect(toolCaller({ ...address, "x-tool-session": session })).toEqual({
+      clientIp: "203.0.113.5",
+      sessionId: null,
+    });
     expect(toolCaller({ "x-tool-session-token": "tools:203.0.113.5" })).toEqual({
       clientIp: "unknown",
       sessionId: null,
