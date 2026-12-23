@@ -738,23 +738,35 @@ const removeSite = (input: ActionInput) =>
     }),
   );
 
-/** Port of `MonitoringWorkspaceController.create/2`. */
+/**
+ * Port of `MonitoringWorkspaceController.create/2`: a fresh sign-in, then the
+ * save. A refused save never clears the cookie: after a double click, the
+ * second post has an ended session, and the browser already has the cookie of
+ * the workspace. The view clears a cookie without a session.
+ */
 const saveToWorkspace = (input: ActionInput) =>
   Effect.gen(function* () {
     const access = yield* accessOf(input);
-    if (access?.capability !== "manage") {
-      return answer(home(input.locale), null, { _tag: "Clear" });
+    if (access === null || access.capability === "setup" || access.capability === "workspace") {
+      return answer(home(input.locale), null);
     }
-    const saved = yield* Effect.result(saveSiteToWorkspace(access.session.id));
-    if (saved._tag === "Success") {
-      return answer(home(input.locale), status("saved_to_workspace"), {
-        _tag: "Set",
-        token: saved.success.sessionToken,
-      });
-    }
-    return saved.failure._tag === "@isagentready/monitoring/AccessDenied"
-      ? answer(home(input.locale), null, { _tag: "Clear" })
-      : yield* saved.failure;
+    return yield* withManageSite({ ...input, siteId: access.site.id }, (context) =>
+      Effect.gen(function* () {
+        if (!isSessionFresh(access.session, yield* Clock.currentTimeMillis)) {
+          return yield* sensitiveLink(input, context, "reauth");
+        }
+        const saved = yield* Effect.result(saveSiteToWorkspace(access.session.id));
+        if (saved._tag === "Success") {
+          return answer(home(input.locale), status("saved_to_workspace"), {
+            _tag: "Set",
+            token: saved.success.sessionToken,
+          });
+        }
+        return saved.failure._tag === "@isagentready/monitoring/AccessDenied"
+          ? locked(input, context.siteId)
+          : yield* saved.failure;
+      }),
+    );
   });
 
 /** Port of `MonitoringAccessController.delete/2`. */

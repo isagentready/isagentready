@@ -18,24 +18,13 @@ import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
-import type {
-  ActionAnswer,
-  LinkAnswer,
-  ProofInstructions,
-  ViewAnswer,
-} from "@isagentready/monitoring-page/model";
+import type { ViewAnswer } from "@isagentready/monitoring-page/model";
 import { Outcomes } from "@isagentready/db/Outcomes";
 import { Scanning } from "@isagentready/db/Scanning";
 import { packEnvelope } from "@isagentready/outcomes/envelope";
 import { completedScan, DAY } from "../../../packages/monitoring/test/fixtures.ts";
 import { flowLayer, Harness } from "../../../packages/monitoring/test/support.ts";
-import { MonitoringJobs, type Send } from "../src/monitoring/messages.ts";
-import {
-  Background,
-  BaselineScans,
-  type ActionInput,
-  runAction,
-} from "../src/monitoringWeb/actions.ts";
+import type { ActionInput } from "../src/monitoringWeb/actions.ts";
 import { consumeAccessLink, migrateLegacyAccess } from "../src/monitoringWeb/links.ts";
 import {
   importOutcomes,
@@ -44,111 +33,21 @@ import {
 } from "../src/monitoringWeb/outcomeImports.ts";
 import { RequestQuota } from "../src/http/frame/rateLimit.ts";
 import { sessionTokenOf } from "../src/monitoringWeb/routes.ts";
-import { buildView, checkStage } from "../src/monitoringWeb/view.ts";
-
-const IP = "203.0.113.9";
-
-const pagePorts = Effect.gen(function* () {
-  const jobs = yield* Ref.make<ReadonlyArray<Send>>([]);
-  const scans = yield* Ref.make<ReadonlyArray<string>>([]);
-  const layer = Layer.mergeAll(
-    Layer.succeed(Background, { run: (work) => work }),
-    Layer.succeed(MonitoringJobs, {
-      send: (sends) => Ref.update(jobs, (list) => [...list, ...sends]),
-    }),
-    Layer.succeed(BaselineScans, {
-      start: (input) => Ref.update(scans, (list) => [...list, input.url]),
-    }),
-  );
-  return { jobs, scans, layer };
-});
-
-type Ports = Effect.Success<typeof pagePorts>;
-
-const act = (
-  ports: Ports,
-  input: Partial<ActionInput> & Pick<ActionInput, "action">,
-): Effect.Effect<ActionAnswer, unknown, Layer.Success<typeof flowLayer>> =>
-  runAction({
-    locale: "en",
-    siteId: null,
-    fields: {},
-    sessionToken: "",
-    ip: IP,
-    ...input,
-  }).pipe(Effect.provide(ports.layer));
-
-const view = (token: string, siteId: string | null = null, newSite = false) =>
-  buildView({ sessionToken: token, siteId, newSite });
-
-/** The token of the last e-mail link. */
-const lastLinkToken = Effect.gen(function* () {
-  const mail = yield* Ref.get((yield* Harness).mail);
-  const text = mail.at(-1)?.text ?? "";
-  return decodeURIComponent(/[?]token=([^\s&]+)/.exec(text)?.[1] ?? "");
-});
-
-const opened = (answer: LinkAnswer): { readonly token: string; readonly redirect: string } =>
-  answer._tag === "Opened" ? answer : { token: "", redirect: "" };
-
-/** Requests a setup link and opens it: the setup session token. */
-const setupSession = (ports: Ports, domain: string) =>
-  Effect.gen(function* () {
-    const requested = yield* act(ports, {
-      action: "request_setup",
-      fields: { url: `https://${domain}`, email: "Owner@Example.com" },
-    });
-    expect(requested.form?.state).toBe("email_sent");
-    const link = yield* consumeAccessLink({ token: yield* lastLinkToken, locale: "en" }).pipe(
-      Effect.provide(ports.layer),
-    );
-    expect(link._tag).toBe("Opened");
-    return opened(link).token;
-  });
-
-/** The proof instructions of a setup session, or `null` for another view. */
-const proofOf = (token: string) =>
-  Effect.map(view(token), (answer) =>
-    answer.view._tag === "Setup" ? answer.view.instructions : null,
-  );
-
-/** The file proof URL answers `body` one time. */
-const replyToProof = (instructions: ProofInstructions | null, body: string) =>
-  Effect.gen(function* () {
-    const harness = yield* Harness;
-    yield* Ref.set(
-      harness.replies,
-      new Map([[instructions?.proofUrl ?? "", [{ status: 200, body }]]]),
-    );
-  });
-
-/** The expected body of the file proof. */
-const challengeOf = (instructions: ProofInstructions | null): string =>
-  instructions?.challenge ?? "";
-
-/** The site session token and the site id of a confirmed proof. */
-const confirmedSite = (
-  checked: ActionAnswer,
-): { readonly token: string; readonly siteId: string } => ({
-  token: checked.session._tag === "Set" ? checked.session.token : "",
-  siteId: Str.split(checked.redirect ?? "", "/").at(-1) ?? "",
-});
-
-/** A setup through the file proof: the site session and the site id. */
-const verifiedSite = (ports: Ports, domain: string) =>
-  Effect.gen(function* () {
-    const setupToken = yield* setupSession(ports, domain);
-    yield* act(ports, {
-      action: "select_proof_method",
-      sessionToken: setupToken,
-      fields: { method: "file" },
-    });
-    const instructions = yield* proofOf(setupToken);
-    yield* replyToProof(instructions, challengeOf(instructions));
-    const checked = yield* act(ports, { action: "check_proof", sessionToken: setupToken });
-    expect(checked.session._tag).toBe("Set");
-    return { ...confirmedSite(checked), checked };
-  });
+import { checkStage } from "../src/monitoringWeb/view.ts";
+import {
+  act,
+  challengeOf,
+  confirmedSite,
+  IP,
+  lastLinkToken,
+  opened,
+  pagePorts,
+  proofOf,
+  replyToProof,
+  openSetup as setupSession,
+  provenSite as verifiedSite,
+  view,
+} from "./support/monitoringWeb.ts";
 
 describe("sessionTokenOf", () => {
   it("reads only the header with the redacted name", () => {
@@ -564,6 +463,57 @@ describe("the monitoring page logic", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
+  it.effect("asks for a confirmation in the workspace list when an ownership expired", () =>
+    Effect.gen(function* () {
+      const ports = yield* pagePorts;
+      const domain = "expired-list.example.com";
+      const site = yield* verifiedSite(ports, domain);
+      const website = yield* (yield* Scanning).findOrCreateWebsite({
+        domain,
+        url: `https://${domain}`,
+      });
+      const scan = yield* completedScan(website, {
+        at: 123_456,
+        score: 80,
+        checkpoints: [["1.1", "pass"]],
+      });
+      yield* act(ports, {
+        action: "choose_baseline",
+        sessionToken: site.token,
+        siteId: site.siteId,
+        fields: { scan: scan.id, selected_checks: ["1.1"] },
+      });
+      const saved = yield* act(ports, { action: "save_to_workspace", sessionToken: site.token });
+      const token = saved.session._tag === "Set" ? saved.session.token : "";
+      const sql = yield* SqlClient.SqlClient;
+      const now = yield* Clock.currentTimeMillis;
+      const next = now + DAY;
+      const active = { status: "active", nextCheckAt: next };
+      const paused = { status: "paused", nextCheckAt: null };
+      const expired = { status: "needs_confirmation", nextCheckAt: null };
+      for (const [status, schedule, nextRunAt, expiresAt, shown, displayState] of [
+        ["verified", "daily", next, now + 1, active, "first_check_pending"],
+        ["verified", "daily", next, now, expired, "ownership_lost"],
+        ["paused", null, null, now + 1, paused, "paused"],
+        ["paused", null, null, now, expired, "ownership_lost"],
+      ] as const) {
+        yield* sql`UPDATE monitored_sites SET status = ${status}, schedule = ${schedule},
+          next_run_at = ${nextRunAt}, ownership_expires_at = ${expiresAt} WHERE id = ${site.siteId}`;
+        const list = yield* view(token);
+        expect(list.view, `${status} ${expiresAt}`).toMatchObject({
+          _tag: "Workspace",
+          sites: [shown],
+        });
+        // The page of the site tells the same.
+        const page = yield* view(token, site.siteId);
+        expect(page.view, `${status} ${expiresAt}`).toMatchObject({
+          capability: displayState === "ownership_lost" ? "reverify" : "manage",
+          projection: { displayState, nextCheckAt: shown.nextCheckAt },
+        });
+      }
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("sends the link of an e-mail change to the new address, after a fresh sign-in", () =>
     Effect.gen(function* () {
       const ports = yield* pagePorts;
@@ -609,6 +559,68 @@ describe("the monitoring page logic", () => {
       const old = yield* change("new-owner@example.com", later);
       expect(old.answer.notice).toEqual(sent);
       expect(old.to).toEqual(["owner@example.com"]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("asks for a fresh sign-in before a workspace save, and keeps the session", () =>
+    Effect.gen(function* () {
+      const ports = yield* pagePorts;
+      const harness = yield* Harness;
+      const site = yield* verifiedSite(ports, "stale-save.example.com");
+      const save = (token: string) =>
+        act(ports, { action: "save_to_workspace", sessionToken: token });
+      yield* TestClock.adjust("16 minutes");
+      yield* Ref.set(harness.mail, []);
+      expect(yield* save(site.token)).toEqual({
+        redirect: `/en/monitoring/${site.siteId}`,
+        notice: { kind: "status", key: "confirmation_sent" },
+        session: { _tag: "Keep" },
+        form: null,
+      });
+      const mail = yield* Ref.get(harness.mail);
+      expect(Arr.map(mail, (entry) => Str.toLowerCase(entry.to))).toEqual(["owner@example.com"]);
+      expect((yield* view(site.token, site.siteId)).view._tag).toBe("Site");
+      // The link of the mail gives the fresh sign-in that the save needs.
+      const link = yield* consumeAccessLink({ token: yield* lastLinkToken, locale: "en" }).pipe(
+        Effect.provide(ports.layer),
+      );
+      const saved = yield* save(opened(link).token);
+      expect(saved.notice).toEqual({ kind: "status", key: "saved_to_workspace" });
+      expect(saved.session._tag).toBe("Set");
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("keeps a session that a workspace save does not apply to", () =>
+    Effect.gen(function* () {
+      const ports = yield* pagePorts;
+      const save = (token: string) =>
+        act(ports, { action: "save_to_workspace", sessionToken: token });
+      const setup = yield* setupSession(ports, "setup-save.example.com");
+      expect((yield* save(setup)).session).toEqual({ _tag: "Keep" });
+
+      const lost = yield* verifiedSite(ports, "lost-save.example.com");
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE monitored_sites SET status = 'ownership_lost' WHERE id = ${lost.siteId}`;
+      expect(yield* save(lost.token)).toMatchObject({
+        redirect: `/en/monitoring/${lost.siteId}`,
+        notice: { kind: "alert", key: "access_not_verified" },
+        session: { _tag: "Keep" },
+      });
+
+      // A second save from an old page finds the workspace session of the first one.
+      const site = yield* verifiedSite(ports, "twice-save.example.com");
+      const saved = yield* save(site.token);
+      const workspace = saved.session._tag === "Set" ? saved.session.token : "";
+      expect(yield* save(workspace)).toMatchObject({
+        redirect: "/en/monitoring",
+        session: { _tag: "Keep" },
+      });
+      // A double click posts the old session again. The browser has the new cookie by then.
+      expect(yield* save(site.token)).toMatchObject({
+        redirect: "/en/monitoring",
+        session: { _tag: "Keep" },
+      });
+      expect((yield* view(workspace)).view._tag).toBe("Workspace");
     }).pipe(Effect.provide(flowLayer)),
   );
 
@@ -750,6 +762,8 @@ const outcomeImportsOf = (answer: ViewAnswer) =>
 describe("the outcome imports of the monitoring settings", () => {
   it.effect("imports, lists and deletes a Search Console export of a verified site", () =>
     Effect.gen(function* () {
+      // The import is of this day, so only the missing policy keeps it out of the evidence.
+      yield* TestClock.setTime(Date.UTC(2026, 6, 1, 12));
       const ports = yield* pagePorts;
       const site = yield* verifiedSite(ports, "outcomes.example.com");
       expect(outcomeImportsOf(yield* view(site.token, site.siteId))).toEqual({

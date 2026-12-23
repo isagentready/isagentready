@@ -90,7 +90,12 @@ const SiteRow = ({
             {text("next_check", locale)}:{" "}
             <span data-field="next-check">
               {site.nextCheckAt === null ? (
-                text("check_schedule_not_set", locale)
+                text(
+                  site.status === "needs_confirmation"
+                    ? "checking_stopped"
+                    : "check_schedule_not_set",
+                  locale,
+                )
               ) : (
                 <ShortTime
                   id={`workspace-site-${site.id}-next-check-at`}

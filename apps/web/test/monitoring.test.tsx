@@ -888,6 +888,63 @@ describe("the monitoring pages", () => {
     }
   });
 
+  it("tells that the checks stopped and the proof ended when an ownership expired", () => {
+    const row = (status: "needs_confirmation" | "setting_up") =>
+      page({
+        _tag: "Workspace",
+        sites: [
+          {
+            id: siteId,
+            domain: "a.example",
+            status,
+            latestResult: "on_track",
+            latestResultAt: 1_800_000_000_000,
+            nextCheckAt: null,
+          },
+        ],
+      });
+    // The site keeps its schedule, so the list does not say that it has none.
+    expect(row("needs_confirmation")).toContain(
+      '<span data-field="next-check">Scheduled checks are stopped</span>',
+    );
+    expect(row("setting_up")).toContain(
+      '<span data-field="next-check">Check schedule not set</span>',
+    );
+
+    const confirmed = "Site management is confirmed";
+    const header = (view: MonitoringView): string =>
+      /<header[\s\S]*?<\/header>/.exec(page(view))?.[0] ?? "";
+    expect(header(siteView())).toContain(`Checked daily. ${confirmed}.`);
+    // The status stays `verified`, and the schedule stays, until a check or the owner changes it.
+    const expired = header(
+      siteView({
+        capability: "reverify",
+        projection: {
+          ...projection,
+          state: "ownership_lost",
+          displayState: "ownership_lost",
+          statusDescriptor: {
+            badge: "verification_lost",
+            headingKey: "site_verification_needs_attention",
+            renderHeadingKey: "ownership_lost",
+            bodyKey: "ownership_lost_body",
+            primaryAction: "verify_site_again",
+            action: "verify_site_again",
+            actionLabelKey: "verify_again_action",
+            icon: "ph-shield-warning",
+            tone: "danger",
+          },
+          operation: "stopped_for_site_confirmation",
+          nextCheckAt: null,
+        },
+      }),
+    );
+    expect(expired).toContain("Verification needed");
+    expect(expired).toContain("Scheduled checks are stopped.");
+    expect(expired).not.toContain("Checked daily");
+    expect(expired).not.toContain(confirmed);
+  });
+
   it("shows each setting without a closed card around it", () => {
     const html = page(siteView(), "en", "settings");
     // The links to `#monitoring-recipient-recovery` land on a visible form.

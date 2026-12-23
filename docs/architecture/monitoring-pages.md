@@ -73,7 +73,7 @@ Limit: the request URL of the first request holds the token. Cloudflare can reco
 | --- | --- | --- | --- |
 | `/:locale/monitoring` | none, ended or unknown | the acquisition: setup form, recovery form (`?recovery=1`), e-mail confirmation with resend, workspace sign-in | `monitoring_acquisition/1`, `workspace_sign_in/1` |
 | `/:locale/monitoring` | setup | the proof: method choice, DNS or file instructions with copy buttons and hand-off note, check, cancel; the proof failure texts | `site_verification_setup/1` |
-| `/:locale/monitoring` | workspace | the site cards, "add a site" | `workspace_overview/1` |
+| `/:locale/monitoring` | workspace | the site cards, "add a site"; a site with a lost or expired ownership shows "Needs confirmation" and no next check | `workspace_overview/1` |
 | `/:locale/monitoring?new=1` | workspace | the acquisition with the back link | the same |
 | `/:locale/monitoring` | one site | `302` to the site page | (Phoenix showed the acquisition) |
 | `/:locale/monitoring/:site_id` | none, another site, or an unknown site | the same locked page with the legacy link | the locked state |
@@ -87,7 +87,7 @@ Limit: the request URL of the first request holds the token. Cloudflare can reco
 | `/:locale/monitoring/recovery[/:token]` | | the confirmation, the new management token (shown once), the invalid page | `MonitoringEmailController` |
 | `/:locale/monitoring/:site_id/legacy-access` | | the form, the answer "check your email" (the same for each valid form), the field errors | `legacy.html.heex`, `legacy_accepted.html.heex` |
 | `POST /:locale/monitoring/ownership/check` | setup | the proof check, `303` | `MonitoringOwnershipController.create/2` |
-| `POST /:locale/monitoring/workspace` | manage | save to the workspace, `303` | `MonitoringWorkspaceController.create/2` |
+| `POST /:locale/monitoring/workspace` | manage | save to the workspace, `303`; without a sign-in in the last 15 minutes, a `reauth` link and a `303` to the site page | `MonitoringWorkspaceController.create/2` |
 | `POST /:locale/monitoring/logout` | any | end the session, `303` | `MonitoringAccessController.delete/2` |
 
 Each form posts without JavaScript. With JavaScript, the proof check shows a running check in a live region (`role="status"`); the content of the page does not depend on JavaScript.
