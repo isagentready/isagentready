@@ -50,6 +50,8 @@ All cookies are `__Host-`, `Path=/`, `Secure`, `HttpOnly`, `SameSite=Lax`.
 | `__Host-iar_monitoring_link` | `<kind>.<token>` of an e-mail link between its first request and its confirmation | 30 minutes |
 | `__Host-iar_monitoring_notice` | `<status or alert>.<copy key>` of the message after a post | 60 seconds; the next page reads and clears it |
 
+Only a post changes the session cookie. For example, a sign-in or a save sets it, and a log out or a cancelled setup clears it. A GET with the cookie of an ended session keeps the cookie. An answer that sets a newer cookie can arrive before the answer of that GET, and the web Worker cannot see the newer cookie. The API Worker checks the session in D1 before it gives access that needs a session, so the old cookie gives no access. When that check succeeds, the page shows the same view and status as for a browser without a cookie. When D1 does not answer, the API Worker cannot know if the session has ended. The page then answers `503`, as it does for a valid session.
+
 The redirect target and confirmation form omit the query token. The recovery result displays the new management token once.
 
 ## E-mail links
