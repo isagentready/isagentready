@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import type * as Statement from "effect/sql/Statement";
+import { endSessionEmailChanges } from "./EmailChanges.ts";
 import type { BatchError, QueryError } from "./Errors.ts";
 import {
   MonitoredSiteRow,
@@ -650,15 +651,18 @@ const make = Effect.gen(function* () {
       );
     });
 
-  /** Port of `revoke_session/1`. */
+  /**
+   * Revokes a session and ends the open changes of the access e-mail of its
+   * sites. Port of `revoke_session/1`.
+   */
   const revokeSession = (sessionId: string): Effect.Effect<boolean, QueryError> =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
-      const rows = yield* db.run(
-        "access.revokeSession",
+      const results = yield* db.batch("access.revokeSession", [
+        endSessionEmailChanges(sql, sessionId, now),
         sql`${revokeSessionStatement(sessionId, now)} RETURNING id`,
-      );
-      return changed(rows) === 1;
+      ]);
+      return changed(results[1]) === 1;
     });
 
   /** Marks a request as activated once. Port of `activate_request`. */

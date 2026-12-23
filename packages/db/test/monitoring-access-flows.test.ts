@@ -265,6 +265,8 @@ describe("MonitoringAccessFlows consume", () => {
           accountId: "account-new",
           membershipId: "membership-new",
           channel: { id: "channel-new", requestId: "channel-request" },
+          proof: { method: "file", challenge: "challenge" },
+          managementDigest: null,
           event: {
             kind: "access_email_changed",
             eventKey: "access-email:test",
@@ -1253,6 +1255,8 @@ describe("MonitoringAccessFlows removal of the former access", () => {
           accountId: "account-new",
           membershipId: "membership-new",
           channel: { id: "channel-new", requestId: "channel-request" },
+          proof: { method: "file", challenge: "challenge" },
+          managementDigest: null,
           event: null,
         },
       });

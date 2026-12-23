@@ -10,6 +10,7 @@ import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import type * as Statement from "effect/sql/Statement";
 import { carryChannelEmails } from "./ChannelEmails.ts";
+import { endSiteEmailChanges } from "./EmailChanges.ts";
 import type { BatchError, QueryError } from "./Errors.ts";
 import {
   MonitoredSiteRow,
@@ -462,6 +463,7 @@ const make = Effect.gen(function* () {
                       AND kind = 'email' AND status = 'verified'))
               WHERE id = 1`,
           carryChannelEmails(sql, snapshot.id, now),
+          endSiteEmailChanges(sql, snapshot.id, now),
         ],
       ),
     );

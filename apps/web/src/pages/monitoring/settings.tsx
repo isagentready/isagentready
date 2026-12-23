@@ -170,6 +170,7 @@ const NotificationsCard = ({
       />
     </ActionForm>
     <p className={bodyText}>{text("fresh_confirmation_needed", locale)}</p>
+    <p className={bodyText}>{m.web_this_change_also_replaces_your_api_facddc5b({}, { locale })}</p>
     <EmailReasons locale={locale} />
   </SettingsCard>
 );

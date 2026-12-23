@@ -12796,6 +12796,48 @@
           "De bevestiging dat je deze site beheert is verlopen, daarom kunnen geplande controles niet worden uitgevoerd. Dit betekent niet dat je website is gehackt. Volg de instructies in het dashboard om de site opnieuw te bevestigen en de controles te hervatten."
         ]
       }
+    },
+    {
+      "id": "web_this_change_also_replaces_your_api_facddc5b",
+      "context": null,
+      "msgid": "This change also replaces your API management token. API clients and MCP event subscriptions stop until you request a recovery link and use the new token.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "This change also replaces your API management token. API clients and MCP event subscriptions stop until you request a recovery link and use the new token."
+        ],
+        "nl": [
+          "Deze wijziging vervangt ook je beheertoken voor de API. API-clients en abonnementen op MCP-events stoppen tot je een herstellink aanvraagt en het nieuwe token gebruikt."
+        ]
+      }
+    },
+    {
+      "id": "web_if_this_site_already_has_an_403d8ef3",
+      "context": null,
+      "msgid": "If this site already has an access email, the change also replaces the management token. Request a recovery link to get a new one.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "If this site already has an access email, the change also replaces the management token. Request a recovery link to get a new one."
+        ],
+        "nl": [
+          "Als deze site al een e-mailadres voor toegang heeft, vervangt de wijziging ook het beheertoken. Vraag een herstellink aan om een nieuw token te krijgen."
+        ]
+      }
+    },
+    {
+      "id": "web_the_change_also_replaced_the_management_9cee54bb",
+      "context": null,
+      "msgid": "The change also replaced the management token for the API. The previous token no longer works.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The change also replaced the management token for the API. The previous token no longer works."
+        ],
+        "nl": [
+          "De wijziging heeft ook het beheertoken voor de API vervangen. Het vorige token werkt niet meer."
+        ]
+      }
     }
   ]
 }

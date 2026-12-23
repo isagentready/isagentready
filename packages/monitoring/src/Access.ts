@@ -36,7 +36,7 @@ import { recordName } from "./DnsOwnership.ts";
 import { accessEmail, accessEmailChanged } from "./Emails.ts";
 import { AccessDenied, firstDenial, InvalidInput, NotFound, RateLimited } from "./Errors.ts";
 import { accessEmailChangedEvent } from "./EventData.ts";
-import { deriveChallenge, proofUrl } from "./Ownership.ts";
+import { deriveChallenge, proofUrl, siteProof } from "./Ownership.ts";
 import { PROOF_CHALLENGE_LIFETIME_MS } from "./SessionPolicy.ts";
 import {
   ACCESS_REQUEST_LIFETIME_MS,
@@ -540,7 +540,7 @@ interface ConsumePlan {
 type PlanEffect = Effect.Effect<
   ConsumePlan | null,
   QueryError,
-  MonitoringAccess | Monitoring | SecureRandom.SecureRandom
+  MonitoringAccess | Monitoring | MonitoringSecrets | SecureRandom.SecureRandom
 >;
 
 const plan = (
@@ -617,10 +617,16 @@ const changeEmailPlan = (
     const accountId = existing?.id ?? (yield* random.uuidV4());
     const notice =
       site.access_email === null ? null : { to: site.access_email, locale: site.locale };
+    // Nobody gets the next token. A recovery sends one to the new address. The
+    // first access e-mail has no former holder, so the token stays.
+    const managementDigest =
+      site.access_email === null ? null : (yield* issueToken("management")).digest;
     return plan(
       {
         kind: "change_email",
         site,
+        proof: yield* siteProof((yield* MonitoringSecrets).challengeKey, site),
+        managementDigest,
         accountId,
         membershipId: yield* random.uuidV4(),
         channel: { id: yield* random.uuidV4(), requestId: yield* random.uuidV4() },

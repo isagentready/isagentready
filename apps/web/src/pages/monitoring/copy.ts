@@ -79,6 +79,8 @@ export const linkText = {
     m.default_existing_api_monitoring_setup_7e9eacfa({}, { locale }),
   legacyBody: (locale: Locale): string =>
     m.default_use_the_management_token_from_your_4b0ce1e6({}, { locale }),
+  legacyReplaces: (locale: Locale): string =>
+    m.web_if_this_site_already_has_an_403d8ef3({}, { locale }),
   emailAddress: (locale: Locale): string => m.default_email_address_e8d25251({}, { locale }),
   managementToken: (locale: Locale): string => m.default_management_token_5297272d({}, { locale }),
   legacyContinue: (locale: Locale): string =>

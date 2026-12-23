@@ -7,7 +7,12 @@ import type { MonitoringView, Projection } from "@isagentready/monitoring-page/m
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 import { MonitoringPage } from "../src/pages/monitoring/page.tsx";
-import { InvalidLink, LinkConfirmation, LinkResult } from "../src/pages/monitoring/links.tsx";
+import {
+  InvalidLink,
+  LegacyAccess,
+  LinkConfirmation,
+  LinkResult,
+} from "../src/pages/monitoring/links.tsx";
 import { siteTitleKeyOf, validateMonitoringSearch } from "../src/pages/monitoring/route-data.ts";
 import { isMonitoringPath, monitoringHeaders } from "../src/shell/monitoring-private.ts";
 import type { ApiFetcher } from "../src/server/internal-api.ts";
@@ -468,6 +473,26 @@ describe("the monitoring pages", () => {
       expect(html).not.toContain(rtl);
       expect(html).not.toContain(bell);
       expect(html).not.toContain("a".repeat(400));
+    }
+  });
+
+  it("say that a change of the access email replaces the management token", () => {
+    for (const [locale, setting, legacy] of [
+      [
+        "en",
+        "This change also replaces your API management token.",
+        "the change also replaces the management token.",
+      ],
+      [
+        "nl",
+        "Deze wijziging vervangt ook je beheertoken voor de API.",
+        "vervangt de wijziging ook het beheertoken.",
+      ],
+    ] as const) {
+      expect(page(siteView(), locale, "settings")).toContain(setting);
+      expect(
+        renderToString(<LegacyAccess locale={locale} action="/legacy" state="form" />),
+      ).toContain(legacy);
     }
   });
 

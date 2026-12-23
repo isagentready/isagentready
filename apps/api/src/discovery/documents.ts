@@ -269,7 +269,9 @@ schedule and a first monitoring run.
 
 Do not put tokens in URLs or share them. Recovery confirmation through a
 verified email channel rotates the token while site ownership is current.
-The previous management token becomes invalid.
+The previous management token becomes invalid. A change of an existing access
+email also makes it invalid. Request a recovery to get a new token, then create
+the MCP event subscriptions again.
 
 ## Agent registration
 
