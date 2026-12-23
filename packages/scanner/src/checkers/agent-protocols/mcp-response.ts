@@ -14,8 +14,9 @@
  *
  * Deliberate correction: Elixir rejects a stream with an event that has an
  * empty `data` field. MCP 2025-11-25 tells a server to start a stream with
- * such an event, so that the client can reconnect. A client gets no message
- * from it, so the port ignores it.
+ * such an event, so that the client can reconnect. The event holds no
+ * JSON-RPC message, so the port ignores it. Two empty `data` lines, or a
+ * `data` line without a colon beside an empty one, stay invalid.
  */
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
@@ -64,14 +65,17 @@ const decodeEvent = (event: string): Decoded => {
   if (byteSize(event) > maxEventBytes) {
     return invalid;
   }
-  const data = Arr.flatMap(Str.split(event, "\n"), (line): ReadonlyArray<string> => {
+  const lines = Str.split(event, "\n");
+  const data = Arr.flatMap(lines, (line): ReadonlyArray<string> => {
     if (Str.startsWith(line, "data: ")) {
       return [Str.slice(line, 6)];
     }
     return Str.startsWith(line, "data:") ? [Str.slice(line, 5)] : [];
   });
   const text = Arr.join(data, "\n");
-  return text === "" ? { ok: true, message: null } : decodeMessage(text);
+  return data.length === 0 || (text === "" && !Arr.contains(lines, "data"))
+    ? { ok: true, message: null }
+    : decodeMessage(text);
 };
 
 /** `String.replace_prefix/3` of the BOM, then CR LF and CR to LF. */

@@ -22,10 +22,13 @@ describe("rule revisions", () => {
     expect(checkpointsCorrectedBetween("2027-01", 2, 2).size).toBe(0);
     expect([...checkpointsCorrectedBetween("2027-01", 2, 3)]).toEqual(["2.7"]);
     expect([...checkpointsCorrectedBetween("2027-01", 3, 4)]).toEqual([
+      "4.18",
       "4.20",
+      "4.24",
       "4.25",
       "4.26",
       "4.29",
+      "ia.agent-auth-metadata",
     ]);
     expect(checkpointsCorrectedBetween("2027-01", 1, 1).size).toBe(0);
     expect(checkpointsCorrectedBetween("2027-01", undefined, undefined).size).toBe(0);

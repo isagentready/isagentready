@@ -93,9 +93,11 @@ describe("MCPResponse", () => {
     expect(bodyOf(event)).toBe(invalid);
   });
 
-  it("rejects an event with only blank data lines, which a client does receive", () => {
+  it("rejects an event with data that is only a line feed or a space", () => {
     expect(bodyOf(`data:\ndata:\n\ndata: ${message}\n\n`)).toBe(invalid);
     expect(bodyOf(`data:  \n\ndata: ${message}\n\n`)).toBe(invalid);
+    // A line without a colon is an empty data field too.
+    expect(bodyOf(`id: 1\ndata\ndata:\n\ndata: ${message}\n\n`)).toBe(invalid);
   });
 
   it("accepts the maximum number of events", () => {
