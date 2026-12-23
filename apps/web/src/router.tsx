@@ -26,7 +26,8 @@ const makeRouter = (shell: ShellConfig, nonce: string | undefined) => {
     scrollRestoration: true,
     ...routerUrlOptions,
     // In the browser, the history keeps the loaded location until the page has hydrated. A Back
-    // or Forward during the hydration then becomes a client navigation.
+    // or Forward during the hydration then becomes a client navigation. The option also keeps a
+    // scroll of the visitor from before the hydration.
     ...routerHistoryOption(),
     context: { shell },
     ...(nonce === undefined ? {} : { ssr: { nonce } }),
