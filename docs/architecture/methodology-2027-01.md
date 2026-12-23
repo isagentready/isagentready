@@ -71,7 +71,7 @@ The proposal rule has one consequence that the scoring invariants of the brief d
 
 | Id | Stable id | Fate | Points | Applicability | Rule |
 | --- | --- | --- | --- | --- | --- |
-| 3.13 | `ia.button-names` | kept | 10 | when the page has buttons | Same rule. |
+| 3.13 | `ia.button-names` | changed | 10 | when the page has buttons | A button counts only when a visitor gets it: not a `hidden` button, and not a button in a comment or in a `template` that is no shadow root. The name follows the HTML accessibility mapping. A submit or reset input without a `value` has a name, and an image input needs `alt`. |
 | 3.14 | `ia.aria-hidden` | changed | 10 | when the category applies | An element counts only when the keyboard can reach it: not with a negative `tabindex`, `disabled` or `type="hidden"`, not in a disabled `fieldset`, and not in a container that is hidden or `inert`. |
 | 3.9 | `ia.form-labels` | kept | 10 | when the page has form fields | Same rule. |
 | 3.10 | `ia.form-autocomplete` | changed | 5 | when applicable fields exist | Same limits. A hidden field without a valid purpose does not count as missing, because it can be a trap for bots. A field in an `aria-hidden` container is hidden too: such a trap often uses only a style sheet and `aria-hidden`. |
@@ -175,7 +175,6 @@ The proposal decides "same rule" for these checkpoints. The methodology notes sh
 | --- | --- | --- |
 | 1.5 | `nofollow` alone gives partial, but it does not stop indexing. | PR 155 |
 | 3.11, 3.15 | The raw page scans also count text in scripts and comments. | PR 164 |
-| 3.13 | The button scan reads attributes from the whole match, including the content. | PR 164 |
 | 3.14 | The hidden container ends at the first end tag of any name. The check then misses larger containers, mostly closed menus and dialogs that a style sheet hides. | PR 164 |
 | 3.7 | The vague link lists depend on the page language. | PR 164 |
 | 3.10 | The field name tokens are English only. | PR 164 |

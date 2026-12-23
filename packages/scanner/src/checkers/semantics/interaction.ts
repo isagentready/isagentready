@@ -28,6 +28,7 @@ import {
   openTags,
   roleButtonElements,
 } from "./markup.ts";
+import { measureDocumentButtonNames } from "./button-names.ts";
 import { attributeText, type ElementInfo, isAriaHidden } from "./document.ts";
 import { withoutInertSubtrees } from "./inert.ts";
 import type { SemanticsPage } from "./page.ts";
@@ -257,8 +258,18 @@ const buttonReferences = [
 ];
 
 export const measureButtonNames = (page: SemanticsPage): CoverageInputs => {
-  const buttons = parseButtons(page);
-  return { total: buttons.length, covered: Arr.filter(buttons, hasButtonName).length };
+  switch (page.reading) {
+    case "patterns": {
+      const buttons = parseButtons(page);
+      return { total: buttons.length, covered: Arr.filter(buttons, hasButtonName).length };
+    }
+    case "document":
+      return measureDocumentButtonNames(page);
+    default: {
+      const exhaustive: never = page.reading;
+      return exhaustive;
+    }
+  }
 };
 
 export const decideButtonNames = (inputs: CoverageInputs): Award =>

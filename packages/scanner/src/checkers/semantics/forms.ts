@@ -36,22 +36,26 @@ const isWrappingLabel = (page: SemanticsPage, info: ElementInfo): boolean =>
   info.labelableCount === 1 &&
   page.text.hasDescendantContent(info);
 
-const formInputs = (page: SemanticsPage): ReadonlyArray<FormInput> => {
+/** For each element, whether its nearest `label` ancestor or the element itself is a valid wrapping label. */
+export const wrappingLabelStates = (page: SemanticsPage): ReadonlyMap<ElementInfo, boolean> => {
   const wrapping = new Map<ElementInfo, boolean>();
-  const inputs: Array<FormInput> = [];
   for (const info of page.tree.elements) {
     const inherited = info.parent === undefined ? false : (wrapping.get(info.parent) ?? false);
-    const state = info.tag === "label" ? isWrappingLabel(page, info) : inherited;
-    wrapping.set(info, state);
-    if (isLabelableControl(info)) {
-      inputs.push({ info, wrappingLabel: state });
-    }
+    wrapping.set(info, info.tag === "label" ? isWrappingLabel(page, info) : inherited);
   }
-  return inputs;
+  return wrapping;
+};
+
+const formInputs = (page: SemanticsPage): ReadonlyArray<FormInput> => {
+  const wrapping = wrappingLabelStates(page);
+  return Arr.map(Arr.filter(page.tree.elements, isLabelableControl), (info) => ({
+    info,
+    wrappingLabel: wrapping.get(info) === true,
+  }));
 };
 
 /** The `for` values of the visible labels with accessible content (`explicit_label?/2`). */
-const explicitLabelTargets = (page: SemanticsPage): ReadonlySet<string> =>
+export const explicitLabelTargets = (page: SemanticsPage): ReadonlySet<string> =>
   new Set(
     Arr.flatMap(page.tree.elements, (info) => {
       const target =

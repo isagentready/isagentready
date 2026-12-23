@@ -32,6 +32,7 @@ const corrections: ReadonlyMap<string, ReadonlyArray<ReadonlyArray<string>>> = n
         words,
       ),
       ["2.7"],
+      ["3.13"],
     ],
   ],
 ]);

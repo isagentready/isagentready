@@ -168,6 +168,101 @@ describe("3.14 aria-hidden misuse", () => {
   });
 });
 
+describe("3.13 button accessible names", () => {
+  it.each([
+    // The browser shows its own text on these two (html-aam 1.0, 4.1.2).
+    ["a submit input without a value", '<input type="submit">', "fail", "pass"],
+    ["a reset input without a value", '<input type="reset">', "fail", "pass"],
+    ["an image input with alt text", '<input type="image" alt="Search">', "fail", "pass"],
+    ["an image with alt text", '<button><img alt="Search"></button>', "fail", "pass"],
+    ["an unquoted label", "<button aria-label=Close></button>", "fail", "pass"],
+    ["a quote in the label", `<button aria-label="'90s"></button>`, "fail", "pass"],
+    ["a label element", '<label for="a">Go</label><button id="a"></button>', "fail", "pass"],
+    ["a label around it", '<label>Go <input type="button"></label>', "fail", "pass"],
+    ["a title on an input", '<input type="button" title="Go">', "fail", "pass"],
+    ["a title inside", '<button><i title="Close"></i></button>', "pass", "pass"],
+    ["a label inside", '<button><span aria-label="Close"></span></button>', "pass", "pass"],
+    ["an SVG title", "<button><svg><title>Close</title></svg></button>", "pass", "pass"],
+    ["a submit input with a value", '<input type="submit" value="Go">', "pass", "pass"],
+    ["a role on another element", '<li role="button">Go</li>', "skip", "pass"],
+  ])("finds the name of %s", (_name, html, old, next) => {
+    expect(status("3.13", body(html))).toEqual([old, next]);
+  });
+
+  it.each([
+    ["an empty value", '<input type="submit" value="">', "fail"],
+    ["an input button without a value", '<input type="button">', "fail"],
+    ["the value of an image input", '<input type="image" value="x">', "pass"],
+    ["a reference to no element", '<button aria-labelledby="none"></button>', "pass"],
+    ["a blank label", '<button aria-label=" "></button>', "pass"],
+    ["a space character", "<button>&nbsp;</button>", "pass"],
+    ["hidden text", '<button><i aria-hidden="true">close</i></button>', "pass"],
+    ["a hidden title", '<button><i aria-hidden="true" title="Close"></i></button>', "pass"],
+    ["a style text", "<button><style>a{}</style></button>", "pass"],
+    ["an image without alt text", '<button><img src="a.png"></button>', "fail"],
+  ])("finds no name in %s", (_name, html, old) => {
+    expect(status("3.13", body(html))).toEqual([old, "fail"]);
+  });
+
+  it.each([
+    ["hidden", "<button hidden></button>"],
+    ["in a template", "<template><button></button></template>"],
+    ["in a comment", "<!-- <button></button> -->"],
+  ])("does not count a button that is %s", (_name, html) => {
+    expect(status("3.13", body(html))).toEqual(["fail", "skip"]);
+    expect(statusOf("3.13", body(`${html}<button>Go</button>`))).toEqual([
+      "pass",
+      { buttons: 1, named: 1, missing: 0 },
+    ]);
+  });
+
+  it("counts the buttons in a part that React streams", () => {
+    const part = '<div hidden id="S:0"><button></button></div>';
+    expect(status("3.13", body(part))).toEqual(["fail", "fail"]);
+    expect(status("3.13", body(`<div hidden>${part}</div>`))).toEqual(["fail", "skip"]);
+  });
+
+  const component = (button: string, content = ""): string =>
+    `<x-a><template shadowrootmode="open">${button}</template>${content}</x-a>`;
+
+  it.each([
+    ["an own name", component("<button>Go</button>"), "pass", "pass"],
+    ["no name", component("<button></button>", "Go"), "fail", "fail"],
+    ["a slot with content", component("<button><slot></slot></button>", "Go"), "fail", "pass"],
+    ["a slot with an icon", component("<button><slot></slot></button>", "<svg/>"), "fail", "fail"],
+    [
+      "a slot in a slot",
+      component(component("<button><slot></slot></button>", "<slot></slot>"), "Go"),
+      "fail",
+      "pass",
+    ],
+  ])("reads a button in a shadow root with %s", (_name, html, old, next) => {
+    expect(status("3.13", body(html))).toEqual([old, next]);
+  });
+
+  it(
+    "reads nested buttons in linear time",
+    () => {
+      const page = (count: number): string =>
+        body(
+          `${Str.repeat(count)('<div role="button">')}<i title="x"></i>${Str.repeat(count)("</div>")}`,
+        );
+      const components = (count: number): string =>
+        body(
+          `${Str.repeat(count)('<x-a><template shadowrootmode="open"><button><slot></slot></button>')}${Str.repeat(count)("</template><slot></slot></x-a>")}`,
+        );
+      expect(statusOf("3.13", page(10))[0]).toBe("pass");
+      expect(statusOf("3.13", components(10))).toEqual([
+        "fail",
+        { buttons: 10, named: 0, missing: 10 },
+      ]);
+      expectLinearTime(2_000, page, (html) => checkSemantics(html, checkerRules202701));
+      expectLinearTime(500, components, (html) => checkSemantics(html, checkerRules202701));
+    },
+    heavyTestTimeout,
+  );
+});
+
 describe("3.15 dynamic widget state", () => {
   const details = "<details><summary>More</summary><p>Text</p></details>";
 
