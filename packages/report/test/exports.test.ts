@@ -126,10 +126,33 @@ describe("the markdown of a scan under 2027-01", () => {
     api_tool_readiness: { state: "not_applicable", score: null, grade: null },
   };
   const website: StoredScan = {
-    ...scan2027({ "4.5": { status: "fail" }, "1.3": { status: "fail" } }),
+    ...scan2027({
+      "4.5": { status: "fail" },
+      "4.26": { status: "fail" },
+      "1.3": { status: "fail" },
+    }),
     profile_results,
   };
   const withApi: StoredScan = { ...website, surface_classification: { surfaces: ["api"] } };
+  /** NLWeb has no points under 2027-01, so its row has the maximum 0. */
+  const withoutNlwebPoints = (scan: StoredScan): StoredScan => ({
+    ...scan,
+    categories: Arr.map(scan.categories, (entry) => ({
+      ...entry,
+      checkpoints: Arr.map(entry.checkpoints, (row) =>
+        row.checkpoint_id === "4.26" ? { ...row, max_score: 0 } : row,
+      ),
+    })),
+  });
+  /** The checker of one evidence category did not finish. */
+  const incomplete = (scan: StoredScan, category: string): StoredScan => ({
+    ...scan,
+    score_components: { stable_core: { complete: false, failed_categories: [category] } },
+  });
+  const withStoredReport = (scan: StoredScan): StoredScan => ({
+    ...scan,
+    public_snapshot: Result.getOrThrow(builder.snapshotBundle(scan, "example.com")),
+  });
   /** The lines of one checkpoint in the category results. */
   const linesOf = (scan: StoredScan, id: string): string => {
     const [, results = ""] = Str.split("## Category results")(renderMarkdown(v3(scan)));
@@ -140,25 +163,30 @@ describe("the markdown of a scan under 2027-01", () => {
   };
 
   it("gives no fix for a check that does not apply to the site", () => {
-    expect(linesOf(website, "4.5")).toContain(": not applicable (");
-    expect(linesOf(website, "4.5")).not.toContain("- Fix:");
-    expect(linesOf(website, "4.5")).not.toContain("- Verify");
+    const scan = withoutNlwebPoints(website);
+    const partial = incomplete(scan, "agent_protocols");
+    for (const each of [scan, partial, withStoredReport(partial)]) {
+      for (const id of ["4.5", "4.26"]) {
+        expect(linesOf(each, id)).toContain(": not applicable (");
+        expect(linesOf(each, id)).not.toContain("- Fix:");
+        expect(linesOf(each, id)).not.toContain("- Verify");
+      }
+    }
   });
 
   it("gives the fix for a failed check that applies", () => {
     expect(linesOf(website, "1.3")).toContain(": fail (");
     expect(linesOf(website, "1.3")).toContain("- Fix:");
-    expect(linesOf(withApi, "4.5")).toContain(": fail (");
-    expect(linesOf(withApi, "4.5")).toContain("- Fix:");
+    for (const scan of [withApi, incomplete(withApi, "agent_protocols")]) {
+      expect(linesOf(scan, "4.5")).toContain(": fail (");
+      expect(linesOf(scan, "4.5")).toContain("- Fix:");
+    }
+    expect(linesOf(incomplete(website, "discovery"), "1.3")).toContain("- Fix:");
   });
 
   it("keeps the fix of the access gate, also from a stored report", () => {
     const blocked = notMeasurableScan();
-    const stored: StoredScan = {
-      ...blocked,
-      public_snapshot: Result.getOrThrow(builder.snapshotBundle(blocked, "example.com")),
-    };
-    for (const scan of [blocked, stored]) {
+    for (const scan of [blocked, withStoredReport(blocked)]) {
       expect(linesOf(scan, "1.8")).toContain(": fail (");
       expect(linesOf(scan, "1.8")).toContain("- Fix:");
     }
@@ -174,10 +202,12 @@ describe("the markdown of a scan under 2027-01", () => {
         reports: Rec.map(bundle.reports, (reports) => ({
           ...reports,
           "3": { ...v3(website), profiles: Rec.map(profile_results, () => older) },
+          "4": { profiles: profile_results },
         })),
       },
     };
-    for (const scan of [website, stored]) {
+    // The stored 4.0 report has the profiles, also for a scan without its own.
+    for (const scan of [website, stored, { ...stored, profile_results: null }]) {
       expect(renderMarkdown(v3(scan))).toContain(
         "## Purpose profiles\n\n" +
           "- AI search visibility: 84/100 (methodology grade B, complete)\n" +
@@ -186,6 +216,12 @@ describe("the markdown of a scan under 2027-01", () => {
           "- Agentic commerce: Not applicable\n",
       );
     }
+  });
+
+  it("keeps the category text of an older methodology", () => {
+    const [first] = markdownReport.categories;
+    const older = { ...markdownReport, categories: [{ ...first, percentage: null }] };
+    expect(renderMarkdown(older)).toContain("Core score: Unavailable (incomplete evidence)");
   });
 
   it("does not call the evidence of a complete scan incomplete", () => {

@@ -13,8 +13,10 @@ import { profileLabel, profiles as profileNames } from "@isagentready/scanner/me
 import { trim } from "@isagentready/scanner/elixir";
 import { truncateBytes } from "@isagentready/scanner/text";
 import * as Arr from "effect/Array";
+import * as Predicate from "effect/Predicate";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
+import { checkpointsOutside } from "./generation.ts";
 import { longestBacktickRun, neutralizeControls, trimTrailing } from "./text.ts";
 import { type Fields, fieldOf, isFields } from "./values.ts";
 
@@ -52,6 +54,9 @@ const value = (map: unknown, key: string, fallback: unknown = null): unknown =>
 /** `bounded_text/2`: trims, then keeps whole code points up to the byte limit. */
 const boundedText = (input: unknown, maxBytes: number): string =>
   typeof input === "string" ? truncateBytes(trim(input), maxBytes) : "";
+
+const is202701 = (report: Fields): boolean =>
+  value(report, "methodology_version") === methodology202701;
 
 const isInteger = (input: unknown): input is number =>
   typeof input === "number" && Number.isInteger(input);
@@ -277,18 +282,38 @@ const checkpointScoreContext = (checkpoint: unknown): string => {
   }
 };
 
+/** Tells whether a failed check of a category does not apply to the site. */
+type IsOutside = (checkpoint: unknown) => boolean;
+
 /**
- * One checkpoint. With `readsApplicable`, a failed check that does not apply
- * has no fix.
+ * In a category without evidence, `applicable` is `false` for each check and
+ * says nothing about the site. The detected surfaces decide there. They are
+ * unknown after a failed access gate, so the gate checks keep their fix. The
+ * text of a report of an older methodology does not change.
  */
+const outsideOf = (report: Fields, available: boolean): IsOutside => {
+  if (!is202701(report)) {
+    return () => false;
+  }
+  if (available) {
+    return (checkpoint) => value(checkpoint, "applicable") === false;
+  }
+  const detected = value(value(report, "surfaces", {}), "detected");
+  if (!Arr.isArray(detected)) {
+    return () => false;
+  }
+  const outside = checkpointsOutside(Arr.filter(detected, Predicate.isString));
+  return (checkpoint) => {
+    const id = value(checkpoint, "id");
+    return (typeof id === "string" && outside.has(id)) || value(checkpoint, "max_score") === 0;
+  };
+};
+
+/** One checkpoint. A failed check that does not apply has no fix. */
 const checkpointLine =
-  (readsApplicable: boolean) =>
+  (isOutside: IsOutside) =>
   (checkpoint: unknown): string => {
-    const applies = !(
-      readsApplicable &&
-      isFailing(checkpoint) &&
-      value(checkpoint, "applicable") === false
-    );
+    const applies = !(isFailing(checkpoint) && isOutside(checkpoint));
     const status = applies ? escape(value(checkpoint, "status", "unknown")) : "not applicable";
     return (
       `- ${escape(value(checkpoint, "id", "unknown"))} ${escape(value(checkpoint, "name", "Unnamed checkpoint"))}` +
@@ -297,23 +322,20 @@ const checkpointLine =
     );
   };
 
-const categoryScore = (category: unknown, available: boolean): string => {
+const categoryScore = (report: Fields, category: unknown, available: boolean): string => {
   const score = value(category, "score");
   const percentage = value(category, "percentage");
-  if (!available || !isInteger(score)) {
-    return "Unavailable (incomplete evidence)";
+  if (available && isInteger(score) && isInteger(percentage)) {
+    return `${score}/${textOf(value(category, "max_score", 0))} (${percentage}%)`;
   }
   // The headline of 2027-01 comes from other categories.
-  return isInteger(percentage)
-    ? `${score}/${textOf(value(category, "max_score", 0))} (${percentage}%)`
-    : "Not scored under this methodology";
+  return available && is202701(report)
+    ? "Not scored under this methodology"
+    : "Unavailable (incomplete evidence)";
 };
 
 const categorySection = (report: Fields, category: unknown): string => {
   const available = value(category, "available", true) !== false;
-  // In a category without evidence, `applicable` is `false` for each check and
-  // says nothing about the site. The text of an older report stays the same.
-  const readsApplicable = available && value(report, "methodology_version") === methodology202701;
   const checkpoints = value(category, "checkpoints", []);
   const list = Arr.isArray(checkpoints) ? checkpoints : [];
   const label = Arr.some(list, (checkpoint) => fieldOf(checkpoint, "score_role") !== null)
@@ -321,8 +343,8 @@ const categorySection = (report: Fields, category: unknown): string => {
     : "Score";
   return (
     `### ${escape(value(category, "label", value(category, "id", "Unknown category")))}` +
-    `\n\n- ${label}: ${categoryScore(category, available)}\n` +
-    Arr.join(Arr.map(list, checkpointLine(readsApplicable)), "") +
+    `\n\n- ${label}: ${categoryScore(report, category, available)}\n` +
+    Arr.join(Arr.map(list, checkpointLine(outsideOf(report, available))), "") +
     "\n"
   );
 };

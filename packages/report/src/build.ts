@@ -19,12 +19,16 @@
  */
 import type { CheckpointCatalog } from "@isagentready/scanner/checkpoint-catalog";
 import { round, trim } from "@isagentready/scanner/elixir";
-import { requirementsHold } from "@isagentready/scanner/headline-scoring";
 import type { MessageDomain } from "@isagentready/scanner/messages";
-import { methodology202701, version202701 } from "@isagentready/scanner/methodology-2027-01";
+import { methodology202701 } from "@isagentready/scanner/methodology-2027-01";
 import { translate } from "@isagentready/scanner/messages";
 import { blockerAccessTitle, failedGate, isVisibleBehindFailedGate } from "./access-gate.ts";
-import { headlineProjection, isContractV4Scan, storedSurfaces } from "./generation.ts";
+import {
+  checkpointsOutside,
+  headlineProjection,
+  isContractV4Scan,
+  storedSurfaces,
+} from "./generation.ts";
 import { profileOf202701 } from "./profiles-2027-01.ts";
 import { buildV4 } from "./v4.ts";
 import {
@@ -1452,15 +1456,17 @@ export const makeReportBuilder = (dependencies: ReportDependencies): ReportBuild
    * `upgrade_to_v3/3`: a stored v2 or v3 report in the current v3 shape, or
    * `null` when the stored report breaks the contract.
    */
-  const upgradeToV3 = (report: Fields, scan: StoredScan): ReportV3 | null => {
+  const upgradeToV3 = (report: Fields, scan: StoredScan, locale: Locale): ReportV3 | null => {
     const label = methodologyLabel(scan);
-    const storedProfiles = fieldOf(report, "profiles");
-    // Older code stored the profiles of a scan under 2027-01 without their state
-    // and with the grades of the older versions.
+    // Older code stored the 3.2 profiles of a scan under 2027-01 without their
+    // state, so the stored 4.0 report of the scan supplies them.
+    const bundle = fieldOf(fieldOf(scan.public_snapshot, "reports"), locale);
+    const storedProfiles = fieldOf(
+      isContractV4Scan(scan) ? fieldOf(bundle, "4") : report,
+      "profiles",
+    );
     const profileSource =
-      storedProfiles === null || storedProfiles === false || isContractV4Scan(scan)
-        ? scan.profile_results
-        : storedProfiles;
+      storedProfiles === null || storedProfiles === false ? scan.profile_results : storedProfiles;
     const unavailable = unavailableCategoryIds(report, scan);
     const stored = withoutContractFields(report);
     const categories = presentKey(stored, "categories");
@@ -1535,7 +1541,7 @@ export const makeReportBuilder = (dependencies: ReportDependencies): ReportBuild
           stored["domain"] === domain &&
           stored["methodology_version"] === scan.methodology_version))
     ) {
-      const upgraded = upgradeToV3(stored, scan);
+      const upgraded = upgradeToV3(stored, scan, locale);
       if (upgraded !== null) return withoutMissingSurfaces(upgraded, scan, locale);
     }
     return buildFreshV3(scan, domain, locale);
@@ -1744,17 +1750,10 @@ export const makeReportBuilder = (dependencies: ReportDependencies): ReportBuild
  * did not detect. After a failed gate the surfaces are unknown, so the set is
  * empty.
  */
-const checkpointsWithoutSurface = (scan: StoredScan): ReadonlySet<string> => {
-  if (!isContractV4Scan(scan) || failedGate(scan) !== undefined) {
-    return new Set();
-  }
-  const surfaces = storedSurfaces(scan);
-  return new Set(
-    Arr.flatMap(version202701.checkpoints, (rule) =>
-      requirementsHold(rule, surfaces) ? [] : [rule.id],
-    ),
-  );
-};
+const checkpointsWithoutSurface = (scan: StoredScan): ReadonlySet<string> =>
+  !isContractV4Scan(scan) || failedGate(scan) !== undefined
+    ? new Set()
+    : checkpointsOutside(storedSurfaces(scan));
 
 /** A value between two limits. */
 const clamp = (value: number, low: number, high: number): number =>
