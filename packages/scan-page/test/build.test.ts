@@ -343,6 +343,100 @@ describe("the comparison of two scans with other revisions of the rules", () => 
   });
 });
 
+describe("the score changes in the comparison of two scans", () => {
+  const compare = (
+    prior: StoredScan,
+    stored: StoredScan,
+    site: "isagentready" | "webmcpaudit" = "isagentready",
+  ) => {
+    const input = { site, compareTo: previousScan().id };
+    const headline = (scan: StoredScan) => {
+      const { result } = scanPage(pageInput(scan, { site }));
+      return result !== null && "contract_version" in result
+        ? result
+        : expect.unreachable("expected a contract 4.0 result");
+    };
+    const { comparison } = scanPage(pageInput(stored, { ...input, compared: prior }));
+    return comparison?.comparable === true
+      ? { after: headline(stored), before: headline(prior), comparison }
+      : expect.unreachable("expected a comparison");
+  };
+
+  it("gives the change of the score and only the categories that changed", () => {
+    const failed = scan2027({ "3.2": { status: "fail" } });
+    const { after, before, comparison } = compare(failed, scan2027());
+    const gained = (after.overall_score ?? 0) - (before.overall_score ?? 0);
+    expect(gained).toBeGreaterThan(0);
+    expect(comparison.overall_score_delta).toBe(gained);
+    const percentage = (view: typeof after) =>
+      Option.getOrThrow(Arr.findFirst(view.categories, ({ id }) => id === "readable_content"))
+        .percentage ?? 0;
+    expect(comparison.category_deltas).toEqual([
+      {
+        id: "readable_content",
+        label: "Readable content",
+        delta: percentage(after) - percentage(before),
+      },
+    ]);
+    expect(compare(scan2027(), failed).comparison.overall_score_delta).toBe(-gained);
+  });
+
+  it("gives no change of a category that only one of the scans scored", () => {
+    const website = scan2027();
+    const api = scan2027({}, ["website", "api"]);
+    for (const [prior, stored] of [
+      [website, api],
+      [api, website],
+    ] as const) {
+      expect(compare(prior, stored).comparison.category_deltas).toEqual([]);
+    }
+  });
+
+  it("compares the protocol score on the WebMCP audit site", () => {
+    const surfaces = ["website", "api"];
+    const { after, before, comparison } = compare(
+      scan2027({ "1.2": { status: "fail" }, "4.5": { status: "fail" } }, surfaces),
+      scan2027({}, surfaces),
+      "webmcpaudit",
+    );
+    const gained = (after.categories[0]?.percentage ?? 0) - (before.categories[0]?.percentage ?? 0);
+    expect(gained).toBeGreaterThan(0);
+    expect(comparison.overall_score_delta).toBe(gained);
+  });
+
+  const blocked = scan2027({ "1.8": { status: "fail", reason: "bot_access_challenge" } });
+
+  it.each([
+    {
+      name: "the compared scan has no methodology version",
+      compared: { ...scan2027(), methodology_version: null },
+      stored: scan2027(),
+      reason: "methodology_unavailable",
+    },
+    {
+      name: "the compared scan has another methodology version",
+      compared: { ...scan2027(), methodology_version: "2026-10-30" },
+      stored: scan2027(),
+      reason: "methodology_changed",
+    },
+    {
+      name: "the compared scan has no score",
+      compared: blocked,
+      stored: scan2027(),
+      reason: "score_unavailable",
+    },
+    {
+      name: "the scan of the page has no score",
+      compared: scan2027(),
+      stored: blocked,
+      reason: "score_unavailable",
+    },
+  ])("gives the reason $reason when $name", ({ compared, reason, stored }) => {
+    const page = scanPage(pageInput(stored, { compareTo: previousScan().id, compared }));
+    expect(page.comparison).toEqual({ comparable: false, reason });
+  });
+});
+
 describe("contract 4.0 ScanPageModel", () => {
   it("sends a not-measurable page the gate evidence and nothing behind the gate", () => {
     const stored = scan2027({
@@ -359,6 +453,10 @@ describe("contract 4.0 ScanPageModel", () => {
     expect(result.panels).toEqual([]);
     expect(Arr.flatMap(result.categories, (category) => category.checkpoints)).toEqual([]);
     expect(result.access_gate.blocker?.reason_code).toBe("bot_access_challenge");
+    expect(result.access_gate.checkpoint).toMatchObject({
+      status: "fail",
+      details: "Details of 1.8.",
+    });
     expect(result.access_gate.remedy?.message.text).toMatch(/^Laat geverifieerde agents/u);
     expect(result.access_gate.robots_policy).toEqual({
       robots_txt: "pass",
@@ -501,6 +599,26 @@ describe("contract 4.0 ScanPageModel", () => {
     const find = view.journey[0];
     expect(find?.assessed).toBeGreaterThan(0);
     expect(find?.passed).toBe((find?.assessed ?? 0) - 1);
+  });
+
+  it("counts no checkpoint of a category without a score in the journey", () => {
+    const view = viewOf(scan2027({ "1.2": { status: "skip", reason: "not_measured_timeout" } }));
+    const access = firstOf(view.categories);
+    expect(access).toMatchObject({ id: "access_discovery", state: "unavailable" });
+    expect(Arr.some(access.checkpoints, ({ status }) => status === "pass")).toBe(true);
+    expect(view.journey[0]).toMatchObject({ step: "find", passed: 0, assessed: 0 });
+  });
+
+  it("has only the journey step of the protocols on the WebMCP audit site", () => {
+    const { result } = scanPage(
+      pageInput(scan2027({}, ["website", "api"]), { site: "webmcpaudit" }),
+    );
+    if (result === null || !("contract_version" in result)) {
+      return expect.unreachable("expected a contract 4.0 scan page");
+    }
+    expect(Arr.map(result.journey, ({ categories, step }) => [step, categories])).toEqual([
+      ["act", ["agent_interfaces"]],
+    ]);
   });
 
   it("gives each scored category its share of the score and the points that it loses", () => {
