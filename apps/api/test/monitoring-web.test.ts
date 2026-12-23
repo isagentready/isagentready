@@ -281,6 +281,39 @@ describe("the monitoring page logic", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
+  it.effect("resumes a paused site with the frequency that it had, and wakes its alarm", () =>
+    Effect.gen(function* () {
+      const ports = yield* pagePorts;
+      const domain = "paused.example.com";
+      const { token, siteId } = yield* verifiedSite(ports, domain);
+      const website = yield* (yield* Scanning).findOrCreateWebsite({
+        domain,
+        url: `https://${domain}`,
+      });
+      const scan = yield* completedScan(website, {
+        at: 123_456,
+        score: 80,
+        checkpoints: [["1.1", "pass"]],
+      });
+      const run = (action: ActionInput["action"], fields: ActionInput["fields"] = {}) =>
+        act(ports, { action, fields, sessionToken: token, siteId });
+      const siteNow = Effect.map(view(token, siteId), (answer) =>
+        answer.view._tag === "Site" ? answer.view.site : null,
+      );
+      yield* run("choose_baseline", { scan: scan.id, selected_checks: ["1.1"] });
+      yield* run("activate", { schedule: "weekly" });
+      expect(yield* siteNow).toMatchObject({ status: "verified", schedule: "weekly" });
+      expect((yield* run("pause")).notice).toEqual({ kind: "status", key: "paused" });
+      expect(yield* siteNow).toMatchObject({ status: "paused", schedule: null });
+      yield* Ref.set(ports.jobs, []);
+      expect((yield* run("resume")).notice).toEqual({ kind: "status", key: "resumed" });
+      expect(yield* siteNow).toMatchObject({ status: "verified", schedule: "weekly" });
+      expect(Arr.map(yield* Ref.get(ports.jobs), (job) => job.message)).toEqual([
+        { _tag: "SiteAlarm", siteId },
+      ]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("keeps one site per session: another site id is the locked view", () =>
     Effect.gen(function* () {
       const ports = yield* pagePorts;
@@ -378,6 +411,147 @@ describe("the monitoring page logic", () => {
       expect(Arr.map(yield* Ref.get(harness.mail), (mail) => Str.toLowerCase(mail.to))).toEqual([
         "owner@example.com",
       ]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("lists the sites of a workspace with the state and the last result of each", () =>
+    Effect.gen(function* () {
+      const ports = yield* pagePorts;
+      const domain = "listed.example.com";
+      const foreign = yield* verifiedSite(ports, "foreign.example.com");
+      const site = yield* verifiedSite(ports, domain);
+      const website = yield* (yield* Scanning).findOrCreateWebsite({
+        domain,
+        url: `https://${domain}`,
+      });
+      const scan = yield* completedScan(website, {
+        at: 123_456,
+        score: 80,
+        checkpoints: [["1.1", "pass"]],
+      });
+      yield* act(ports, {
+        action: "choose_baseline",
+        sessionToken: site.token,
+        siteId: site.siteId,
+        fields: { scan: scan.id, selected_checks: ["1.1"] },
+      });
+      const saved = yield* act(ports, { action: "save_to_workspace", sessionToken: site.token });
+      expect(saved.notice).toEqual({ kind: "status", key: "saved_to_workspace" });
+      const token = saved.session._tag === "Set" ? saved.session.token : "";
+      const listed = Effect.map(view(token), (answer) =>
+        answer.view._tag === "Workspace" ? answer.view.sites : [],
+      );
+      expect(yield* listed).toEqual([
+        {
+          id: site.siteId,
+          domain,
+          status: "setting_up",
+          latestResult: "not_available_yet",
+          latestResultAt: null,
+          nextCheckAt: null,
+        },
+      ]);
+
+      const sql = yield* SqlClient.SqlClient;
+      const latestRun = uuidV4Unsafe();
+      const older = yield* completedScan(website, {
+        at: 100_000,
+        score: 80,
+        checkpoints: [["1.1", "pass"]],
+      });
+      // The older run failed. The list shows the latest run only.
+      for (const [id, scanId, at, status] of [
+        [latestRun, scan.id, 5, "awaiting_scan"],
+        [uuidV4Unsafe(), older.id, 4, "scan_failed"],
+      ] as const) {
+        yield* sql`INSERT INTO monitoring_runs (id, monitored_site_id, scan_id, policy_id,
+            baseline_scan_id, scheduled_for, status, inserted_at, updated_at)
+          SELECT ${id}, monitored_site_id, ${scanId}, id, ${scan.id}, ${at}, ${status}, ${at}, ${at}
+          FROM monitoring_policies WHERE monitored_site_id = ${site.siteId}`;
+      }
+      for (const [status, conclusion, changed, latestResult] of [
+        ["awaiting_scan", null, 0, "in_progress"],
+        ["scan_failed", null, 0, "failed"],
+        ["evaluated", "success", 0, "on_track"],
+        ["evaluated", "failure", 0, "needs_attention"],
+        ["evaluated", "neutral", 0, "no_change"],
+        ["evaluated", "error", 0, "failed"],
+        ["evaluated", "failure", 1, "review_needed"],
+      ] as const) {
+        const evaluatedAt = status === "evaluated" ? 9 : null;
+        yield* sql`UPDATE monitoring_runs SET status = ${status}, conclusion = ${conclusion},
+          methodology_changed = ${changed}, evaluated_at = ${evaluatedAt} WHERE id = ${latestRun}`;
+        expect(yield* listed, `${status} ${conclusion}`).toMatchObject([
+          { latestResult, latestResultAt: evaluatedAt ?? 5 },
+        ]);
+      }
+      for (const [status, schedule, shown] of [
+        ["verified", "daily", "active"],
+        ["paused", "daily", "paused"],
+        ["ownership_lost", null, "needs_confirmation"],
+      ] as const) {
+        yield* sql`UPDATE monitored_sites SET status = ${status}, schedule = ${schedule}
+          WHERE id = ${site.siteId}`;
+        expect(yield* listed, status).toMatchObject([{ status: shown }]);
+      }
+
+      expect((yield* view(token, null, true)).view).toEqual({ _tag: "WorkspaceNewSite" });
+      expect((yield* view(token, site.siteId)).view).toMatchObject({
+        _tag: "Site",
+        capability: "reverify",
+      });
+      expect((yield* view(token, foreign.siteId)).view).toEqual({
+        _tag: "PrivateAccessRequired",
+        siteId: foreign.siteId,
+      });
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("sends the link of an e-mail change to the new address, after a fresh sign-in", () =>
+    Effect.gen(function* () {
+      const ports = yield* pagePorts;
+      const harness = yield* Harness;
+      const site = yield* verifiedSite(ports, "change.example.com");
+      const change = (email: string, { siteId, token } = site) =>
+        Effect.gen(function* () {
+          yield* Ref.set(harness.mail, []);
+          const answer = yield* act(ports, {
+            action: "request_email_change",
+            sessionToken: token,
+            siteId,
+            fields: { email },
+          });
+          const mail = yield* Ref.get(harness.mail);
+          return { answer, to: Arr.map(mail, (entry) => Str.toLowerCase(entry.to)) };
+        });
+      const invalid = yield* change("not an address");
+      expect(invalid.answer.form).toMatchObject({
+        name: "email_change",
+        errors: { email: "field_invalid_email" },
+        values: { email: "not an address" },
+      });
+      expect(invalid.to).toEqual([]);
+
+      const sent = { kind: "status", key: "confirmation_sent" };
+      const fresh = yield* change("new-owner@example.com");
+      expect(fresh.answer.notice).toEqual(sent);
+      expect(fresh.to).toEqual(["new-owner@example.com"]);
+      // The link of the mail opens the access with the new address.
+      const link = yield* consumeAccessLink({ token: yield* lastLinkToken, locale: "en" }).pipe(
+        Effect.provide(ports.layer),
+      );
+      expect(link._tag).toBe("Opened");
+      const sql = yield* SqlClient.SqlClient;
+      expect(
+        yield* sql`SELECT access_email FROM monitored_sites WHERE id = ${site.siteId}`,
+      ).toEqual([{ access_email: "new-owner@example.com" }]);
+
+      // An old session first proves the current address: the new address gets no link.
+      const later = yield* verifiedSite(ports, "later.example.com");
+      yield* TestClock.adjust(DAY);
+      const old = yield* change("new-owner@example.com", later);
+      expect(old.answer.notice).toEqual(sent);
+      expect(old.to).toEqual(["owner@example.com"]);
     }).pipe(Effect.provide(flowLayer)),
   );
 

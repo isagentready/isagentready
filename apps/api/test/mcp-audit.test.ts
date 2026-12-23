@@ -156,6 +156,16 @@ const MONITORING_TOOLS = [
   "get_monitoring_policy",
   "get_monitoring_status",
 ];
+/** The tools that the `initialize` instructions explain, when the caller has them. */
+const GUIDED_TOOLS = [
+  "scan_website",
+  "get_scan_results",
+  "list_checkpoints",
+  "get_checkpoint",
+  "get_monitoring_status",
+  "get_monitoring_diff",
+  "get_monitoring_history",
+];
 const VERB_NOUN = /^[a-z]+_[a-z][a-z_]*$/u;
 const SECRET_PARAM = /token|secret|password|api_key|apikey|credential|authorization/iu;
 
@@ -299,6 +309,12 @@ describe("MCP design and safety audit", () => {
           expect(typeof instructions, testCase.label).toBe("string");
           const instructionText = String(instructions);
           expect(instructionText.length, testCase.label).toBeGreaterThan(20);
+          expect(Str.includes("No tools are enabled")(instructionText), testCase.label).toBe(
+            listed.names.length === 0,
+          );
+          for (const name of Arr.intersection(listed.names, GUIDED_TOOLS)) {
+            expect(instructionText, `${testCase.label} does not explain ${name}`).toContain(name);
+          }
 
           const hidden = Arr.filter(allNames, (n) => !Arr.contains(listed.names, n));
           for (const hiddenName of hidden) {

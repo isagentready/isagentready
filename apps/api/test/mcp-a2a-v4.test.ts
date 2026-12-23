@@ -479,3 +479,22 @@ describe("A2A opt-in report contract 4.0", () => {
     ),
   );
 });
+
+describe("GET /api/v2/scans/{domain}/report", () => {
+  it.live("answers 409 for an older scan, and names the endpoint that serves it", () =>
+    run(
+      Effect.gen(function* () {
+        yield* completedLegacyScan("old.example.com");
+        const answer = yield* call("GET", "/api/v2/scans/old.example.com/report");
+        expect(answer).toMatchObject({
+          status: 409,
+          body: {
+            error: "report_contract_v3",
+            detail: expect.stringContaining("/api/v1/scan/old.example.com"),
+          },
+        });
+        expect((yield* call("GET", "/api/v1/scan/old.example.com")).status).toBe(200);
+      }),
+    ),
+  );
+});

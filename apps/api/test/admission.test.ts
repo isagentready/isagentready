@@ -8,6 +8,8 @@ import {
   AdmissionState,
   admit,
   emptyAdmissionState,
+  holdsPlace,
+  queuePlace,
   release,
 } from "../src/scans/admission.ts";
 import type { ScanKind } from "../src/scans/kind.ts";
@@ -160,6 +162,17 @@ describe("admit", () => {
       { _tag: "Queued", position: 2, waitedMs: 250 },
       { _tag: "Queued", position: 1, waitedMs: 400 },
     ]);
+  });
+
+  it("keeps the place and the wait of a scan that asks again after a long pause", () => {
+    const { admissions } = run([
+      { scanId: "a", now: 0 },
+      { scanId: "b", now: 0 },
+      { scanId: "c", now: 0 },
+      // c did not ask for 400 ms, and no other scan took it out of the queue.
+      { scanId: "c", now: 400 },
+    ]);
+    expect(admissions.at(-1)).toEqual({ _tag: "Queued", position: 1, waitedMs: 400 });
   });
 
   it("a release takes a scan out of the queue", () => {
@@ -334,7 +347,10 @@ describe("admit with page scans", () => {
       four,
     ).state;
     expect(run([page("p6", 1)], start, four).admissions).toEqual([{ _tag: "Full" }]);
-    expect(run([{ ...page("p0", 1), resume: true }], start, four).admissions).toEqual([queued(1)]);
+    const resumed = run([{ ...page("p0", 1), resume: true }], start, four);
+    expect(resumed.admissions).toEqual([queued(1)]);
+    // Four page scans now wait on three places, and the queue has room for site scans only.
+    expect(run([page("p6", 1)], resumed.state, four).admissions).toEqual([{ _tag: "Full" }]);
   });
 
   it("reads a stored entry without a kind as a site scan", () => {
@@ -351,5 +367,40 @@ describe("admit with page scans", () => {
       granted,
       queued(1),
     ]);
+  });
+});
+
+describe("the place of a scan for a reader of the queue", () => {
+  const now = 10_000;
+  const state: AdmissionState = {
+    slots: [
+      { scanId: "runs", leaseUntil: now + 1 },
+      { scanId: "stopped", leaseUntil: now - 1 },
+    ],
+    queue: [
+      { scanId: "gone", enqueuedAt: 0, seenAt: now - 301 },
+      { scanId: "first", enqueuedAt: 0, seenAt: now - 299 },
+      { scanId: "second", enqueuedAt: 0, seenAt: now },
+    ],
+  };
+  const read = { now, staleMs: 300 };
+
+  it.each([
+    ["runs", true],
+    ["stopped", false],
+    ["first", true],
+    ["gone", false],
+    ["unknown", false],
+  ])("the scan %s holds a place: %s", (scanId, holds) => {
+    expect(holdsPlace(state, { ...read, scanId })).toBe(holds);
+  });
+
+  it.each([
+    ["first", 1],
+    ["second", 2],
+    ["gone", null],
+    ["runs", null],
+  ])("the scan %s waits at the place %s", (scanId, place) => {
+    expect(queuePlace(state, { ...read, scanId })).toBe(place);
   });
 });

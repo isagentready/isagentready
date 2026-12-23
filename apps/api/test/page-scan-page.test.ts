@@ -197,7 +197,8 @@ describe("GET /internal/web/page-scan", () => {
         expect(new Set(Arr.map(checkpoints, ({ max_score }) => max_score))).toEqual(
           new Set([null]),
         );
-        expect(dutch.report?.categories[0]?.label).not.toBe(english.report?.categories[0]?.label);
+        expect(english.report?.categories[0]?.label).toBe("Access and discovery");
+        expect(dutch.report?.categories[0]?.label).toBe("Toegang en vindbaarheid");
         yield* TestClock.adjust("61 minutes");
         expect(yield* page(id)).toMatchObject({ recent: false });
       }),

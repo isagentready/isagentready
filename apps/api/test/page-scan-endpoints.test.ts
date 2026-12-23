@@ -170,15 +170,30 @@ describe("POST /api/v2/page-scans", () => {
   );
 
   it.effect.each([
-    { name: "a missing url", body: "{}", status: 400 },
-    { name: "a body that does not parse", body: '{"url":', status: 400 },
-    { name: "a url that is not text", body: '{"url":["https://example.com/"]}', status: 422 },
-    { name: "a private host", body: '{"url":"http://127.0.0.1/docs"}', status: 422 },
-    { name: "credentials", body: '{"url":"https://a:b@example.com/docs"}', status: 422 },
-  ])("answers $status for $name, and stores nothing", ({ body, status }) =>
+    { name: "a missing url", body: "{}", status: 400, answer: { error: "bad_request" } },
+    { name: "a body that does not parse", body: '{"url":', status: 400, answer: "Bad Request" },
+    {
+      name: "a url that is not text",
+      body: '{"url":["https://example.com/"]}',
+      status: 422,
+      answer: { error: "validation_error" },
+    },
+    {
+      name: "a private host",
+      body: '{"url":"http://127.0.0.1/docs"}',
+      status: 422,
+      answer: { error: "validation_error" },
+    },
+    {
+      name: "credentials",
+      body: '{"url":"https://a:b@example.com/docs"}',
+      status: 422,
+      answer: { error: "validation_error" },
+    },
+  ])("answers $status for $name, and stores nothing", ({ answer, body, status }) =>
     run(({ recorder }) =>
       Effect.gen(function* () {
-        expect((yield* post(body)).status).toBe(status);
+        expect(yield* post(body)).toMatchObject({ status, body: answer });
         expect(yield* Ref.get(recorder.startedPages)).toEqual([]);
         expect(recorder.counters.size).toBe(0);
       }),
@@ -212,6 +227,7 @@ describe("POST /api/v2/page-scans", () => {
         expect(yield* decode(PageScanLimited, denied.body)).toMatchObject({
           error: "rate_limited",
           reason: "page_scan_budget",
+          detail: "Page scan limit of this domain exceeded",
           retry_after: 3600,
           instance: "/api/v2/page-scans",
         });
@@ -239,6 +255,7 @@ describe("POST /api/v2/page-scans", () => {
         expect(denied.headers.get("ratelimit-limit")).toBe("100");
         expect(yield* decode(PageScanLimited, denied.body)).toMatchObject({
           reason: "scan_quota",
+          detail: "Scan limit exceeded",
           retry_after: 120,
         });
       }),
@@ -425,7 +442,7 @@ describe("GET /api/v2/page-scans/latest", () => {
     run(() =>
       Effect.gen(function* () {
         const { id } = yield* started(DOCS);
-        expect((yield* latest(DOCS)).status).toBe(404);
+        expect(yield* latest(DOCS)).toMatchObject({ status: 404, body: { error: "not_found" } });
         yield* completePageScan(id);
         expect((yield* latest(DOCS)).status).toBe(200);
         expect((yield* latest(Str.replace("https:", "http:")(DOCS))).status).toBe(404);

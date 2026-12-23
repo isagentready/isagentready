@@ -21,6 +21,8 @@ describe("rule revisions", () => {
     expect(checkpointsCorrectedBetween("2027-01", 2, 1)).toEqual(corrected);
     expect(checkpointsCorrectedBetween("2027-01", 2, 2).size).toBe(0);
     expect([...checkpointsCorrectedBetween("2027-01", 2, 3)]).toEqual(["2.7"]);
+    expect(checkpointsCorrectedBetween("2027-01", 1, 1).size).toBe(0);
+    expect(checkpointsCorrectedBetween("2027-01", undefined, undefined).size).toBe(0);
   });
 
   it("names only checkpoints that the scanner knows", () => {
