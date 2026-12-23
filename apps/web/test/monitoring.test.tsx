@@ -912,15 +912,36 @@ describe("the monitoring pages", () => {
     );
 
     const confirmed = "Site management is confirmed";
-    expect(page(siteView())).toContain(confirmed);
-    // The status stays `verified` until a check or the owner changes it.
-    const expired = page(
+    const header = (view: MonitoringView): string =>
+      /<header[\s\S]*?<\/header>/.exec(page(view))?.[0] ?? "";
+    expect(header(siteView())).toContain(`Checked daily. ${confirmed}.`);
+    // The status stays `verified`, and the schedule stays, until a check or the owner changes it.
+    const expired = header(
       siteView({
         capability: "reverify",
-        projection: { ...projection, state: "ownership_lost", displayState: "ownership_lost" },
+        projection: {
+          ...projection,
+          state: "ownership_lost",
+          displayState: "ownership_lost",
+          statusDescriptor: {
+            badge: "verification_lost",
+            headingKey: "site_verification_needs_attention",
+            renderHeadingKey: "ownership_lost",
+            bodyKey: "ownership_lost_body",
+            primaryAction: "verify_site_again",
+            action: "verify_site_again",
+            actionLabelKey: "verify_again_action",
+            icon: "ph-shield-warning",
+            tone: "danger",
+          },
+          operation: "stopped_for_site_confirmation",
+          nextCheckAt: null,
+        },
       }),
     );
     expect(expired).toContain("Verification needed");
+    expect(expired).toContain("Scheduled checks are stopped.");
+    expect(expired).not.toContain("Checked daily");
     expect(expired).not.toContain(confirmed);
   });
 
