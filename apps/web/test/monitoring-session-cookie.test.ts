@@ -113,6 +113,16 @@ describe("a GET with the cookie of an ended session", () => {
     expect(await loadPage(api, get(`${SESSION_COOKIE}=${oldSession}`), input)).toEqual(expected);
   });
 
+  it("answers 503 and keeps the cookie when the API Worker cannot check the session", async () => {
+    const failed: ApiFetcher = { fetch: async () => new Response(null, { status: 500 }) };
+    const request = get(`${SESSION_COOKIE}=${oldSession}`);
+    expect(await loadPage(failed, request, { siteId: null, newSite: false })).toEqual({
+      load: { view: null, notice: null },
+      status: 503,
+      cookies: [],
+    });
+  });
+
   it("clears only the notice after the first read", async () => {
     const request = get(`${SESSION_COOKIE}=${oldSession}; ${NOTICE_COOKIE}=status.saved`);
     const { load, cookies } = await loadPage(api, request, { siteId: null, newSite: false });

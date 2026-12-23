@@ -186,8 +186,8 @@ const pageView = (
  *
  * A GET never clears the session cookie, also when the session of the request
  * has ended. Another answer can set a newer cookie after the browser sent this
- * request, and the server cannot see that cookie. The API Worker refuses an
- * ended session on each request, so the old cookie gives no access.
+ * request, and the server cannot see that cookie. The API Worker checks the
+ * session before it gives access, so the old cookie gives no access.
  */
 export const loadPage = async (
   api: ApiFetcher,
