@@ -26,7 +26,8 @@ export const monitoringLimits = {
   accessRequestsPerDay: 10,
 } as const;
 
-const sha256Base64Url = (text: string): Effect.Effect<string> =>
+/** The SHA-256 of a text for a bucket key, so a key holds no address. */
+export const sha256Base64Url = (text: string): Effect.Effect<string> =>
   Effect.map(
     Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))),
     (digest) => Base64Url.encode(new Uint8Array(digest)),
