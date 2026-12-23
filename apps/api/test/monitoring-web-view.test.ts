@@ -158,6 +158,7 @@ describe("the starting point on the page of a site", () => {
       const scan = yield* scanOf(domain, [
         ["1.1", "pass"],
         ["1.3", "fail"],
+        ["5.1", "pass"],
       ]);
       const offered = yield* owner.page;
       expect(offered.activationEstimates).toBeUndefined();
@@ -179,6 +180,8 @@ describe("the starting point on the page of a site", () => {
               eligible: true,
             },
             expect.objectContaining({ id: "1.3", minimumStatus: "fail", eligible: false }),
+            // The owner can select this check, but the page does not select it for the owner.
+            expect.objectContaining({ id: "5.1", selected: false, eligible: true }),
           ],
         },
       ]);
@@ -261,8 +264,8 @@ describe("the results on the page of a site", () => {
         status: "scan_failed",
       });
       expect(yield* target).toEqual({ scanId: first, kind: "previous" });
-      yield* sql`UPDATE monitoring_runs SET status = 'evaluated', conclusion = 'error'
-        WHERE id = ${failed}`;
+      yield* sql`UPDATE monitoring_runs SET status = 'evaluated', conclusion = 'error',
+        evaluated_at = 300007 WHERE id = ${failed}`;
       expect(yield* target).toEqual({ scanId: first, kind: "previous" });
       yield* storeRun(owner.siteId, {
         scanId: third,
@@ -274,7 +277,7 @@ describe("the results on the page of a site", () => {
 
       expect((yield* owner.page).history).toMatchObject([
         { status: "evaluated", conclusion: "failure", scheduledFor: 399_995, completedAt: 400_007 },
-        { status: "evaluated", conclusion: "error", scheduledFor: 299_995 },
+        { status: "evaluated", conclusion: "error", scheduledFor: 299_995, completedAt: 300_007 },
         {
           id: waiting,
           status: "evaluated",
@@ -287,7 +290,7 @@ describe("the results on the page of a site", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
-  it.effect("lists the practices of a standards update that have a name and a status", () =>
+  it.effect("lists the name and the status of each practice of a standards update", () =>
     Effect.gen(function* () {
       const domain = "standards.example.com";
       const owner = yield* pageWithBaseline(domain);
@@ -300,7 +303,6 @@ describe("the results on the page of a site", () => {
         conclusion: "neutral",
         result: `{"standards_update":{"action_required":true,"practices":[
           {"name":"Agent card","status":"fail","why":"not for the page"},
-          {"name":"No status"}, {"status":"pass"}, "not a practice", null,
           {"name":"Robots rules","status":"pass"}]}}`,
       });
       expect(yield* update).toEqual({
@@ -317,7 +319,7 @@ describe("the results on the page of a site", () => {
         at: 300_000,
         status: "evaluated",
         conclusion: "neutral",
-        result: '{"standards_update":{"action_required":false}}',
+        result: '{"standards_update":{"action_required":false,"practices":[]}}',
       });
       expect(yield* update).toEqual({ actionRequired: false, practices: [] });
     }).pipe(Effect.provide(flowLayer)),

@@ -649,6 +649,8 @@ const outcomeImportsOf = (answer: ViewAnswer) =>
 describe("the outcome imports of the monitoring settings", () => {
   it.effect("imports, lists and deletes a Search Console export of a verified site", () =>
     Effect.gen(function* () {
+      // The import is of this day, so only the missing policy keeps it out of the evidence.
+      yield* TestClock.setTime(Date.UTC(2026, 6, 1, 12));
       const ports = yield* pagePorts;
       const site = yield* verifiedSite(ports, "outcomes.example.com");
       expect(outcomeImportsOf(yield* view(site.token, site.siteId))).toEqual({

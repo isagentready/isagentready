@@ -398,7 +398,10 @@ describe("the actions of a monitoring site", () => {
       expect((yield* owner.run("activate", { schedule: "daily" })).notice).toEqual(
         alert("activation_failed"),
       );
-      yield* owner.run("choose_baseline", { scan: scan.id, selected_checks: ["1.1"] });
+      // The form posts one selected check as a text, and more checks as a list.
+      expect(
+        (yield* owner.run("choose_baseline", { scan: scan.id, selected_checks: "1.1" })).notice,
+      ).toBeNull();
       expect((yield* owner.run("activate", { schedule: "hourly" })).notice).toEqual(
         alert("activation_failed"),
       );
@@ -426,6 +429,20 @@ describe("the actions of a monitoring site", () => {
         status("saved"),
       );
       expect(yield* schedule).toBe("daily");
+      expect(Arr.map(yield* Ref.get(ports.jobs), (job) => job.message)).toEqual([
+        { _tag: "SiteAlarm", siteId: owner.siteId },
+      ]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("sets the alarm of a site at its activation", () =>
+    Effect.gen(function* () {
+      const ports = yield* pagePorts;
+      const owner = yield* ownerOf(ports, "alarm.example.com");
+      const scan = yield* scanOf("alarm.example.com", [["1.1", "pass"]]);
+      yield* owner.run("choose_baseline", { scan: scan.id, selected_checks: ["1.1"] });
+      expect(yield* Ref.get(ports.jobs)).toEqual([]);
+      yield* owner.run("activate", { schedule: "daily" });
       expect(Arr.map(yield* Ref.get(ports.jobs), (job) => job.message)).toEqual([
         { _tag: "SiteAlarm", siteId: owner.siteId },
       ]);
