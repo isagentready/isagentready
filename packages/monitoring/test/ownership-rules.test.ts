@@ -311,7 +311,10 @@ describe("A valid proof that lost its write", () => {
     ["another method", "ownership_method = 'dns'"],
     ["a new challenge", "ownership_challenge = 'isagentready-domain-verification=other'"],
     ["an expired challenge", `challenge_expires_at = ${NOW + HOLD}`],
-    ["a lost ownership", "status = 'ownership_lost'"],
+    [
+      "three failures that ended the ownership",
+      "status = 'ownership_lost', ownership_failure_count = 3",
+    ],
   ] as const;
 
   it.effect.each(refusals)("does not store the proof after %s", ([, change]) =>

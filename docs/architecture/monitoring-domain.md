@@ -115,7 +115,7 @@ A presented token with the wrong form gives `None` without a database read (`pre
 | `EventsDeliveryJob` | queue message `{ deliveryId }` with the attempt number | `deliverMcpEvent` | `DeliveryStep`; 8 attempts |
 | `ChannelEmailJob` | queue message `ChannelEmailMessage`; a Cron Trigger every 5 minutes with `outboxMessages` | `deliverChannelEmail` | a failure fails the message and frees the outbox row; 3 attempts, then the outbox sends again (at most 5 attempts in total) |
 | scan start (part of `ScheduleJob`) | after `runSiteAlarm`; a Cron Trigger every 5 minutes with `outboxMessages` | `startScan` | a failure frees the outbox row; the workflow instance id is the scan id |
-| (none) | a Cron Trigger every 5 minutes | `lateSiteAlarms` | lists the sites whose alarm is 10 minutes late; the caller calls each Durable Object |
+| (none) | a Cron Trigger every 5 minutes | `lateSiteAlarms` | lists the sites whose alarm is 10 minutes late, also a site whose ownership expired before; the caller calls each Durable Object |
 | `AccessRetentionJob` | a Cron Trigger, hourly | `applyAccessRetention` | deletes at most 500 rows of each table; the next run deletes the rest |
 
 ### The alarm handler (`runSiteAlarm`)
@@ -126,7 +126,8 @@ A presented token with the wrong form gives `None` without a database read (`pre
 4. A quota denial defers the slot by the answer of the quota (1 second to 1 hour). The logical slot (`deferred_scheduled_for`) stays.
 5. A failed batch defers the slot by `failureRetryAt`: as long as the slot is already late, at least 5 minutes and at most 1 hour. A conflict of a site that is still due (for example without a current policy) also defers the slot.
 6. After `scheduled`, the caller sends `{ siteId, runId }` and starts the scan workflow when `scanCreated` is true.
-7. The caller sets the next alarm to `nextAlarmAt`: the slot plus a fixed jitter of the site (under 5 minutes), or the next ownership recheck, whichever comes first. After `recheck: true`, the next recheck is at least 5 minutes later. A late slot of a site with an expired ownership gives no alarm, because it cannot run. After a new proof, the recheck step or the five-minute Cron Trigger sets the alarm again.
+7. The caller sets the next alarm to `nextAlarmAt`: the slot plus a fixed jitter of the site (under 5 minutes), the next ownership recheck, or the end of the ownership, whichever comes first. After `recheck: true`, the next recheck is at least 5 minutes later. A late slot of a site with an expired ownership gives no alarm, because it cannot run.
+8. An ownership that expired 5 minutes ago ends (`endExpiredOwnership`), also for a paused site. The caller sends one message for each item of `deliveries`. See "Ownership proof".
 
 The jitter never changes `scheduled_for`. The Durable Object belongs to the app.
 
@@ -137,7 +138,11 @@ The jitter never changes `scheduled_for`. The Durable Object belongs to the app.
 - The challenge binds the subject id and its version. The record or file of an earlier owner or version never matches. The domain never caches an answer.
 - A recheck counts only an exact failure (a missing file, a missing record, a wrong value). A status, a timeout, a content type or a redirect only moves the check time.
 - The owner can ask for a recheck at each moment, and the check always runs. After a counted failure, a new exact failure counts only when `ownership_failed_at`, the time of the last counted failure, is 5 minutes old or more. A failure before that time writes nothing, so quick rechecks cannot end the ownership. An outcome that does not count, for example a timeout, does not move `ownership_failed_at`. A passed proof always counts at once and clears it.
-- Two checks of one site can write at the same moment. When a valid proof loses its write, the check reads the site again and stores the proof, at most 3 more times. It stores the proof only when the token version, the method and the challenge are the ones that it checked, the challenge has not expired, the site has not lost its ownership, and no other proof passed in the meantime. Otherwise the answer is `changed`, and the proof does not count.
+- Two checks of one site can write at the same moment. When a valid proof loses its write, the check reads the site again and stores the proof, at most 3 more times. It stores the proof only when the token version, the method and the challenge are the ones that it checked, the challenge has not expired, three counted failures have not ended the ownership, and no other proof passed in the meantime. Otherwise the answer is `changed`, and the proof does not count.
+- An ownership that expires without a new proof ends 5 minutes after its expiry. The alarm moves the site to `ownership_lost`, stops the schedule, and records one event and one alert. The payload of the alert has `reason: "expired"`. This also covers a failure that never counts, for example a DNS name that does not exist.
+- A renewed proof wins over the end of an expired ownership. A check that started before the expiry ends inside the 5 minutes. The batch checks each field of the row, so a proof that another check stored stops it. A valid proof that comes just after the end restores the ownership. The alert of the expiry then stays, but an e-mail that was not sent yet is not sent (`ownership_renewed`).
+- The alarm asks for no recheck of a paused site. Its ownership ends 30 days after its last proof, unless a check renews it: a check that the owner asks for, or a check that was already in the queue.
+- Limit: an alert belongs to a run. A site that never had a run gets the event and the status, and no e-mail. That site had no checks that can stop.
 
 ## Webhooks and MCP callbacks
 

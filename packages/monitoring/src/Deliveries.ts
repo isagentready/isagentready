@@ -23,16 +23,17 @@ import * as Option from "effect/Option";
 import type { QueryError } from "@isagentready/db/Errors";
 import { type McpDeliveryClaim, McpEvents } from "@isagentready/db/McpEvents";
 import { Monitoring } from "@isagentready/db/Monitoring";
-import type { MonitoredSiteRow, MonitoringRunRow } from "@isagentready/db/Rows";
+import type { MonitoredSiteRow, MonitoringAlertRow, MonitoringRunRow } from "@isagentready/db/Rows";
 import { Scanning } from "@isagentready/db/Scanning";
 import { OutboundTransport } from "@isagentready/outbound-transport";
+import { RENEWED_ERROR } from "./Alerts.ts";
 import { postSignedWebhook } from "./Channels.ts";
 import { alertEmail } from "./Emails.ts";
 import { decryptSigningKey } from "./EventSecret.ts";
 import { type CallbackFailure, isUnsafeCallback, sendEvent } from "./McpWebhook.ts";
 import { MonitoringSecrets } from "./Secrets.ts";
 import { Mailer, MonitoringConfig } from "./Services.ts";
-import { isoMicros, type JsonObject } from "./Values.ts";
+import { fieldOf, isoMicros, type JsonObject } from "./Values.ts";
 import {
   classifyWebhookResponse,
   EMAIL_MAX_ATTEMPTS,
@@ -74,8 +75,23 @@ const websiteDomain = (websiteId: string): Effect.Effect<string, QueryError, Sca
   });
 
 /**
+ * True for the alert of an expired ownership that a new proof restored. Its
+ * e-mail asks for a confirmation that the owner already gave. A new proof
+ * moves the expiry past the alert, and a later loss does not move it back.
+ */
+const isRenewed = (
+  alert: Pick<MonitoringAlertRow, "kind" | "payload" | "inserted_at">,
+  site: MonitoredSiteRow,
+): boolean =>
+  alert.kind === "ownership_lost" &&
+  fieldOf(alert.payload, "reason") === "expired" &&
+  site.ownership_expires_at !== null &&
+  site.ownership_expires_at > alert.inserted_at;
+
+/**
  * Sends one alert e-mail. Port of `deliver_email/2`: a failed send counts
- * an attempt; the fifth failed attempt is final.
+ * an attempt; the fifth failed attempt is final. The e-mail of an expiry is
+ * not sent after a new proof.
  */
 export const deliverEmail = (
   deliveryId: string,
@@ -91,6 +107,10 @@ export const deliverEmail = (
     if (site === null) {
       yield* monitoring.finishDelivery(claim.value, { status: "failed", error: "site_missing" });
       return done("failed");
+    }
+    if (isRenewed(alert, site)) {
+      yield* monitoring.finishDelivery(claim.value, { status: "failed", error: RENEWED_ERROR });
+      return done("skipped");
     }
     const email = yield* alertEmail({
       to: channel.target,

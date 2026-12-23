@@ -12782,6 +12782,20 @@
           "De regels van deze controles zijn tussen de twee scans veranderd. Daarom tellen ze niet mee als nieuw of opgelost: %{checks}."
         ]
       }
+    },
+    {
+      "id": "web_your_confirmation_that_you_manage_this_8a02e3f1",
+      "context": null,
+      "msgid": "Your confirmation that you manage this site has expired, so scheduled checks cannot run. This does not mean your website was compromised. Follow the dashboard instructions to confirm the site again and restart checks.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Your confirmation that you manage this site has expired, so scheduled checks cannot run. This does not mean your website was compromised. Follow the dashboard instructions to confirm the site again and restart checks."
+        ],
+        "nl": [
+          "De bevestiging dat je deze site beheert is verlopen, daarom kunnen geplande controles niet worden uitgevoerd. Dit betekent niet dat je website is gehackt. Volg de instructies in het dashboard om de site opnieuw te bevestigen en de controles te hervatten."
+        ]
+      }
     }
   ]
 }

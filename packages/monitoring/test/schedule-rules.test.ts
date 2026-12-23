@@ -79,14 +79,21 @@ describe("Alarms", () => {
     expect(ownershipRecheckAt({ ...site, ownership_expires_at: null }, NOW)).toBeNull();
   });
 
-  it("takes the first of the slot and the recheck", () => {
+  it("takes the first of the slot, the recheck and the end of the ownership", () => {
     const now = 95 * DAY;
     const later = { ...site, next_run_at: 96 * DAY };
     expect(nextAlarmAt(later, now)).toBe(93 * DAY);
     expect(nextAlarmAt(later, now, true)).toBe(now + 5 * MINUTES);
     expect(nextAlarmAt({ ...later, schedule: null }, now, true)).toBe(now + 5 * MINUTES);
     expect(nextAlarmAt(site, NOW)).toBe(alarmAt(site));
-    expect(nextAlarmAt({ ...site, status: "paused" }, NOW)).toBeNull();
+    // A paused site has no slot and no recheck, but its ownership ends.
+    const end = 100 * DAY + 5 * MINUTES;
+    expect(nextAlarmAt({ ...site, status: "paused" }, NOW)).toBe(end);
+    expect(nextAlarmAt({ ...site, status: "paused", ownership_expires_at: null }, NOW)).toBeNull();
+    expect(nextAlarmAt({ ...later, next_run_at: 200 * DAY }, 100 * DAY)).toBe(end);
+    for (const status of ["pending", "ownership_lost"] as const) {
+      expect(nextAlarmAt({ ...site, status }, NOW), status).toBeNull();
+    }
     // An expired ownership needs no recheck, also after the alarm queued one.
     expect(nextAlarmAt({ ...site, ownership_expires_at: NOW }, NOW, true)).toBe(alarmAt(site));
   });

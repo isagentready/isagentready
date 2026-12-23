@@ -72,6 +72,7 @@ const SiteRow = ({
 }): ReactElement => {
   const state = siteStates[site.status];
   const domain = displayValue(site.domain);
+  const stopped = site.status === "needs_confirmation";
   return (
     <article
       id={`workspace-site-${site.id}`}
@@ -87,15 +88,10 @@ const SiteRow = ({
             {domain}
           </h3>
           <p className="font-mono text-[11px] leading-[14px] text-muted">
-            {text("next_check", locale)}:{" "}
+            {!stopped && `${text("next_check", locale)}: `}
             <span data-field="next-check">
-              {site.nextCheckAt === null ? (
-                text(
-                  site.status === "needs_confirmation"
-                    ? "checking_stopped"
-                    : "check_schedule_not_set",
-                  locale,
-                )
+              {site.nextCheckAt === null || stopped ? (
+                text(stopped ? "checking_stopped" : "check_schedule_not_set", locale)
               ) : (
                 <ShortTime
                   id={`workspace-site-${site.id}-next-check-at`}

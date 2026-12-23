@@ -910,6 +910,9 @@ describe("the monitoring pages", () => {
     expect(row("setting_up")).toContain(
       '<span data-field="next-check">Check schedule not set</span>',
     );
+    // No check comes, so the row has no label for one.
+    expect(row("needs_confirmation")).not.toContain("Next scheduled check");
+    expect(row("setting_up")).toContain("Next scheduled check");
 
     const confirmed = "Site management is confirmed";
     const header = (view: MonitoringView): string =>

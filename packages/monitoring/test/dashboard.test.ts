@@ -114,6 +114,9 @@ describe("Dashboard projection", () => {
       "failed",
     );
     expect(summary([delivery("a", { channel_id: "webhook" })])).toBeNull();
+    // A new proof came before the e-mail of an expiry: nothing failed.
+    const renewed = { status: "failed", last_error: "ownership_renewed" } as const;
+    expect(summary([delivery("a", renewed)])).toBeNull();
   });
 
   it("merges runs, alerts and events newest first within the history limit", () => {

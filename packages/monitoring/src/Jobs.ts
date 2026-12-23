@@ -28,14 +28,19 @@ import { SCAN_COOLDOWN_MS, Scanning } from "@isagentready/db/Scanning";
 import { currentMethodologyVersion } from "@isagentready/scanner/current-version";
 import {
   advancedSlot,
+  FAILURE_DEFERRAL_MS,
   failureRetryAt,
   isDue,
   nextAlarmAt,
+  OWNERSHIP_EXPIRY_GRACE_MS,
   OWNERSHIP_RECHECK_WINDOW_MS,
+  ownershipEndAt,
   ownershipRecheckAt,
   quotaRetryAt,
+  RECHECK_INTERVAL_MS,
 } from "./Schedule.ts";
 import type { ChannelEmailMessage } from "./Channels.ts";
+import { endExpiredOwnership } from "./OwnershipChecks.ts";
 import { OUTBOX_RESEND_AFTER_MS, outboxItem, sendOnce } from "./Outbox.ts";
 import { type QuotaReservation, ScanQuota } from "./Services.ts";
 
@@ -60,6 +65,8 @@ export interface AlarmOutcome {
   readonly slot: SlotOutcome;
   /** True when the caller sends the recheck message `{ siteId }`. */
   readonly recheck: boolean;
+  /** The alert deliveries of an ownership that expired. The caller sends one message for each. */
+  readonly deliveries: ReadonlyArray<NewDelivery>;
   /** The next alarm, or `null` when the site needs none. */
   readonly nextAlarmAt: number | null;
 }
@@ -79,6 +86,8 @@ export interface AlarmOutcome {
  * 5. A failed batch defers the slot with a growing delay (5 min to 1 h).
  * 6. A second alarm for the same slot loses the compare-and-set on
  *    `next_run_at` and changes nothing.
+ * 7. An ownership that expired without a new proof ends, with one event and
+ *    one alert (`endExpiredOwnership`). A paused site also has an expiry.
  *
  * After `scheduled`, the caller sends `{ siteId, runId }` for the
  * evaluation and starts the scan workflow when `scanCreated` is true. The
@@ -90,18 +99,27 @@ export const runSiteAlarm = (
 ): Effect.Effect<AlarmOutcome, QueryError, Monitoring | Scanning | ScanQuota> =>
   Effect.gen(function* () {
     const monitoring = yield* Monitoring;
-    const before = Option.getOrNull(yield* monitoring.getSite(siteId));
-    if (before === null) {
-      return { slot: { kind: "not_due" }, recheck: false, nextAlarmAt: null };
+    const stored = Option.getOrNull(yield* monitoring.getSite(siteId));
+    if (stored === null) {
+      return { slot: { kind: "not_due" }, recheck: false, deliveries: [], nextAlarmAt: null };
     }
     const now = yield* Clock.currentTimeMillis;
+    const { site: before, deliveries } = yield* endExpiredOwnership(stored, now);
     const recheckAt = ownershipRecheckAt(before, now);
     const slot = isDue(before, now)
       ? yield* scheduleSlot(before, now)
       : ({ kind: "not_due" } as const);
     const after = Option.getOrElse(yield* monitoring.getSite(siteId), () => before);
     const recheck = recheckAt !== null && recheckAt <= now;
-    return { slot, recheck, nextAlarmAt: nextAlarmAt(after, now, recheck) };
+    // Other writes can stop the end of the ownership on each try. The next try then waits.
+    const endAt = ownershipEndAt(after);
+    const stopped = endAt !== null && endAt <= now;
+    return {
+      slot,
+      recheck,
+      deliveries,
+      nextAlarmAt: stopped ? now + FAILURE_DEFERRAL_MS : nextAlarmAt(after, now, recheck),
+    };
   });
 
 /** The scan of a due slot: wait for the active scan of a waiting run, reuse a recent scan, or start one. */
@@ -331,7 +349,8 @@ export const unsentDeliveryMessages = (
 
 /**
  * The sites whose Durable Object alarm is 10 minutes late: a call that set
- * the alarm after an activation, a resume or a schedule change was lost.
+ * the alarm after an activation, a resume or a schedule change was lost, or
+ * the ownership expired and no alarm was set for its end.
  * The caller calls the Durable Object of each site, which runs
  * `runSiteAlarm`. Trigger: a Cron Trigger every 5 minutes.
  */
@@ -341,7 +360,15 @@ export const lateSiteAlarms = (
   Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
     const before = now - OUTBOX_RESEND_AFTER_MS;
-    const sites = yield* (yield* Monitoring).lateSites(before, OWNERSHIP_RECHECK_WINDOW_MS, limit);
+    const sites = yield* (yield* Monitoring).lateSites(
+      before,
+      {
+        recheckWindowMs: OWNERSHIP_RECHECK_WINDOW_MS,
+        recheckIntervalMs: RECHECK_INTERVAL_MS,
+        expiryGraceMs: OWNERSHIP_EXPIRY_GRACE_MS,
+      },
+      limit,
+    );
     return Arr.filterMap(sites, (site) => {
       const due = nextAlarmAt(site, now);
       return due !== null && due <= before ? Result.succeed(site.id) : Result.failVoid;

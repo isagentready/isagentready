@@ -661,7 +661,8 @@ const make = Effect.gen(function* () {
                     access_email_digest_key_id = ${input.emailDigest.keyId}, updated_at = max(${now}, updated_at + 1)
                   WHERE id = ${site.row.id} AND website_id = ${website.id}
                     AND ${setup.purpose} = 'recovery'
-                    AND status = ${site.row.status}
+                    -- The alarm can end an expired ownership during the proof request. The new proof wins.
+                    AND status IN (${site.row.status}, 'ownership_lost')
                     AND management_token_digest IS ${site.row.management_token_digest}
                     AND ownership_token_version = ${site.row.ownership_token_version}
                     AND access_email IS ${site.row.access_email}

@@ -146,6 +146,7 @@ const siteAlarm = (siteId: string) =>
         ? [after({ _tag: "Evaluate", siteId, runId: slot.run.id }, FIRST_EVALUATION_DELAY_SECONDS)]
         : []),
       ...(outcome.recheck ? [now({ _tag: "Recheck", siteId, attempt: 1, ifDue: true })] : []),
+      ...deliveryMessages(outcome),
     ]);
     yield* (yield* SiteClocks).arm(siteId, outcome.nextAlarmAt);
   });

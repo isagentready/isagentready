@@ -288,7 +288,7 @@ it.effect("B1: an alarm that queues a recheck does not fire again at once", () =
 
 // A run needs a current ownership. The slot of a site with an expired
 // ownership stays in the past, so its alarm would fire again at once.
-it.effect("a late slot of an expired ownership needs no alarm until a new proof", () =>
+it.effect("a late slot of an expired ownership waits for a new proof", () =>
   Effect.gen(function* () {
     const monitoring = yield* Monitoring;
     const { site } = yield* verifiedSite("expired-slot.example.com");
@@ -298,7 +298,8 @@ it.effect("a late slot of an expired ownership needs no alarm until a new proof"
     yield* TestClock.setTime(expiry);
     const expired = yield* runSiteAlarm(site.id);
     expect(expired.slot.kind).toBe("not_due");
-    expect(expired.nextAlarmAt).toBeNull();
+    // Not the late slot: the end of the ownership, 5 minutes after the expiry.
+    expect(expired.nextAlarmAt).toBe(expiry + 300_000);
     // A new proof makes the late slot due, and the five-minute sweep finds the site.
     const row = Option.getOrThrow(yield* monitoring.getSite(site.id));
     yield* monitoring.changeSite(row, { ownership_expires_at: expiry + 30 * DAY }, []);

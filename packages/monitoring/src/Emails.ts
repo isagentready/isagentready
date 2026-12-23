@@ -258,7 +258,11 @@ const alertCopy = (
     case "ownership_lost":
       return {
         subject: m.default_action_needed_confirm_site_access_for_597cc5f3({ domain }, options),
-        meaning: m.default_we_can_no_longer_confirm_that_a06ed617({}, options),
+        // A failed proof and an expired proof have the same subject and next step, not the same cause.
+        meaning:
+          fieldOf(alert.payload, "reason") === "expired"
+            ? m.web_your_confirmation_that_you_manage_this_8a02e3f1({}, options)
+            : m.default_we_can_no_longer_confirm_that_a06ed617({}, options),
       };
   }
 };

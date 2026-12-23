@@ -821,6 +821,52 @@ describe("the monitoring queue consumer", () => {
       }).pipe(Effect.provide(flowLayer)),
   );
 
+  it.effect("sends the alert of an expired ownership, also after a lost queue message", () =>
+    Effect.gen(function* () {
+      const { ports, layer } = yield* portsOf;
+      const setup = yield* verifiedSite("expired-alert.example.com");
+      const siteId = setup.site.id;
+      const sql = yield* SqlClient.SqlClient;
+      const monitoring = yield* Monitoring;
+      yield* sql`INSERT INTO monitoring_channels (id, monitored_site_id, request_id, kind, target, target_key,
+          status, secret_version, access_managed, verified_at, inserted_at, updated_at)
+        VALUES (${uuidV4Unsafe()}, ${siteId}, ${uuidV4Unsafe()}, 'email', 'owner@example.com',
+          'owner@example.com', 'verified', 1, 0, 1, 1, 1)`;
+      const at = 2 * DAY;
+      const scan = yield* completedScan(setup.website, {
+        at,
+        score: 80,
+        checkpoints: [["1.1", "pass"]],
+      });
+      yield* monitoring.scheduleSite({
+        site: Option.getOrThrow(yield* monitoring.getSite(siteId)),
+        methodologyVersion: "2026-10-30",
+        nextRunAt: at + DAY,
+        reuseScanId: scan.id,
+      });
+      // The late alarm job finds the site, because no alarm was set.
+      yield* TestClock.setTime(200 * DAY);
+      yield* fiveMinuteSweep.pipe(Effect.provide(layer));
+      const alarm = { _tag: "SiteAlarm", siteId } as const;
+      expect(Arr.map(yield* Ref.get(ports.sent), (item) => item.message)).toContainEqual(alarm);
+
+      const failingQueue = Layer.succeed(MonitoringJobs, {
+        send: () => Effect.fail(new JobSendFailed()),
+      });
+      const failed = yield* Effect.result(
+        handleMessage(alarm).pipe(Effect.provide(Layer.merge(layer, failingQueue))),
+      );
+      expect(failed._tag).toBe("Failure");
+      yield* Ref.set(ports.sent, []);
+      yield* run(alarm, layer);
+      const [delivery] = yield* sql`SELECT id FROM monitoring_deliveries`;
+      expect(Arr.map(yield* Ref.get(ports.sent), (item) => item.message)).toEqual([
+        { _tag: "EmailDelivery", deliveryId: delivery?.["id"] },
+      ]);
+      expect((yield* Ref.get(ports.armed)).at(-1)).toEqual([siteId, null]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("acks successful siblings and retries only the failing message in a queue batch", () =>
     Effect.gen(function* () {
       const outcomes: Array<string> = [];
