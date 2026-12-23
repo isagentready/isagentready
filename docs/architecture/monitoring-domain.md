@@ -140,9 +140,9 @@ The jitter never changes `scheduled_for`. The Durable Object belongs to the app.
 - The owner can ask for a recheck at each moment, and the check always runs. After a counted failure, a new exact failure counts only when `ownership_failed_at`, the time of the last counted failure, is 5 minutes old or more. A failure before that time writes nothing, so quick rechecks cannot end the ownership. An outcome that does not count, for example a timeout, does not move `ownership_failed_at`. A passed proof always counts at once and clears it.
 - Two checks of one site can write at the same moment. When a valid proof loses its write, the check reads the site again and stores the proof, at most 3 more times. It stores the proof only when the token version, the method and the challenge are the ones that it checked, the challenge has not expired, three counted failures have not ended the ownership, and no other proof passed in the meantime. Otherwise the answer is `changed`, and the proof does not count.
 - An ownership that expires without a new proof ends 5 minutes after its expiry. The alarm moves the site to `ownership_lost`, stops the schedule, and records one event and one alert. The payload of the alert has `reason: "expired"`. This also covers a failure that never counts, for example a DNS name that does not exist.
-- A renewed proof wins over the end of an expired ownership. A check that started before the expiry ends inside the 5 minutes. The batch checks each field of the row, so a proof that another check stored stops it. A valid proof that comes just after the end restores the ownership; the owner then also has the alert of the expiry.
-- A paused site gets no rechecks, so its ownership always ends 30 days after its last proof.
-- An alert belongs to a run. A site that had no run gets the event, and no e-mail.
+- A renewed proof wins over the end of an expired ownership. A check that started before the expiry ends inside the 5 minutes. The batch checks each field of the row, so a proof that another check stored stops it. A valid proof that comes just after the end restores the ownership. The alert of the expiry then stays, but an e-mail that was not sent yet is not sent (`ownership_renewed`).
+- The alarm asks for no recheck of a paused site. Its ownership ends 30 days after its last proof, unless the owner asks for a check in that time.
+- Limit: an alert belongs to a run. A site that never had a run gets the event and the status, and no e-mail. That site had no checks that can stop.
 
 ## Webhooks and MCP callbacks
 

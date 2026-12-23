@@ -28,11 +28,13 @@ import { SCAN_COOLDOWN_MS, Scanning } from "@isagentready/db/Scanning";
 import { currentMethodologyVersion } from "@isagentready/scanner/current-version";
 import {
   advancedSlot,
+  FAILURE_DEFERRAL_MS,
   failureRetryAt,
   isDue,
   nextAlarmAt,
   OWNERSHIP_EXPIRY_GRACE_MS,
   OWNERSHIP_RECHECK_WINDOW_MS,
+  ownershipEndAt,
   ownershipRecheckAt,
   quotaRetryAt,
 } from "./Schedule.ts";
@@ -108,7 +110,15 @@ export const runSiteAlarm = (
       : ({ kind: "not_due" } as const);
     const after = Option.getOrElse(yield* monitoring.getSite(siteId), () => before);
     const recheck = recheckAt !== null && recheckAt <= now;
-    return { slot, recheck, deliveries, nextAlarmAt: nextAlarmAt(after, now, recheck) };
+    // Other writes can stop the end of the ownership on each try. The next try then waits.
+    const endAt = ownershipEndAt(after);
+    const stopped = endAt !== null && endAt <= now;
+    return {
+      slot,
+      recheck,
+      deliveries,
+      nextAlarmAt: stopped ? now + FAILURE_DEFERRAL_MS : nextAlarmAt(after, now, recheck),
+    };
   });
 
 /** The scan of a due slot: wait for the active scan of a waiting run, reuse a recent scan, or start one. */

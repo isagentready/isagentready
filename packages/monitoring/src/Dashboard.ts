@@ -19,6 +19,7 @@ import type {
   MonitoringPolicyRow,
   MonitoringRunRow,
 } from "@isagentready/db/Rows";
+import { RENEWED_ERROR } from "./Alerts.ts";
 import { NotFound } from "./Errors.ts";
 import { arrayOf, fieldOf, isObject, type JsonObject } from "./Values.ts";
 
@@ -636,7 +637,11 @@ const deliverySummary = (
   );
   const deliveries = Arr.filter(
     snapshot.deliveries,
-    (delivery) => delivery.alert_id === alert.id && emailChannels.has(delivery.channel_id),
+    (delivery) =>
+      delivery.alert_id === alert.id &&
+      emailChannels.has(delivery.channel_id) &&
+      // Not a failure: a new proof came before the e-mail of the expiry.
+      delivery.last_error !== RENEWED_ERROR,
   );
   if (Arr.isReadonlyArrayEmpty(deliveries)) {
     return null;

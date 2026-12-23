@@ -351,7 +351,7 @@ functions and the retry rules.
   counted failure is 5 minutes old or more.
 - A proof is valid for 30 days. When no check renews it, the site moves to
   `ownership_lost` 5 minutes after the expiry, and the owner gets one alert.
-  This also applies to a paused site, which gets no checks of its proof.
+  This also applies to a paused site, which gets no automatic checks of its proof.
   After a new proof, the owner sets the schedule again.
 - When the proof is expired or lost, token routes that need a current proof
   return `404` until the owner proves ownership again.

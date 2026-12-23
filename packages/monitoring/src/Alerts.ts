@@ -6,6 +6,9 @@
 import type { AlertInput } from "@isagentready/db/Monitoring";
 import type { MonitoringRunRow } from "@isagentready/db/Rows";
 
+/** The error of an e-mail that was not sent, because a new proof came after the expiry. */
+export const RENEWED_ERROR = "ownership_renewed";
+
 /** The run fields that the alert rule reads. */
 export type AlertRun = Pick<
   MonitoringRunRow,

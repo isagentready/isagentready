@@ -1487,7 +1487,8 @@ const make = Effect.gen(function* () {
                 OR (ownership_expires_at - ${recheckWindowMs} <= ${before}
                   AND (ownership_checked_at IS NULL OR ownership_checked_at <= ${before}))))
               OR (status IN ('verified', 'paused') AND ownership_expires_at + ${expiryGraceMs} <= ${before})
-            ORDER BY id LIMIT ${limit}`,
+            -- An expired site first: the limit then never hides it behind a site that is not late yet.
+            ORDER BY ownership_expires_at, id LIMIT ${limit}`,
       );
     });
 

@@ -335,25 +335,34 @@ type LostChange = Extract<RecheckChange, { readonly kind: "ownership_lost" }>;
 /** The writes of a lost ownership, with the event and the alert of the episode. */
 const lostChange = (
   site: RecheckSite,
+  eventKey: string,
   changes: SiteChanges,
   details: { readonly reason?: "expired" } = {},
-): Effect.Effect<LostChange> =>
-  Effect.map(ownershipEpisodeKey(site, "lost"), (eventKey) => ({
-    kind: "ownership_lost",
-    changes,
-    event: { kind: "ownership_lost", eventKey, data: {} },
-    alert: {
-      eventKey,
-      payload: { schema_version: "1", site_id: site.id, event: "ownership_lost", ...details },
-    },
-  }));
+): LostChange => ({
+  kind: "ownership_lost",
+  changes,
+  event: { kind: "ownership_lost", eventKey, data: {} },
+  alert: {
+    eventKey,
+    payload: { schema_version: "1", site_id: site.id, event: "ownership_lost", ...details },
+  },
+});
 
 /**
  * The writes of an ownership that expired without a new proof. No check
- * failed, so the failure count and the check time stay.
+ * failed, so the failure count and the check time stay. The key holds the
+ * expiry: each new proof moves it, so each expiry has its own event.
  */
-export const expiredChange = (site: RecheckSite): Effect.Effect<LostChange> =>
-  lostChange(site, LOST_FIELDS, { reason: "expired" });
+export const expiredChange = (
+  site: RecheckSite & Pick<MonitoredSiteRow, "ownership_expires_at">,
+): Effect.Effect<LostChange> =>
+  Effect.map(
+    opaqueKey(
+      "ownership-expired",
+      `${site.id}:${site.ownership_token_version}:${site.ownership_expires_at}`,
+    ),
+    (eventKey) => lostChange(site, eventKey, LOST_FIELDS, { reason: "expired" }),
+  );
 
 const failureChange = (site: RecheckSite, now: number): Effect.Effect<RecheckChange> =>
   Effect.gen(function* () {
@@ -386,7 +395,7 @@ const failureChange = (site: RecheckSite, now: number): Effect.Effect<RecheckCha
       // gets the count without a new event or alert.
       return { kind: "update", changes: lost, events: [] };
     }
-    return yield* lostChange(site, lost);
+    return lostChange(site, yield* ownershipEpisodeKey(site, "lost"), lost);
   });
 
 /** The writes of a recheck outcome at `now`. */

@@ -143,17 +143,21 @@ describe("An ownership that expires", () => {
       const later = yield* runSiteAlarm(siteId);
       expect(Arr.map(later.deliveries, (delivery) => delivery.kind)).toEqual(["webhook"]);
       expect(yield* losses).toEqual(ONE);
-      expect(yield* Ref.get((yield* Harness).mail)).toHaveLength(1);
+      const mail = yield* Ref.get((yield* Harness).mail);
+      expect(mail).toHaveLength(1);
+      expect(mail[0]?.text).toContain("has expired, so scheduled checks cannot run");
     }).pipe(Effect.provide(flowLayer)),
   );
 
-  it.effect("alerts again for the next expiry", () =>
+  it.effect("alerts again for the next expiry, also when all writes have one time", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const siteId = yield* expiringSite("twice.example.com");
       yield* TestClock.setTime(END);
+      // The last check, the end of the ownership and the new proof are in one millisecond.
+      yield* sql`UPDATE monitored_sites SET challenge_expires_at = ${END + DAY},
+        ownership_checked_at = ${END} WHERE id = ${siteId}`;
       yield* runSiteAlarm(siteId);
-      yield* sql`UPDATE monitored_sites SET challenge_expires_at = ${END + DAY} WHERE id = ${siteId}`;
       yield* serve("twice.example.com", { status: 200, body: PROOF });
       expect(yield* recheckOwnership(siteId)).toMatchObject({ site: { status: "verified" } });
       yield* TestClock.adjust(30 * DAY + 5 * MINUTE);
@@ -209,24 +213,65 @@ describe("An ownership that expires", () => {
   );
 });
 
+/** Runs the alarm of a site with `before` in front of each write of a lost ownership. */
+const alarmWith = <E>(
+  siteId: string,
+  before: (write: number) => Effect.Effect<unknown, E, Monitoring>,
+) =>
+  Effect.gen(function* () {
+    const monitoring = yield* Monitoring;
+    const writes = yield* Ref.make(0);
+    const outcome = yield* runSiteAlarm(siteId).pipe(
+      Effect.provideService(Monitoring, {
+        ...monitoring,
+        markOwnershipLost: (input) =>
+          Effect.gen(function* () {
+            const write = yield* Ref.updateAndGet(writes, (count) => count + 1);
+            yield* before(write).pipe(Effect.provideService(Monitoring, monitoring), Effect.orDie);
+            return yield* monitoring.markOwnershipLost(input);
+          }),
+      }),
+    );
+    return { outcome, writes: yield* Ref.get(writes) };
+  });
+
+/** A write of another worker. */
+const otherWrite = (
+  siteId: string,
+  changes: Parameters<(typeof Monitoring)["Service"]["changeSite"]>[1],
+) =>
+  Effect.gen(function* () {
+    return yield* (yield* Monitoring).changeSite(yield* storedSite(siteId), changes);
+  });
+
+describe("The limit of the late alarm job", () => {
+  it.effect("does not hide an expired site behind a site that is not late yet", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const sites = [
+        yield* expiringSite("one.example.com"),
+        yield* expiringSite("two.example.com"),
+      ];
+      const [first = "", second = ""] = Arr.sort(sites, Order.String);
+      const now = END + DAY;
+      yield* TestClock.setTime(now);
+      // The query lists this site 10 minutes after its check, but its alarm is late after 15.
+      yield* sql`UPDATE monitored_sites SET ownership_expires_at = ${now + DAY},
+        ownership_checked_at = ${now - 11 * MINUTE} WHERE id = ${first}`;
+      expect(yield* lateSiteAlarms(1)).toEqual([second]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+});
+
 describe("A renewed proof at the expiry", () => {
   it.effect("wins when it is stored after the alarm read the site", () =>
     Effect.gen(function* () {
-      const monitoring = yield* Monitoring;
       const siteId = yield* expiringSite("renewed-first.example.com");
       yield* TestClock.setTime(END);
-      const outcome = yield* runSiteAlarm(siteId).pipe(
-        Effect.provideService(Monitoring, {
-          ...monitoring,
-          markOwnershipLost: (input) =>
-            Effect.gen(function* () {
-              yield* monitoring.changeSite(yield* Effect.orDie(storedSite(siteId)), {
-                ownership_expires_at: END + 30 * DAY,
-              });
-              return yield* monitoring.markOwnershipLost(input);
-            }).pipe(Effect.provideService(Monitoring, monitoring)),
-        }),
+      const { outcome, writes } = yield* alarmWith(siteId, (write) =>
+        write === 1 ? otherWrite(siteId, { ownership_expires_at: END + 30 * DAY }) : Effect.void,
       );
+      expect(writes).toBe(1);
       expect(outcome.deliveries).toEqual([]);
       expect(outcome.nextAlarmAt).toBeGreaterThan(END);
       expect(yield* storedSite(siteId)).toMatchObject({ status: "verified", schedule: "daily" });
@@ -236,26 +281,25 @@ describe("A renewed proof at the expiry", () => {
 
   it.effect("tries again when a check without a decision changed the site", () =>
     Effect.gen(function* () {
-      const monitoring = yield* Monitoring;
       const siteId = yield* expiringSite("other-write.example.com");
       yield* TestClock.setTime(END);
-      const writes = yield* Ref.make(0);
-      yield* runSiteAlarm(siteId).pipe(
-        Effect.provideService(Monitoring, {
-          ...monitoring,
-          markOwnershipLost: (input) =>
-            Effect.gen(function* () {
-              if ((yield* Ref.updateAndGet(writes, (count) => count + 1)) === 1) {
-                yield* monitoring.changeSite(yield* Effect.orDie(storedSite(siteId)), {
-                  ownership_checked_at: END,
-                });
-              }
-              return yield* monitoring.markOwnershipLost(input);
-            }).pipe(Effect.provideService(Monitoring, monitoring)),
-        }),
+      const { writes } = yield* alarmWith(siteId, (write) =>
+        write === 1 ? otherWrite(siteId, { ownership_checked_at: END }) : Effect.void,
       );
-      expect(yield* Ref.get(writes)).toBe(2);
+      expect(writes).toBe(2);
       expect(yield* losses).toEqual(ONE);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("waits 5 minutes when other writes stopped each try", () =>
+    Effect.gen(function* () {
+      const siteId = yield* expiringSite("busy.example.com");
+      yield* TestClock.setTime(END);
+      const { outcome } = yield* alarmWith(siteId, () =>
+        otherWrite(siteId, { ownership_checked_at: END }),
+      );
+      expect(outcome).toMatchObject({ deliveries: [], nextAlarmAt: END + 5 * MINUTE });
+      expect(yield* losses).toEqual(NONE);
     }).pipe(Effect.provide(flowLayer)),
   );
 
@@ -297,6 +341,15 @@ describe("A renewed proof at the expiry", () => {
       expect(yield* losses).toEqual(ONE);
       expect((yield* runSiteAlarm(siteId)).nextAlarmAt).toBeGreaterThan(END);
       expect(yield* losses).toEqual(ONE);
+      // The e-mail would ask for the confirmation that the owner just gave.
+      const [email] = yield* sql`SELECT d.id FROM monitoring_deliveries AS d
+        JOIN monitoring_channels AS c ON c.id = d.channel_id WHERE c.kind = 'email'`;
+      expect(yield* deliverEmail(String(email?.["id"]))).toEqual({
+        kind: "done",
+        status: "skipped",
+      });
+      expect(yield* deliverEmail(String(email?.["id"]))).toEqual({ kind: "done", status: "final" });
+      expect(yield* Ref.get((yield* Harness).mail)).toEqual([]);
     }).pipe(Effect.provide(flowLayer)),
   );
 
