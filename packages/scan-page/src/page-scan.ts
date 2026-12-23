@@ -13,7 +13,6 @@
 import {
   CategoryState,
   HeadlineCategoryId,
-  IssueV4,
   OutcomeV4,
   PanelV4,
   percent,
@@ -24,7 +23,7 @@ import { PageAccessGate, PageSiteBlock, ScoreBand } from "@isagentready/report/p
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 import { ScanSummary } from "./model.ts";
-import { Checkpoint, issueFields, JourneyStepView } from "./report-v4.ts";
+import { Checkpoint, JourneyStepView, PageIssueView } from "./report-v4.ts";
 
 const NullableString = Schema.NullOr(Schema.String);
 const checkpoints = Schema.Array(Checkpoint);
@@ -77,7 +76,7 @@ export const PageReportView = Schema.Struct({
     }),
   ),
   panels: Schema.Array(PanelV4.mapFields((panel) => ({ ...panel, checkpoints }))),
-  issues: Schema.Array(IssueV4.mapFields(Struct.pick(issueFields))),
+  issues: Schema.Array(PageIssueView),
   journey: Schema.Array(JourneyStepView),
   site: Schema.NullOr(SiteCardView),
 });
