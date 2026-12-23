@@ -564,6 +564,38 @@ describe("the monitoring page logic", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
+  it.effect("asks for a confirmation in the workspace list when an ownership expired", () =>
+    Effect.gen(function* () {
+      const ports = yield* pagePorts;
+      const site = yield* verifiedSite(ports, "expired-list.example.com");
+      const saved = yield* act(ports, { action: "save_to_workspace", sessionToken: site.token });
+      const token = saved.session._tag === "Set" ? saved.session.token : "";
+      const sql = yield* SqlClient.SqlClient;
+      const now = yield* Clock.currentTimeMillis;
+      const next = now + DAY;
+      for (const [status, schedule, nextRunAt, expiresAt, shown] of [
+        ["verified", "daily", next, now + 1, { status: "active", nextCheckAt: next }],
+        ["verified", "daily", next, now, { status: "needs_confirmation", nextCheckAt: null }],
+        ["paused", null, null, now + 1, { status: "paused", nextCheckAt: null }],
+        ["paused", null, null, now, { status: "needs_confirmation", nextCheckAt: null }],
+      ] as const) {
+        yield* sql`UPDATE monitored_sites SET status = ${status}, schedule = ${schedule},
+          next_run_at = ${nextRunAt}, ownership_expires_at = ${expiresAt} WHERE id = ${site.siteId}`;
+        const list = yield* view(token);
+        expect(list.view, `${status} ${expiresAt}`).toMatchObject({
+          _tag: "Workspace",
+          sites: [shown],
+        });
+        // The page of the site tells the same.
+        const page = yield* view(token, site.siteId);
+        expect(page.view, `${status} ${expiresAt}`).toMatchObject({
+          capability: shown.status === "needs_confirmation" ? "reverify" : "manage",
+          projection: { nextCheckAt: shown.nextCheckAt },
+        });
+      }
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("sends the link of an e-mail change to the new address, after a fresh sign-in", () =>
     Effect.gen(function* () {
       const ports = yield* pagePorts;

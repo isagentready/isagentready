@@ -73,7 +73,7 @@ Limit: the request URL of the first request holds the token. Cloudflare can reco
 | --- | --- | --- | --- |
 | `/:locale/monitoring` | none, ended or unknown | the acquisition: setup form, recovery form (`?recovery=1`), e-mail confirmation with resend, workspace sign-in | `monitoring_acquisition/1`, `workspace_sign_in/1` |
 | `/:locale/monitoring` | setup | the proof: method choice, DNS or file instructions with copy buttons and hand-off note, check, cancel; the proof failure texts | `site_verification_setup/1` |
-| `/:locale/monitoring` | workspace | the site cards, "add a site" | `workspace_overview/1` |
+| `/:locale/monitoring` | workspace | the site cards, "add a site"; a site with a lost or expired ownership shows "Needs confirmation" and no next check | `workspace_overview/1` |
 | `/:locale/monitoring?new=1` | workspace | the acquisition with the back link | the same |
 | `/:locale/monitoring` | one site | `302` to the site page | (Phoenix showed the acquisition) |
 | `/:locale/monitoring/:site_id` | none, another site, or an unknown site | the same locked page with the legacy link | the locked state |

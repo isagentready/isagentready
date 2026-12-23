@@ -174,15 +174,21 @@ const latestResult = (run: MonitoringRunRow | undefined): WorkspaceSite["latestR
   }
 };
 
-/** Port of `workspace_status/1` of `Accounts`. */
-const workspaceStatus = (site: MonitoredSiteRow): WorkspaceSite["status"] => {
-  if (site.status === "verified" && site.schedule !== null) {
-    return "active";
+/**
+ * Port of `workspace_status/1` of `Accounts`. A site with an expired ownership
+ * needs a confirmation, as its own page says: no check runs for it.
+ */
+const workspaceStatus = (site: MonitoredSiteRow, now: number): WorkspaceSite["status"] => {
+  if (site.status === "pending") {
+    return "setting_up";
+  }
+  if (!hasCurrentOwnership(site, now)) {
+    return "needs_confirmation";
   }
   if (site.status === "paused") {
     return "paused";
   }
-  return site.status === "ownership_lost" ? "needs_confirmation" : "setting_up";
+  return site.schedule === null ? "setting_up" : "active";
 };
 
 /** Port of `Accounts.workspace_site_summaries/1`. */
@@ -192,16 +198,18 @@ const workspaceSites = (
 ): Effect.Effect<ReadonlyArray<WorkspaceSite>, QueryError, Monitoring | Scanning> =>
   Effect.gen(function* () {
     const runs = yield* (yield* Monitoring).latestRunsForAccount(accountId);
+    const now = yield* Clock.currentTimeMillis;
     return yield* Effect.forEach(sites, (site) =>
       Effect.map(domainOf(site.website_id), (domain): WorkspaceSite => {
         const run = runs.get(site.id);
+        const status = workspaceStatus(site, now);
         return {
           id: site.id,
           domain,
-          status: workspaceStatus(site),
+          status,
           latestResult: latestResult(run),
           latestResultAt: run === undefined ? null : (run.evaluated_at ?? run.inserted_at),
-          nextCheckAt: site.next_run_at,
+          nextCheckAt: status === "needs_confirmation" ? null : site.next_run_at,
         };
       }),
     );
