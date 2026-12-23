@@ -11,6 +11,11 @@
  * a colon, a last event without a blank line), and the checkpoint must stay
  * the same as in Elixir. Each step is a split or a prefix test, so the time
  * is linear in the body size, and the body is at most 256 KiB.
+ *
+ * Deliberate correction: Elixir rejects a stream with an event that has an
+ * empty `data` field. MCP 2025-11-25 tells a server to start a stream with
+ * such an event, so that the client can reconnect. A client gets no message
+ * from it, so the port ignores it.
  */
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
@@ -65,7 +70,8 @@ const decodeEvent = (event: string): Decoded => {
     }
     return Str.startsWith(line, "data:") ? [Str.slice(line, 5)] : [];
   });
-  return data.length === 0 ? { ok: true, message: null } : decodeMessage(Arr.join(data, "\n"));
+  const text = Arr.join(data, "\n");
+  return text === "" ? { ok: true, message: null } : decodeMessage(text);
 };
 
 /** `String.replace_prefix/3` of the BOM, then CR LF and CR to LF. */

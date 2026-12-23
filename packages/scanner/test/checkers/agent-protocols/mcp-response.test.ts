@@ -82,6 +82,22 @@ describe("MCPResponse", () => {
     expect(bodyOf(`data\ndata: ${message}\n\n`)).toEqual({ jsonrpc: "2.0", id: 1, result: {} });
   });
 
+  // MCP 2025-11-25, "Sending Messages to the Server": a server SHOULD first send
+  // an event with an ID and an empty `data` field.
+  it.each([
+    ["an ID", "id: 1\ndata: \n\n"],
+    ["an ID and a retry time", "id: 1\nretry: 3000\ndata:\n\n"],
+    ["CR LF line ends", "id: 1\r\ndata: \r\n\r\n"],
+  ])("ignores an event with an empty data field and %s", (_name, event) => {
+    expect(bodyOf(`${event}data: ${message}\n\n`)).toEqual({ jsonrpc: "2.0", id: 1, result: {} });
+    expect(bodyOf(event)).toBe(invalid);
+  });
+
+  it("rejects an event with only blank data lines, which a client does receive", () => {
+    expect(bodyOf(`data:\ndata:\n\ndata: ${message}\n\n`)).toBe(invalid);
+    expect(bodyOf(`data:  \n\ndata: ${message}\n\n`)).toBe(invalid);
+  });
+
   it("accepts the maximum number of events", () => {
     expect(bodyOf(`${repeat(": c\n\n", 99)}data: ${message}\n\n`)).not.toBe(invalid);
   });
