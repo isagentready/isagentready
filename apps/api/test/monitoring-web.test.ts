@@ -299,6 +299,39 @@ describe("the monitoring page logic", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
+  it.effect("resumes with the weekly frequency after many newer events of other kinds", () =>
+    Effect.gen(function* () {
+      const ports = yield* pagePorts;
+      const domain = "eventful.example.com";
+      const { token, siteId } = yield* verifiedSite(ports, domain);
+      const website = yield* (yield* Scanning).findOrCreateWebsite({
+        domain,
+        url: `https://${domain}`,
+      });
+      const scan = yield* completedScan(website, {
+        at: 123_456,
+        score: 80,
+        checkpoints: [["1.1", "pass"]],
+      });
+      const run = (action: ActionInput["action"], fields: ActionInput["fields"] = {}) =>
+        act(ports, { action, fields, sessionToken: token, siteId });
+      yield* run("choose_baseline", { scan: scan.id, selected_checks: ["1.1"] });
+      yield* run("activate", { schedule: "weekly" });
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 150)
+        INSERT INTO monitoring_events
+          (id, monitored_site_id, kind, event_key, data, occurred_at, inserted_at)
+        SELECT 'event-' || i, ${siteId}, 'alerts_updated', 'alerts-' || i, '{}',
+          (SELECT max(occurred_at) FROM monitoring_events) + i, 1 FROM n`;
+      yield* run("pause");
+      expect((yield* run("resume")).notice).toEqual({ kind: "status", key: "resumed" });
+      expect((yield* view(token, siteId)).view).toMatchObject({
+        _tag: "Site",
+        site: { status: "verified", schedule: "weekly" },
+      });
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("keeps access after a lost ownership and blocks each manage action", () =>
     Effect.gen(function* () {
       const ports = yield* pagePorts;
