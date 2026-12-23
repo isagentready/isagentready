@@ -1125,6 +1125,61 @@ describe("4.19 Live OpenAPI verification", () => {
     }),
   );
 
+  it.effect.each<readonly [string, string, string]>([
+    ["*/*", "application/json", "pass"],
+    ["application/*", "application/json; charset=utf-8", "pass"],
+    ["application/json; charset=utf-8", "application/json", "pass"],
+    ["Application/JSON", "application/json", "pass"],
+    ["text/*", "application/json", "partial"],
+    ["application/xml", "application/json", "partial"],
+    ["app/*", "application/json", "partial"],
+    ["application/*", "", "partial"],
+    ["*/*", "", "partial"],
+  ])("compares the documented media type %s with %s", ([documented, actual, status]) =>
+    Effect.gen(function* () {
+      const live = makeLiveFetcher();
+      const url = `${base}/health`;
+      live.page(url, page(url, { headers: { "content-type": actual } }));
+      const checkpoint = yield* openapi(live, {
+        openapi: "3.0.4",
+        paths: { "/health": { get: { responses: { "200": { content: { [documented]: {} } } } } } },
+      });
+      expect(checkpoint.status).toBe(status);
+    }),
+  );
+
+  it.effect.each<readonly [string, JsonObject, string | null]>([
+    ["a base path", { basePath: "/v1" }, `${base}/v1/health`],
+    ["the root as base path", { basePath: "/" }, `${base}/health`],
+    ["no server fields", {}, `${base}/health`],
+    ["its own host", { host: "EXAMPLE.com", basePath: "/v1" }, "https://EXAMPLE.com/v1/health"],
+    [
+      "the scheme of the site",
+      { host: "example.com", schemes: ["http", "https"] },
+      `${base}/health`,
+    ],
+    ["another scheme only", { host: "example.com", schemes: ["http"] }, null],
+    ["another host", { host: "api.example.com", basePath: "/v1" }, null],
+    ["a base path that names a host", { basePath: "//other.example/v1" }, null],
+    ["a base path without a slash", { basePath: "v1" }, `${base}/v1/health`],
+    ["empty server fields", { host: "", basePath: "", schemes: [] }, `${base}/health`],
+    ["a host that is no string", { host: 1 }, null],
+  ])("reads a Swagger 2.0 document with %s", ([_name, fields, url]) =>
+    Effect.gen(function* () {
+      const live = makeLiveFetcher();
+      if (url !== null) {
+        live.page(url, page(url));
+      }
+      const checkpoint = yield* openapi(live, {
+        swagger: "2.0",
+        ...fields,
+        paths: { "/health": { get: { responses: { "200": { description: "Healthy" } } } } },
+      });
+      expect(live.gets).toEqual(url === null ? [] : [url]);
+      expect(checkpoint.status).toBe(url === null ? "skip" : "pass");
+    }),
+  );
+
   it.effect("OpenAPI safely skips when every GET needs input or authentication", () =>
     Effect.gen(function* () {
       const live = makeLiveFetcher();
