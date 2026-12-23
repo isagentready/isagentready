@@ -6,6 +6,7 @@ import { routeTree } from "./routeTree.gen.ts";
 import { defaultShellConfig, type ShellConfig } from "./shell/context.ts";
 import { ServerErrorPage } from "./shell/error-pages.tsx";
 import { afterHydration, routerHistoryOption } from "./shell/hydration-history.ts";
+import { pageStart } from "./shell/page-start.ts";
 import { routerUrlOptions } from "./shell/router-url-options.ts";
 
 /** The context that the Worker passes to the request handler. `server.ts` sets it. */
@@ -38,7 +39,8 @@ const makeRouter = (shell: ShellConfig, nonce: string | undefined) => {
   });
   // A navigation during the hydration starts after the hydration, from the location of that time.
   const { navigate } = router;
-  router.navigate = (options) => afterHydration(() => navigate(options));
+  const startPage = pageStart(router);
+  router.navigate = (options) => afterHydration(() => startPage(options, () => navigate(options)));
   return router;
 };
 

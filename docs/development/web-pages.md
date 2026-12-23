@@ -14,6 +14,7 @@ This guide tells a page unit how to build a page on the web shell in `apps/web`.
 | `src/routes/$locale/route.tsx` | The layout of each page: the navigation, the WebMCP tools, `<main id="main-content">` and the flash notices. |
 | `src/shell/head.ts` | `pageHead`: the head of a page from its data. |
 | `src/shell/page-layout.tsx` | `PageFooter`: the footer that each page renders at its end, as each Phoenix page does. |
+| `src/shell/page-start.ts` | The scroll position at the start of a page. A link to the open page goes to the start of that page. A link to another page goes to the top when that page does not have the fragment. The router handles each other case. |
 | `src/shell/page-nav.ts` | `PageNav`: the breadcrumb, the scan headline and the WebMCP tool set of a page. |
 | `src/server/api-client.ts` | The typed client of the API Worker. |
 | `src/server/*` | Server-only modules: the methodology data, the feed, the sitemap, the Markdown representations. Only these modules import `packages/scanner`. |

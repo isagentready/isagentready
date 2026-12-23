@@ -22,10 +22,11 @@ export type HistoryPages = {
 
 /**
  * Builds the script of the test pages and launches Chromium. `page.ts` has only the history.
- * `router-page.ts` has the router with two pages.
+ * `router-page.ts` has the router with two pages. `start-page.ts` also has the rules of
+ * `page-start.ts`.
  */
 export const startHistoryPages = async (
-  script: "page.ts" | "router-page.ts" = "page.ts",
+  script: "page.ts" | "router-page.ts" | "start-page.ts" = "page.ts",
 ): Promise<HistoryPages> => {
   const cache = path.join(import.meta.dirname, "../../../node_modules/.cache");
   await mkdir(cache, { recursive: true });
@@ -34,6 +35,8 @@ export const startHistoryPages = async (
     configFile: false,
     logLevel: "silent",
     define: { "process.env.NODE_ENV": JSON.stringify("production") },
+    // The production build of React has no JSX function for development.
+    oxc: { jsx: { runtime: "automatic", development: false } },
     build: {
       outDir: root,
       emptyOutDir: true,
