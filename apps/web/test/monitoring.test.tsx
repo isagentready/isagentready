@@ -888,6 +888,42 @@ describe("the monitoring pages", () => {
     }
   });
 
+  it("tells that the checks stopped and the proof ended when an ownership expired", () => {
+    const row = (status: "needs_confirmation" | "setting_up") =>
+      page({
+        _tag: "Workspace",
+        sites: [
+          {
+            id: siteId,
+            domain: "a.example",
+            status,
+            latestResult: "on_track",
+            latestResultAt: 1_800_000_000_000,
+            nextCheckAt: null,
+          },
+        ],
+      });
+    // The site keeps its schedule, so the list does not say that it has none.
+    expect(row("needs_confirmation")).toContain(
+      '<span data-field="next-check">Scheduled checks are stopped</span>',
+    );
+    expect(row("setting_up")).toContain(
+      '<span data-field="next-check">Check schedule not set</span>',
+    );
+
+    const confirmed = "Site management is confirmed";
+    expect(page(siteView())).toContain(confirmed);
+    // The status stays `verified` until a check or the owner changes it.
+    const expired = page(
+      siteView({
+        capability: "reverify",
+        projection: { ...projection, state: "ownership_lost", displayState: "ownership_lost" },
+      }),
+    );
+    expect(expired).toContain("Verification needed");
+    expect(expired).not.toContain(confirmed);
+  });
+
   it("shows each setting without a closed card around it", () => {
     const html = page(siteView(), "en", "settings");
     // The links to `#monitoring-recipient-recovery` land on a visible form.

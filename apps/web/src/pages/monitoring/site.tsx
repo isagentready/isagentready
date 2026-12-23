@@ -42,7 +42,8 @@ const sitePill = ({
 /** The facts below the domain: the rhythm, the proof and the recipient. */
 const siteFacts = ({ view, locale }: SiteProps): string => {
   const facts = [cadenceText(view, locale)];
-  if (view.site.status === "verified") {
+  // The status stays `verified` after an ownership expires. The capability does not.
+  if (view.site.status === "verified" && view.capability === "manage") {
     facts[1] = text("verification_confirmed", locale);
   }
   const email = view.site.maskedEmail;
