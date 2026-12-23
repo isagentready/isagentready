@@ -902,6 +902,34 @@ describe("contract 4.0", () => {
     ).toEqual({ comparable: false, reason: "score_unavailable" });
   });
 
+  it("names a check with a changed rule below the comparison", async () => {
+    const previous = { ...stored(["1.2"]), id: previousScan().id };
+    const comparisonText = async (
+      scan: StoredScan,
+      locale: "en" | "nl",
+    ): Promise<string | undefined> => {
+      const model = page(pageInput(scan, { compareTo: previous.id, compared: previous, locale }));
+      const html = await (
+        await paraglideMiddleware(
+          new Request(`https://isagentready.com/${locale}/scan/example.com`),
+          () => new Response(render(model, null, locale)),
+        )
+      ).text();
+      return /data-corrected-checks=""[^>]*>([^<]*)</.exec(html)?.[1];
+    };
+    const corrected = { ...stored([]), rule_revision: 2 };
+    expect(await comparisonText(corrected, "en")).toMatch(
+      /^The rule of this check changed between the two scans, so it does not count as new or resolved: .+\.$/,
+    );
+    expect(await comparisonText(corrected, "nl")).toMatch(
+      /^De regel van deze controle is tussen de twee scans veranderd\. Daarom telt die niet mee als nieuw of opgelost: .+\.$/,
+    );
+    expect(
+      await comparisonText({ ...corrected, categories: stored(["1.3"]).categories }, "en"),
+    ).toMatch(/^The rules of these checks changed .+ as new or resolved: 1\.3, 1\.2\.$/);
+    expect(await comparisonText(stored([]), "en")).toBeUndefined();
+  });
+
   it.each([
     { failed: ["1.2", "1.3", "2.1", "3.1", "3.2"], incomplete: false, outcome: "scored" },
     { failed: ["1.8"], incomplete: false, outcome: "not_measurable" },
