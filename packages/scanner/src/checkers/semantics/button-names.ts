@@ -11,21 +11,23 @@
  * - `input` of type `image`: the `alt` text. Its `value` is not a name.
  * - Another element: its content, with the names of the elements inside it.
  *
- * A hidden button is not in the accessibility tree, so it does not count. The
- * browser renders a `template` with `shadowrootmode` as a shadow root, so its
- * buttons count. A `slot` in such a button shows the content of the host.
- * The buttons in a part that React streams count too.
+ * A hidden button is not in the accessibility tree, so it does not count.
+ * The buttons in a declared shadow root and in a part that React streams
+ * count (`shadow-trees.ts`).
+ *
+ * Known limit: the fallback content of a `slot` counts as content, also when
+ * the host gives the slot other content.
  */
 import * as Arr from "effect/Array";
-import * as Str from "effect/String";
 import { downcase } from "../../elixir.ts";
 import { getAttribute } from "../../html/query.ts";
 import { explicitRole } from "./accessible.ts";
-import { attributeText, type ElementInfo, isAriaHidden } from "./document.ts";
-import { explicitLabelTargets, wrappingLabelStates } from "./forms.ts";
+import { attributeText, type ElementInfo } from "./document.ts";
+import { elementsInWrappingLabel } from "./forms.ts";
 import type { SemanticsPage } from "./page.ts";
 import type { CoverageInputs } from "./rules.ts";
-import { normalizeText } from "./text.ts";
+import { hiddenElements, readShadowTrees, type ShadowTrees, slotNameOf } from "./shadow-trees.ts";
+import { hasVisibleCharacter, normalizeText } from "./text.ts";
 
 type InputButtonType = "submit" | "reset" | "button" | "image";
 
@@ -57,89 +59,108 @@ const buttonOf = (info: ElementInfo): Button | undefined => {
 const hasText = (info: ElementInfo, attribute: string): boolean =>
   normalizeText(getAttribute(info.element, attribute)) !== "";
 
-const shadowRootModes = new Set(["open", "closed"]);
-
-/** A `template` that the browser renders as the shadow root of its parent. */
-const isShadowRoot = (info: ElementInfo): boolean =>
-  info.tag === "template" &&
-  shadowRootModes.has(downcase(attributeText(info.element, "shadowrootmode")));
-
-/**
- * A part of the page that React streams: `<div hidden id="S:0">`. An inline
- * script moves its content into the page, so a visitor sees its buttons.
- */
-const isStreamedPart = (info: ElementInfo): boolean =>
-  info.tag === "div" && Str.startsWith("S:")(info.id) && !isAriaHidden(info);
-
-/** The elements that the accessibility tree does not hold, also through an ancestor. */
-const hiddenElements = (page: SemanticsPage): ReadonlySet<ElementInfo> => {
-  const hidden = new Set<ElementInfo>();
-  // A parent comes before its children in document order.
-  for (const info of page.tree.elements) {
-    if (
-      (info.parent !== undefined && hidden.has(info.parent)) ||
-      (info.nodeHidden && !isStreamedPart(info)) ||
-      (info.nonRendered && !isShadowRoot(info))
-    ) {
-      hidden.add(info);
-    }
-  }
-  return hidden;
-};
-
-/**
- * The elements around the elements that match, up to the shadow root. Each
- * element is added one time, so the time is linear.
- */
-const elementsAround = (
-  page: SemanticsPage,
-  matches: (info: ElementInfo) => boolean,
-): ReadonlySet<ElementInfo> => {
-  const found = new Set<ElementInfo>();
-  for (const info of Arr.filter(page.tree.elements, matches)) {
-    let outer = info.parent;
-    while (outer !== undefined && !found.has(outer) && !isShadowRoot(outer)) {
-      found.add(outer);
-      outer = outer.parent;
-    }
-  }
-  return found;
-};
-
-interface ButtonContext {
-  readonly hidden: ReadonlySet<ElementInfo>;
-  /** Whether the content of the element gives a name. */
-  readonly hasContent: (info: ElementInfo) => boolean;
-}
-
-const buttonContext = (page: SemanticsPage): ButtonContext => {
-  const hidden = hiddenElements(page);
-  // A browser reads the `aria-label` and the `title` of an element inside the button.
-  const namedInside = elementsAround(
-    page,
-    (info) => !hidden.has(info) && (hasText(info, "aria-label") || hasText(info, "title")),
+const hasOwnText = (info: ElementInfo): boolean =>
+  Arr.some(
+    info.element.children,
+    (child) => typeof child === "string" && hasVisibleCharacter(child),
   );
-  const slotInside = elementsAround(page, (info) => info.tag === "slot" && !hidden.has(info));
-  /** The elements in a shadow root whose host gives named content to a `slot`. */
-  const slotted = new Set<ElementInfo>();
-  const hasContent = (info: ElementInfo): boolean =>
-    page.text.hasDescendantContent(info) ||
-    namedInside.has(info) ||
-    (slotInside.has(info) && slotted.has(info));
-  // Past the depth limit of the parser, one parent can hold many shadow roots: read it one time.
-  const hosts = new Map<ElementInfo, boolean>();
-  const isNamedHost = (host: ElementInfo): boolean => {
-    const kept = hosts.get(host) ?? hasContent(host);
-    hosts.set(host, kept);
-    return kept;
-  };
+
+const altTags = new Set(["img", "area"]);
+
+/** An attribute of the element that names it, also inside a button. */
+const hasNameAttribute = (info: ElementInfo): boolean =>
+  hasText(info, "aria-label") ||
+  hasText(info, "title") ||
+  (altTags.has(info.tag) && hasText(info, "alt"));
+
+/** Adds an element and the elements around it, up to its shadow root. Linear: each element is added one time. */
+const addWithAncestors = (
+  found: Set<ElementInfo>,
+  info: ElementInfo,
+  roots: ReadonlySet<ElementInfo>,
+): void => {
+  let current: ElementInfo | undefined = info;
+  while (current !== undefined && !found.has(current) && !roots.has(current)) {
+    found.add(current);
+    current = current.parent;
+  }
+};
+
+/** Whether an attribute, the content or the slotted content of an element gives a name. */
+const contentNames = (
+  page: SemanticsPage,
+  trees: ShadowTrees,
+  hidden: ReadonlySet<ElementInfo>,
+): ((info: ElementInfo) => boolean) => {
+  const named = new Set<ElementInfo>();
   for (const info of page.tree.elements) {
-    const { parent } = info;
-    if (parent !== undefined && (isShadowRoot(info) ? isNamedHost(parent) : slotted.has(parent))) {
-      slotted.add(info);
+    if (!hidden.has(info) && hasNameAttribute(info)) {
+      addWithAncestors(named, info, trees.roots);
     }
   }
-  return { hidden, hasContent };
+  const givesName = (info: ElementInfo): boolean =>
+    named.has(info) || page.text.hasDescendantContent(info);
+  // An outer host comes first, so the slots between two hosts are ready.
+  for (const [host, root] of trees.rootOfHost) {
+    const slotNames = Arr.flatMap(host.children, (child) =>
+      child !== root && !hidden.has(child) && givesName(child) ? [slotNameOf(child)] : [],
+    );
+    for (const name of new Set(hasOwnText(host) ? ["", ...slotNames] : slotNames)) {
+      const slot = trees.slotOf(root, name);
+      if (slot !== undefined) {
+        addWithAncestors(named, slot, trees.roots);
+      }
+    }
+  }
+  return givesName;
+};
+
+/**
+ * Whether `aria-labelledby` gives a name. A reference to a hidden element
+ * also reads the hidden elements inside it (accname 1.2, step 2A).
+ */
+const referenceNames = (
+  page: SemanticsPage,
+  roots: ReadonlySet<ElementInfo>,
+): ((info: ElementInfo) => boolean) => {
+  const withText = new Set<ElementInfo>();
+  for (const info of page.tree.elements) {
+    if (!info.nonRendered && hasOwnText(info)) {
+      addWithAncestors(withText, info, roots);
+    }
+  }
+  return (info) =>
+    page.text.labelledbyText(info) !== "" ||
+    Arr.some(info.labelledbyTokens, (id) => {
+      const target = page.tree.byId(id);
+      return target !== undefined && target.hidden && withText.has(target);
+    });
+};
+
+/** The elements that a `label` names: around the element, or with `for` in the same tree. */
+const labelledElements = (
+  page: SemanticsPage,
+  trees: ShadowTrees,
+  hidden: ReadonlySet<ElementInfo>,
+): ReadonlySet<ElementInfo> => {
+  const labelled = new Set(elementsInWrappingLabel(page, (info) => hidden.has(info)));
+  const firstById = new Map<ElementInfo | undefined, Map<string, ElementInfo>>();
+  for (const info of page.tree.elements) {
+    const tree = trees.treeOf.get(info);
+    const ids = firstById.get(tree) ?? new Map<string, ElementInfo>();
+    if (info.id !== "" && !ids.has(info.id)) {
+      firstById.set(tree, ids.set(info.id, info));
+    }
+  }
+  for (const info of page.tree.elements) {
+    if (info.tag === "label" && !hidden.has(info) && page.text.hasDescendantContent(info)) {
+      const target = firstById.get(trees.treeOf.get(info))?.get(attributeText(info.element, "for"));
+      if (target !== undefined) {
+        labelled.add(target);
+      }
+    }
+  }
+  return labelled;
 };
 
 const hasInputName = ({ info, type }: Extract<Button, { readonly kind: "input" }>): boolean => {
@@ -160,24 +181,23 @@ const hasInputName = ({ info, type }: Extract<Button, { readonly kind: "input" }
 
 /** The exposed buttons of the page, and those with an accessible name. */
 export const measureDocumentButtonNames = (page: SemanticsPage): CoverageInputs => {
-  const { hidden, hasContent } = buttonContext(page);
+  const trees = readShadowTrees(page);
+  const hidden = hiddenElements(page, trees);
+  const givesName = contentNames(page, trees, hidden);
+  const hasReference = referenceNames(page, trees.roots);
+  const labelled = labelledElements(page, trees, hidden);
   const buttons = Arr.flatMap(page.tree.elements, (info) => {
     const button = hidden.has(info) ? undefined : buttonOf(info);
     return button === undefined ? [] : [button];
   });
-  const targets = explicitLabelTargets(page);
-  const wrapping = wrappingLabelStates(page);
-  const hasLabel = (info: ElementInfo): boolean =>
-    (info.tag === "button" || info.tag === "input") &&
-    (targets.has(info.id) || wrapping.get(info) === true);
   const covered = Arr.filter(
     buttons,
     (button) =>
-      hasText(button.info, "aria-label") ||
-      hasText(button.info, "title") ||
-      page.text.labelledbyText(button.info) !== "" ||
-      hasLabel(button.info) ||
-      (button.kind === "input" ? hasInputName(button) : hasContent(button.info)),
+      givesName(button.info) ||
+      hasReference(button.info) ||
+      ((button.info.tag === "button" || button.info.tag === "input") &&
+        labelled.has(button.info)) ||
+      (button.kind === "input" && hasInputName(button)),
   ).length;
   return { total: buttons.length, covered };
 };

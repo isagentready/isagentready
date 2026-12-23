@@ -169,6 +169,9 @@ describe("3.14 aria-hidden misuse", () => {
 });
 
 describe("3.13 button accessible names", () => {
+  const component = (button: string, content = ""): string =>
+    `<x-a><template shadowrootmode="open">${button}</template>${content}</x-a>`;
+
   it.each([
     // The browser shows its own text on these two (html-aam 1.0, 4.1.2).
     ["a submit input without a value", '<input type="submit">', "fail", "pass"],
@@ -217,13 +220,67 @@ describe("3.13 button accessible names", () => {
   });
 
   it("counts the buttons in a part that React streams", () => {
-    const part = '<div hidden id="S:0"><button></button></div>';
-    expect(status("3.13", body(part))).toEqual(["fail", "fail"]);
-    expect(status("3.13", body(`<div hidden>${part}</div>`))).toEqual(["fail", "skip"]);
+    const script = '<script>$RC("B:0","S:0")</script>';
+    const part = (attributes: string): string => `<div ${attributes}><button></button></div>`;
+    expect(status("3.13", body(part('hidden id="S:0"') + script))).toEqual(["fail", "fail"]);
+    expect(status("3.13", body(`<div hidden>${part('hidden id="S:0"')}</div>${script}`))).toEqual([
+      "fail",
+      "skip",
+    ]);
+    for (const html of [
+      part('hidden id="S:0"'),
+      part('hidden id="S:foo"') + script,
+      part('id="S:0" style="display:none"') + script,
+    ]) {
+      expect(statusOf("3.13", body(html))[0]).toBe("skip");
+    }
   });
 
-  const component = (button: string, content = ""): string =>
-    `<x-a><template shadowrootmode="open">${button}</template>${content}</x-a>`;
+  it.each([
+    ["an image with the role", '<img alt="Go" role="button">', "pass"],
+    ["an image with the role and no alt text", '<img src="a.png" role="button">', "fail"],
+    [
+      "hidden text inside a referenced hidden element",
+      '<button aria-labelledby="n"></button><b hidden id="n"><i hidden>Open</i></b>',
+      "pass",
+    ],
+    [
+      "a referenced hidden element without text",
+      '<button aria-labelledby="n"></button><b hidden id="n"><style>a{}</style></b>',
+      "fail",
+    ],
+    ["a label for an empty id", '<button></button><label for="">Go</label>', "fail"],
+    ["an inert part", "<div inert><button></button></div>", "skip"],
+  ])("reads %s", (_name, html, next) => {
+    expect(statusOf("3.13", body(html))[0]).toBe(next);
+  });
+
+  it("gives a label to the first element with the id in the same tree", () => {
+    const label = '<label for="x">Go</label>';
+    const button = '<button id="x"></button>';
+    expect(statusOf("3.13", body(label + button + button))[1]).toMatchObject({ named: 1 });
+    expect(statusOf("3.13", body(component(label + button)))[0]).toBe("pass");
+    expect(statusOf("3.13", body(label + component(button)))[0]).toBe("fail");
+    expect(statusOf("3.13", body(button + label + component(label + button)))[0]).toBe("pass");
+    expect(statusOf("3.13", body(component("<label>Go <button></button></label>")))[0]).toBe(
+      "pass",
+    );
+  });
+
+  it.each([
+    ["the content of its own slot", '<slot name="go"></slot>', '<b slot="go">Go</b>', "pass"],
+    ["content of the default slot", '<slot name="go"></slot>', "Go", "fail"],
+    ["the alt text of a slotted image", "<slot></slot>", '<img alt="Go">', "pass"],
+    ["a title in the slotted content", "<slot></slot>", '<b><i title="Go"></i></b>', "pass"],
+    ["hidden slotted content", "<slot></slot>", "<b hidden>Go</b>", "fail"],
+  ])("names a button in a shadow root by %s", (_name, slot, content, next) => {
+    expect(statusOf("3.13", body(component(`<button>${slot}</button>`, content)))[0]).toBe(next);
+  });
+
+  it("does not count a button that no slot shows", () => {
+    expect(statusOf("3.13", body(component("Text", "<button></button>")))[0]).toBe("skip");
+    expect(statusOf("3.13", body(component("<slot></slot>", "<button></button>")))[0]).toBe("fail");
+  });
 
   it.each([
     ["an own name", component("<button>Go</button>"), "pass", "pass"],
@@ -258,6 +315,15 @@ describe("3.13 button accessible names", () => {
       ]);
       expectLinearTime(2_000, page, (html) => checkSemantics(html, checkerRules202701));
       expectLinearTime(500, components, (html) => checkSemantics(html, checkerRules202701));
+      const attributes = (count: number): string => {
+        const names = Arr.makeBy(count, (index) => `data-${index}`);
+        const buttons = Str.repeat(count)('<button title="x"></button>');
+        return body(
+          `<x-a><template ${Arr.join(names, " ")} shadowrootmode="open">${buttons}</template></x-a>`,
+        );
+      };
+      expect(statusOf("3.13", attributes(10))[1]).toMatchObject({ named: 10 });
+      expectLinearTime(2_000, attributes, (html) => checkSemantics(html, checkerRules202701));
     },
     heavyTestTimeout,
   );

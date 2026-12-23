@@ -71,7 +71,7 @@ The proposal rule has one consequence that the scoring invariants of the brief d
 
 | Id | Stable id | Fate | Points | Applicability | Rule |
 | --- | --- | --- | --- | --- | --- |
-| 3.13 | `ia.button-names` | changed | 10 | when the page has buttons | A button counts only when a visitor gets it: not a `hidden` button, and not a button in a comment or in a `template` that is no shadow root. The name follows the HTML accessibility mapping. A submit or reset input without a `value` has a name, and an image input needs `alt`. |
+| 3.13 | `ia.button-names` | changed | 10 | when the page has buttons | A button counts only when a visitor gets it: not a `hidden` or `inert` button, and not a button in a comment or in a `template` that is no shadow root. The name follows the HTML accessibility mapping. A submit or reset input without a `value` has a name, and the `value` of an image input is no name. |
 | 3.14 | `ia.aria-hidden` | changed | 10 | when the category applies | An element counts only when the keyboard can reach it: not with a negative `tabindex`, `disabled` or `type="hidden"`, not in a disabled `fieldset`, and not in a container that is hidden or `inert`. |
 | 3.9 | `ia.form-labels` | kept | 10 | when the page has form fields | Same rule. |
 | 3.10 | `ia.form-autocomplete` | changed | 5 | when applicable fields exist | Same limits. A hidden field without a valid purpose does not count as missing, because it can be a trap for bots. A field in an `aria-hidden` container is hidden too: such a trap often uses only a style sheet and `aria-hidden`. |
