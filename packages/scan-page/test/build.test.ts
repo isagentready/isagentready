@@ -286,6 +286,63 @@ const scan2027 = (
   })),
 });
 
+/** The comparison of two scans of `2027-01`, each with its failed checks and its rule revision. */
+const comparisonOf = (
+  before: readonly [failed: ReadonlyArray<string>, revision?: number | undefined],
+  after: readonly [failed: ReadonlyArray<string>, revision?: number | undefined],
+): ScanPage["comparison"] => {
+  const [prior, stored] = Arr.map([before, after], ([failed, revision]) => ({
+    ...scan2027(Rec.fromEntries(Arr.map(failed, (id) => [id, { status: "fail" as const }]))),
+    ...(revision === undefined ? {} : { rule_revision: revision }),
+  }));
+  return prior === undefined || stored === undefined
+    ? expect.unreachable("expected two scans")
+    : scanPage(pageInput(stored, { compareTo: previousScan().id, compared: prior })).comparison;
+};
+
+describe("the comparison of two scans with other revisions of the rules", () => {
+  // Revision 2 corrects 1.3, 2.7 and the merged check. It does not correct 2.4 and 3.2.
+  it("does not count a check with a corrected rule as a new or a resolved issue", () => {
+    expect(comparisonOf([["2.7"]], [["1.3"], 2])).toMatchObject({
+      comparable: true,
+      resolved: [],
+      new_issues: [],
+      corrected: [{ id: "ia.xml-sitemap" }, { id: "ia.faq-schema" }],
+    });
+  });
+
+  it("keeps the new and the resolved issues of the other checks", () => {
+    expect(comparisonOf([["2.7", "3.2"]], [["2.4"], 2])).toMatchObject({
+      resolved: [{ id: "ia.heading-hierarchy" }],
+      new_issues: [{ id: "ia.entity-linking" }],
+      corrected: [{ id: "ia.faq-schema" }],
+    });
+  });
+
+  it("finds a merged check by its stable id", () => {
+    expect(comparisonOf([[]], [["ia.semantic-structure"], 2])).toMatchObject({
+      new_issues: [],
+      corrected: [{ id: "ia.semantic-structure" }],
+    });
+  });
+
+  it.each([
+    ["two scans without a revision", undefined, undefined],
+    ["two scans with one revision", 2, 2],
+  ])("counts each change of %s", (_name, before, after) => {
+    const comparison = comparisonOf([["2.7"], before], [["1.3"], after]);
+    expect(comparison).toMatchObject({
+      resolved: [{ id: "ia.faq-schema" }],
+      new_issues: [{ id: "ia.xml-sitemap" }],
+    });
+    expect(comparison).not.toHaveProperty("corrected");
+  });
+
+  it("leaves out a corrected check whose result did not change", () => {
+    expect(comparisonOf([["1.3"]], [["1.3"], 2])).not.toHaveProperty("corrected");
+  });
+});
+
 describe("contract 4.0 ScanPageModel", () => {
   it("sends a not-measurable page the gate evidence and nothing behind the gate", () => {
     const stored = scan2027({

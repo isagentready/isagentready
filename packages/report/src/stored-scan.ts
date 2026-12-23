@@ -57,6 +57,8 @@ const scanFields = {
   overall_score: Schema.NullOr(Schema.Finite),
   letter_grade: NullableString,
   methodology_version: NullableString,
+  /** The revision of the rules of the version. A scan without one has the first rules. */
+  rule_revision: Schema.optionalKey(Schema.Int),
   /** ISO 8601 with the stored precision, or `null`. */
   completed_at: NullableString,
   score_components: Schema.optionalKey(Schema.Unknown),

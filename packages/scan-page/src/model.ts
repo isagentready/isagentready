@@ -227,6 +227,13 @@ export const ComparisonView = Schema.Union([
     overall_score_delta: Int,
     resolved: Schema.Array(Schema.Struct({ id: Schema.String, name: NullableString })),
     new_issues: Schema.Array(Schema.Struct({ id: Schema.String, name: NullableString })),
+    /**
+     * The checks that are no new or resolved issue, because their rule changed between the scans.
+     * The key is optional: during a rollback, the web Worker can read an API without it.
+     */
+    corrected: Schema.optionalKey(
+      Schema.Array(Schema.Struct({ id: Schema.String, name: NullableString })),
+    ),
     category_deltas: Schema.Array(
       Schema.Struct({ id: Schema.String, label: Schema.String, delta: Int }),
     ),
