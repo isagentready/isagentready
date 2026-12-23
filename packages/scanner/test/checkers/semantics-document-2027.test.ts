@@ -277,6 +277,54 @@ describe("3.13 button accessible names", () => {
     expect(statusOf("3.13", body(component(`<button>${slot}</button>`, content)))[0]).toBe(next);
   });
 
+  const slotButton = "<button><slot></slot></button>";
+  const reference = '<button aria-labelledby="n"></button>';
+
+  it.each([
+    ["a hidden slot", component("<button><slot hidden></slot></button>", "Go"), "fail"],
+    [
+      "a slot in a hidden element",
+      component('<button><b aria-hidden="true"><slot></slot></b></button>', "Go"),
+      "fail",
+    ],
+    [
+      "a visible reference with hidden text in a shadow root",
+      component(`${reference}<span id="n"><b hidden>Go</b></span>`),
+      "fail",
+    ],
+    ["a reference in a shadow root", component(`${reference}<b id="n">Go</b>`), "pass"],
+    ["a reference to a slot", component(`${reference}<b id="n"><slot></slot></b>`, "Go"), "pass"],
+    ["a reference out of a shadow root", `${component(reference)}<b id="n">Go</b>`, "fail"],
+    ["a hidden reference to an image", `${reference}<b hidden id="n"><img alt="Go"></b>`, "pass"],
+    [
+      "a reference that only another reference names",
+      `${reference}<b id="n" aria-labelledby="m"></b><i id="m">Go</i>`,
+      "fail",
+    ],
+    [
+      "an id that a template also has",
+      '<template><i id="x"></i></template><label for="x">Go</label><button id="x"></button>',
+      "pass",
+    ],
+    [
+      "a slot that a template also has",
+      component(`<template><slot></slot></template>${slotButton}`, "Go"),
+      "pass",
+    ],
+    [
+      "a reference to text in a template",
+      `${reference}<b id="n" hidden><template><i>Go</i></template></b>`,
+      "fail",
+    ],
+    [
+      "a slotted element with a reference",
+      `${component(slotButton, '<b role="img" aria-labelledby="n"></b>')}<i id="n">Go</i>`,
+      "pass",
+    ],
+  ])("reads the tree of %s", (_name, html, next) => {
+    expect(statusOf("3.13", body(html))[0]).toBe(next);
+  });
+
   it("does not count a button that no slot shows", () => {
     expect(statusOf("3.13", body(component("Text", "<button></button>")))[0]).toBe("skip");
     expect(statusOf("3.13", body(component("<slot></slot>", "<button></button>")))[0]).toBe("fail");

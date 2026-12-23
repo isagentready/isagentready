@@ -86,20 +86,77 @@ const addWithAncestors = (
   }
 };
 
-/** Whether an attribute, the content or the slotted content of an element gives a name. */
-const contentNames = (
-  page: SemanticsPage,
-  trees: ShadowTrees,
-  hidden: ReadonlySet<ElementInfo>,
-): ((info: ElementInfo) => boolean) => {
-  const named = new Set<ElementInfo>();
+/** The page with what each step of the names needs. */
+interface NamingContext {
+  readonly page: SemanticsPage;
+  readonly trees: ShadowTrees;
+  readonly hidden: ReadonlySet<ElementInfo>;
+  /** The first element with the id in the tree of `info`. */
+  readonly byId: (info: ElementInfo, id: string) => ElementInfo | undefined;
+}
+
+const namingContext = (page: SemanticsPage): NamingContext => {
+  const trees = readShadowTrees(page);
+  const ids = new Map<ElementInfo | undefined, Map<string, ElementInfo>>();
   for (const info of page.tree.elements) {
-    if (!hidden.has(info) && hasNameAttribute(info)) {
-      addWithAncestors(named, info, trees.roots);
+    const tree = trees.treeOf.get(info);
+    const known = ids.get(tree) ?? new Map<string, ElementInfo>();
+    if (info.id !== "" && !trees.detached.has(info) && !known.has(info.id)) {
+      ids.set(tree, known.set(info.id, info));
     }
   }
+  return {
+    page,
+    trees,
+    hidden: hiddenElements(page, trees),
+    byId: (info, id) => ids.get(trees.treeOf.get(info))?.get(id),
+  };
+};
+
+/** The elements that match, with the elements around them. */
+const withAncestors = (
+  { page, trees }: NamingContext,
+  matches: (info: ElementInfo) => boolean,
+): Set<ElementInfo> => {
+  const found = new Set<ElementInfo>();
+  for (const info of Arr.filter(page.tree.elements, matches)) {
+    addWithAncestors(found, info, trees.roots);
+  }
+  return found;
+};
+
+/** Whether a reference, an attribute, the content or the slotted content of an element names it. */
+const elementNames = (context: NamingContext): ((info: ElementInfo) => boolean) => {
+  const { page, trees, hidden, byId } = context;
+  const named = withAncestors(context, (info) => !hidden.has(info) && hasNameAttribute(info));
+  // A reference to a hidden element also reads the hidden elements inside it (accname 1.2, step 2A).
+  const namedWhenHidden = withAncestors(
+    context,
+    (info) =>
+      !info.nonRendered &&
+      !trees.detached.has(info) &&
+      (hasOwnText(info) || hasNameAttribute(info)),
+  );
+  const isNamedTarget = (target: ElementInfo): boolean =>
+    hidden.has(target)
+      ? namedWhenHidden.has(target)
+      : named.has(target) || page.text.hasDescendantContent(target);
+  // The computation follows no reference inside a reference, so these names have their own set.
+  const referenced = new Set<ElementInfo>();
+  const readReferences = (): void => {
+    for (const info of page.tree.elements) {
+      const isNamed = Arr.some(info.labelledbyTokens, (id) => {
+        const target = hidden.has(info) ? undefined : byId(info, id);
+        return target !== undefined && target !== info && isNamedTarget(target);
+      });
+      if (isNamed) {
+        addWithAncestors(referenced, info, trees.roots);
+      }
+    }
+  };
   const givesName = (info: ElementInfo): boolean =>
-    named.has(info) || page.text.hasDescendantContent(info);
+    named.has(info) || referenced.has(info) || page.text.hasDescendantContent(info);
+  readReferences();
   // An outer host comes first, so the slots between two hosts are ready.
   for (const [host, root] of trees.rootOfHost) {
     const slotNames = Arr.flatMap(host.children, (child) =>
@@ -107,54 +164,22 @@ const contentNames = (
     );
     for (const name of new Set(hasOwnText(host) ? ["", ...slotNames] : slotNames)) {
       const slot = trees.slotOf(root, name);
-      if (slot !== undefined) {
+      if (slot !== undefined && !hidden.has(slot)) {
         addWithAncestors(named, slot, trees.roots);
       }
     }
   }
+  // A reference can name an element by its slot.
+  readReferences();
   return givesName;
 };
 
-/**
- * Whether `aria-labelledby` gives a name. A reference to a hidden element
- * also reads the hidden elements inside it (accname 1.2, step 2A).
- */
-const referenceNames = (
-  page: SemanticsPage,
-  roots: ReadonlySet<ElementInfo>,
-): ((info: ElementInfo) => boolean) => {
-  const withText = new Set<ElementInfo>();
-  for (const info of page.tree.elements) {
-    if (!info.nonRendered && hasOwnText(info)) {
-      addWithAncestors(withText, info, roots);
-    }
-  }
-  return (info) =>
-    page.text.labelledbyText(info) !== "" ||
-    Arr.some(info.labelledbyTokens, (id) => {
-      const target = page.tree.byId(id);
-      return target !== undefined && target.hidden && withText.has(target);
-    });
-};
-
 /** The elements that a `label` names: around the element, or with `for` in the same tree. */
-const labelledElements = (
-  page: SemanticsPage,
-  trees: ShadowTrees,
-  hidden: ReadonlySet<ElementInfo>,
-): ReadonlySet<ElementInfo> => {
+const labelledElements = ({ page, hidden, byId }: NamingContext): ReadonlySet<ElementInfo> => {
   const labelled = new Set(elementsInWrappingLabel(page, (info) => hidden.has(info)));
-  const firstById = new Map<ElementInfo | undefined, Map<string, ElementInfo>>();
-  for (const info of page.tree.elements) {
-    const tree = trees.treeOf.get(info);
-    const ids = firstById.get(tree) ?? new Map<string, ElementInfo>();
-    if (info.id !== "" && !ids.has(info.id)) {
-      firstById.set(tree, ids.set(info.id, info));
-    }
-  }
   for (const info of page.tree.elements) {
     if (info.tag === "label" && !hidden.has(info) && page.text.hasDescendantContent(info)) {
-      const target = firstById.get(trees.treeOf.get(info))?.get(attributeText(info.element, "for"));
+      const target = byId(info, attributeText(info.element, "for"));
       if (target !== undefined) {
         labelled.add(target);
       }
@@ -181,11 +206,10 @@ const hasInputName = ({ info, type }: Extract<Button, { readonly kind: "input" }
 
 /** The exposed buttons of the page, and those with an accessible name. */
 export const measureDocumentButtonNames = (page: SemanticsPage): CoverageInputs => {
-  const trees = readShadowTrees(page);
-  const hidden = hiddenElements(page, trees);
-  const givesName = contentNames(page, trees, hidden);
-  const hasReference = referenceNames(page, trees.roots);
-  const labelled = labelledElements(page, trees, hidden);
+  const context = namingContext(page);
+  const { hidden } = context;
+  const givesName = elementNames(context);
+  const labelled = labelledElements(context);
   const buttons = Arr.flatMap(page.tree.elements, (info) => {
     const button = hidden.has(info) ? undefined : buttonOf(info);
     return button === undefined ? [] : [button];
@@ -194,7 +218,6 @@ export const measureDocumentButtonNames = (page: SemanticsPage): CoverageInputs 
     buttons,
     (button) =>
       givesName(button.info) ||
-      hasReference(button.info) ||
       ((button.info.tag === "button" || button.info.tag === "input") &&
         labelled.has(button.info)) ||
       (button.kind === "input" && hasInputName(button)),

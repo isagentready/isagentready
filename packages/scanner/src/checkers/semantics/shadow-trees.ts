@@ -19,6 +19,8 @@ export interface ShadowTrees {
   readonly roots: ReadonlySet<ElementInfo>;
   /** The shadow root around an element. No entry stands for the document. */
   readonly treeOf: ReadonlyMap<ElementInfo, ElementInfo>;
+  /** The elements in a `template` that is no shadow root. They are in no tree of the page. */
+  readonly detached: ReadonlySet<ElementInfo>;
   /** The slot of a shadow root that shows the children with the slot name. */
   readonly slotOf: (root: ElementInfo, name: string) => ElementInfo | undefined;
 }
@@ -34,10 +36,15 @@ export const readShadowTrees = (page: SemanticsPage): ShadowTrees => {
   const rootOfHost = new Map<ElementInfo, ElementInfo>();
   const roots = new Set<ElementInfo>();
   const treeOf = new Map<ElementInfo, ElementInfo>();
+  const detached = new Set<ElementInfo>();
   const slots = new Map<ElementInfo, Map<string, ElementInfo>>();
   for (const info of page.tree.elements) {
     const { parent } = info;
     if (parent === undefined) {
+      continue;
+    }
+    if (detached.has(parent) || (parent.tag === "template" && !roots.has(parent))) {
+      detached.add(info);
       continue;
     }
     const tree = roots.has(parent) ? parent : treeOf.get(parent);
@@ -54,7 +61,13 @@ export const readShadowTrees = (page: SemanticsPage): ShadowTrees => {
       roots.add(info);
     }
   }
-  return { rootOfHost, roots, treeOf, slotOf: (root, name) => slots.get(root)?.get(name) };
+  return {
+    rootOfHost,
+    roots,
+    treeOf,
+    detached,
+    slotOf: (root, name) => slots.get(root)?.get(name),
+  };
 };
 
 /** The slot name that a child of a host asks for. */
