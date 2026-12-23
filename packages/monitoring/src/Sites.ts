@@ -396,7 +396,9 @@ export const activateSite = (input: {
         nextRunAt: activationNextRunAt(schedule, now),
         event: {
           kind: "schedule_updated",
-          eventKey: yield* opaqueKey("activation", site.current_policy_version),
+          // Not the policy version: a site that regains its ownership starts a
+          // new schedule with the same policy.
+          eventKey: yield* opaqueKey("activation", now * 1000),
           data: { schedule },
           occurredAt: now,
         },

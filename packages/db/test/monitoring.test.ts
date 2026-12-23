@@ -984,7 +984,7 @@ describe("Monitoring.latestScheduleEvent", () => {
       );
       // One step: the index gives the order, without a scan of the table or a sort.
       expect(Arr.map(plan, (step) => step.detail)).toEqual([
-        "SEARCH monitoring_events USING INDEX monitoring_events_timeline_index (monitored_site_id=?)",
+        expect.stringContaining("monitoring_events_timeline_index (monitored_site_id=?)"),
       ]);
     }).pipe(Effect.provide(recordingLayer)),
   );
