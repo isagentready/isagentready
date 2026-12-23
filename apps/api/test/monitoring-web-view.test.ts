@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect";
 import * as Order from "effect/Order";
 import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
+import { Monitoring } from "@isagentready/db/Monitoring";
 import type { MonitoringView } from "@isagentready/monitoring-page/model";
 import { DAY } from "../../../packages/monitoring/test/fixtures.ts";
 import { flowLayer } from "../../../packages/monitoring/test/support.ts";
@@ -54,8 +55,10 @@ const pageWithBaseline = (domain: string, at?: number) =>
   });
 
 /**
- * Stores one run of the site on its policy. The runs of a site have their own
- * scan each, and the highest `at` is the latest run.
+ * Stores one run of the site on its policy, with the fields that the
+ * evaluation writes: a failed scan is an `error`, and only a changed
+ * methodology is `neutral`. The runs of a site have their own scan each, and
+ * the highest `at` is the latest run.
  */
 const storeRun = (
   siteId: string,
@@ -70,11 +73,12 @@ const storeRun = (
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const id = uuidV4Unsafe();
-    const evaluatedAt = run.status === "evaluated" ? run.at + 7 : null;
+    const evaluatedAt = run.status === "awaiting_scan" ? null : run.at + 7;
+    const conclusion = run.status === "scan_failed" ? "error" : (run.conclusion ?? null);
     yield* sql`INSERT INTO monitoring_runs (id, monitored_site_id, scan_id, policy_id, baseline_scan_id,
         scheduled_for, status, conclusion, methodology_changed, result, evaluated_at, inserted_at, updated_at)
       SELECT ${id}, monitored_site_id, ${run.scanId}, id, baseline_scan_id, ${run.at - 5}, ${run.status},
-        ${run.conclusion ?? null}, ${run.result === undefined ? 0 : 1}, ${run.result ?? null},
+        ${conclusion}, ${conclusion === "neutral" ? 1 : 0}, ${run.result ?? null},
         ${evaluatedAt}, ${run.at}, ${run.at}
       FROM monitoring_policies WHERE monitored_site_id = ${siteId}`;
     return id;
@@ -225,6 +229,21 @@ describe("the starting point on the page of a site", () => {
         { id: "1.1", name: "Check 1.1", level: "pass", status: "pass", stage: "find" },
         { id: "1.3", name: "Check 1.3", level: "partial", status: "partial", stage: "find" },
       ]);
+      // A policy of the API can accept a lower level than the starting point has.
+      yield* (yield* Monitoring).createPolicy({
+        siteId: owner.siteId,
+        expectedPolicyVersion: 1,
+        requestId: uuidV4Unsafe(),
+        methodologyVersion: owner.baseline.methodology_version ?? "",
+        profile: "stable_core",
+        baselineScanId: owner.baseline.id,
+        requiredChecks: [{ id: "1.1", minimum_status: "partial" }],
+        exceptions: [],
+        event: null,
+      });
+      expect((yield* owner.page).selectedChecks).toEqual([
+        { id: "1.1", name: "Check 1.1", level: "partial", status: "pass", stage: "find" },
+      ]);
     }).pipe(Effect.provide(flowLayer)),
   );
 });
@@ -249,12 +268,13 @@ describe("the results on the page of a site", () => {
         status: "awaiting_scan",
       });
       expect(yield* target).toEqual(starting);
-      yield* sql`UPDATE monitoring_runs SET status = 'scan_failed' WHERE id = ${waiting}`;
+      yield* sql`UPDATE monitoring_runs SET status = 'scan_failed', conclusion = 'error',
+        evaluated_at = 200007 WHERE id = ${waiting}`;
       expect(yield* target).toEqual(starting);
 
       for (const conclusion of ["success", "failure", "neutral"]) {
         yield* sql`UPDATE monitoring_runs SET status = 'evaluated', conclusion = ${conclusion},
-          evaluated_at = 200007 WHERE id = ${waiting}`;
+          methodology_changed = ${conclusion === "neutral" ? 1 : 0} WHERE id = ${waiting}`;
         expect(yield* target, conclusion).toEqual({ scanId: first, kind: "current" });
       }
       // The latest check did not finish: the page links the result before it.
@@ -264,8 +284,7 @@ describe("the results on the page of a site", () => {
         status: "scan_failed",
       });
       expect(yield* target).toEqual({ scanId: first, kind: "previous" });
-      yield* sql`UPDATE monitoring_runs SET status = 'evaluated', conclusion = 'error',
-        evaluated_at = 300007 WHERE id = ${failed}`;
+      yield* sql`UPDATE monitoring_runs SET status = 'evaluated' WHERE id = ${failed}`;
       expect(yield* target).toEqual({ scanId: first, kind: "previous" });
       yield* storeRun(owner.siteId, {
         scanId: third,
@@ -276,7 +295,13 @@ describe("the results on the page of a site", () => {
       expect(yield* target).toEqual({ scanId: third, kind: "current" });
 
       expect((yield* owner.page).history).toMatchObject([
-        { status: "evaluated", conclusion: "failure", scheduledFor: 399_995, completedAt: 400_007 },
+        {
+          status: "evaluated",
+          conclusion: "failure",
+          scheduledFor: 399_995,
+          completedAt: 400_007,
+          methodologyChanged: false,
+        },
         { status: "evaluated", conclusion: "error", scheduledFor: 299_995, completedAt: 300_007 },
         {
           id: waiting,
@@ -284,7 +309,7 @@ describe("the results on the page of a site", () => {
           conclusion: "neutral",
           scheduledFor: 199_995,
           completedAt: 200_007,
-          methodologyChanged: false,
+          methodologyChanged: true,
         },
       ]);
     }).pipe(Effect.provide(flowLayer)),
