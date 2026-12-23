@@ -28,6 +28,7 @@ import { SCAN_COOLDOWN_MS, Scanning } from "@isagentready/db/Scanning";
 import { currentMethodologyVersion } from "@isagentready/scanner/current-version";
 import {
   advancedSlot,
+  ALARM_JITTER_MS,
   FAILURE_DEFERRAL_MS,
   failureRetryAt,
   isDue,
@@ -42,7 +43,9 @@ import {
 import type { ChannelEmailMessage } from "./Channels.ts";
 import { endExpiredOwnership } from "./OwnershipChecks.ts";
 import { OUTBOX_RESEND_AFTER_MS, outboxItem, sendOnce } from "./Outbox.ts";
+import { MCP_MAX_ATTEMPTS, RESEND_WINDOW_MS } from "./Deliveries.ts";
 import { type QuotaReservation, ScanQuota } from "./Services.ts";
+import { EMAIL_MAX_ATTEMPTS, MAX_RETRY_AFTER_SECONDS, WEBHOOK_MAX_ATTEMPTS } from "./Webhook.ts";
 
 /** The outcome of the slot part of an alarm. */
 export type SlotOutcome =
@@ -325,18 +328,36 @@ export const outboxMessages = (
   });
 
 /**
- * The pending alert deliveries that no worker claimed 10 minutes after their
- * batch. Trigger: a Cron Trigger every 5 minutes. Each delivery claims its
- * row before it sends, so two sweeps are safe.
+ * A claim without an end is stranded after this time, ten leases. The queue
+ * delivers the message of a stopped worker again long before, so the sweep
+ * does not compete with the queue. A late alert is better than a second one.
+ */
+const STRANDED_CLAIM_MS = 1_200_000;
+
+/** A planned attempt is lost 10 minutes after the longest wait that a delivery can ask for. */
+const LOST_ATTEMPT_MS = MAX_RETRY_AFTER_SECONDS * 1000 + OUTBOX_RESEND_AFTER_MS;
+
+/**
+ * The pending alert deliveries that no queue message serves any more: without
+ * a claim 10 minutes after their batch, or claimed and never finished (see
+ * `Monitoring.unsentDeliveries`). Trigger: a Cron Trigger every 5 minutes.
+ *
+ * A claimed delivery has the state that the sweep saw (`attempts` or
+ * `updatedAt`). The claim of the consumer needs the same state. So two sweeps
+ * give one attempt, and a late message does not disturb a planned attempt.
+ *
+ * An MCP delivery stores no attempt count, so a claimed one gets only the last
+ * attempt.
  */
 export const unsentDeliveryMessages = (
   limit = 100,
 ): Effect.Effect<
   {
-    readonly deliveries: ReadonlyArray<NewDelivery>;
+    readonly deliveries: ReadonlyArray<NewDelivery & { readonly attempts?: number }>;
     readonly mcpDeliveries: ReadonlyArray<{
       readonly id: string;
-      readonly subscription_id: string;
+      readonly attempt: number;
+      readonly updatedAt?: number;
     }>;
   },
   QueryError,
@@ -344,7 +365,24 @@ export const unsentDeliveryMessages = (
 > =>
   Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
-    return yield* (yield* Monitoring).unsentDeliveries(now - OUTBOX_RESEND_AFTER_MS, limit);
+    const { deliveries, mcpDeliveries } = yield* (yield* Monitoring).unsentDeliveries(
+      {
+        insertedBefore: now - OUTBOX_RESEND_AFTER_MS,
+        claimedBefore: now - STRANDED_CLAIM_MS,
+        attemptedBefore: now - LOST_ATTEMPT_MS,
+        insertedAfter: now - RESEND_WINDOW_MS,
+        maxAttempts: { email: EMAIL_MAX_ATTEMPTS, webhook: WEBHOOK_MAX_ATTEMPTS },
+      },
+      limit,
+    );
+    return {
+      deliveries: Arr.map(deliveries, ({ id, kind, attempts }) =>
+        attempts === 0 ? { id, kind } : { id, kind, attempts },
+      ),
+      mcpDeliveries: Arr.map(mcpDeliveries, ({ id, claimed, updated_at: updatedAt }) =>
+        claimed === 0 ? { id, attempt: 1 } : { id, attempt: MCP_MAX_ATTEMPTS, updatedAt },
+      ),
+    };
   });
 
 /**
@@ -366,6 +404,7 @@ export const lateSiteAlarms = (
         recheckWindowMs: OWNERSHIP_RECHECK_WINDOW_MS,
         recheckIntervalMs: RECHECK_INTERVAL_MS,
         expiryGraceMs: OWNERSHIP_EXPIRY_GRACE_MS,
+        slotJitterMs: ALARM_JITTER_MS,
       },
       limit,
     );

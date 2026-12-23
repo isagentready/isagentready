@@ -144,7 +144,7 @@ The guard of `/internal/*` (`apps/api/src/http/frame/internal.ts`) requires the 
 | `ChannelEmail` | `deliverChannelEmail` | a retryable mail failure is sent again after 60 s, at most 3 attempts; then the outbox job |
 | `ScanStart` | `startScan` | the outbox row stays unsent after a failure |
 | a message that does not decode | the dead-letter queue, a log line with its tag | none |
-| Cron Trigger `*/5 * * * *` | unsent outbox rows (`ChannelEmail`, `ScanStart`), waiting runs (`Evaluate`), late alarms (`SiteAlarm`) | each message claims its work |
+| Cron Trigger `*/5 * * * *` | unsent outbox rows (`ChannelEmail`, `ScanStart`), stranded alert deliveries (`EmailDelivery`, `WebhookDelivery`, `McpDelivery`), waiting runs (`Evaluate`), late alarms (`SiteAlarm`) | each message claims its work |
 | Cron Trigger `17 * * * *` | access retention: at most 500 expired requests and setups | the next hour deletes the rest |
 | an activation, a resume, a schedule change | the action sends `SiteAlarm` at once | the late alarm job |
 

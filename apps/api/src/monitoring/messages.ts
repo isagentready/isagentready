@@ -40,14 +40,24 @@ const Recheck = Schema.TaggedStruct("Recheck", {
   ifDue: Schema.optionalKey(Schema.Boolean),
 });
 
+/** The attempts of a delivery that the sweep saw. Only a message of the sweep has it. */
+const seenAttempts = Schema.optionalKey(Schema.Int);
+
 /** Send one alert e-mail: `deliverEmail`. */
-const EmailDelivery = Schema.TaggedStruct("EmailDelivery", { deliveryId: Id });
+const EmailDelivery = Schema.TaggedStruct("EmailDelivery", { deliveryId: Id, seenAttempts });
 
 /** Send one signed webhook: `deliverWebhook`. */
-const WebhookDelivery = Schema.TaggedStruct("WebhookDelivery", { deliveryId: Id });
+const WebhookDelivery = Schema.TaggedStruct("WebhookDelivery", { deliveryId: Id, seenAttempts });
 
-/** Send one MCP event: `deliverMcpEvent`. `attempt` starts at 1. */
-const McpDelivery = Schema.TaggedStruct("McpDelivery", { deliveryId: Id, attempt: Attempt });
+/**
+ * Send one MCP event: `deliverMcpEvent`. `attempt` starts at 1. `updatedAt` is
+ * the version of the row that the sweep saw. Only a message of the sweep has it.
+ */
+const McpDelivery = Schema.TaggedStruct("McpDelivery", {
+  deliveryId: Id,
+  attempt: Attempt,
+  updatedAt: Schema.optionalKey(Schema.Int),
+});
 
 /** Send one channel e-mail (confirmation or recovery): `deliverChannelEmail`. */
 const ChannelEmail = Schema.TaggedStruct("ChannelEmail", {

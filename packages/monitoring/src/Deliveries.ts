@@ -22,7 +22,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type { QueryError } from "@isagentready/db/Errors";
 import { type McpDeliveryClaim, McpEvents } from "@isagentready/db/McpEvents";
-import { Monitoring } from "@isagentready/db/Monitoring";
+import { Monitoring, type ResendGuard } from "@isagentready/db/Monitoring";
 import type { MonitoredSiteRow, MonitoringAlertRow, MonitoringRunRow } from "@isagentready/db/Rows";
 import { Scanning } from "@isagentready/db/Scanning";
 import { OutboundTransport } from "@isagentready/outbound-transport";
@@ -56,12 +56,38 @@ const retry = (delaySeconds: number): DeliveryStep => ({ kind: "retry", delaySec
 /** The most attempts of an MCP event. Port of `@maximum_attempts`. */
 export const MCP_MAX_ATTEMPTS = 8;
 
+/**
+ * The sweep sends a claimed e-mail or webhook again only in the 23 hours after
+ * its alert. A stopped worker can have sent the e-mail. The mail provider knows
+ * the idempotency key for 24 hours, so inside this window it sends no second
+ * e-mail. The claim checks the window again, because the queue can be late.
+ */
+export const RESEND_WINDOW_MS = 82_800_000;
+
+/** The guard of a message of the sweep, or `null` for another message. */
+const resendGuard = (attempts: number | undefined): Effect.Effect<ResendGuard | null> =>
+  attempts === undefined
+    ? Effect.succeed(null)
+    : Effect.map(Clock.currentTimeMillis, (now) => ({
+        attempts,
+        insertedAfter: now - RESEND_WINDOW_MS,
+      }));
+
 /** The lease of a claim. A message that meets a live claim waits this long. */
 const LEASE_SECONDS = 120;
 
-/** The step when the claim gave nothing: a final delivery ends, a live claim waits. */
-const unclaimed = (deliveryId: string): Effect.Effect<DeliveryStep, QueryError, Monitoring> =>
+/**
+ * The step when the claim gave nothing: a final delivery ends, a live claim
+ * waits. A message of the sweep ends too, because another worker has the row.
+ */
+const unclaimed = (
+  deliveryId: string,
+  resend: ResendGuard | null,
+): Effect.Effect<DeliveryStep, QueryError, Monitoring> =>
   Effect.gen(function* () {
+    if (resend !== null) {
+      return done("final");
+    }
     const row = yield* (yield* Monitoring).getDelivery(deliveryId);
     return Option.isSome(row) && row.value.status === "pending"
       ? retry(LEASE_SECONDS)
@@ -78,29 +104,36 @@ const websiteDomain = (websiteId: string): Effect.Effect<string, QueryError, Sca
  * True for the alert of an expired ownership that a new proof restored. Its
  * e-mail asks for a confirmation that the owner already gave. A new proof
  * moves the expiry past the alert, and a later loss does not move it back.
+ * It reads the site again, because the proof can come while the e-mail is built.
  */
 const isRenewed = (
   alert: Pick<MonitoringAlertRow, "kind" | "payload" | "inserted_at">,
-  site: MonitoredSiteRow,
-): boolean =>
-  alert.kind === "ownership_lost" &&
-  fieldOf(alert.payload, "reason") === "expired" &&
-  site.ownership_expires_at !== null &&
-  site.ownership_expires_at > alert.inserted_at;
+  siteId: string,
+): Effect.Effect<boolean, QueryError, Monitoring> =>
+  alert.kind === "ownership_lost" && fieldOf(alert.payload, "reason") === "expired"
+    ? Effect.map(
+        Effect.flatMap(Monitoring, (monitoring) => monitoring.getSite(siteId)),
+        Option.exists((site) => (site.ownership_expires_at ?? 0) > alert.inserted_at),
+      )
+    : Effect.succeed(false);
 
 /**
  * Sends one alert e-mail. Port of `deliver_email/2`: a failed send counts
  * an attempt; the fifth failed attempt is final. The e-mail of an expiry is
- * not sent after a new proof.
+ * not sent after a new proof. The check is the last step before the send. A
+ * proof that is stored during the send comes too late. `seenAttempts` comes
+ * from a message of the sweep (`Jobs.unsentDeliveryMessages`).
  */
 export const deliverEmail = (
   deliveryId: string,
+  seenAttempts?: number,
 ): Effect.Effect<DeliveryStep, QueryError, Monitoring | Scanning | Mailer | MonitoringConfig> =>
   Effect.gen(function* () {
     const monitoring = yield* Monitoring;
-    const claim = yield* monitoring.claimDelivery(deliveryId, "email");
+    const resend = yield* resendGuard(seenAttempts);
+    const claim = yield* monitoring.claimDelivery(deliveryId, "email", resend);
     if (Option.isNone(claim)) {
-      return yield* unclaimed(deliveryId);
+      return yield* unclaimed(deliveryId, resend);
     }
     const { delivery, channel, alert } = claim.value;
     const site = Option.getOrNull(yield* monitoring.getSite(channel.monitored_site_id));
@@ -108,16 +141,16 @@ export const deliverEmail = (
       yield* monitoring.finishDelivery(claim.value, { status: "failed", error: "site_missing" });
       return done("failed");
     }
-    if (isRenewed(alert, site)) {
-      yield* monitoring.finishDelivery(claim.value, { status: "failed", error: RENEWED_ERROR });
-      return done("skipped");
-    }
     const email = yield* alertEmail({
       to: channel.target,
       alert,
       site: { id: site.id, locale: site.locale },
       domain: yield* websiteDomain(site.website_id),
     });
+    if (yield* isRenewed(alert, site.id)) {
+      yield* monitoring.finishDelivery(claim.value, { status: "failed", error: RENEWED_ERROR });
+      return done("skipped");
+    }
     const sent = yield* Effect.result(
       (yield* Mailer).send({ ...email, idempotencyKey: delivery.id }),
     );
@@ -138,16 +171,19 @@ export const deliverEmail = (
 /**
  * Sends one signed webhook through the pinned transport. Port of
  * `deliver_webhook/2`: 2xx delivers, 410 disables the channel, another 4xx
- * fails, 408, 425, 429, 5xx and transport failures retry.
+ * fails, 408, 425, 429, 5xx and transport failures retry. `seenAttempts` comes
+ * from a message of the sweep.
  */
 export const deliverWebhook = (
   deliveryId: string,
+  seenAttempts?: number,
 ): Effect.Effect<DeliveryStep, QueryError, Monitoring | OutboundTransport | MonitoringSecrets> =>
   Effect.gen(function* () {
     const monitoring = yield* Monitoring;
-    const claim = yield* monitoring.claimDelivery(deliveryId, "webhook");
+    const resend = yield* resendGuard(seenAttempts);
+    const claim = yield* monitoring.claimDelivery(deliveryId, "webhook", resend);
     if (Option.isNone(claim)) {
-      return yield* unclaimed(deliveryId);
+      return yield* unclaimed(deliveryId, resend);
     }
     const { delivery, channel, alert } = claim.value;
     const response = yield* postSignedWebhook(channel, {
@@ -281,16 +317,34 @@ const eventMatches = (
   claim.subscription.event_name === `monitoring.${claim.alert.kind}` &&
   claim.alert.inserted_at >= claim.subscription.activated_at;
 
+/** The step when the claim of an MCP event gave nothing. The rules are those of `unclaimed`. */
+const unclaimedEvent = (input: {
+  readonly deliveryId: string;
+  readonly updatedAt?: number | undefined;
+}): Effect.Effect<DeliveryStep, QueryError, McpEvents> =>
+  Effect.gen(function* () {
+    if (input.updatedAt !== undefined) {
+      return done("final");
+    }
+    const row = yield* (yield* McpEvents).getDelivery(input.deliveryId);
+    return Option.exists(row, (delivery) => delivery.status === "pending")
+      ? retry(LEASE_SECONDS)
+      : done("final");
+  });
+
 /**
  * Sends one MCP event. Port of `Events.Delivery.deliver/2`. The claim skips
  * a subscription that may no longer receive events; this function also
  * skips an alert of another site, another event name, or an alert from
  * before the subscription. `attempt` is the attempt number of the queue
- * message (1 for the first).
+ * message (1 for the first). The last attempt is final before the send, so no
+ * worker sends an event more than `MCP_MAX_ATTEMPTS` times. `updatedAt` comes
+ * from a message of the sweep.
  */
 export const deliverMcpEvent = (input: {
   readonly deliveryId: string;
   readonly attempt: number;
+  readonly updatedAt?: number | undefined;
 }): Effect.Effect<
   DeliveryStep,
   QueryError,
@@ -298,12 +352,12 @@ export const deliverMcpEvent = (input: {
 > =>
   Effect.gen(function* () {
     const events = yield* McpEvents;
-    const claimed = yield* events.claimDelivery(input.deliveryId);
+    const claimed = yield* events.claimDelivery(input.deliveryId, {
+      last: input.attempt >= MCP_MAX_ATTEMPTS,
+      updatedAt: input.updatedAt,
+    });
     if (Option.isNone(claimed)) {
-      const row = yield* events.getDelivery(input.deliveryId);
-      return Option.exists(row, (delivery) => delivery.status === "pending")
-        ? retry(LEASE_SECONDS)
-        : done("final");
+      return yield* unclaimedEvent(input);
     }
     const claim = claimed.value;
     const target = yield* mcpTarget(claim);

@@ -15,8 +15,8 @@
  *   retryable channel e-mail) is a new message with a delay, so the queue
  *   attempts of a message count only failures of this code.
  * - A message that is lost after its batch comes back through a sweep:
- *   the outbox (channel e-mails, scan starts), the waiting runs
- *   (evaluations) and the late alarms (site alarms).
+ *   the outbox (channel e-mails, scan starts), the stranded deliveries, the
+ *   waiting runs (evaluations) and the late alarms (site alarms).
  */
 import type { DnsResolver } from "@isagentready/monitoring/DnsOwnership";
 import type { NotFound } from "@isagentready/monitoring/Errors";
@@ -99,22 +99,32 @@ const SHORT_RETRY_SECONDS = 60;
 
 /** The messages of new alert deliveries. */
 const deliveryMessages = (input: {
-  readonly deliveries: ReadonlyArray<NewDelivery>;
-  readonly mcpDeliveries?: ReadonlyArray<{ readonly id: string }>;
+  readonly deliveries: ReadonlyArray<NewDelivery & { readonly attempts?: number }>;
+  /** Without `attempt`, the message is the first attempt. */
+  readonly mcpDeliveries?: ReadonlyArray<{
+    readonly id: string;
+    readonly attempt?: number;
+    readonly updatedAt?: number;
+  }>;
 }): ReadonlyArray<Send> => [
-  ...Arr.map(input.deliveries, (delivery) =>
-    now(
-      delivery.kind === "email"
-        ? { _tag: "EmailDelivery", deliveryId: delivery.id }
-        : { _tag: "WebhookDelivery", deliveryId: delivery.id },
-    ),
+  ...Arr.map(input.deliveries, ({ id, kind, attempts }) =>
+    now({
+      _tag: kind === "email" ? "EmailDelivery" : "WebhookDelivery",
+      deliveryId: id,
+      ...(attempts === undefined ? {} : { seenAttempts: attempts }),
+    }),
   ),
-  ...Arr.map(input.mcpDeliveries ?? [], (delivery) =>
-    now({ _tag: "McpDelivery", deliveryId: delivery.id, attempt: 1 }),
+  ...Arr.map(input.mcpDeliveries ?? [], ({ id, attempt = 1, updatedAt }) =>
+    now({
+      _tag: "McpDelivery",
+      deliveryId: id,
+      attempt,
+      ...(updatedAt === undefined ? {} : { updatedAt }),
+    }),
   ),
 ];
 
-/** The follow-up of a delivery step: a retry is the same message later. */
+/** The follow-up of a delivery step: a retry is a later message, without the state that a sweep saw. */
 const deliveryFollowUp = (step: DeliveryStep, retry: MonitoringMessage): ReadonlyArray<Send> =>
   step.kind === "retry" ? [after(retry, step.delaySeconds)] : [];
 
@@ -238,17 +248,22 @@ export const handleMessage = (
     case "Recheck":
       return recheck(message);
     case "EmailDelivery":
-      return Effect.flatMap(deliverEmail(message.deliveryId), (step) =>
-        send(deliveryFollowUp(step, message)),
+      return Effect.flatMap(deliverEmail(message.deliveryId, message.seenAttempts), (step) =>
+        send(deliveryFollowUp(step, { _tag: "EmailDelivery", deliveryId: message.deliveryId })),
       );
     case "WebhookDelivery":
-      return Effect.flatMap(deliverWebhook(message.deliveryId), (step) =>
-        send(deliveryFollowUp(step, message)),
+      return Effect.flatMap(deliverWebhook(message.deliveryId, message.seenAttempts), (step) =>
+        send(deliveryFollowUp(step, { _tag: "WebhookDelivery", deliveryId: message.deliveryId })),
       );
     case "McpDelivery":
-      return Effect.flatMap(
-        deliverMcpEvent({ deliveryId: message.deliveryId, attempt: message.attempt }),
-        (step) => send(deliveryFollowUp(step, { ...message, attempt: message.attempt + 1 })),
+      return Effect.flatMap(deliverMcpEvent(message), (step) =>
+        send(
+          deliveryFollowUp(step, {
+            _tag: "McpDelivery",
+            deliveryId: message.deliveryId,
+            attempt: message.attempt + 1,
+          }),
+        ),
       );
     case "ChannelEmail":
       return channelEmail(message);

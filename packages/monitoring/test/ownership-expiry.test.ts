@@ -11,6 +11,7 @@ import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
 import { Monitoring } from "@isagentready/db/Monitoring";
+import { Scanning } from "@isagentready/db/Scanning";
 import { OutboundTransport } from "@isagentready/outbound-transport";
 import {
   consumeRequest,
@@ -22,7 +23,7 @@ import { deliverEmail } from "../src/Deliveries.ts";
 import { lateSiteAlarms, runSiteAlarm } from "../src/Jobs.ts";
 import { proofUrl } from "../src/Ownership.ts";
 import { recheckOwnership, verifyPendingSetup } from "../src/OwnershipChecks.ts";
-import { nextAlarmAt } from "../src/Schedule.ts";
+import { alarmJitterMs, nextAlarmAt } from "../src/Schedule.ts";
 import { lastLink, sessionId, verifiedBrowserSite } from "./access-helpers.ts";
 import { channels, runWithScan } from "./delivery-helpers.ts";
 import { DAY, verifiedSite } from "./fixtures.ts";
@@ -289,6 +290,7 @@ describe("The limit of the late alarm job", () => {
               recheckWindowMs: 7 * DAY,
               recheckIntervalMs: 5 * MINUTE,
               expiryGraceMs: 5 * MINUTE,
+              slotJitterMs: 5 * MINUTE,
             }),
             Arr.map((site) => site.id),
           ),
@@ -316,7 +318,57 @@ describe("The limit of the late alarm job", () => {
   );
 });
 
+describe("The slots of the late alarm job", () => {
+  it.effect("do not hide an expired site behind slots that the jitter still delays", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const now = END + DAY;
+      const ids = [
+        yield* expiringSite("jitter-one.example.com"),
+        yield* expiringSite("jitter-two.example.com"),
+        yield* expiringSite("jitter-three.example.com"),
+      ];
+      // The two sites with the most jitter have a slot that passed 10 minutes and 1 ms ago.
+      const [expired = "", ...slots] = Arr.sort(ids, Order.mapInput(Order.Number, alarmJitterMs));
+      yield* TestClock.setTime(now);
+      yield* sql`UPDATE monitored_sites SET ownership_expires_at = ${now + 20 * DAY},
+        next_run_at = ${now - 10 * MINUTE - 1} WHERE id <> ${expired}`;
+      yield* sql`UPDATE monitored_sites SET status = 'paused', schedule = NULL, next_run_at = NULL,
+        ownership_expires_at = ${now - 15 * MINUTE} WHERE id = ${expired}`;
+      expect(yield* lateSiteAlarms(2)).toEqual([expired]);
+      // The longest jitter has also passed, so each slot is late.
+      yield* TestClock.setTime(now + 5 * MINUTE);
+      expect(Arr.sort(yield* lateSiteAlarms(3), Order.String)).toEqual(
+        Arr.sort([expired, ...slots], Order.String),
+      );
+    }).pipe(Effect.provide(flowLayer)),
+  );
+});
+
 describe("A renewed proof at the expiry", () => {
+  it.effect("stops the e-mail when it is stored while the consumer builds the e-mail", () =>
+    Effect.gen(function* () {
+      const siteId = yield* expiringSite("renewed-build.example.com");
+      yield* TestClock.setTime(END);
+      const { deliveries } = yield* runSiteAlarm(siteId);
+      const email = Option.getOrThrow(Arr.findFirst(deliveries, ({ kind }) => kind === "email"));
+      const scanning = yield* Scanning;
+      const monitoring = yield* Monitoring;
+      const renew = otherWrite(siteId, {
+        status: "verified",
+        ownership_expires_at: END + 30 * DAY,
+      }).pipe(Effect.provideService(Monitoring, monitoring), Effect.orDie);
+      const step = yield* deliverEmail(email.id).pipe(
+        Effect.provideService(Scanning, {
+          ...scanning,
+          getWebsite: (id) => Effect.andThen(renew, scanning.getWebsite(id)),
+        }),
+      );
+      expect(step).toEqual({ kind: "done", status: "skipped" });
+      expect(yield* Ref.get((yield* Harness).mail)).toEqual([]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("wins when it is stored after the alarm read the site", () =>
     Effect.gen(function* () {
       const siteId = yield* expiringSite("renewed-first.example.com");
