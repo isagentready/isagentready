@@ -627,6 +627,8 @@ describe("the monitoring page logic", () => {
         session: { _tag: "Keep" },
         form: null,
       });
+      const mail = yield* Ref.get(harness.mail);
+      expect(Arr.map(mail, (entry) => Str.toLowerCase(entry.to))).toEqual(["owner@example.com"]);
       expect((yield* view(site.token, site.siteId)).view._tag).toBe("Site");
       // The link of the mail gives the fresh sign-in that the save needs.
       const link = yield* consumeAccessLink({ token: yield* lastLinkToken, locale: "en" }).pipe(
@@ -663,7 +665,12 @@ describe("the monitoring page logic", () => {
         redirect: "/en/monitoring",
         session: { _tag: "Keep" },
       });
-      expect((yield* save("")).session).toEqual({ _tag: "Clear" });
+      // A double click posts the old session again. The browser has the new cookie by then.
+      expect(yield* save(site.token)).toMatchObject({
+        redirect: "/en/monitoring",
+        session: { _tag: "Keep" },
+      });
+      expect((yield* view(workspace)).view._tag).toBe("Workspace");
     }).pipe(Effect.provide(flowLayer)),
   );
 
