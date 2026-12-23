@@ -68,6 +68,8 @@ Each item in `issues[]` gains `checkpoint_id`, `ar_practice_ids`, `stage`, `stre
 
 A `grade` can be one letter lower than before for the same `score`. The `score` of a profile, `overall_score` and `letter_grade` did not change. Scans of older methodologies keep their values.
 
+The `profiles` of contract 3.2 now have the same values, with one difference. MCP and A2A give contract 3.2 by default, so their `profiles` changed too. A profile with `completeness: "incomplete"` has `applicable: null` in contract 3.2 and `applicable: false` in API v1.
+
 ## Checks of an interface in contract 3.2
 
 Some checks of `2027-01` need an API, an MCP server or another surface, for example `ia.openapi`. For a site without that surface, contract 3.2 and API v1 now agree with contract 4.0:
@@ -148,6 +150,12 @@ curl --fail-with-body --header "Content-Type: application/json" \
 ### Markdown and prompt
 
 - `PublicReport.Markdown`: each checkpoint line adds the stable id, the stage, the strength and the AR ids. A failing checkpoint adds its fix steps, its verify command and its rescan command. Each issue adds the same labels.
+- The Markdown of a scan under `2027-01` agrees with API v1:
+  - The grade of a purpose profile uses the bands of `2027-01`. A profile that does not apply shows "Not applicable".
+  - A failed check with `applicable: false` shows "not applicable" and has no fix steps and no verify command.
+  - An evidence category shows "Not scored under this methodology", because the headline comes from four other categories.
+  - After a failed access gate, the checks that remain keep their fix steps.
+- The compact MCP text of a report has `applicable` for each check.
 - `PublicReport.Prompt`: each issue adds the stable id, the stage, the strength, the AR ids and the fix steps. The verification line uses the per-checkpoint verify data and tells the reader to run the command only with consent. A report without contract data keeps the generic verification sentence.
 - The prompt budget stays at 24000 bytes. When the full block of an issue (with fix steps and code examples) does not fit, the prompt uses the short block of that issue (without fix steps). Thus the fix steps never remove an issue that fits in its short form.
 
