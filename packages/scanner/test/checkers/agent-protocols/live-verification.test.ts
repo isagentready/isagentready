@@ -1139,6 +1139,10 @@ describe("4.19 Live OpenAPI verification", () => {
     ["application/*", "application/", "partial"],
     ["text/plain;format=flowed", "text/plain; format=fixed", "partial"],
     ['text/plain; charset="UTF-8"', "text/plain;charset=utf-8", "pass"],
+    ["text/plain;charset=utf-8", 'text/plain;charset="UTF\\-8"', "pass"],
+    ["multipart/mixed;boundary=ABC", "multipart/mixed;boundary=abc", "partial"],
+    ['multipart/mixed;boundary="abc=1"', 'multipart/mixed;boundary="abc=2"', "partial"],
+    ["*/*", "text/(plain)", "partial"],
   ])("compares the documented media type %s with %s", ([documented, actual, status]) =>
     Effect.gen(function* () {
       const live = makeLiveFetcher();

@@ -432,23 +432,36 @@ const responseClass = (status: number | null): string => {
     : "unknown";
 };
 
-/** The media type without its parameters, lowercased. */
-const mediaType = (type: string): string => {
-  const separator = Str.indexOf(";")(type);
-  return downcase(trim(Option.isSome(separator) ? Str.slice(type, 0, separator.value) : type));
+interface MediaType {
+  /** The type and the subtype, lowercased. */
+  readonly essence: string;
+  readonly parameters: ReadonlyMap<string, string>;
+}
+
+/** A parameter value without quotes and escapes. Only `charset` ignores the case. */
+const parameterValue = (name: string, raw: string): string => {
+  const value = Str.startsWith(raw, '"')
+    ? Str.replace(Str.replace(raw, /^"|"$/g, ""), /\\(.)/g, "$1")
+    : raw;
+  return name === "charset" ? downcase(value) : value;
 };
 
-/** The parameters of a media type, lowercased and without quotes. */
-const mediaParameters = (type: string): ReadonlyMap<string, string> =>
-  new Map(
-    Arr.map(Arr.drop(Str.split(type, ";"), 1), (parameter) => {
-      const [name, value = ""] = Str.split(downcase(parameter), "=");
-      return [trim(name), Str.replace(trim(value), /^"|"$/g, "")] as const;
-    }),
-  );
+const readMediaType = (text: string): MediaType => {
+  const [essence, ...parameters] = Str.split(text, ";");
+  return {
+    essence: downcase(trim(essence)),
+    parameters: new Map(
+      Arr.map(parameters, (parameter) => {
+        const [key, ...rest] = Str.split(parameter, "=");
+        const name = downcase(trim(key));
+        return [name, parameterValue(name, trim(Arr.join(rest, "=")))] as const;
+      }),
+    ),
+  };
+};
 
-// Two runs without a slash or white space around one slash: linear.
-const completeMediaType = /^[^/\s]+\/[^/\s]+$/;
+// Two runs of token characters (RFC 9110, section 5.6.2) around one slash: linear.
+const completeMediaType = /^[!#$%&'*+.^`|~\w-]+\/[!#$%&'*+.^`|~\w-]+$/;
 
 const matchesRange = (range: string, actual: string): boolean =>
   range === "*/*" ||
@@ -460,17 +473,13 @@ const matchesRange = (range: string, actual: string): boolean =>
  * media type or a range, for example `application/*`. A parameter counts only
  * when both sides give it: a server can leave out `charset`.
  */
-const matchesMediaType = (documented: string, actual: string): boolean => {
-  const type = mediaType(actual);
-  if (!completeMediaType.test(type) || !matchesRange(mediaType(documented), type)) {
-    return false;
-  }
-  const given = mediaParameters(actual);
-  return Arr.every(
-    [...mediaParameters(documented)],
-    ([name, value]) => (given.get(name) ?? value) === value,
+const matchesMediaType = (documented: MediaType, actual: MediaType): boolean =>
+  completeMediaType.test(actual.essence) &&
+  matchesRange(documented.essence, actual.essence) &&
+  Arr.every(
+    [...documented.parameters],
+    ([name, value]) => (actual.parameters.get(name) ?? value) === value,
   );
-};
 
 const responseMatchesSpec = (
   response: PageResult,
@@ -491,8 +500,8 @@ const responseMatchesSpec = (
   if (types.length === 0) {
     return true;
   }
-  const actual = response.headers["content-type"] ?? "";
-  return Arr.some(types, (type) => matchesMediaType(type, actual));
+  const actual = readMediaType(response.headers["content-type"] ?? "");
+  return Arr.some(types, (type) => matchesMediaType(readMediaType(type), actual));
 };
 
 interface ObservedResponse {
