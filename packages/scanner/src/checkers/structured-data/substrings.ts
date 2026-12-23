@@ -148,6 +148,64 @@ const automatonSearch = (text: string, needles: ReadonlyArray<string>): Readonly
   return new Set(Arr.filter(sorted, (_needle, index) => seen[ends[index] ?? 0] === 1));
 };
 
+/** One place where a needle occurs in a text. */
+export interface Occurrence {
+  readonly needle: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+/** For each node, the needle that ends there (or -1) and the next shorter suffix where a needle ends (or 0). */
+const needleEnds = ({
+  size,
+  fail,
+  ends,
+}: Automaton): { readonly needleAt: Int32Array; readonly shorter: Int32Array } => {
+  const needleAt = new Int32Array(size).fill(-1);
+  ends.forEach((node, index) => {
+    needleAt[node] = index;
+  });
+  const shorter = new Int32Array(size);
+  // The failure link has a lower number, so its own link is known.
+  for (let node = 1; node < size; node += 1) {
+    const suffix = fail[node] ?? 0;
+    shorter[node] = (needleAt[suffix] ?? -1) >= 0 ? suffix : (shorter[suffix] ?? 0);
+  }
+  return { needleAt, shorter };
+};
+
+/**
+ * Each place where a needle occurs in `text`, in the order of the ends and at
+ * one end the longest first. `undefined` when there are more than `limit`
+ * places: needles that hold each other can occur at many places of a hostile
+ * text, and the list would take quadratic time.
+ */
+export const substringOccurrences = (
+  text: string,
+  needles: ReadonlyArray<string>,
+  limit: number,
+): ReadonlyArray<Occurrence> | undefined => {
+  const sorted = Arr.filter([...new Set(needles)], (needle) => needle !== "").sort();
+  const automaton = buildAutomaton(sorted);
+  const { needleAt, shorter } = needleEnds(automaton);
+  const occurrences: Array<Occurrence> = [];
+  let state = 0;
+  for (let position = 0; position < text.length; position += 1) {
+    state = nextState(automaton, automaton.fail, state, codeUnit(text, position));
+    let match = (needleAt[state] ?? -1) >= 0 ? state : (shorter[state] ?? 0);
+    while (match !== 0) {
+      if (occurrences.length >= limit) {
+        return undefined;
+      }
+      const needle = sorted[needleAt[match] ?? -1] ?? "";
+      const end = position + 1;
+      occurrences.push({ needle, start: end - needle.length, end });
+      match = shorter[match] ?? 0;
+    }
+  }
+  return occurrences;
+};
+
 /** The needles that occur in `text`. The empty needle is never in the result. */
 export const foundSubstrings = (
   text: string,

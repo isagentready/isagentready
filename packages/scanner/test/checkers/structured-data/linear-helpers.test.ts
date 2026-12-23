@@ -10,6 +10,7 @@ import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/s
 import {
   buildAutomaton,
   foundSubstrings,
+  substringOccurrences,
 } from "../../../src/checkers/structured-data/substrings.ts";
 import {
   buildTextTree,
@@ -116,6 +117,38 @@ describe("foundSubstrings", () => {
     },
     heavyTestTimeout,
   );
+});
+
+describe("substringOccurrences", () => {
+  it("gives the same places as a search at each position", () => {
+    const next = random(11);
+    const word = (size: number): string =>
+      Arr.join(
+        Arr.makeBy(size, () => pick(next, ["a", "b", "é", "😀"], "a")),
+        "",
+      );
+    for (let round = 0; round < 200; round += 1) {
+      const haystack = word(Math.floor(next() * 60));
+      const needles = Arr.makeBy(Math.floor(next() * 12), () => word(Math.floor(next() * 5)));
+      const longestFirst = Arr.filter([...new Set(needles)], (needle) => needle !== "").sort(
+        (left, right) => right.length - left.length,
+      );
+      const expected = Arr.flatMap(
+        Arr.makeBy(haystack.length + 1, (end) => end),
+        (end) =>
+          Arr.flatMap(longestFirst, (needle) => {
+            const start = end - needle.length;
+            return start >= 0 && Str.slice(start, end)(haystack) === needle
+              ? [{ needle, start, end }]
+              : [];
+          }),
+      );
+      expect(substringOccurrences(haystack, needles, expected.length)).toEqual(expected);
+      if (expected.length > 0) {
+        expect(substringOccurrences(haystack, needles, expected.length - 1)).toBeUndefined();
+      }
+    }
+  });
 });
 
 const tags = ["div", "section", "h2", "h3", "p", "span", "br", "script", "summary", "button"];

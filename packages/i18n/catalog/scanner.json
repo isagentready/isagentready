@@ -226,6 +226,20 @@
       }
     },
     {
+      "id": "scanner_a_question_or_an_answer_in_3cd7199f",
+      "context": null,
+      "msgid": "A question or an answer in the FAQPage schema starts or ends in the middle of a word or a number on the page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een vraag of antwoord in het FAQPage-schema begint of eindigt midden in een woord of getal op de pagina."
+        ]
+      }
+    },
+    {
       "id": "scanner_a_randomized_unknown_path_redirected_to_dac9a1a0",
       "context": null,
       "msgid": "A randomized unknown path redirected to another origin instead of returning 404.",
@@ -3181,6 +3195,20 @@
       }
     },
     {
+      "id": "scanner_at_least_one_answer_in_the_36345491",
+      "context": null,
+      "msgid": "At least one answer in the FAQPage schema does not stand below its question on the page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Minstens één antwoord in het FAQPage-schema staat op de pagina niet onder de eigen vraag."
+        ]
+      }
+    },
+    {
       "id": "scanner_auth_documentation_describes_self_serve_api_5f4d13d3",
       "context": null,
       "msgid": "Auth documentation describes self-serve API-key creation (named scopes: %{scopes}). Authentication was not attempted.",
@@ -4151,6 +4179,20 @@
         ],
         "nl": [
           "Content-Usage-voorkeuren"
+        ]
+      }
+    },
+    {
+      "id": "scanner_copy_the_complete_text_of_each_12df9147",
+      "context": null,
+      "msgid": "Copy the complete text of each visible question and answer into the FAQPage schema.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Neem de volledige tekst van elke zichtbare vraag en elk zichtbaar antwoord over in het FAQPage-schema."
         ]
       }
     },
@@ -6384,6 +6426,20 @@
         ],
         "nl": [
           "Geef elke eigen widget, zoals een tab, een menu of een schakelaar, het statusattribuut dat erbij past: aria-expanded, aria-selected, aria-checked, aria-current of aria-pressed. De native elementen details, summary en dialog tonen hun eigen status."
+        ]
+      }
+    },
+    {
+      "id": "scanner_give_each_question_in_the_faqpage_17eb1cdd",
+      "context": null,
+      "msgid": "Give each Question in the FAQPage schema the answer that the page shows for that question.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geef elke Question in het FAQPage-schema het antwoord dat de pagina bij die vraag toont."
         ]
       }
     },

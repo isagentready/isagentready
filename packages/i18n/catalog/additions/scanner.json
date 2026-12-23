@@ -8820,6 +8820,62 @@
           "Deze pagina, zonder doorverwijzing naar een andere site"
         ]
       }
+    },
+    {
+      "id": "scanner_copy_the_complete_text_of_each_12df9147",
+      "context": null,
+      "msgid": "Copy the complete text of each visible question and answer into the FAQPage schema.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Neem de volledige tekst van elke zichtbare vraag en elk zichtbaar antwoord over in het FAQPage-schema."
+        ]
+      }
+    },
+    {
+      "id": "scanner_give_each_question_in_the_faqpage_17eb1cdd",
+      "context": null,
+      "msgid": "Give each Question in the FAQPage schema the answer that the page shows for that question.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geef elke Question in het FAQPage-schema het antwoord dat de pagina bij die vraag toont."
+        ]
+      }
+    },
+    {
+      "id": "scanner_at_least_one_answer_in_the_36345491",
+      "context": null,
+      "msgid": "At least one answer in the FAQPage schema does not stand below its question on the page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Minstens één antwoord in het FAQPage-schema staat op de pagina niet onder de eigen vraag."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_question_or_an_answer_in_3cd7199f",
+      "context": null,
+      "msgid": "A question or an answer in the FAQPage schema starts or ends in the middle of a word or a number on the page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een vraag of antwoord in het FAQPage-schema begint of eindigt midden in een woord of getal op de pagina."
+        ]
+      }
     }
   ]
 }

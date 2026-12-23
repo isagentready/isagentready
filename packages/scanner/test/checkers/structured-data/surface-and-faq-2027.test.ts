@@ -345,7 +345,8 @@ describe("the FAQ match of 2.7", () => {
           parseDocument(
             `<main class="faq">${Str.repeat(size)("<div><h3>How?</h3>")}${Str.repeat(size)("</div>")}</main>`,
           ),
-        (document) => visibleFaq(document, { rule: "items", pageUrl: home }),
+        (document) =>
+          visibleFaq(document, { rule: "items", answers: "own_question", pageUrl: home }),
       );
     },
     heavyTestTimeout,
