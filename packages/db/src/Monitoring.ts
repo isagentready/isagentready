@@ -1180,6 +1180,18 @@ const make = Effect.gen(function* () {
           ORDER BY occurred_at DESC, inserted_at DESC, id DESC LIMIT ${limit}`,
     );
 
+  /** The newest `schedule_updated` event of a site. The number of other events does not matter. */
+  const latestScheduleEvent = (
+    siteId: string,
+  ): Effect.Effect<Option.Option<MonitoringEventRow>, QueryError> =>
+    db.first(
+      "monitoring.latestScheduleEvent",
+      MonitoringEventRow,
+      sql`SELECT * FROM monitoring_events
+          WHERE monitored_site_id = ${siteId} AND kind = 'schedule_updated'
+          ORDER BY occurred_at DESC, inserted_at DESC, id DESC LIMIT 1`,
+    );
+
   /** The alerts of runs, with one JSON parameter. Port of `DashboardSnapshot.load_alerts/3`. */
   const alertsForRuns = (
     siteId: string,
@@ -1506,6 +1518,7 @@ const make = Effect.gen(function* () {
     claimDelivery,
     finishDelivery,
     events,
+    latestScheduleEvent,
     alertsForRuns,
     deliveriesForAlerts,
     latestRunsForAccount,

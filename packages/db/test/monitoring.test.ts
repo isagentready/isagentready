@@ -3,13 +3,16 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
 import { DELIVERY_CLAIM_TIMEOUT_MS, Monitoring, OUTBOX_MAX_ATTEMPTS } from "../src/Monitoring.ts";
 import type { MonitoredSiteRow } from "../src/Rows.ts";
 import { Scanning } from "../src/Scanning.ts";
 import { completedScan, monitoredSite, pendingScan, website } from "./support/fixtures.ts";
 import { withDatabase } from "./support/layers.ts";
+import { type RecordedStatement, recordingSqliteTestLayer } from "./support/sqlite-client.ts";
 
 const layer = withDatabase(Layer.merge(Monitoring.layer, Scanning.layer));
 const DAY = 86_400_000;
@@ -943,5 +946,46 @@ describe("Monitoring evaluation sweeper", () => {
       yield* scanning.failScan(run.scan_id, "boom");
       expect(yield* monitoring.awaitingRuns()).toEqual([{ id: run.id, siteId }]);
     }).pipe(Effect.provide(layer)),
+  );
+});
+
+describe("Monitoring.latestScheduleEvent", () => {
+  const log: Array<RecordedStatement> = [];
+  const recordingLayer = Layer.merge(Monitoring.layer, Scanning.layer).pipe(
+    Layer.provideMerge(Layer.merge(recordingSqliteTestLayer(log), SecureRandom.layerWebCrypto)),
+  );
+
+  it.effect("reads the newest schedule event of the site from the timeline index", () =>
+    Effect.gen(function* () {
+      const monitoring = yield* Monitoring;
+      const sql = yield* SqlClient.SqlClient;
+      const siteId = yield* monitoredSite((yield* website("a.example")).id);
+      const other = yield* monitoredSite((yield* website("b.example")).id);
+      expect(Option.isNone(yield* monitoring.latestScheduleEvent(siteId))).toBe(true);
+      for (const [id, site, kind, at] of [
+        ["old", siteId, "schedule_updated", 1],
+        ["new", siteId, "schedule_updated", 2],
+        ["pause", siteId, "monitoring_paused", 3],
+        ["other", other, "schedule_updated", 4],
+      ] as const) {
+        yield* sql`INSERT INTO monitoring_events
+            (id, monitored_site_id, kind, event_key, data, occurred_at, inserted_at)
+          VALUES (${id}, ${site}, ${kind}, ${id}, '{"schedule":"weekly"}', ${at}, 1)`;
+      }
+      const latest = Option.getOrThrow(yield* monitoring.latestScheduleEvent(siteId));
+      expect(latest).toMatchObject({ id: "new", data: { schedule: "weekly" } });
+
+      const read = Option.getOrThrow(
+        Arr.findLast(log, (entry) => Str.startsWith("SELECT * FROM monitoring_events")(entry.sql)),
+      );
+      const plan = yield* sql.unsafe<{ readonly detail: string }>(
+        `EXPLAIN QUERY PLAN ${read.sql}`,
+        read.params,
+      );
+      // One step: the index gives the order, without a scan of the table or a sort.
+      expect(Arr.map(plan, (step) => step.detail)).toEqual([
+        expect.stringContaining("monitoring_events_timeline_index (monitored_site_id=?)"),
+      ]);
+    }).pipe(Effect.provide(recordingLayer)),
   );
 });

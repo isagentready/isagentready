@@ -332,6 +332,63 @@ describe("the monitoring page logic", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
+  /** A site with a baseline and the weekly frequency, and the actions of its owner. */
+  const weeklySite = (domain: string) =>
+    Effect.gen(function* () {
+      const ports = yield* pagePorts;
+      const { token, siteId } = yield* verifiedSite(ports, domain);
+      const website = yield* (yield* Scanning).findOrCreateWebsite({
+        domain,
+        url: `https://${domain}`,
+      });
+      const scan = yield* completedScan(website, {
+        at: 123_456,
+        score: 80,
+        checkpoints: [["1.1", "pass"]],
+      });
+      const run = (action: ActionInput["action"], fields: ActionInput["fields"] = {}) =>
+        act(ports, { action, fields, sessionToken: token, siteId });
+      yield* run("choose_baseline", { scan: scan.id, selected_checks: ["1.1"] });
+      yield* run("activate", { schedule: "weekly" });
+      return { run, siteId, view: view(token, siteId) };
+    });
+
+  it.effect("resumes with the weekly frequency after many newer events of other kinds", () =>
+    Effect.gen(function* () {
+      const site = yield* weeklySite("eventful.example.com");
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 150)
+        INSERT INTO monitoring_events
+          (id, monitored_site_id, kind, event_key, data, occurred_at, inserted_at)
+        SELECT 'event-' || i, ${site.siteId}, 'alerts_updated', 'alerts-' || i, '{}',
+          (SELECT max(occurred_at) FROM monitoring_events) + i, 1 FROM n`;
+      yield* site.run("pause");
+      expect((yield* site.run("resume")).notice).toEqual({ kind: "status", key: "resumed" });
+      expect((yield* site.view).view).toMatchObject({
+        _tag: "Site",
+        site: { status: "verified", schedule: "weekly" },
+      });
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("resumes with the frequency that the owner chose after a lost ownership", () =>
+    Effect.gen(function* () {
+      const site = yield* weeklySite("regained.example.com");
+      const sql = yield* SqlClient.SqlClient;
+      // A lost ownership removes the frequency. The new proof keeps the baseline.
+      yield* sql`UPDATE monitored_sites SET schedule = NULL, next_run_at = NULL
+        WHERE id = ${site.siteId}`;
+      yield* TestClock.adjust("1 minute");
+      yield* site.run("activate", { schedule: "daily" });
+      yield* site.run("pause");
+      expect((yield* site.run("resume")).notice).toEqual({ kind: "status", key: "resumed" });
+      expect((yield* site.view).view).toMatchObject({
+        _tag: "Site",
+        site: { status: "verified", schedule: "daily" },
+      });
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("keeps access after a lost ownership and blocks each manage action", () =>
     Effect.gen(function* () {
       const ports = yield* pagePorts;

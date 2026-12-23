@@ -477,9 +477,10 @@ const siteWrite = <R>(
 /** The latest schedule of a site before a pause. Port of `Monitoring.previous_schedule/1`. */
 const previousSchedule = (siteId: string) =>
   Effect.map(
-    Effect.flatMap(Effect.service(Monitoring), (monitoring) => monitoring.events(siteId, 100)),
-    (events): "daily" | "weekly" => {
-      const latest = Arr.findFirst(events, (event) => event.kind === "schedule_updated");
+    Effect.flatMap(Effect.service(Monitoring), (monitoring) =>
+      monitoring.latestScheduleEvent(siteId),
+    ),
+    (latest): "daily" | "weekly" => {
       const data: unknown = Option.isSome(latest) ? latest.value.data : null;
       return typeof data === "object" && data !== null && Reflect.get(data, "schedule") === "weekly"
         ? "weekly"
