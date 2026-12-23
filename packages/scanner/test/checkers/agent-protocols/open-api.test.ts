@@ -701,6 +701,29 @@ describe("4.17 OpenAPI actionability quality", () => {
     expect(bindings(checkpoint)["typed_inputs"]).toBe(typed);
   });
 
+  it.each<readonly [string, JsonObject, string]>([
+    ["3.1.0", { type: ["bogus"] }, "0"],
+    ["3.1.0", { type: ["string", 42] }, "0"],
+    ["3.1.0", { type: ["string", "string"] }, "0"],
+    ["3.2.0", { type: ["string", "null"] }, "1"],
+    ["3.0.4", { type: ["string", "null"] }, "0"],
+    ["3.0.4", { const: "a" }, "0"],
+    ["3.0.4", { type: "string" }, "1"],
+  ])("reads the schema of OpenAPI %s by its own version: %j", (openapi, schema, typed) => {
+    const parameters = [{ name: "q", in: "query", schema }];
+    const checkpoint = openApiQuality(
+      { openapi, paths: { "/items": { get: { parameters } } } },
+      specUrl,
+    );
+    expect(bindings(checkpoint)["typed_inputs"]).toBe(typed);
+  });
+
+  it("asks for a schema on a Swagger 2.0 body parameter", () => {
+    const parameters = [{ name: "body", in: "body", type: "string" }];
+    const checkpoint = openApiQuality(swagger({ parameters }), specUrl);
+    expect(bindings(checkpoint)["typed_inputs"]).toBe("0");
+  });
+
   it("resolves reusable operation parameters before scoring typed inputs", () => {
     const checkpoint = openApiQuality(
       {

@@ -261,27 +261,33 @@ const isSafeGet = (
       (jsonField(parameter, "required") ?? false) !== true && jsonField(parameter, "in") !== "path",
   );
 
-const urlScheme = /^[a-z]+(?=:)/i;
+const siteAddress = /^([a-z]+):\/\/([^/?#]*)/i;
+
+/** Swagger 2.0 knows four schemes: `http`, `https`, `ws` and `wss`. */
+const maxSwaggerSchemes = 4;
 
 /**
- * The server URL of a Swagger 2.0 document: `schemes`, `host` and `basePath`.
- * An absent `host` or `schemes` is that of the scanned site. `undefined`
- * stands for a `host` or `basePath` that is no string.
+ * The server URL of a Swagger 2.0 operation: `schemes`, `host` and `basePath`.
+ * The operation can replace the `schemes` of the document. An absent `host`
+ * or `schemes` is that of the scanned site. `undefined` stands for a `host`
+ * or `basePath` that is no string.
  */
-const swaggerServer = (baseUrl: string, spec: JsonObject): string | undefined => {
+const swaggerServer = (
+  baseUrl: string,
+  spec: JsonObject,
+  operation: JsonObject,
+): string | undefined => {
   const host = fieldOr(spec, "host", "");
   const basePath = fieldOr(spec, "basePath", "");
   if (typeof host !== "string" || typeof basePath !== "string") {
     return undefined;
   }
-  const path = Str.startsWith(basePath, "/") ? basePath : `/${basePath}`;
-  if (host === "") {
-    return path;
-  }
-  const schemes = Arr.filter(wrap(jsonField(spec, "schemes")), isNonEmpty);
-  const siteScheme = urlScheme.exec(baseUrl)?.[0] ?? "https";
+  const [, siteScheme = "https", siteHost = ""] = siteAddress.exec(baseUrl) ?? [];
+  const listed = wrap(jsonField(operation, "schemes") ?? jsonField(spec, "schemes"));
+  const schemes = Arr.filter(Arr.take(listed, maxSwaggerSchemes), isNonEmpty);
   const scheme = Arr.contains(schemes, siteScheme) ? siteScheme : (schemes[0] ?? siteScheme);
-  return `${scheme}://${host}${path}`;
+  const path = Str.startsWith(basePath, "/") ? basePath : `/${basePath}`;
+  return `${scheme}://${host === "" ? siteHost : host}${path}`;
 };
 
 const operationServer = (
@@ -291,7 +297,7 @@ const operationServer = (
   operation: JsonObject,
 ): string | undefined => {
   if (jsonField(spec, "swagger") === "2.0") {
-    return swaggerServer(baseUrl, spec);
+    return swaggerServer(baseUrl, spec, operation);
   }
   const servers =
     orElse(
@@ -432,15 +438,38 @@ const mediaType = (type: string): string => {
   return downcase(trim(Option.isSome(separator) ? Str.slice(type, 0, separator.value) : type));
 };
 
-/** A key of `content` is a media type or a media type range, for example `application/*`. */
+/** The parameters of a media type, lowercased and without quotes. */
+const mediaParameters = (type: string): ReadonlyMap<string, string> =>
+  new Map(
+    Arr.map(Arr.drop(Str.split(type, ";"), 1), (parameter) => {
+      const [name, value = ""] = Str.split(downcase(parameter), "=");
+      return [trim(name), Str.replace(trim(value), /^"|"$/g, "")] as const;
+    }),
+  );
+
+// Two runs without a slash or white space around one slash: linear.
+const completeMediaType = /^[^/\s]+\/[^/\s]+$/;
+
+const matchesRange = (range: string, actual: string): boolean =>
+  range === "*/*" ||
+  range === actual ||
+  (Str.endsWith(range, "/*") && Str.startsWith(actual, Str.slice(range, 0, -1)));
+
+/**
+ * Whether a response has a documented media type. A key of `content` is a
+ * media type or a range, for example `application/*`. A parameter counts only
+ * when both sides give it: a server can leave out `charset`.
+ */
 const matchesMediaType = (documented: string, actual: string): boolean => {
-  const range = mediaType(documented);
-  if (range === "*/*") {
-    return actual !== "";
+  const type = mediaType(actual);
+  if (!completeMediaType.test(type) || !matchesRange(mediaType(documented), type)) {
+    return false;
   }
-  return Str.endsWith(range, "/*")
-    ? Str.startsWith(actual, Str.slice(range, 0, -1))
-    : range === actual;
+  const given = mediaParameters(actual);
+  return Arr.every(
+    [...mediaParameters(documented)],
+    ([name, value]) => (given.get(name) ?? value) === value,
+  );
 };
 
 const responseMatchesSpec = (
@@ -462,7 +491,7 @@ const responseMatchesSpec = (
   if (types.length === 0) {
     return true;
   }
-  const actual = mediaType(response.headers["content-type"] ?? "");
+  const actual = response.headers["content-type"] ?? "";
   return Arr.some(types, (type) => matchesMediaType(type, actual));
 };
 

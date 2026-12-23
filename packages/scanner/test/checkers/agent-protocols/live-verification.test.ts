@@ -1135,6 +1135,10 @@ describe("4.19 Live OpenAPI verification", () => {
     ["app/*", "application/json", "partial"],
     ["application/*", "", "partial"],
     ["*/*", "", "partial"],
+    ["*/*", "garbage", "partial"],
+    ["application/*", "application/", "partial"],
+    ["text/plain;format=flowed", "text/plain; format=fixed", "partial"],
+    ['text/plain; charset="UTF-8"', "text/plain;charset=utf-8", "pass"],
   ])("compares the documented media type %s with %s", ([documented, actual, status]) =>
     Effect.gen(function* () {
       const live = makeLiveFetcher();
@@ -1160,7 +1164,8 @@ describe("4.19 Live OpenAPI verification", () => {
     ],
     ["another scheme only", { host: "example.com", schemes: ["http"] }, null],
     ["another host", { host: "api.example.com", basePath: "/v1" }, null],
-    ["a base path that names a host", { basePath: "//other.example/v1" }, null],
+    ["a base path with two slashes", { basePath: "//v1" }, `${base}//v1/health`],
+    ["another scheme without a host", { schemes: ["http"] }, null],
     ["a base path without a slash", { basePath: "v1" }, `${base}/v1/health`],
     ["empty server fields", { host: "", basePath: "", schemes: [] }, `${base}/health`],
     ["a host that is no string", { host: 1 }, null],
@@ -1177,6 +1182,22 @@ describe("4.19 Live OpenAPI verification", () => {
       });
       expect(live.gets).toEqual(url === null ? [] : [url]);
       expect(checkpoint.status).toBe(url === null ? "skip" : "pass");
+    }),
+  );
+
+  it.effect("a Swagger 2.0 operation replaces the schemes of the document", () =>
+    Effect.gen(function* () {
+      const live = makeLiveFetcher();
+      const url = `${base}/health`;
+      live.page(url, page(url));
+      const checkOf = (root: string, own: string): Effect.Effect<Checkpoint> =>
+        openapi(live, {
+          swagger: "2.0",
+          schemes: [root],
+          paths: { "/health": { get: { schemes: [own], responses: { "200": {} } } } },
+        });
+      expect((yield* checkOf("http", "https")).status).toBe("pass");
+      expect((yield* checkOf("https", "http")).status).toBe("skip");
     }),
   );
 
