@@ -11,7 +11,7 @@
 import { FaviconTile } from "@isagentready/ui/atoms/favicon-tile";
 import { m } from "@isagentready/i18n";
 import type { Notice } from "@isagentready/monitoring-page/model";
-import type { ReactElement } from "react";
+import { type ReactElement, useState } from "react";
 import { text } from "./copy.ts";
 import { displayValue } from "./display.ts";
 import { History } from "./history.tsx";
@@ -116,19 +116,29 @@ const SiteTabs = ({ view, locale, tab }: SiteProps & { readonly tab: SiteTab }):
   </nav>
 );
 
-const SaveToWorkspace = ({ locale }: Pick<SiteProps, "locale">): ReactElement => (
-  <form
-    id="save-to-workspace"
-    method="post"
-    action={`/${locale}/monitoring/workspace`}
-    className="mt-6 flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-[20px] border border-border bg-base-200 p-5 sm:px-6"
-  >
-    <p className="min-w-0 text-sm leading-[21px] text-muted">{text("workspace_benefit", locale)}</p>
-    <ActionButton type="submit" tone="outline">
-      {text("save_to_workspace", locale)}
-    </ActionButton>
-  </form>
-);
+/**
+ * The form to save the site to the workspace. It posts one time: the save ends
+ * the session of the site, so a second post can lose the cookie of the workspace.
+ */
+export const SaveToWorkspace = ({ locale }: Pick<SiteProps, "locale">): ReactElement => {
+  const [busy, setBusy] = useState(false);
+  return (
+    <form
+      id="save-to-workspace"
+      method="post"
+      action={`/${locale}/monitoring/workspace`}
+      onSubmit={() => setBusy(true)}
+      className="mt-6 flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-[20px] border border-border bg-base-200 p-5 sm:px-6"
+    >
+      <p className="min-w-0 text-sm leading-[21px] text-muted">
+        {text("workspace_benefit", locale)}
+      </p>
+      <ActionButton type="submit" tone="outline" disabled={busy}>
+        {text("save_to_workspace", locale)}
+      </ActionButton>
+    </form>
+  );
+};
 
 type SitePageProps = SiteProps & {
   readonly tab: SiteTab;

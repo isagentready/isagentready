@@ -87,7 +87,7 @@ Limit: the request URL of the first request holds the token. Cloudflare can reco
 | `/:locale/monitoring/recovery[/:token]` | | the confirmation, the new management token (shown once), the invalid page | `MonitoringEmailController` |
 | `/:locale/monitoring/:site_id/legacy-access` | | the form, the answer "check your email" (the same for each valid form), the field errors | `legacy.html.heex`, `legacy_accepted.html.heex` |
 | `POST /:locale/monitoring/ownership/check` | setup | the proof check, `303` | `MonitoringOwnershipController.create/2` |
-| `POST /:locale/monitoring/workspace` | manage | save to the workspace, `303` | `MonitoringWorkspaceController.create/2` |
+| `POST /:locale/monitoring/workspace` | manage | save to the workspace, `303`; without a sign-in in the last 15 minutes, a `reauth` link and a `303` to the site page | `MonitoringWorkspaceController.create/2` |
 | `POST /:locale/monitoring/logout` | any | end the session, `303` | `MonitoringAccessController.delete/2` |
 
 Each form posts without JavaScript. With JavaScript, the proof check shows a running check in a live region (`role="status"`); the content of the page does not depend on JavaScript.
