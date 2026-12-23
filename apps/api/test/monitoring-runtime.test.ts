@@ -7,6 +7,7 @@
 import * as Hex from "effect/encoding/Hex";
 import { sha256 } from "@isagentready/monitoring/Crypto";
 import { describe, expect, it } from "@effect/vitest";
+import { McpEvents } from "@isagentready/db/McpEvents";
 import { Monitoring } from "@isagentready/db/Monitoring";
 import { MonitoringSecrets, testSecrets } from "@isagentready/monitoring/Secrets";
 import { proofUrl } from "@isagentready/monitoring/Ownership";
@@ -32,6 +33,8 @@ import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
 import { completedScan, DAY, verifiedSite } from "../../../packages/monitoring/test/fixtures.ts";
+import { channels, runWithScan } from "../../../packages/monitoring/test/delivery-helpers.ts";
+import { queuedRegression } from "../../../packages/monitoring/test/mcp-helpers.ts";
 import { flowLayer, Harness } from "../../../packages/monitoring/test/support.ts";
 import {
   CHANNEL_EMAIL_ATTEMPTS,
@@ -202,6 +205,35 @@ const confirmationScenarios = {
 } as const;
 
 describe("the monitoring queue consumer", () => {
+  it.effect("plans the next attempt of a stranded e-mail with the guard of the sweep", () =>
+    Effect.gen(function* () {
+      const { ports, layer } = yield* portsOf;
+      const setup = yield* verifiedSite("stranded-mail.example.com");
+      yield* channels(setup.site.id);
+      const { id: runId } = yield* runWithScan(setup, 2 * DAY, [["1.1", "fail"]]);
+      yield* run({ _tag: "Evaluate", siteId: setup.site.id, runId }, layer);
+      const emails = Effect.map(Ref.get(ports.sent), (sent) =>
+        Arr.filter(sent, (item) => item.message._tag === "EmailDelivery"),
+      );
+      const [first] = yield* emails;
+      const deliveryId =
+        first?.message._tag === "EmailDelivery" ? first.message.deliveryId : "missing";
+      // A worker claims the e-mail and stops before the send.
+      yield* (yield* Monitoring).claimDelivery(deliveryId, "email");
+      yield* TestClock.adjust(20 * 60_000);
+      yield* Ref.set(ports.sent, []);
+      yield* fiveMinuteSweep.pipe(Effect.provide(layer));
+      const [again] = yield* emails;
+      expect(again?.message).toEqual({ _tag: "EmailDelivery", deliveryId, seenAttempts: 1 });
+      yield* Ref.set(ports.sent, []);
+      yield* Ref.set((yield* Harness).mailFailures, 1);
+      if (again !== undefined) yield* run(again.message, layer);
+      expect(yield* emails).toEqual([
+        { message: { _tag: "EmailDelivery", deliveryId, seenAttempts: 2 }, delaySeconds: 60 },
+      ]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("runs a due alarm once: one run, one scan start, one evaluation, the next alarm", () =>
     Effect.gen(function* () {
       const { ports, layer } = yield* portsOf;
@@ -864,6 +896,27 @@ describe("the monitoring queue consumer", () => {
         { _tag: "EmailDelivery", deliveryId: delivery?.["id"] },
       ]);
       expect((yield* Ref.get(ports.armed)).at(-1)).toEqual([siteId, null]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("gives a stranded MCP event only the last attempt", () =>
+    Effect.gen(function* () {
+      const { ports, layer } = yield* portsOf;
+      const { deliveryId } = yield* queuedRegression("mcp-sweep.example.com");
+      const sweptMcp = Effect.gen(function* () {
+        yield* Ref.set(ports.sent, []);
+        yield* fiveMinuteSweep.pipe(Effect.provide(layer));
+        const messages = Arr.map(yield* Ref.get(ports.sent), (item) => item.message);
+        return Arr.filter(messages, (message) => message._tag === "McpDelivery");
+      });
+      yield* TestClock.adjust(11 * 60_000);
+      expect(yield* sweptMcp).toMatchObject([{ _tag: "McpDelivery", deliveryId, attempt: 1 }]);
+      // A worker claims the event and stops before the send.
+      const claim = yield* (yield* McpEvents).claimDelivery(deliveryId);
+      const updatedAt = Option.getOrThrow(claim).delivery.updated_at;
+      yield* TestClock.adjust(20 * 60_000);
+      const messages = yield* sweptMcp;
+      expect(messages).toEqual([{ _tag: "McpDelivery", deliveryId, attempt: 8, updatedAt }]);
     }).pipe(Effect.provide(flowLayer)),
   );
 

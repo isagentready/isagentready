@@ -140,11 +140,11 @@ The guard of `/internal/*` (`apps/api/src/http/frame/internal.ts`) requires the 
 | `SiteAlarm` | `runSiteAlarm`; starts a new scan once (outbox); sends `Evaluate` after 60 s and `Recheck` when due; arms the next alarm | a repeated alarm loses the compare-and-set of its slot |
 | `Evaluate` | `evaluateRun`; a waiting run is sent again after 15 s; an evaluated run sends one message per delivery | a repeated message gives the deliveries that no worker claimed |
 | `Recheck` | `recheckOwnership`; deliveries of an ownership alert; arms the next alarm | an operational outcome is sent again after 60 s, at most 3 attempts |
-| `EmailDelivery`, `WebhookDelivery`, `McpDelivery` | `deliverEmail`, `deliverWebhook`, `deliverMcpEvent` | a retry step is the same message later (`retry-after` up to 1 hour); 5 e-mail and 8 webhook or MCP attempts |
+| `EmailDelivery`, `WebhookDelivery`, `McpDelivery` | `deliverEmail`, `deliverWebhook`, `deliverMcpEvent` | a retry step is a later message for the same delivery (`retry-after` up to 1 hour); 5 e-mail and 8 webhook or MCP attempts |
 | `ChannelEmail` | `deliverChannelEmail` | a retryable mail failure is sent again after 60 s, at most 3 attempts; then the outbox job |
 | `ScanStart` | `startScan` | the outbox row stays unsent after a failure |
 | a message that does not decode | the dead-letter queue, a log line with its tag | none |
-| Cron Trigger `*/5 * * * *` | unsent outbox rows (`ChannelEmail`, `ScanStart`), waiting runs (`Evaluate`), late alarms (`SiteAlarm`) | each message claims its work |
+| Cron Trigger `*/5 * * * *` | unsent outbox rows (`ChannelEmail`, `ScanStart`), stranded alert deliveries (`EmailDelivery`, `WebhookDelivery`, `McpDelivery`), waiting runs (`Evaluate`), late alarms (`SiteAlarm`) | each message claims its work |
 | Cron Trigger `17 * * * *` | access retention: at most 500 expired requests and setups | the next hour deletes the rest |
 | an activation, a resume, a schedule change | the action sends `SiteAlarm` at once | the late alarm job |
 

@@ -182,8 +182,8 @@ describe("Sweeps", () => {
       const { deliveries } = yield* unsentDeliveryMessages();
       expect(new Set(deliveries)).toEqual(
         new Set([
-          { id: deliveryId(evaluated, "email"), kind: "email" },
-          { id: deliveryId(evaluated, "webhook"), kind: "webhook" },
+          { id: deliveryId(evaluated, "email"), kind: "email", attempts: 0 },
+          { id: deliveryId(evaluated, "webhook"), kind: "webhook", attempts: 0 },
         ]),
       );
     }).pipe(Effect.provide(flowLayer)),
