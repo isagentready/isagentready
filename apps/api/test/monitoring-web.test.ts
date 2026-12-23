@@ -453,10 +453,22 @@ describe("the monitoring page logic", () => {
       ]);
 
       const sql = yield* SqlClient.SqlClient;
-      yield* sql`INSERT INTO monitoring_runs (id, monitored_site_id, scan_id, policy_id,
-          baseline_scan_id, scheduled_for, status, inserted_at, updated_at)
-        SELECT ${uuidV4Unsafe()}, monitored_site_id, ${scan.id}, id, ${scan.id}, 5, 'awaiting_scan', 5, 5
-        FROM monitoring_policies WHERE monitored_site_id = ${site.siteId}`;
+      const latestRun = uuidV4Unsafe();
+      const older = yield* completedScan(website, {
+        at: 100_000,
+        score: 80,
+        checkpoints: [["1.1", "pass"]],
+      });
+      // The older run failed. The list shows the latest run only.
+      for (const [id, scanId, at, status] of [
+        [latestRun, scan.id, 5, "awaiting_scan"],
+        [uuidV4Unsafe(), older.id, 4, "scan_failed"],
+      ] as const) {
+        yield* sql`INSERT INTO monitoring_runs (id, monitored_site_id, scan_id, policy_id,
+            baseline_scan_id, scheduled_for, status, inserted_at, updated_at)
+          SELECT ${id}, monitored_site_id, ${scanId}, id, ${scan.id}, ${at}, ${status}, ${at}, ${at}
+          FROM monitoring_policies WHERE monitored_site_id = ${site.siteId}`;
+      }
       for (const [status, conclusion, changed, latestResult] of [
         ["awaiting_scan", null, 0, "in_progress"],
         ["scan_failed", null, 0, "failed"],
@@ -468,7 +480,7 @@ describe("the monitoring page logic", () => {
       ] as const) {
         const evaluatedAt = status === "evaluated" ? 9 : null;
         yield* sql`UPDATE monitoring_runs SET status = ${status}, conclusion = ${conclusion},
-          methodology_changed = ${changed}, evaluated_at = ${evaluatedAt}`;
+          methodology_changed = ${changed}, evaluated_at = ${evaluatedAt} WHERE id = ${latestRun}`;
         expect(yield* listed, `${status} ${conclusion}`).toMatchObject([
           { latestResult, latestResultAt: evaluatedAt ?? 5 },
         ]);
@@ -499,8 +511,8 @@ describe("the monitoring page logic", () => {
     Effect.gen(function* () {
       const ports = yield* pagePorts;
       const harness = yield* Harness;
-      const { siteId, token } = yield* verifiedSite(ports, "change.example.com");
-      const change = (email: string) =>
+      const site = yield* verifiedSite(ports, "change.example.com");
+      const change = (email: string, { siteId, token } = site) =>
         Effect.gen(function* () {
           yield* Ref.set(harness.mail, []);
           const answer = yield* act(ports, {
@@ -524,10 +536,20 @@ describe("the monitoring page logic", () => {
       const fresh = yield* change("new-owner@example.com");
       expect(fresh.answer.notice).toEqual(sent);
       expect(fresh.to).toEqual(["new-owner@example.com"]);
+      // The link of the mail opens the access with the new address.
+      const link = yield* consumeAccessLink({ token: yield* lastLinkToken, locale: "en" }).pipe(
+        Effect.provide(ports.layer),
+      );
+      expect(link._tag).toBe("Opened");
+      const sql = yield* SqlClient.SqlClient;
+      expect(
+        yield* sql`SELECT access_email FROM monitored_sites WHERE id = ${site.siteId}`,
+      ).toEqual([{ access_email: "new-owner@example.com" }]);
 
       // An old session first proves the current address: the new address gets no link.
+      const later = yield* verifiedSite(ports, "later.example.com");
       yield* TestClock.adjust(DAY);
-      const old = yield* change("new-owner@example.com");
+      const old = yield* change("new-owner@example.com", later);
       expect(old.answer.notice).toEqual(sent);
       expect(old.to).toEqual(["owner@example.com"]);
     }).pipe(Effect.provide(flowLayer)),

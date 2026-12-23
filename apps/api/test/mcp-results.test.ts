@@ -36,18 +36,24 @@ describe("the compact MCP text of a report", () => {
       const kept = { id: "4.5", status: "fail", applicable: false };
       // The full text of the report is longer than the limit of the MCP text.
       const check = { ...kept, details: Str.repeat(40_000)("a") };
-      const { json } = yield* textOf({
-        issues: [],
-        categories: [{ id: "x", checkpoints: [check] }],
-        panels: [{ id: "y", checkpoints: [check] }],
+      const sections = (checkpoint: unknown) => ({
+        categories: [{ id: "x", checkpoints: [checkpoint] }],
       });
-      expect(json).toMatchObject({
-        compacted: true,
-        categories: [{ id: "x", checkpoints: [kept] }],
-        panels: [{ id: "y", checkpoints: [kept] }],
+      const withPanels = (checkpoint: unknown) => ({
+        ...sections(checkpoint),
+        panels: [{ id: "y", checkpoints: [checkpoint] }],
       });
-      expect(json).not.toHaveProperty("categories.0.checkpoints.0.details");
-      expect(json).not.toHaveProperty("truncated");
+      // A report of an old contract has no panels.
+      for (const report of [sections, withPanels]) {
+        const { json } = yield* textOf({ issues: [], ...report(check) });
+        expect(json).toEqual({
+          ...report(kept),
+          issues: [],
+          compacted: true,
+          original_bytes: expect.any(Number),
+          hint: expect.any(String),
+        });
+      }
     }),
   );
 

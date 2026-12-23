@@ -139,6 +139,7 @@ describe("POST /api/v1/scans/{id}/cancel", () => {
           status: 409,
           body: { error: "not_cancelable" },
         });
+        expect(yield* Ref.get(recorder.stopped)).toEqual([scan.id]);
       }),
     ),
   );

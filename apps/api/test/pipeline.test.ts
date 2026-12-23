@@ -293,6 +293,8 @@ describe("scan workflow", () => {
         if (scan?.started_at == null || scan.completed_at === null) {
           return expect.unreachable("expected the times of a completed scan");
         }
+        // The format has 6 fraction digits.
+        expect(isoMicros(123)).toBe("1970-01-01T00:00:00.123000Z");
         const duration = scan.completed_at - scan.started_at;
         expect(duration).toBeGreaterThan(0);
         const store = yield* ScanDocumentStore;

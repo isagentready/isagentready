@@ -377,6 +377,7 @@ describe("scan_page and get_page_results with the SDK client", () => {
         expect(new Set(Arr.map(failed, ({ status }) => status))).toEqual(
           new Set(["fail", "partial"]),
         );
+        expect(failed.length).toBeLessThan(checkpointsOf(report).length);
         expect(checkpointsOf(failing)).toEqual(failed);
         expect(failing["issues"]).toEqual(report["issues"]);
         expectNoScore(failing);
