@@ -69,6 +69,78 @@ describe("scroll restoration in Chromium", { timeout: 30_000 }, () => {
     await page.close();
   });
 
+  /**
+   * Opens a page whose script waits, as on a slow connection. The page keeps its height during the
+   * first render, as with the server HTML. `hydrate` lets the script run.
+   */
+  const openSlowly = async (
+    path: string,
+  ): Promise<{ readonly page: Page; readonly hydrate: () => Promise<void> }> => {
+    const page = await (await pages).openTab();
+    let release = (): void => undefined;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/page.js", async (route) => {
+      await released;
+      await route.fallback();
+    });
+    await page.goto(`${origin}${path}`, { waitUntil: "commit" });
+    await page.locator("h1").waitFor();
+    await page.evaluate(() => {
+      document.body.style.minHeight = "4000px";
+      document.body.style.overflowAnchor = "none";
+    });
+    const hydrate = async (): Promise<void> => {
+      release();
+      await page.getByRole("heading", { name: "Section" }).waitFor();
+    };
+    return { page, hydrate };
+  };
+
+  it("keeps a scroll from before the hydration, and a Back returns to it", async () => {
+    const { page, hydrate } = await openSlowly("/en/privacy");
+    await page.evaluate(() => window.scrollTo(0, 900));
+
+    await hydrate();
+    expect(await restedPosition(page)).toBe(900);
+
+    await follow(page, "About");
+    await page.getByRole("heading", { name: "About" }).waitFor();
+    await page.evaluate(() => window.history.back());
+    await page.getByRole("heading", { name: "Section" }).waitFor();
+    expect(await restedPosition(page)).toBe(900);
+    await page.close();
+  });
+
+  it("goes to a target that the browser did not find before the hydration", async () => {
+    // The server HTML of the test page has no section, so the browser stays at the top.
+    const { page, hydrate } = await openSlowly("/en/privacy#section");
+    expect(await scrollPosition(page)).toBe(0);
+
+    await hydrate();
+    await restedPosition(page);
+
+    const heading = page.getByRole("heading", { name: "Section" });
+    expect((await heading.boundingBox())?.y).toBeCloseTo(0, 0);
+    await page.close();
+  });
+
+  it("returns to the scroll position after a reload", async () => {
+    const page = await (await pages).openTab();
+    await page.goto(`${origin}/en/privacy`);
+    await page.getByRole("heading", { name: "Section" }).waitFor();
+    await page.mouse.move(100, 100);
+    await page.mouse.wheel(0, 900);
+    expect(await restedPosition(page)).toBe(900);
+
+    await page.reload();
+    await page.getByRole("heading", { name: "Section" }).waitFor();
+
+    expect(await restedPosition(page)).toBe(900);
+    await page.close();
+  });
+
   it("returns to the scroll position of an entry without a fragment", async () => {
     const page = await (await pages).openTab();
     await page.goto(`${origin}/en/privacy`);

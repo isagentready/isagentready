@@ -6,6 +6,7 @@ import { routeTree } from "./routeTree.gen.ts";
 import { defaultShellConfig, type ShellConfig } from "./shell/context.ts";
 import { ServerErrorPage } from "./shell/error-pages.tsx";
 import { afterHydration, routerHistoryOption } from "./shell/hydration-history.ts";
+import { pageStart } from "./shell/page-start.ts";
 import { routerUrlOptions } from "./shell/router-url-options.ts";
 
 /** The context that the Worker passes to the request handler. `server.ts` sets it. */
@@ -26,7 +27,8 @@ const makeRouter = (shell: ShellConfig, nonce: string | undefined) => {
     scrollRestoration: true,
     ...routerUrlOptions,
     // In the browser, the history keeps the loaded location until the page has hydrated. A Back
-    // or Forward during the hydration then becomes a client navigation.
+    // or Forward during the hydration then becomes a client navigation. The option also keeps a
+    // scroll of the visitor from before the hydration.
     ...routerHistoryOption(),
     context: { shell },
     ...(nonce === undefined ? {} : { ssr: { nonce } }),
@@ -38,7 +40,8 @@ const makeRouter = (shell: ShellConfig, nonce: string | undefined) => {
   });
   // A navigation during the hydration starts after the hydration, from the location of that time.
   const { navigate } = router;
-  router.navigate = (options) => afterHydration(() => navigate(options));
+  const startPage = pageStart(router);
+  router.navigate = (options) => afterHydration(() => startPage(options, () => navigate(options)));
   return router;
 };
 
