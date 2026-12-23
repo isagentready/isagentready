@@ -345,3 +345,139 @@ describe("JSON-RPC method names", () => {
     ),
   );
 });
+
+describe("the protocol headers of an MCP answer", () => {
+  it.effect("are the session id for a legacy client, which stays the same in the session", () =>
+    run(
+      Effect.gen(function* () {
+        const first = yield* call("POST", "/mcp", TOOLS_LIST);
+        const session = first.headers.get("mcp-session-id") ?? "";
+        expect(session).not.toBe("");
+        expect(first.headers.get("mcp-protocol-version")).toBeNull();
+        const next = yield* call("POST", "/mcp", TOOLS_LIST, { "mcp-session-id": session });
+        expect(next.headers.get("mcp-session-id")).toBe(session);
+      }),
+    ),
+  );
+
+  it.effect("are the protocol version for a modern client, which has no session", () =>
+    run(
+      Effect.gen(function* () {
+        const { headers, status } = yield* modern("tools/list", {});
+        expect(status).toBe(200);
+        expect(headers.get("mcp-protocol-version")).toBe(MODERN);
+        expect(headers.get("mcp-session-id")).toBeNull();
+      }),
+    ),
+  );
+});
+
+describe("a request whose protocol version is not clear", () => {
+  const DISAGREE = { code: -32_020 };
+  const meta = (version: string, rest: Fields = {}): Fields => ({
+    "io.modelcontextprotocol/protocolVersion": version,
+    "io.modelcontextprotocol/clientCapabilities": {},
+    ...rest,
+  });
+  const headers = { "mcp-protocol-version": MODERN, "mcp-method": "tools/list" };
+  const list = { method: "tools/list", params: { _meta: meta(MODERN) } };
+  const toolCall = (name: string) => ({
+    method: "tools/call",
+    params: { name, arguments: {}, _meta: meta(MODERN) },
+  });
+
+  it.effect.each<{
+    readonly name: string;
+    readonly request: Fields;
+    readonly headers: Readonly<Record<string, string>>;
+    readonly error: Fields;
+  }>([
+    {
+      name: "an agreed version that the server does not know",
+      request: { method: "tools/list", params: { _meta: meta("2099-01-01") } },
+      headers: { ...headers, "mcp-protocol-version": "2099-01-01" },
+      error: { code: -32_022, data: { supportedVersions: expect.arrayContaining([MODERN]) } },
+    },
+    {
+      name: "a version in the metadata only",
+      request: list,
+      headers: { "mcp-method": "tools/list" },
+      error: DISAGREE,
+    },
+    {
+      name: "a version in the header only",
+      request: { method: "tools/list", params: {} },
+      headers,
+      error: DISAGREE,
+    },
+    {
+      name: "an unknown version in the header of a legacy request",
+      request: { method: "tools/list", params: {} },
+      headers: { "mcp-protocol-version": "2020-01-01" },
+      error: DISAGREE,
+    },
+    {
+      name: "another method in the header",
+      request: list,
+      headers: { ...headers, "mcp-method": "tools/call" },
+      error: DISAGREE,
+    },
+    {
+      name: "another tool name in the header",
+      request: toolCall("get_methodology"),
+      headers: { ...headers, "mcp-method": "tools/call", "mcp-name": "list_checkpoints" },
+      error: DISAGREE,
+    },
+    {
+      name: "metadata without the capabilities of the client",
+      request: {
+        method: "tools/list",
+        params: { _meta: { "io.modelcontextprotocol/protocolVersion": MODERN } },
+      },
+      headers,
+      error: { code: -32_600 },
+    },
+  ])("is refused with status 400: $name", ({ error, headers: sent, request }) =>
+    run(
+      Effect.gen(function* () {
+        const answer = yield* call("POST", "/mcp", { jsonrpc: "2.0", id: 7, ...request }, sent);
+        expect(answer.status).toBe(400);
+        expect(answer.body).toMatchObject({ id: 7, error });
+        expect(answer.body).not.toHaveProperty("result");
+      }),
+    ),
+  );
+
+  it.effect("is a modern request when each part agrees", () =>
+    run(
+      Effect.gen(function* () {
+        const answer = yield* call(
+          "POST",
+          "/mcp",
+          { jsonrpc: "2.0", id: 7, ...toolCall("get_methodology") },
+          { ...headers, "mcp-method": "tools/call", "mcp-name": "get_methodology" },
+        );
+        expect(answer.status).toBe(200);
+        expect(answer.body).toMatchObject({ result: { resultType: "complete" } });
+      }),
+    ),
+  );
+});
+
+describe("resources/read", () => {
+  it.effect.each([{}, { uri: 1 }, { uri: "ui://unknown" }])(
+    "answers the JSON-RPC code for invalid parameters: %j",
+    (params) =>
+      run(
+        Effect.gen(function* () {
+          const answer = yield* call("POST", "/mcp", {
+            jsonrpc: "2.0",
+            id: 1,
+            method: "resources/read",
+            params,
+          });
+          expect(answer.body).toMatchObject({ id: 1, error: { code: -32_602 } });
+        }),
+      ),
+  );
+});

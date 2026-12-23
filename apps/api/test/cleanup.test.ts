@@ -59,6 +59,9 @@ describe("cleanupScans", () => {
         yield* Ref.set(recorder.live, new Set([scanId]));
         yield* TestClock.adjust("6 minutes");
         expect(yield* cleanupScans(defaultCleanupSettings)).toEqual({ failed: 0, repaired: 0 });
+        // The limit of 30 minutes is for a running scan only: the queue has its own limit.
+        yield* TestClock.adjust("30 minutes");
+        expect(yield* cleanupScans(defaultCleanupSettings)).toEqual({ failed: 0, repaired: 0 });
         expect(yield* statusOf(scanId)).toEqual(Option.some(["pending", null]));
       }),
     ),
@@ -67,6 +70,8 @@ describe("cleanupScans", () => {
   it.effect("starts the workflow of a pending scan whose start was lost", () =>
     run((recorder) =>
       Effect.gen(function* () {
+        // The test clock starts at 0, which hides an error in the age of a scan.
+        yield* TestClock.adjust("1 day");
         const scanId = yield* pending("lost.example.com");
         yield* TestClock.adjust("2 minutes");
         expect(yield* cleanupScans(defaultCleanupSettings)).toEqual({ failed: 0, repaired: 1 });

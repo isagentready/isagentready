@@ -47,6 +47,7 @@ import {
   scanPipeline,
 } from "../src/scans/pipeline.ts";
 import { defaultScanLimits } from "../src/scans/quota.ts";
+import { isoMicros } from "../src/scans/time.ts";
 import { completeResult } from "./support/results.ts";
 import {
   makeRecorder,
@@ -283,6 +284,36 @@ describe("scan workflow", () => {
     ),
   );
 
+  it.live("stores the times and the category weights in the document that API v1 reads", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const { scanId, scan } = yield* runScan(recorder, [
+          Effect.as(Effect.sleep("20 millis"), { _tag: "Completed", result: result(10) }),
+        ]);
+        if (scan?.started_at == null || scan.completed_at === null) {
+          return expect.unreachable("expected the times of a completed scan");
+        }
+        // The format has 6 fraction digits.
+        expect(isoMicros(123)).toBe("1970-01-01T00:00:00.123000Z");
+        const duration = scan.completed_at - scan.started_at;
+        expect(duration).toBeGreaterThan(0);
+        const store = yield* ScanDocumentStore;
+        const document = yield* store.get(scanId, scan.document_sha256 ?? new Uint8Array());
+        expect(document).toMatchObject({
+          scan: { scan_duration_ms: duration, started_at: isoMicros(scan.started_at) },
+          // The weights are percentages.
+          categories: [
+            { category: "agent_protocols", weight: 15 },
+            { category: "discovery", weight: 30 },
+            { category: "security", weight: 15 },
+            { category: "semantics", weight: 20 },
+            { category: "structured_data", weight: 20 },
+          ],
+        });
+      }),
+    ),
+  );
+
   it.live("fails a scan on a fatal fetch error without a retry", () =>
     withPipeline((recorder) =>
       Effect.gen(function* () {
@@ -386,6 +417,28 @@ describe("scan workflow", () => {
     ),
   );
 
+  it.effect("waits the full delay before each new try to get a container", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const config: PipelineSettings = { ...settings, notReadyDelayMs: 10_000 };
+        const tries: Array<number> = [];
+        const notReady = Effect.flatMap(Clock.currentTimeMillis, (now) => {
+          tries.push(now);
+          return Effect.fail(new RunnerNotReady({ reason: "provisioning" }));
+        });
+        const fiber = yield* Effect.forkChild(runScan(recorder, [notReady], undefined, config));
+        yield* TestClock.adjust("1 second").pipe(
+          Effect.andThen(TestClock.withLive(Effect.sleep("1 millis"))),
+          Effect.repeat({ until: () => fiber.pollUnsafe() !== undefined }),
+        );
+        expect((yield* Fiber.join(fiber)).scan?.status).toBe("failed");
+        const gaps = Arr.zipWith(tries, Arr.drop(tries, 1), (before, after) => after - before);
+        expect(gaps).toHaveLength(config.maxNotReadyTries - 1);
+        expect(Math.min(...gaps)).toBeGreaterThanOrEqual(config.notReadyDelayMs);
+      }),
+    ),
+  );
+
   it.live("fails after the not-ready limit", () =>
     withPipeline((recorder) =>
       Effect.gen(function* () {
@@ -411,10 +464,65 @@ describe("scan workflow", () => {
           yield* scanning.cancelScan(String(rows[0]?.["id"]));
           return { _tag: "Completed", result: result(10) } satisfies RunnerOutcome;
         }).pipe(Effect.orDie);
-        const { scanId, scan } = yield* runScan(recorder, [cancelDuringRun]);
+        const store = yield* ScanDocumentStore;
+        const stored: Array<string> = [];
+        const recording = Layer.succeed(ScanDocumentStore, {
+          ...store,
+          put: (id, document) =>
+            Effect.suspend(() => {
+              stored.push(id);
+              return store.put(id, document);
+            }),
+        });
+        const { scanId, scan } = yield* runScan(recorder, [cancelDuringRun]).pipe(
+          Effect.provide(recording),
+        );
         expect(scan?.status).toBe("canceled");
+        expect(stored).toEqual([]);
         expect(yield* checkpointRows(scanId)).toHaveLength(0);
         expect(yield* updatesOf(recorder, scanId)).not.toContain("Completed");
+      }),
+    ),
+  );
+
+  it.live("a cancel between two attempts starts no new attempt and leaves no slot", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const canceledWhileNotReady = Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          const rows = yield* sql`SELECT id FROM scans WHERE status = 'running'`;
+          yield* (yield* Scanning).cancelScan(String(rows[0]?.["id"]));
+        }).pipe(Effect.orDie, Effect.andThen(new RunnerNotReady({ reason: "provisioning" })));
+        const { scanId, scan, calls } = yield* runScan(recorder, [
+          canceledWhileNotReady,
+          Effect.succeed({ _tag: "Completed", result: result(10) }),
+        ]);
+        expect(calls).toBe(1);
+        expect(scan).toMatchObject({ status: "canceled", error_message: null });
+        expect(yield* updatesOf(recorder, scanId)).toEqual(["Running", "Starting"]);
+        expect(yield* Ref.get(recorder.admission)).toEqual({ slots: [], queue: [] });
+      }),
+    ),
+  );
+
+  it.live("a cancel after the document is stored changes no website and completes nothing", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const scanning = yield* Scanning;
+        const store = yield* ScanDocumentStore;
+        const canceling = Layer.succeed(ScanDocumentStore, {
+          ...store,
+          put: (id, document) =>
+            Effect.tap(store.put(id, document), () => Effect.orDie(scanning.cancelScan(id))),
+        });
+        const { scanId, scan } = yield* runScan(recorder, [
+          Effect.succeed({ _tag: "Completed", result: result(10, { industry: "news" }) }),
+        ]).pipe(Effect.provide(canceling));
+        expect(scan?.status).toBe("canceled");
+        expect(yield* updatesOf(recorder, scanId)).not.toContain("Completed");
+        const sql = yield* SqlClient.SqlClient;
+        const [website] = yield* sql`SELECT category, last_scanned_at FROM websites`;
+        expect(website).toEqual({ category: null, last_scanned_at: null });
       }),
     ),
   );
@@ -629,17 +737,17 @@ describe("scan workflow with the methodology scoring", () => {
         const sql = yield* SqlClient.SqlClient;
         const first = yield* sql`SELECT category FROM websites WHERE domain = 'site.example.com'`;
         expect(first[0]?.["category"]).toBe("ecommerce");
-        yield* runScan(
-          recorder,
-          [Effect.succeed({ _tag: "Completed", result: result(10, { industry: "news" }) })],
-          "other.example.com",
-        );
-        yield* sql`UPDATE websites SET category = 'finance' WHERE domain = 'other.example.com'`;
-        yield* runScan(
-          recorder,
-          [Effect.succeed({ _tag: "Completed", result: result(10, { industry: "news" }) })],
-          "other.example.com",
-        );
+        // The website gets its category before the scan ends. A second scan is a reuse in the cooldown.
+        const categorized = Effect.gen(function* () {
+          const db = yield* SqlClient.SqlClient;
+          yield* db`UPDATE websites SET category = 'finance' WHERE domain = 'other.example.com'`;
+          return {
+            _tag: "Completed",
+            result: result(10, { industry: "news" }),
+          } satisfies RunnerOutcome;
+        }).pipe(Effect.orDie);
+        const other = yield* runScan(recorder, [categorized], "other.example.com");
+        expect(other.calls).toBe(1);
         const second = yield* sql`SELECT category FROM websites WHERE domain = 'other.example.com'`;
         expect(second[0]?.["category"]).toBe("finance");
       }),
@@ -933,6 +1041,32 @@ describe("scan workflow with the scanner queue", () => {
         expect(calls).toBe(0);
         expect(scan?.status).toBe("canceled");
         expect(yield* Ref.get(slotsAtEnd)).toEqual([]);
+      }),
+    ),
+  );
+
+  it.live("a cancel between the first slot and the start gives no start and leaves no slot", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const admission = yield* ScanAdmission;
+        const scanning = yield* Scanning;
+        const canceling = Layer.succeed(ScanAdmission, {
+          ...admission,
+          acquire: (scanId, policy, resume, kind) =>
+            Effect.tap(admission.acquire(scanId, policy, resume, kind), () =>
+              Effect.orDie(scanning.cancelScan(scanId)),
+            ),
+        });
+        const { scanId, scan, calls } = yield* runScan(
+          recorder,
+          [Effect.succeed({ _tag: "Completed", result: result(10) })],
+          undefined,
+          single,
+        ).pipe(Effect.provide(canceling));
+        expect(calls).toBe(0);
+        expect(scan?.status).toBe("canceled");
+        expect(yield* updatesOf(recorder, scanId)).toEqual([]);
+        expect(yield* Ref.get(recorder.admission)).toEqual({ slots: [], queue: [] });
       }),
     ),
   );

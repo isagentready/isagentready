@@ -20,6 +20,9 @@ describe("rule revisions", () => {
     expect(corrected.has("5.1")).toBe(false);
     expect(checkpointsCorrectedBetween("2027-01", 2, 1)).toEqual(corrected);
     expect(checkpointsCorrectedBetween("2027-01", 2, 2).size).toBe(0);
+    expect([...checkpointsCorrectedBetween("2027-01", 2, 3)]).toEqual(["2.7"]);
+    expect(checkpointsCorrectedBetween("2027-01", 1, 1).size).toBe(0);
+    expect(checkpointsCorrectedBetween("2027-01", undefined, undefined).size).toBe(0);
   });
 
   it("names only checkpoints that the scanner knows", () => {
@@ -35,7 +38,7 @@ describe("rule revisions", () => {
   // Without it, monitoring reports the new result as a regression of the site.
   // Add the entry first. Then change the rules and the revision here.
   it("has the rules of the current revision", () => {
-    expect(ruleRevisionOf(currentMethodologyVersion)).toBe(2);
+    expect(ruleRevisionOf(currentMethodologyVersion)).toBe(3);
     expect(checkerRules202701).toMatchInlineSnapshot(`
       {
         "ap2Extension": "capabilities",
@@ -45,6 +48,7 @@ describe("rule revisions", () => {
         "discoveryOrigin": "homepage",
         "errorProbeBase": "api_paths",
         "evidenceTexts": "plain",
+        "faqAnswers": "own_question",
         "faqMatch": "items",
         "mcpCardAuth": "known_scheme",
         "mcpDiscovery": "catalog",

@@ -302,11 +302,12 @@ describe("the workflow of a page scan", () => {
     withPipeline(() =>
       Effect.gen(function* () {
         const { requests, row } = yield* runPage((_request, call) =>
-          call === 1
+          // An old container uses no attempt, so it can answer as often as `maxAttempts`.
+          call <= settings.maxAttempts
             ? Effect.succeed({ _tag: "Completed", result: completeResult() })
             : completed(),
         );
-        expect(requests).toHaveLength(2);
+        expect(requests).toHaveLength(settings.maxAttempts + 1);
         expect(row).toMatchObject({ status: "completed", outcome: "scored" });
       }),
     ),
@@ -316,9 +317,11 @@ describe("the workflow of a page scan", () => {
     withPipeline(() =>
       Effect.gen(function* () {
         const { requests, row } = yield* runPage((_request, call) =>
-          call === 1 ? Effect.succeed({ _tag: "Failed", reason: "blocked_access" }) : completed(),
+          call <= settings.maxAttempts
+            ? Effect.succeed({ _tag: "Failed", reason: "blocked_access" })
+            : completed(),
         );
-        expect(requests).toHaveLength(2);
+        expect(requests).toHaveLength(settings.maxAttempts + 1);
         expect(row).toMatchObject({ status: "completed", outcome: "scored" });
       }),
     ),
@@ -367,16 +370,46 @@ describe("the workflow of a page scan", () => {
     ),
   );
 
-  it.effect("a cancel during the run wins against the result", () =>
+  it.effect("a cancel during the run wins against the result, and stores no document", () =>
     withPipeline(() =>
       Effect.gen(function* () {
+        const store = yield* PageScanDocumentStore;
+        const stored: Array<string> = [];
+        const recording = Layer.succeed(PageScanDocumentStore, {
+          ...store,
+          put: (scanId, document) =>
+            Effect.suspend(() => {
+              stored.push(scanId);
+              return store.put(scanId, document);
+            }),
+        });
         const { row } = yield* runPage(({ scanId }) =>
           Effect.gen(function* () {
             yield* (yield* PageScanning).cancelScan(scanId);
             return yield* completed();
           }).pipe(Effect.orDie),
-        );
+        ).pipe(Effect.provide(recording));
         expect(row).toMatchObject({ status: "canceled", document_sha256: null });
+        expect(stored).toEqual([]);
+      }),
+    ),
+  );
+
+  it.effect("a cancel after the document is stored gives no completed state", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const store = yield* PageScanDocumentStore;
+        const pageScanning = yield* PageScanning;
+        const canceling = Layer.succeed(PageScanDocumentStore, {
+          ...store,
+          put: (scanId, document) =>
+            Effect.tap(store.put(scanId, document), () =>
+              Effect.orDie(pageScanning.cancelScan(scanId)),
+            ),
+        });
+        const { row, scanId } = yield* runPage(() => completed()).pipe(Effect.provide(canceling));
+        expect(row).toMatchObject({ status: "canceled", document_sha256: null });
+        expect(yield* updatesOf(recorder, scanId)).not.toContainEqual({ _tag: "Completed" });
       }),
     ),
   );

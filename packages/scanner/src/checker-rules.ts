@@ -70,17 +70,22 @@ export interface CheckerRules {
    * schema leave out the section titles above the FAQ items.
    */
   readonly faqMatch: "exact" | "items";
+  /**
+   * 2.7: the texts of the FAQ schema can stand anywhere in the visible FAQ,
+   * or each answer must stand below its own question, in complete words.
+   */
+  readonly faqAnswers: "anywhere" | "own_question";
   /** 2.1 and 2.2, or the merged site identity checkpoint. */
   readonly siteIdentity: "split" | "merged";
   /** 2.9: the deadline of the category, or a deadline of its own for each page fetch. */
   readonly trustPages: "shared_deadline" | "own_deadline";
-  /** 3.3 and 3.4, or the merged semantic structure checkpoint. */
   /**
    * How 3.5, 3.6, 3.10, 3.12, 3.14, 3.15 and the main region read the page:
    * with the patterns of the Elixir checker on the source text, or as a
    * browser reads the parsed document.
    */
   readonly semanticsReading: "patterns" | "document";
+  /** 3.3 and 3.4, or the merged semantic structure checkpoint. */
   readonly semanticStructure: "split" | "merged";
   /**
    * The budgets of the agent protocol stages: the time that the category has
@@ -143,6 +148,7 @@ export const elixirCheckerRules = (version: string): CheckerRules => ({
   soft404: "single",
   pageSurface: "html_first",
   faqMatch: "exact",
+  faqAnswers: "anywhere",
   siteIdentity: "split",
   trustPages: "shared_deadline",
   semanticsReading: "patterns",

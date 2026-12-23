@@ -16,7 +16,15 @@ import { asciiSpace, unicodeSpace } from "../../regex.ts";
 import { getTypes, type JsonObject, prop } from "./json-ld.ts";
 import { faqSchema } from "./definitions.ts";
 import { sameDocumentUrl } from "./page-surface.ts";
+import {
+  type FaqPlacement,
+  faqPlacement,
+  invisible,
+  type PairTexts,
+  passageOf,
+} from "./faq-position.ts";
 import { foundSubstrings } from "./substrings.ts";
+import { type TextOrder, textNodes } from "./text-nodes.ts";
 import {
   buildTextTree,
   postOrder,
@@ -126,10 +134,11 @@ const isVisibleQuestion = (
 /** How checkpoint 2.7 reads the page. `pageUrl` tells a link to this page from a link to another page. */
 interface FaqReading {
   readonly rule: CheckerRules["faqMatch"];
+  readonly answers: CheckerRules["faqAnswers"];
   readonly pageUrl: string;
 }
 
-const exactReading: FaqReading = { rule: "exact", pageUrl: "" };
+const exactReading: FaqReading = { rule: "exact", answers: "anywhere", pageUrl: "" };
 
 /** The element that holds all content of `element`. */
 const onlyChild = (element: HtmlElement): HtmlElement | undefined => {
@@ -220,6 +229,8 @@ export interface VisibleFaq {
   /** The questions of the region. The rule `exact` does not read them. */
   readonly questions: ReadonlyArray<VisibleQuestion>;
   readonly text: string;
+  /** The text nodes of `text`. */
+  readonly nodes: (order: TextOrder) => ReadonlyArray<string>;
 }
 
 const whitespace = new RegExp(`${unicodeSpace}+`, "gu");
@@ -230,7 +241,6 @@ const whitespace = new RegExp(`${unicodeSpace}+`, "gu");
  */
 const faqMatchText = (value: string): string => downcase(Str.replace(value, whitespace, ""));
 
-const invisible = /\p{Default_Ignorable_Code_Point}/gu;
 const singleQuotes = /[\u2018-\u201B\u2032\u2039\u203A\u0060\u00B4]/g;
 const doubleQuotes = /[\u201C-\u201F\u2033\u00AB\u00BB]/g;
 
@@ -244,38 +254,6 @@ const foldedMatchText = (value: string): string =>
 
 const matchTextOf = (rule: CheckerRules["faqMatch"]): ((value: string) => string) =>
   rule === "items" ? foldedMatchText : faqMatchText;
-
-/**
- * `Floki.text/1` of the document after `drop_hidden_faq_node/2` with
- * `:none`. The drop rule does not read the children, so one walk that skips
- * each hidden element gives the same text, without the summaries.
- */
-const strictText = (document: ReadonlyArray<HtmlNode>): string => {
-  const parts: Array<string> = [];
-  const stack: Array<HtmlNode> = [];
-  const pushAll = (nodes: ReadonlyArray<HtmlNode>): void => {
-    for (let index = nodes.length - 1; index >= 0; index -= 1) {
-      const node = nodes[index];
-      if (node !== undefined) {
-        stack.push(node);
-      }
-    }
-  };
-  pushAll(document);
-  while (stack.length > 0) {
-    const node = stack.pop();
-    if (typeof node === "string") {
-      parts.push(node);
-    } else if (node !== undefined && node.kind === "element" && !hiddenElement(node, true)) {
-      if (node.tag === "br") {
-        parts.push("\n");
-      } else {
-        pushAll(node.children);
-      }
-    }
-  }
-  return Arr.join(parts, "");
-};
 
 /** The questions of a region, in document order. A question holds no other question. */
 const questionsOf = (
@@ -319,18 +297,25 @@ export const visibleFaq = (
     }
   }
   if (region === undefined) {
+    // The drop rule `:none` of `drop_hidden_faq_node/2` does not read the children, so one walk
+    // gives the text of `Floki.text/1` without the summaries.
+    const nodes = (order: TextOrder): ReadonlyArray<string> =>
+      textNodes(document, (element) => hiddenElement(element, true), order);
     return {
       present: false,
       questionCount: 0,
       questions: [],
-      text: matchText(strictText(document)),
+      text: matchText(Arr.join(nodes("document"), "")),
+      nodes,
     };
   }
+  const shown = [region];
   return {
     present: true,
     questionCount: facts.get(region)?.questions ?? 0,
     questions: reading.rule === "items" ? questionsOf(region, visible, facts) : [],
     text: matchText(visible.summaryOf(region).text),
+    nodes: (order) => textNodes(shown, () => false, order),
   };
 };
 
@@ -377,21 +362,22 @@ const validFaqPairs = (questions: ReadonlyArray<JsonValue>): ReadonlyArray<FaqPa
 const itemNumber = /^\d+[.:)]?/;
 
 /**
- * The schema leaves out no question of the page. It has as many different
- * questions as the page, or each question that it leaves out is a heading
- * around the FAQ items, on a level that no item has: the title above the
- * first item, or a few headings such as "Still have questions?".
+ * The headings that the schema leaves out, or `undefined` when it leaves out
+ * a question of the page. It has as many different questions as the page, or
+ * each question that it leaves out is a heading around the FAQ items, on a
+ * level that no item has: the title above the first item, or a few headings
+ * such as "Still have questions?".
  */
-const coversQuestions = (
+const omittedHeadings = (
   pairs: ReadonlyArray<FaqPair>,
   questions: ReadonlyArray<VisibleQuestion>,
-): boolean => {
+): ReadonlySet<string> | undefined => {
   const declared = new Set(Arr.flatMap(pairs, (pair) => matchTexts(pair.question, "items")));
   const different = new Set(
     Arr.map(pairs, (pair) => foldedMatchText(schemaTextContent(pair.question))),
   );
   if (different.size >= new Set(Arr.map(questions, (question) => question.text)).size) {
-    return true;
+    return new Set();
   }
   const [covered, missing] = Arr.partition(questions, (question) =>
     declared.has(question.text) || declared.has(Str.replace(question.text, itemNumber, ""))
@@ -401,28 +387,40 @@ const coversQuestions = (
   const itemTags = new Set(Arr.map(covered, (question) => question.tag));
   const few = missing.length < covered.length;
   const onlyTitle = covered.length > 0 && missing.length === 1 && missing[0] === questions[0];
-  return (
-    (few || onlyTitle) &&
+  return (few || onlyTitle) &&
     Arr.every(missing, (question) => headingTags.has(question.tag) && !itemTags.has(question.tag))
-  );
+    ? new Set(Arr.map(missing, (question) => question.text))
+    : undefined;
+};
+
+/** The placement in the order of the document, or in the order of the panels when that one fits. */
+const placementOf = (
+  texts: ReadonlyArray<PairTexts>,
+  visible: VisibleFaq,
+  rule: CheckerRules["faqMatch"],
+  headings: ReadonlySet<string>,
+): FaqPlacement => {
+  const inOrder = (order: TextOrder): FaqPlacement =>
+    faqPlacement(texts, passageOf(visible.nodes(order), matchTextOf(rule)), headings);
+  const placement = inOrder("document");
+  return placement === "in_place" || inOrder("panels") === "in_place" ? "in_place" : placement;
 };
 
 /**
  * `faq_pairs_match_visible?/2`. `visible_faq_text?/2` holds for a schema
  * text when one of its non-empty match texts occurs in the visible text.
- * All match texts are searched in one pass (see `substrings.ts`).
+ * All match texts are searched in one pass (see `substrings.ts`). The rule
+ * `own_question` then checks the place of each text (see `faq-position.ts`).
  */
-const pairsMatchVisible = (
+const pairsMatch = (
   pairs: ReadonlyArray<FaqPair>,
   visible: VisibleFaq,
-  rule: CheckerRules["faqMatch"],
-): boolean => {
-  const complete =
-    rule === "items"
-      ? coversQuestions(pairs, visible.questions)
-      : pairs.length === visible.questionCount;
-  if (visible.present && !complete) {
-    return false;
+  { rule, answers }: FaqReading,
+): FaqMatch => {
+  const sameCount = pairs.length === visible.questionCount ? new Set<string>() : undefined;
+  const headings = rule === "items" ? omittedHeadings(pairs, visible.questions) : sameCount;
+  if (visible.present && headings === undefined) {
+    return "mismatch";
   }
   const texts = Arr.map(pairs, (pair) => ({
     question: matchTexts(pair.question, rule),
@@ -434,7 +432,19 @@ const pairsMatchVisible = (
   );
   const visibleText = (candidates: ReadonlyArray<string>): boolean =>
     Arr.some(candidates, (candidate) => candidate !== "" && found.has(candidate));
-  return Arr.every(texts, (pair) => visibleText(pair.question) && visibleText(pair.answer));
+  if (!Arr.every(texts, (pair) => visibleText(pair.question) && visibleText(pair.answer))) {
+    return "mismatch";
+  }
+  switch (answers) {
+    case "anywhere":
+      return "in_place";
+    case "own_question":
+      return placementOf(texts, visible, rule, headings ?? new Set());
+    default: {
+      const exhaustive: never = answers;
+      return exhaustive;
+    }
+  }
 };
 
 const why =
@@ -474,6 +484,31 @@ const codeExample = `<script type="application/ld+json">
 </script>`;
 
 const base = { id: faqSchema.id, name: faqSchema.name, why, references };
+
+/** A schema that differs from the page: `mismatch`, or a placement that is not `in_place`. */
+type FaqMatch = FaqPlacement | "mismatch";
+
+const mismatchTexts: Readonly<
+  Record<Exclude<FaqMatch, "in_place">, Pick<Checkpoint, "details" | "recommendation">>
+> = {
+  mismatch: {
+    details: "FAQPage schema does not match the questions and answers visible on the page.",
+    recommendation:
+      "Keep FAQPage Question and Answer text synchronized with the complete visible FAQ content, or remove the schema when the page has no FAQ.",
+  },
+  cut: {
+    details:
+      "A question or an answer in the FAQPage schema starts or ends in the middle of a word or a number on the page.",
+    recommendation:
+      "Copy the complete text of each visible question and answer into the FAQPage schema.",
+  },
+  misplaced: {
+    details:
+      "At least one answer in the FAQPage schema does not stand below its question on the page.",
+    recommendation:
+      "Give each Question in the FAQPage schema the answer that the page shows for that question.",
+  },
+};
 
 /** `mainEntity` as a list: an absent key is `[]`, any other value that is not a list is one item. */
 const mainEntities = (faq: JsonObject): ReadonlyArray<JsonValue> => {
@@ -533,7 +568,8 @@ export const faqCheckpoint = (
       code_example: codeExample,
     };
   }
-  if (!pairsMatchVisible(pairs, visible, reading.rule)) {
+  const match = pairsMatch(pairs, visible, reading);
+  if (match !== "in_place") {
     return {
       ...base,
       status: "fail",
@@ -541,9 +577,7 @@ export const faqCheckpoint = (
       max_score: faqSchema.points.max,
       reason_code: "faq_schema_mismatch",
       observed: { valid_pairs: pairs.length },
-      details: "FAQPage schema does not match the questions and answers visible on the page.",
-      recommendation:
-        "Keep FAQPage Question and Answer text synchronized with the complete visible FAQ content, or remove the schema when the page has no FAQ.",
+      ...mismatchTexts[match],
       code_example: codeExample,
     };
   }

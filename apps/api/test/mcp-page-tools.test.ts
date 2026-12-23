@@ -10,6 +10,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Hex from "effect/encoding/Hex";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Ref from "effect/Ref";
@@ -106,12 +107,13 @@ const checkpointsOf = (report: Fields): ReadonlyArray<Fields> =>
     Arr.map(listOf(fieldsOf(section)["checkpoints"]), fieldsOf),
   );
 
+const INITIALIZE = {
+  protocolVersion: "2025-03-26",
+  capabilities: {},
+  clientInfo: { name: "test", version: "1.0.0" },
+};
+
 describe("the page scan tools with PAGE_SCANS_ENABLED off", () => {
-  const INITIALIZE = {
-    protocolVersion: "2025-03-26",
-    capabilities: {},
-    clientInfo: { name: "test", version: "1.0.0" },
-  };
   const documents = [
     "/.well-known/mcp.json",
     "/AGENTS.md",
@@ -176,6 +178,9 @@ describe("the page scan tools with PAGE_SCANS_ENABLED off", () => {
           expect({ ...on, [key]: kept(on[key]) }).toEqual(off);
         }
         const guide = Str.split(yield* read("/AGENTS.md", true), "\n");
+        for (const tool of listed) {
+          expect(guide).toContainEqual(expect.stringContaining(`- \`${nameOf(tool)}\`: `));
+        }
         const rest = Arr.filter(guide, (line) => !TRACES.test(line));
         expect(Arr.join(rest, "\n")).toBe(yield* read("/AGENTS.md", false));
       }),
@@ -210,6 +215,38 @@ describe("the texts of the page scan tools", () => {
         const readOnly = yield* message("?read_only=1");
         expect(readOnly).toContain("No completed page scan found");
         expect(readOnly).not.toContain("scan_page");
+        const instructions = (query: string) =>
+          Effect.map(resultOf(true, "initialize", INITIALIZE, query), (answer) =>
+            textOf(answer["instructions"]),
+          );
+        const all = yield* instructions("");
+        expect(all).toContain("scan_page");
+        expect(all).toContain("get_page_results");
+        const readOnlyInstructions = yield* instructions("?read_only=1");
+        expect(readOnlyInstructions).toContain("get_page_results");
+        expect(readOnlyInstructions).not.toContain("scan_page");
+      }),
+    ),
+  );
+});
+
+describe("the index of the agent skills", () => {
+  it.effect("gives for each skill the URL and the digest of the file that the site serves", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const index = parseJson(yield* read("/.well-known/agent-skills/index.json", true));
+        const skills = Arr.map(listOf(fieldsOf(index)["skills"]), fieldsOf);
+        expect(skills.length).toBeGreaterThan(1);
+        for (const skill of skills) {
+          const url = textOf(skill["url"]);
+          expect(Str.startsWith(`${SITE}/`)(url)).toBe(true);
+          const file = new TextEncoder().encode(yield* read(Str.slice(SITE.length)(url), true));
+          const digest = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", file));
+          expect(skill).toMatchObject({
+            type: "skill-md",
+            digest: `sha256:${Hex.encode(new Uint8Array(digest))}`,
+          });
+        }
       }),
     ),
   );
@@ -337,10 +374,11 @@ describe("scan_page and get_page_results with the SDK client", () => {
         const failing = contentOf(
           yield* call("get_page_results", { url: DOCS, only_failing: true }),
         );
-        const statuses = Arr.map(checkpointsOf(failing), ({ status }) => textOf(status));
-        expect(statuses.length).toBeGreaterThan(0);
-        expect(statuses.length).toBeLessThan(checkpointsOf(report).length);
-        expect(Arr.filter(statuses, (status) => !/^(?:fail|partial)$/u.test(status))).toEqual([]);
+        expect(new Set(Arr.map(failed, ({ status }) => status))).toEqual(
+          new Set(["fail", "partial"]),
+        );
+        expect(failed.length).toBeLessThan(checkpointsOf(report).length);
+        expect(checkpointsOf(failing)).toEqual(failed);
         expect(failing["issues"]).toEqual(report["issues"]);
         expectNoScore(failing);
       }),
