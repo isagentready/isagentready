@@ -12766,6 +12766,22 @@
           "Scan alleen %{path}"
         ]
       }
+    },
+    {
+      "id": "web_the_rule_of_this_check_changed_322273ab",
+      "context": null,
+      "msgid": "The rule of this check changed between the two scans, so it does not count as new or resolved: %{checks}.",
+      "plural": "The rules of these checks changed between the two scans, so they do not count as new or resolved: %{checks}.",
+      "translations": {
+        "en": [
+          "The rule of this check changed between the two scans, so it does not count as new or resolved: %{checks}.",
+          "The rules of these checks changed between the two scans, so they do not count as new or resolved: %{checks}."
+        ],
+        "nl": [
+          "De regel van deze controle is tussen de twee scans veranderd. Daarom telt die niet mee als nieuw of opgelost: %{checks}.",
+          "De regels van deze controles zijn tussen de twee scans veranderd. Daarom tellen ze niet mee als nieuw of opgelost: %{checks}."
+        ]
+      }
     }
   ]
 }

@@ -8,12 +8,15 @@
  * value from a scanned site cannot start a new line, a heading or a list item
  * (see "Deliberate differences" in docs/architecture/public-report.md).
  */
+import { methodology202701 } from "@isagentready/scanner/methodology-2027-01";
 import { profileLabel, profiles as profileNames } from "@isagentready/scanner/methodology";
 import { trim } from "@isagentready/scanner/elixir";
 import { truncateBytes } from "@isagentready/scanner/text";
 import * as Arr from "effect/Array";
+import * as Predicate from "effect/Predicate";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
+import { checkpointsOutside } from "./generation.ts";
 import { longestBacktickRun, neutralizeControls, trimTrailing } from "./text.ts";
 import { type Fields, fieldOf, isFields } from "./values.ts";
 
@@ -51,6 +54,9 @@ const value = (map: unknown, key: string, fallback: unknown = null): unknown =>
 /** `bounded_text/2`: trims, then keeps whole code points up to the byte limit. */
 const boundedText = (input: unknown, maxBytes: number): string =>
   typeof input === "string" ? truncateBytes(trim(input), maxBytes) : "";
+
+const is202701 = (report: Fields): boolean =>
+  value(report, "methodology_version") === methodology202701;
 
 const isInteger = (input: unknown): input is number =>
   typeof input === "number" && Number.isInteger(input);
@@ -276,27 +282,69 @@ const checkpointScoreContext = (checkpoint: unknown): string => {
   }
 };
 
-const checkpointLine = (checkpoint: unknown): string =>
-  `- ${escape(value(checkpoint, "id", "unknown"))} ${escape(value(checkpoint, "name", "Unnamed checkpoint"))}` +
-  `: ${escape(value(checkpoint, "status", "unknown"))} (${checkpointScoreContext(checkpoint)})` +
-  `${contractLabels(checkpoint, "; ")}\n${checkpointFix(checkpoint)}`;
+/** Tells whether a failed check of a category does not apply to the site. */
+type IsOutside = (checkpoint: unknown) => boolean;
 
-const categorySection = (category: unknown): string => {
+/**
+ * In a category without evidence, `applicable` is `false` for each check and
+ * says nothing about the site. The detected surfaces decide there. They are
+ * unknown after a failed access gate, so the gate checks keep their fix. The
+ * text of a report of an older methodology does not change.
+ */
+const outsideOf = (report: Fields, available: boolean): IsOutside => {
+  if (!is202701(report)) {
+    return () => false;
+  }
+  if (available) {
+    return (checkpoint) => value(checkpoint, "applicable") === false;
+  }
+  const detected = value(value(report, "surfaces", {}), "detected");
+  if (!Arr.isArray(detected)) {
+    return () => false;
+  }
+  const outside = checkpointsOutside(Arr.filter(detected, Predicate.isString));
+  return (checkpoint) => {
+    const id = value(checkpoint, "id");
+    return (typeof id === "string" && outside.has(id)) || value(checkpoint, "max_score") === 0;
+  };
+};
+
+/** One checkpoint. A failed check that does not apply has no fix. */
+const checkpointLine =
+  (isOutside: IsOutside) =>
+  (checkpoint: unknown): string => {
+    const applies = !(isFailing(checkpoint) && isOutside(checkpoint));
+    const status = applies ? escape(value(checkpoint, "status", "unknown")) : "not applicable";
+    return (
+      `- ${escape(value(checkpoint, "id", "unknown"))} ${escape(value(checkpoint, "name", "Unnamed checkpoint"))}` +
+      `: ${status} (${checkpointScoreContext(checkpoint)})` +
+      `${contractLabels(checkpoint, "; ")}\n${applies ? checkpointFix(checkpoint) : ""}`
+    );
+  };
+
+const categoryScore = (report: Fields, category: unknown, available: boolean): string => {
   const score = value(category, "score");
   const percentage = value(category, "percentage");
+  if (available && isInteger(score) && isInteger(percentage)) {
+    return `${score}/${textOf(value(category, "max_score", 0))} (${percentage}%)`;
+  }
+  // The headline of 2027-01 comes from other categories.
+  return available && is202701(report)
+    ? "Not scored under this methodology"
+    : "Unavailable (incomplete evidence)";
+};
+
+const categorySection = (report: Fields, category: unknown): string => {
+  const available = value(category, "available", true) !== false;
   const checkpoints = value(category, "checkpoints", []);
   const list = Arr.isArray(checkpoints) ? checkpoints : [];
-  const summary =
-    value(category, "available", true) === false || !isInteger(score) || !isInteger(percentage)
-      ? "Unavailable (incomplete evidence)"
-      : `${score}/${textOf(value(category, "max_score", 0))} (${percentage}%)`;
   const label = Arr.some(list, (checkpoint) => fieldOf(checkpoint, "score_role") !== null)
     ? "Core score"
     : "Score";
   return (
     `### ${escape(value(category, "label", value(category, "id", "Unknown category")))}` +
-    `\n\n- ${label}: ${summary}\n` +
-    Arr.join(Arr.map(list, checkpointLine), "") +
+    `\n\n- ${label}: ${categoryScore(report, category, available)}\n` +
+    Arr.join(Arr.map(list, checkpointLine(outsideOf(report, available))), "") +
     "\n"
   );
 };
@@ -305,7 +353,10 @@ const categoriesSection = (report: Fields): string => {
   const categories = value(report, "categories", []);
   const body =
     Arr.isArray(categories) && categories.length > 0
-      ? Arr.join(Arr.map(categories, categorySection), "")
+      ? Arr.join(
+          Arr.map(categories, (category) => categorySection(report, category)),
+          "",
+        )
       : "No category results.\n";
   return `## Category results\n\n${body}\n`;
 };

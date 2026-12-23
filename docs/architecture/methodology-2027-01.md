@@ -238,6 +238,8 @@ A correction fixes a check that gave a wrong result, and the version keeps its n
 
 A completed scan stores its revision as `rule_revision` in the scan document. A scan without the field has revision 1. Monitoring reads the field, so a corrected rule gives a neutral result and not a regression. See `docs/architecture/monitoring-domain.md`.
 
+The scan page reads the field too. In the comparison of two scans, a check with a corrected rule is not a new or a resolved issue. One line below the comparison names these checks. The score change and the category changes still include them.
+
 To correct a rule of a released version:
 
 1. Add an entry with the changed checkpoints to `rule-revisions.ts`. Include each checkpoint that reads the result of a corrected one.

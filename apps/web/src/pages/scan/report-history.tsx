@@ -158,11 +158,9 @@ const ComparisonCheckpoint = ({
   </span>
 );
 
-const ChangeList = ({
-  items,
-}: {
-  readonly items: ReadonlyArray<{ readonly id: string; readonly name: string | null }>;
-}): ReactElement => (
+type ComparisonItems = Extract<ComparisonView, { readonly comparable: true }>["new_issues"];
+
+const ChangeList = ({ items }: { readonly items: ComparisonItems }): ReactElement => (
   <ul className="mt-2 space-y-1 text-sm">
     {items.map((item) => (
       <li key={item.id}>
@@ -184,6 +182,16 @@ const ChangeColumn = ({
     <h3 className="text-sm font-semibold leading-[18px] text-base-content">{title}</h3>
     {children}
   </div>
+);
+
+/** The checks that are in no column, because their rule changed between the two scans. */
+const CorrectedChecks = ({ items }: { readonly items: ComparisonItems }): ReactElement => (
+  <p data-corrected-checks="" className="px-4 pb-4 text-sm text-muted">
+    {m.web_the_rule_of_this_check_changed_322273ab({
+      count: items.length,
+      checks: items.map((item) => item.name ?? item.id).join(", "),
+    })}
+  </p>
 );
 
 /** `scan_comparison/1`. */
@@ -240,6 +248,7 @@ const ScanComparison = ({ comparison }: { readonly comparison: ComparisonView })
           </ul>
         </ChangeColumn>
       </div>
+      {comparison.corrected !== undefined && <CorrectedChecks items={comparison.corrected} />}
     </details>
   );
 };

@@ -8,10 +8,7 @@
  */
 import * as Arr from "effect/Array";
 import { updatesBetween } from "@isagentready/scanner/methodology";
-import {
-  checkpointsCorrectedBetween,
-  firstRuleRevision,
-} from "@isagentready/scanner/rule-revisions";
+import { checkpointsCorrectedBetween } from "@isagentready/scanner/rule-revisions";
 import { type ScoredScan, storedScore } from "./PolicyProfiles.ts";
 import { fieldOf, isInteger, isoMicros, parseIsoMicros, type JsonObject } from "./Values.ts";
 
@@ -327,8 +324,8 @@ const lostToCorrection = (
 const correctedChecks = (baseline: EvaluatedScan, current: EvaluatedScan): ReadonlySet<unknown> =>
   checkpointsCorrectedBetween(
     current.methodologyVersion,
-    baseline.ruleRevision ?? firstRuleRevision,
-    current.ruleRevision ?? firstRuleRevision,
+    baseline.ruleRevision,
+    current.ruleRevision,
   );
 
 const scoreDelta = (

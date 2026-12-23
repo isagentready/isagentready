@@ -74,6 +74,7 @@ const SUMMARY_KEYS: ReadonlyArray<string> = [
 ];
 
 const CHECKPOINT_SUMMARY_KEYS: ReadonlyArray<string> = [
+  "applicable",
   "checkpoint_id",
   "id",
   "legacy_id",

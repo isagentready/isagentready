@@ -239,6 +239,26 @@ describe("GET /internal/web/scan-page", () => {
     ),
   );
 
+  it.effect("does not count a check as resolved when its rule changed between the scans", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const domain = "corrected.example";
+        const earlier = yield* completedWorkflowScan(domain, completeResult(["2.7", "3.2"]));
+        yield* TestClock.adjust("2 days");
+        yield* completedWorkflowScan(domain, { ...completeResult(), rule_revision: 2 });
+        const page = yield* json(
+          yield* get(`/internal/web/scan-page?domain=${domain}&compare_to=${earlier}`),
+        );
+        expect(field(page, "comparison")).toMatchObject({
+          comparable: true,
+          resolved: [{ id: "ia.heading-hierarchy" }],
+          new_issues: [],
+          corrected: [{ id: "ia.faq-schema" }],
+        });
+      }),
+    ),
+  );
+
   it.effect("gives a pending scan its queue position and no result", () =>
     run(() =>
       Effect.gen(function* () {

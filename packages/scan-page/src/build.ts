@@ -35,6 +35,7 @@ import {
   storedProfile,
 } from "@isagentready/scanner/methodology";
 import { checkpointJourneyStep } from "@isagentready/scanner/methodology-2027-01";
+import { checkpointsCorrectedBetween } from "@isagentready/scanner/rule-revisions";
 import { letterGrade } from "@isagentready/scanner/scoring";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
@@ -839,7 +840,15 @@ const report4 = (
     ),
   );
 
-const comparison4 = (report: ReportV4, prior: ReportV4, site: SiteKey): ComparisonView => {
+type ReportIssue = ReportV4["issues"][number];
+
+/** `corrected` holds the checkpoints whose rule changed between the two scans. */
+const comparison4 = (
+  report: ReportV4,
+  prior: ReportV4,
+  site: SiteKey,
+  corrected: ReadonlySet<string>,
+): ComparisonView => {
   const score = (snapshot: ReportV4): number | null =>
     site === "webmcpaudit" ? (snapshot.categories[0]?.percentage ?? null) : snapshot.overall_score;
   const currentScore = score(report);
@@ -856,21 +865,22 @@ const comparison4 = (report: ReportV4, prior: ReportV4, site: SiteKey): Comparis
     ),
   );
   const priorIssues = new Set(Arr.map(prior.issues, (issue) => issue.checkpoint_id));
-  const named = (issue: ReportV4["issues"][number]) => ({
+  const named = (issue: ReportIssue) => ({
     id: issue.checkpoint_id,
     name: boundedText(issue.name, limits.name),
   });
+  const added = Arr.filter(report.issues, (issue) => !priorIssues.has(issue.checkpoint_id));
+  const solved = Arr.filter(prior.issues, (issue) => passed.has(issue.checkpoint_id));
+  const ruleChanged = (issue: ReportIssue): boolean =>
+    Arr.some([issue.checkpoint_id, ...issue.legacy_ids], (id) => corrected.has(id));
+  const sameRule = (issue: ReportIssue): boolean => !ruleChanged(issue);
+  const uncounted = Arr.filter([...added, ...solved], ruleChanged);
   return {
     comparable: true,
     overall_score_delta: currentScore - priorScore,
-    resolved: Arr.map(
-      Arr.filter(prior.issues, (issue) => passed.has(issue.checkpoint_id)),
-      named,
-    ),
-    new_issues: Arr.map(
-      Arr.filter(report.issues, (issue) => !priorIssues.has(issue.checkpoint_id)),
-      named,
-    ),
+    resolved: Arr.map(Arr.filter(solved, sameRule), named),
+    new_issues: Arr.map(Arr.filter(added, sameRule), named),
+    ...(uncounted.length === 0 ? {} : { corrected: Arr.map(uncounted, named) }),
     category_deltas: Arr.flatMap(report.categories, (category) => {
       const earlier = priorPercentages.get(category.id);
       return category.percentage === null || earlier == null || earlier === category.percentage
@@ -888,6 +898,7 @@ interface PageReports {
 const v4Comparison = (
   dependencies: ScanPageDependencies,
   input: ScanPageInput,
+  stored: StoredScan,
   report: ReportV4,
 ): ComparisonView | null => {
   const compared = input.compared;
@@ -900,7 +911,13 @@ const v4Comparison = (
     };
   }
   const prior = report4(dependencies, input, compared);
-  return prior === null ? null : comparison4(report, prior, input.site);
+  if (prior === null) return null;
+  const corrected = checkpointsCorrectedBetween(
+    report.methodology_version,
+    compared.rule_revision,
+    stored.rule_revision,
+  );
+  return comparison4(report, prior, input.site, corrected);
 };
 
 const pageReports = (dependencies: ScanPageDependencies, input: ScanPageInput): PageReports => {
@@ -914,7 +931,7 @@ const pageReports = (dependencies: ScanPageDependencies, input: ScanPageInput): 
       ? { result: null, comparison: null }
       : {
           result: scanReportView(report),
-          comparison: v4Comparison(dependencies, input, report),
+          comparison: v4Comparison(dependencies, input, stored, report),
         };
   }
   const options = { locale: input.locale };

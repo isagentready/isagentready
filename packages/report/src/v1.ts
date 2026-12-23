@@ -9,8 +9,6 @@
  */
 import { Bindings } from "@isagentready/scanner/checkpoint";
 import { interpolate } from "@isagentready/scanner/messages";
-import { gradeIn } from "@isagentready/scanner/headline-scoring";
-import { version202701 } from "@isagentready/scanner/methodology-2027-01";
 import { categoryLabel } from "@isagentready/scanner/taxonomy";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
@@ -22,7 +20,6 @@ import * as Schema from "effect/Schema";
 import { failedGate, visibleScan } from "./access-gate.ts";
 import type { BuildOptions, ReportBuilder } from "./build.ts";
 import { isFailing } from "./contract.ts";
-import { isContractV4Scan } from "./generation.ts";
 import type { InvalidPublicDomain } from "./routes.ts";
 import type { StoredCheckpoint, StoredScan } from "./stored-scan.ts";
 
@@ -127,46 +124,12 @@ const byWeightDesc = Order.flip(
 /** `Scanning.methodology_label/1`. */
 const methodologyLabel = (scan: StoredScan): string => scan.methodology_version ?? "legacy";
 
-/**
- * The v1 fields for each profile state of contract 4.0. A scan under 2027-01
- * stores the state, not `applicable`.
- */
-const profileStates = {
-  scored: { applicable: true, completeness: "complete" },
-  not_applicable: { applicable: false, completeness: "not_applicable" },
-  unavailable: { applicable: false, completeness: "incomplete" },
-} as const;
-
-const profilesOf202701: ReadonlyArray<string> = Rec.keys(version202701.profiles);
-
-type ProfileState = keyof typeof profileStates;
-
-const stateOf = (name: string, profile: unknown): ProfileState => {
-  // The version has no result for a profile that it does not contain.
-  if (!Arr.contains(profilesOf202701, name)) {
-    return "not_applicable";
-  }
-  const state = isFields(profile) ? profile["state"] : undefined;
-  return state === "scored" || state === "not_applicable" ? state : "unavailable";
-};
-
-/** A stored profile with its own `applicable` and no state, as the older versions write it. */
-const hasOwnApplicability = (profile: unknown): boolean =>
-  isFields(profile) && profile["state"] === undefined && typeof profile["applicable"] === "boolean";
-
 /** `normalize_v1_profiles/2`: `applicable` is `true` or `false`, never `null`. */
-const v1Profiles = (builder: ReportBuilder, scan: StoredScan): Fields => {
-  const profiles = builder.normalizeProfiles(scan.profile_results, methodologyLabel(scan));
-  if (!isContractV4Scan(scan)) {
-    return Rec.map(profiles, (result) => ({ ...result, applicable: result.applicable === true }));
-  }
-  const stored = isFields(scan.profile_results) ? scan.profile_results : {};
-  return Rec.map(profiles, (result, name) => ({
+const v1Profiles = (builder: ReportBuilder, scan: StoredScan): Fields =>
+  Rec.map(builder.normalizeProfiles(scan.profile_results, methodologyLabel(scan)), (result) => ({
     ...result,
-    ...(hasOwnApplicability(stored[name]) ? {} : profileStates[stateOf(name, stored[name])]),
-    grade: result.score === null ? null : gradeIn(version202701.gradeBands, result.score),
+    applicable: result.applicable === true,
   }));
-};
 
 /** `serialize_scan/2`. */
 export const legacyScan = (

@@ -12,7 +12,7 @@ import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 
 /** The revision of a scan with the first rules of its version, and of a scan without a revision. */
-export const firstRuleRevision = 1;
+const firstRuleRevision = 1;
 
 const words = (text: string): ReadonlyArray<string> => Str.split(text, " ");
 
@@ -42,17 +42,22 @@ const correctionsOf = (version: string | null): ReadonlyArray<ReadonlyArray<stri
 export const ruleRevisionOf = (version: string): number =>
   firstRuleRevision + correctionsOf(version).length;
 
-/** The checkpoints whose rule differs between two revisions of one version. */
+/**
+ * The checkpoints whose rule differs between two scans of one version. A scan
+ * without a revision has the first rules.
+ */
 export const checkpointsCorrectedBetween = (
   version: string | null,
-  left: number,
-  right: number,
-): ReadonlySet<string> =>
-  new Set(
+  left: number | undefined,
+  right: number | undefined,
+): ReadonlySet<string> => {
+  const revisions = [left ?? firstRuleRevision, right ?? firstRuleRevision];
+  return new Set(
     Arr.flatten(
       correctionsOf(version).slice(
-        Math.min(left, right) - firstRuleRevision,
-        Math.max(left, right) - firstRuleRevision,
+        Math.min(...revisions) - firstRuleRevision,
+        Math.max(...revisions) - firstRuleRevision,
       ),
     ),
   );
+};
