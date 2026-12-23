@@ -18,24 +18,13 @@ import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
-import type {
-  ActionAnswer,
-  LinkAnswer,
-  ProofInstructions,
-  ViewAnswer,
-} from "@isagentready/monitoring-page/model";
+import type { ViewAnswer } from "@isagentready/monitoring-page/model";
 import { Outcomes } from "@isagentready/db/Outcomes";
 import { Scanning } from "@isagentready/db/Scanning";
 import { packEnvelope } from "@isagentready/outcomes/envelope";
 import { completedScan, DAY } from "../../../packages/monitoring/test/fixtures.ts";
 import { flowLayer, Harness } from "../../../packages/monitoring/test/support.ts";
-import { MonitoringJobs, type Send } from "../src/monitoring/messages.ts";
-import {
-  Background,
-  BaselineScans,
-  type ActionInput,
-  runAction,
-} from "../src/monitoringWeb/actions.ts";
+import type { ActionInput } from "../src/monitoringWeb/actions.ts";
 import { consumeAccessLink, migrateLegacyAccess } from "../src/monitoringWeb/links.ts";
 import {
   importOutcomes,
@@ -44,111 +33,21 @@ import {
 } from "../src/monitoringWeb/outcomeImports.ts";
 import { RequestQuota } from "../src/http/frame/rateLimit.ts";
 import { sessionTokenOf } from "../src/monitoringWeb/routes.ts";
-import { buildView, checkStage } from "../src/monitoringWeb/view.ts";
-
-const IP = "203.0.113.9";
-
-const pagePorts = Effect.gen(function* () {
-  const jobs = yield* Ref.make<ReadonlyArray<Send>>([]);
-  const scans = yield* Ref.make<ReadonlyArray<string>>([]);
-  const layer = Layer.mergeAll(
-    Layer.succeed(Background, { run: (work) => work }),
-    Layer.succeed(MonitoringJobs, {
-      send: (sends) => Ref.update(jobs, (list) => [...list, ...sends]),
-    }),
-    Layer.succeed(BaselineScans, {
-      start: (input) => Ref.update(scans, (list) => [...list, input.url]),
-    }),
-  );
-  return { jobs, scans, layer };
-});
-
-type Ports = Effect.Success<typeof pagePorts>;
-
-const act = (
-  ports: Ports,
-  input: Partial<ActionInput> & Pick<ActionInput, "action">,
-): Effect.Effect<ActionAnswer, unknown, Layer.Success<typeof flowLayer>> =>
-  runAction({
-    locale: "en",
-    siteId: null,
-    fields: {},
-    sessionToken: "",
-    ip: IP,
-    ...input,
-  }).pipe(Effect.provide(ports.layer));
-
-const view = (token: string, siteId: string | null = null, newSite = false) =>
-  buildView({ sessionToken: token, siteId, newSite });
-
-/** The token of the last e-mail link. */
-const lastLinkToken = Effect.gen(function* () {
-  const mail = yield* Ref.get((yield* Harness).mail);
-  const text = mail.at(-1)?.text ?? "";
-  return decodeURIComponent(/[?]token=([^\s&]+)/.exec(text)?.[1] ?? "");
-});
-
-const opened = (answer: LinkAnswer): { readonly token: string; readonly redirect: string } =>
-  answer._tag === "Opened" ? answer : { token: "", redirect: "" };
-
-/** Requests a setup link and opens it: the setup session token. */
-const setupSession = (ports: Ports, domain: string) =>
-  Effect.gen(function* () {
-    const requested = yield* act(ports, {
-      action: "request_setup",
-      fields: { url: `https://${domain}`, email: "Owner@Example.com" },
-    });
-    expect(requested.form?.state).toBe("email_sent");
-    const link = yield* consumeAccessLink({ token: yield* lastLinkToken, locale: "en" }).pipe(
-      Effect.provide(ports.layer),
-    );
-    expect(link._tag).toBe("Opened");
-    return opened(link).token;
-  });
-
-/** The proof instructions of a setup session, or `null` for another view. */
-const proofOf = (token: string) =>
-  Effect.map(view(token), (answer) =>
-    answer.view._tag === "Setup" ? answer.view.instructions : null,
-  );
-
-/** The file proof URL answers `body` one time. */
-const replyToProof = (instructions: ProofInstructions | null, body: string) =>
-  Effect.gen(function* () {
-    const harness = yield* Harness;
-    yield* Ref.set(
-      harness.replies,
-      new Map([[instructions?.proofUrl ?? "", [{ status: 200, body }]]]),
-    );
-  });
-
-/** The expected body of the file proof. */
-const challengeOf = (instructions: ProofInstructions | null): string =>
-  instructions?.challenge ?? "";
-
-/** The site session token and the site id of a confirmed proof. */
-const confirmedSite = (
-  checked: ActionAnswer,
-): { readonly token: string; readonly siteId: string } => ({
-  token: checked.session._tag === "Set" ? checked.session.token : "",
-  siteId: Str.split(checked.redirect ?? "", "/").at(-1) ?? "",
-});
-
-/** A setup through the file proof: the site session and the site id. */
-const verifiedSite = (ports: Ports, domain: string) =>
-  Effect.gen(function* () {
-    const setupToken = yield* setupSession(ports, domain);
-    yield* act(ports, {
-      action: "select_proof_method",
-      sessionToken: setupToken,
-      fields: { method: "file" },
-    });
-    const instructions = yield* proofOf(setupToken);
-    yield* replyToProof(instructions, challengeOf(instructions));
-    const checked = yield* act(ports, { action: "check_proof", sessionToken: setupToken });
-    expect(checked.session._tag).toBe("Set");
-    return { ...confirmedSite(checked), checked };
-  });
+import { checkStage } from "../src/monitoringWeb/view.ts";
+import {
+  act,
+  challengeOf,
+  confirmedSite,
+  IP,
+  lastLinkToken,
+  opened,
+  pagePorts,
+  proofOf,
+  replyToProof,
+  openSetup as setupSession,
+  provenSite as verifiedSite,
+  view,
+} from "./support/monitoringWeb.ts";
 
 describe("sessionTokenOf", () => {
   it("reads only the header with the redacted name", () => {
