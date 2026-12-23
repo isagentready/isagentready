@@ -37,6 +37,7 @@ import {
   ownershipEndAt,
   ownershipRecheckAt,
   quotaRetryAt,
+  RECHECK_INTERVAL_MS,
 } from "./Schedule.ts";
 import type { ChannelEmailMessage } from "./Channels.ts";
 import { endExpiredOwnership } from "./OwnershipChecks.ts";
@@ -363,6 +364,7 @@ export const lateSiteAlarms = (
       before,
       {
         recheckWindowMs: OWNERSHIP_RECHECK_WINDOW_MS,
+        recheckIntervalMs: RECHECK_INTERVAL_MS,
         expiryGraceMs: OWNERSHIP_EXPIRY_GRACE_MS,
       },
       limit,

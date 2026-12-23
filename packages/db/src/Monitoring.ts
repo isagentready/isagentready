@@ -1468,13 +1468,21 @@ const make = Effect.gen(function* () {
    * - A verified site in its recheck window (`recheckWindowMs` before the
    *   ownership expiry) without a recent check.
    * - A verified or paused site whose ownership expired `expiryGraceMs` ago.
+   *
+   * The site that waits longest comes first, so the limit hides no kind of
+   * late site behind another kind.
    */
   const lateSites = (
     before: number,
     {
       recheckWindowMs,
+      recheckIntervalMs,
       expiryGraceMs,
-    }: { readonly recheckWindowMs: number; readonly expiryGraceMs: number },
+    }: {
+      readonly recheckWindowMs: number;
+      readonly recheckIntervalMs: number;
+      readonly expiryGraceMs: number;
+    },
     limit = 100,
   ): Effect.Effect<ReadonlyArray<MonitoredSiteRow>, QueryError> =>
     Effect.gen(function* () {
@@ -1485,10 +1493,12 @@ const make = Effect.gen(function* () {
         sql`SELECT * FROM monitored_sites WHERE (status = 'verified' AND ownership_expires_at > ${now}
               AND ((schedule IS NOT NULL AND next_run_at <= ${before})
                 OR (ownership_expires_at - ${recheckWindowMs} <= ${before}
-                  AND (ownership_checked_at IS NULL OR ownership_checked_at <= ${before}))))
+                  AND (ownership_checked_at IS NULL OR ownership_checked_at + ${recheckIntervalMs} <= ${before}))))
               OR (status IN ('verified', 'paused') AND ownership_expires_at + ${expiryGraceMs} <= ${before})
-            -- An expired site first: the limit then never hides it behind a site that is not late yet.
-            ORDER BY ownership_expires_at, id LIMIT ${limit}`,
+            ORDER BY CASE WHEN ownership_expires_at <= ${now} THEN ownership_expires_at + ${expiryGraceMs}
+              ELSE min(coalesce(next_run_at, ownership_expires_at),
+                max(ownership_expires_at - ${recheckWindowMs}, coalesce(ownership_checked_at + ${recheckIntervalMs}, 0)))
+              END, id LIMIT ${limit}`,
       );
     });
 

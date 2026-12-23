@@ -76,15 +76,17 @@ const websiteDomain = (websiteId: string): Effect.Effect<string, QueryError, Sca
 
 /**
  * True for the alert of an expired ownership that a new proof restored. Its
- * e-mail asks for a confirmation that the owner already gave.
+ * e-mail asks for a confirmation that the owner already gave. A new proof
+ * moves the expiry past the alert, and a later loss does not move it back.
  */
 const isRenewed = (
-  alert: Pick<MonitoringAlertRow, "kind" | "payload">,
+  alert: Pick<MonitoringAlertRow, "kind" | "payload" | "inserted_at">,
   site: MonitoredSiteRow,
 ): boolean =>
   alert.kind === "ownership_lost" &&
   fieldOf(alert.payload, "reason") === "expired" &&
-  site.status !== "ownership_lost";
+  site.ownership_expires_at !== null &&
+  site.ownership_expires_at > alert.inserted_at;
 
 /**
  * Sends one alert e-mail. Port of `deliver_email/2`: a failed send counts

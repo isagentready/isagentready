@@ -245,6 +245,59 @@ const otherWrite = (
   });
 
 describe("The limit of the late alarm job", () => {
+  it.effect("lists the site that waits longest first, for each kind of late site", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const now = END + DAY;
+      const slot = yield* expiringSite("slot.example.com");
+      const recheck = yield* expiringSite("recheck.example.com");
+      const expired = yield* expiringSite("expired.example.com");
+      yield* TestClock.setTime(now);
+      /** Makes each site late by the given number of minutes. */
+      const wait = (minutes: { slot: number; recheck: number; expired: number }) =>
+        Effect.all([
+          sql`UPDATE monitored_sites SET ownership_expires_at = ${now + 20 * DAY},
+            next_run_at = ${now - minutes.slot * MINUTE} WHERE id = ${slot}`,
+          sql`UPDATE monitored_sites SET ownership_expires_at = ${now + DAY},
+            ownership_checked_at = ${now - (minutes.recheck + 5) * MINUTE} WHERE id = ${recheck}`,
+          sql`UPDATE monitored_sites
+            SET ownership_expires_at = ${now - (minutes.expired + 5) * MINUTE} WHERE id = ${expired}`,
+        ]);
+      yield* wait({ slot: 60, recheck: 40, expired: 20 });
+      expect(yield* lateSiteAlarms()).toEqual([slot, recheck, expired]);
+      expect(yield* lateSiteAlarms(1)).toEqual([slot]);
+      yield* wait({ slot: 20, recheck: 60, expired: 40 });
+      expect(yield* lateSiteAlarms()).toEqual([recheck, expired, slot]);
+      yield* wait({ slot: 40, recheck: 20, expired: 60 });
+      expect(yield* lateSiteAlarms()).toEqual([expired, slot, recheck]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("does not count a recheck that is not late yet", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const monitoring = yield* Monitoring;
+      const now = END + DAY;
+      const siteId = yield* expiringSite("recent-check.example.com");
+      yield* TestClock.setTime(now);
+      const rows = (checkedAt: number) =>
+        Effect.andThen(
+          sql`UPDATE monitored_sites SET ownership_expires_at = ${now + DAY},
+            ownership_checked_at = ${checkedAt} WHERE id = ${siteId}`,
+          Effect.map(
+            monitoring.lateSites(now - 10 * MINUTE, {
+              recheckWindowMs: 7 * DAY,
+              recheckIntervalMs: 5 * MINUTE,
+              expiryGraceMs: 5 * MINUTE,
+            }),
+            Arr.map((site) => site.id),
+          ),
+        );
+      expect(yield* rows(now - 15 * MINUTE + 1)).toEqual([]);
+      expect(yield* rows(now - 15 * MINUTE)).toEqual([siteId]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("does not hide an expired site behind a site that is not late yet", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
@@ -255,7 +308,7 @@ describe("The limit of the late alarm job", () => {
       const [first = "", second = ""] = Arr.sort(sites, Order.String);
       const now = END + DAY;
       yield* TestClock.setTime(now);
-      // The query lists this site 10 minutes after its check, but its alarm is late after 15.
+      // The alarm of this site is late 15 minutes after its check.
       yield* sql`UPDATE monitored_sites SET ownership_expires_at = ${now + DAY},
         ownership_checked_at = ${now - 11 * MINUTE} WHERE id = ${first}`;
       expect(yield* lateSiteAlarms(1)).toEqual([second]);
@@ -350,6 +403,24 @@ describe("A renewed proof at the expiry", () => {
       });
       expect(yield* deliverEmail(String(email?.["id"]))).toEqual({ kind: "done", status: "final" });
       expect(yield* Ref.get((yield* Harness).mail)).toEqual([]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("stops the e-mail of the earlier expiry, also after the next expiry", () =>
+    Effect.gen(function* () {
+      const siteId = yield* expiringSite("twice.example.com");
+      const emailOf = (deliveries: ReadonlyArray<{ readonly id: string; readonly kind: string }>) =>
+        Option.getOrThrow(Arr.findFirst(deliveries, ({ kind }) => kind === "email")).id;
+      yield* TestClock.setTime(END);
+      const first = emailOf((yield* runSiteAlarm(siteId)).deliveries);
+      const nextExpiry = END + 30 * DAY;
+      yield* otherWrite(siteId, { status: "verified", ownership_expires_at: nextExpiry });
+      yield* TestClock.setTime(nextExpiry + 5 * MINUTE);
+      const second = emailOf((yield* runSiteAlarm(siteId)).deliveries);
+      expect((yield* storedSite(siteId)).status).toBe("ownership_lost");
+      expect(yield* deliverEmail(first)).toEqual({ kind: "done", status: "skipped" });
+      expect(yield* deliverEmail(second)).toEqual({ kind: "done", status: "delivered" });
+      expect(yield* Ref.get((yield* Harness).mail)).toHaveLength(1);
     }).pipe(Effect.provide(flowLayer)),
   );
 
