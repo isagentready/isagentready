@@ -59,8 +59,9 @@ The browser flow and the API use different credentials.
    session token has the prefix `iar_session_`. The cookie
    `__Host-iar_monitoring_session` holds it.
 4. A session expires after 7 idle days or 30 days in total. Logout revokes it.
-5. Sensitive actions, such as site deletion, need an authentication in the last
-   15 minutes. The owner then gets a `reauth` link.
+5. Sensitive actions need an authentication in the last 15 minutes: a site
+   deletion, a change of the access email and a save into the workspace. After
+   that time, the owner first gets a `reauth` link. The session stays open.
 
 Channel confirmation and management recovery emails use the monitoring queue and
 retry provider failures. A message holds the versions of the channel and of the

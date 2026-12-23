@@ -612,6 +612,61 @@ describe("the monitoring page logic", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
+  it.effect("asks for a fresh sign-in before a workspace save, and keeps the session", () =>
+    Effect.gen(function* () {
+      const ports = yield* pagePorts;
+      const harness = yield* Harness;
+      const site = yield* verifiedSite(ports, "stale-save.example.com");
+      const save = (token: string) =>
+        act(ports, { action: "save_to_workspace", sessionToken: token });
+      yield* TestClock.adjust("16 minutes");
+      yield* Ref.set(harness.mail, []);
+      expect(yield* save(site.token)).toEqual({
+        redirect: `/en/monitoring/${site.siteId}`,
+        notice: { kind: "status", key: "confirmation_sent" },
+        session: { _tag: "Keep" },
+        form: null,
+      });
+      expect((yield* view(site.token, site.siteId)).view._tag).toBe("Site");
+      // The link of the mail gives the fresh sign-in that the save needs.
+      const link = yield* consumeAccessLink({ token: yield* lastLinkToken, locale: "en" }).pipe(
+        Effect.provide(ports.layer),
+      );
+      const saved = yield* save(opened(link).token);
+      expect(saved.notice).toEqual({ kind: "status", key: "saved_to_workspace" });
+      expect(saved.session._tag).toBe("Set");
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("keeps a session that a workspace save does not apply to", () =>
+    Effect.gen(function* () {
+      const ports = yield* pagePorts;
+      const save = (token: string) =>
+        act(ports, { action: "save_to_workspace", sessionToken: token });
+      const setup = yield* setupSession(ports, "setup-save.example.com");
+      expect((yield* save(setup)).session).toEqual({ _tag: "Keep" });
+
+      const lost = yield* verifiedSite(ports, "lost-save.example.com");
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE monitored_sites SET status = 'ownership_lost' WHERE id = ${lost.siteId}`;
+      expect(yield* save(lost.token)).toMatchObject({
+        redirect: `/en/monitoring/${lost.siteId}`,
+        notice: { kind: "alert", key: "access_not_verified" },
+        session: { _tag: "Keep" },
+      });
+
+      // A second save from an old page finds the workspace session of the first one.
+      const site = yield* verifiedSite(ports, "twice-save.example.com");
+      const saved = yield* save(site.token);
+      const workspace = saved.session._tag === "Set" ? saved.session.token : "";
+      expect(yield* save(workspace)).toMatchObject({
+        redirect: "/en/monitoring",
+        session: { _tag: "Keep" },
+      });
+      expect((yield* save("")).session).toEqual({ _tag: "Clear" });
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("ends a session on log out, and the cookie then opens nothing", () =>
     Effect.gen(function* () {
       const ports = yield* pagePorts;
