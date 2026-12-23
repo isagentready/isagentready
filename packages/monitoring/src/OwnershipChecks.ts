@@ -45,6 +45,7 @@ import {
   PROOF_REQUEST_OPTIONS,
   proofUrl,
   type RecheckOutcome,
+  expiredChange,
   inRecheckPause,
   proofStillCounts,
   recheckChange,
@@ -52,6 +53,7 @@ import {
   transportProofFailure,
   verifiedChange,
 } from "./Ownership.ts";
+import { ownershipEndAt } from "./Schedule.ts";
 import { MonitoringSecrets } from "./Secrets.ts";
 import { issueToken } from "./Tokens.ts";
 import { newBrowserSession } from "./SessionPolicy.ts";
@@ -327,6 +329,53 @@ export const recheckOwnership = (
           : changedResult(siteId),
       ),
     );
+  });
+
+/** The end of an expired ownership tries its write again at most this many times after a conflict. */
+const EXPIRY_RETRIES = 3;
+
+/**
+ * Ends the ownership of a site that expired without a new proof, with the
+ * `ownership_lost` event and alert. A site with an ownership that is not at
+ * its end stays as it is. Every step is safe to repeat: the batch checks each
+ * field of the row that the decision read, so a proof that renews the
+ * ownership at the same time wins, and a second alarm writes nothing. A site
+ * that already lost its ownership gives the deliveries that no worker
+ * claimed, so a lost queue message goes out again.
+ */
+export const endExpiredOwnership = (
+  site: MonitoredSiteRow,
+  now: number,
+  retries: number = EXPIRY_RETRIES,
+): Effect.Effect<
+  { readonly site: MonitoredSiteRow; readonly deliveries: ReadonlyArray<NewDelivery> },
+  QueryError,
+  Monitoring
+> =>
+  Effect.gen(function* () {
+    const endAt = ownershipEndAt(site);
+    if (endAt === null || endAt > now || retries === 0) {
+      return { site, deliveries: yield* unsentAlert(site) };
+    }
+    const monitoring = yield* Monitoring;
+    const change = yield* expiredChange(site);
+    return yield* monitoring
+      .markOwnershipLost({
+        snapshot: site,
+        changes: change.changes,
+        event: { ...change.event, occurredAt: now },
+        alert: change.alert,
+      })
+      .pipe(
+        Effect.catchTag("@isagentready/db/BatchConflict", () =>
+          Effect.gen(function* () {
+            const current = yield* monitoring.getSite(site.id);
+            return Option.isNone(current)
+              ? { site, deliveries: [] }
+              : yield* endExpiredOwnership(current.value, now, retries - 1);
+          }),
+        ),
+      );
   });
 
 // ── Proof of a pending setup ───────────────────────────────────────────

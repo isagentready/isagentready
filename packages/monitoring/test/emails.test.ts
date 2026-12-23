@@ -119,6 +119,27 @@ describe("Alert e-mails", () => {
     }).pipe(Effect.provide(MonitoringConfig.test)),
   );
 
+  it.effect("tells an expired confirmation and a failed proof apart in both languages", () =>
+    Effect.gen(function* () {
+      const textOf = (locale: "en" | "nl", payload: unknown) =>
+        Effect.map(
+          alertEmail({
+            to: "owner@example.com",
+            alert: { kind: "ownership_lost", inserted_at: Date.UTC(2026, 11, 31), payload },
+            site: { id: "site", locale },
+            domain: "example.com",
+          }),
+          (email) => email.text,
+        );
+      const failed = { event: "ownership_lost" };
+      const expired = { ...failed, reason: "expired" };
+      expect(yield* textOf("en", expired)).toContain("has expired, so scheduled checks cannot run");
+      expect(yield* textOf("nl", expired)).toContain("is verlopen, daarom kunnen geplande");
+      expect(yield* textOf("en", failed)).toContain("We can no longer confirm that you manage");
+      expect(yield* textOf("nl", failed)).toContain("We kunnen niet meer bevestigen dat je");
+    }).pipe(Effect.provide(MonitoringConfig.test)),
+  );
+
   it.effect("names every practice when none needs action, and one without a name", () =>
     Effect.gen(function* () {
       const required = yield* alertOf("methodology_changed", {

@@ -45,6 +45,7 @@ describe("Site alarm", () => {
       expect(yield* runSiteAlarm("00000000-0000-4000-8000-000000000000")).toEqual({
         slot: { kind: "not_due" },
         recheck: false,
+        deliveries: [],
         nextAlarmAt: null,
       });
     }).pipe(Effect.provide(flowLayer)),
@@ -157,7 +158,10 @@ describe("Site alarm", () => {
         nextAlarmAt: 93 * DAY + 5 * MINUTE,
       });
       yield* TestClock.setTime(100 * DAY);
-      expect(yield* runSiteAlarm(site.id)).toMatchObject({ recheck: false, nextAlarmAt: null });
+      expect(yield* runSiteAlarm(site.id)).toMatchObject({
+        recheck: false,
+        nextAlarmAt: 100 * DAY + 5 * MINUTE,
+      });
     }).pipe(Effect.provide(flowLayer)),
   );
 });

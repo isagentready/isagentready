@@ -296,7 +296,9 @@ export const verifiedChange = (
  * - `ownership_challenge`: the exact value that the check compared. `null`
  *   means the challenge that the id and the token version give.
  * - `challenge_expires_at`: an expired challenge proves nothing.
- * - `status`: an ownership that is lost needs a new check.
+ * - `status` and `ownership_failure_count`: an ownership that failed checks
+ *   ended needs a new check. The end of an expired ownership says nothing
+ *   about the proof, so a valid proof still counts.
  * - `ownership_verified_at`: another proof passed after the read. The site
  *   then needs no renewal, or it lost and regained its ownership. A loss
  *   changes no other field of this list after the site regains it.
@@ -312,12 +314,46 @@ export const proofStillCounts = (
   current.ownership_challenge === checked.ownership_challenge &&
   current.challenge_expires_at !== null &&
   current.challenge_expires_at > now &&
-  current.status !== "ownership_lost" &&
+  (current.status !== "ownership_lost" ||
+    current.ownership_failure_count < OWNERSHIP_FAILURE_LIMIT) &&
   current.ownership_verified_at === checked.ownership_verified_at;
 
 /** True less than `RECHECK_INTERVAL_MS` after `time`. */
 export const inRecheckPause = (time: number | null, now: number): boolean =>
   time !== null && now < time + RECHECK_INTERVAL_MS;
+
+/** The site fields of each lost ownership: the status, and no schedule. */
+const LOST_FIELDS = {
+  status: "ownership_lost",
+  schedule: null,
+  next_run_at: null,
+  deferred_scheduled_for: null,
+} as const satisfies SiteChanges;
+
+type LostChange = Extract<RecheckChange, { readonly kind: "ownership_lost" }>;
+
+/** The writes of a lost ownership, with the event and the alert of the episode. */
+const lostChange = (
+  site: RecheckSite,
+  changes: SiteChanges,
+  details: { readonly reason?: "expired" } = {},
+): Effect.Effect<LostChange> =>
+  Effect.map(ownershipEpisodeKey(site, "lost"), (eventKey) => ({
+    kind: "ownership_lost",
+    changes,
+    event: { kind: "ownership_lost", eventKey, data: {} },
+    alert: {
+      eventKey,
+      payload: { schema_version: "1", site_id: site.id, event: "ownership_lost", ...details },
+    },
+  }));
+
+/**
+ * The writes of an ownership that expired without a new proof. No check
+ * failed, so the failure count and the check time stay.
+ */
+export const expiredChange = (site: RecheckSite): Effect.Effect<LostChange> =>
+  lostChange(site, LOST_FIELDS, { reason: "expired" });
 
 const failureChange = (site: RecheckSite, now: number): Effect.Effect<RecheckChange> =>
   Effect.gen(function* () {
@@ -340,29 +376,17 @@ const failureChange = (site: RecheckSite, now: number): Effect.Effect<RecheckCha
       };
     }
     const lost: SiteChanges = {
-      status: "ownership_lost",
+      ...LOST_FIELDS,
       ownership_checked_at: now,
       ownership_failure_count: failures,
       ownership_failed_at: now,
-      schedule: null,
-      next_run_at: null,
-      deferred_scheduled_for: null,
     };
     if (site.status === "ownership_lost") {
       // Port of the known behaviour: a site that lost its ownership before
       // gets the count without a new event or alert.
       return { kind: "update", changes: lost, events: [] };
     }
-    const eventKey = yield* ownershipEpisodeKey(site, "lost");
-    return {
-      kind: "ownership_lost",
-      changes: lost,
-      event: { kind: "ownership_lost", eventKey, data: {} },
-      alert: {
-        eventKey,
-        payload: { schema_version: "1", site_id: site.id, event: "ownership_lost" },
-      },
-    };
+    return yield* lostChange(site, lost);
   });
 
 /** The writes of a recheck outcome at `now`. */

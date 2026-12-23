@@ -31,6 +31,13 @@ export const ALARM_JITTER_MS = 300_000;
 /** The ownership recheck starts this long before the ownership expires. */
 export const OWNERSHIP_RECHECK_WINDOW_MS = 7 * DAY_MS;
 
+/**
+ * The alarm ends an expired ownership this long after its expiry. A proof
+ * check that started before the expiry ends inside this time (its requests
+ * take 10 seconds at most), so a renewed proof is stored first.
+ */
+export const OWNERSHIP_EXPIRY_GRACE_MS = 300_000;
+
 /** The site fields that the schedule reads. */
 export type ScheduledSite = Pick<
   MonitoredSiteRow,
@@ -172,14 +179,24 @@ export const ownershipRecheckAt = (
 };
 
 /**
- * The next alarm of the site Durable Object: the slot or the recheck,
- * whichever comes first. With `recheckQueued`, the alarm has just queued a
+ * The time when the alarm ends the ownership of a verified or paused site,
+ * if no proof renews it before. `null` for a site without an ownership.
+ */
+export const ownershipEndAt = (
+  site: Pick<ScheduledSite, "status" | "ownership_expires_at">,
+): number | null =>
+  (site.status === "verified" || site.status === "paused") && site.ownership_expires_at !== null
+    ? site.ownership_expires_at + OWNERSHIP_EXPIRY_GRACE_MS
+    : null;
+
+/**
+ * The next alarm of the site Durable Object: the slot, the recheck or the
+ * end of the ownership, whichever comes first. With `recheckQueued`, the alarm has just queued a
  * recheck that has not written yet, so the next recheck waits the full
  * interval. Port of the `unique: [period: 300]` of `OwnershipVerificationJob`.
  *
  * A late slot of an expired ownership gives no alarm: it cannot run, so its
- * alarm would fire again at once. After a new proof, the recheck step or
- * the five-minute Cron Trigger sets the alarm again.
+ * alarm would fire again at once.
  */
 export const nextAlarmAt = (
   site: ScheduledSite & { readonly ownership_checked_at: number | null },
@@ -193,6 +210,7 @@ export const nextAlarmAt = (
     [
       canFire ? slot : null,
       recheck !== null && recheckQueued ? Math.max(recheck, now + RECHECK_INTERVAL_MS) : recheck,
+      ownershipEndAt(site),
     ],
     (time): time is number => time !== null,
   );

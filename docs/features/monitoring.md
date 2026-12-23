@@ -176,7 +176,7 @@ The body is JSON. `event` holds the kind and `event_id` holds the ID of the even
 | `regression` | The first run fails the policy, a run fails after a run that did not fail, or the severity of a failure increases. |
 | `recovery` | A run passes the policy after a run that failed. |
 | `methodology_changed` | The methodology of the current scan is not the methodology of the baseline. Or only checks with a corrected rule lost their minimum status. The next run gives no event when it has the same cause. After a run with another result, the event can come again. |
-| `ownership_lost` | The ownership proof failed in three counted checks in a row (see [Edge cases](#edge-cases-1)). The schedule stops. |
+| `ownership_lost` | The ownership proof failed in three counted checks in a row, or the proof expired without a new one (see [Edge cases](#edge-cases-1)). After an expiry, the body has `"reason": "expired"`. The schedule stops. |
 
 The events of a run also hold the result of the run, with the fields of `GET /sites/{site_id}/status`: `run_id`, `conclusion`, `severity`, `baseline`, `current`, `changes` and `violations`.
 
@@ -336,7 +336,7 @@ functions and the retry rules.
 
 | Trigger | Work |
 |---|---|
-| The alarm of a site | Starts the scan of a due site and asks for an ownership check in the last 7 days of a proof. |
+| The alarm of a site | Starts the scan of a due site, asks for an ownership check in the last 7 days of a proof, and ends an expired ownership. |
 | The queue `monitoring-jobs` | Evaluates runs, checks the ownership, and sends alerts, webhooks, MCP events and channel emails. |
 | Every 5 minutes | Sends work again that did not start: unsent emails and scans, alert deliveries, waiting runs and late alarms. |
 | Every hour | Deletes expired setups and access requests. |
@@ -349,6 +349,10 @@ functions and the retry rules.
 - After 3 counted proof failures in a row, the site moves to `ownership_lost`
   and its schedule stops. A second or third failure counts only when the last
   counted failure is 5 minutes old or more.
+- A proof is valid for 30 days. When no check renews it, the site moves to
+  `ownership_lost` 5 minutes after the expiry, and the owner gets one alert.
+  This also applies to a paused site, which gets no checks of its proof.
+  After a new proof, the owner sets the schedule again.
 - When the proof is expired or lost, token routes that need a current proof
   return `404` until the owner proves ownership again.
 - A write checks the values that it depends on again. For example, a new policy needs

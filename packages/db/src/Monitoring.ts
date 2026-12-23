@@ -369,8 +369,9 @@ const make = Effect.gen(function* () {
     });
 
   /**
-   * Records the third failed ownership check: the site change, the
-   * `ownership_lost` event, and an alert on the latest run of the site with
+   * Records a lost ownership, after the third failed check or after an
+   * expiry without a new proof: the site change, the `ownership_lost`
+   * event, and an alert on the latest run of the site with
    * its deliveries, in one batch. A site without runs gets no alert. The
    * batch adds `run_id` and `observed_at` to the alert payload. Port of
    * `record_exact_proof_failure/3` and `create_ownership_lost_alert/3`.
@@ -1460,14 +1461,20 @@ const make = Effect.gen(function* () {
     });
 
   /**
-   * The verified sites whose alarm is late at `before`: a due slot, or a
-   * recheck window (`recheckWindowMs` before the ownership expiry) without a
-   * recent check. A Durable Object alarm that a lost call never set leaves
-   * such a site.
+   * The sites whose alarm is late at `before`. A Durable Object alarm that a
+   * lost call never set leaves such a site:
+   *
+   * - A verified site with a due slot.
+   * - A verified site in its recheck window (`recheckWindowMs` before the
+   *   ownership expiry) without a recent check.
+   * - A verified or paused site whose ownership expired `expiryGraceMs` ago.
    */
   const lateSites = (
     before: number,
-    recheckWindowMs: number,
+    {
+      recheckWindowMs,
+      expiryGraceMs,
+    }: { readonly recheckWindowMs: number; readonly expiryGraceMs: number },
     limit = 100,
   ): Effect.Effect<ReadonlyArray<MonitoredSiteRow>, QueryError> =>
     Effect.gen(function* () {
@@ -1475,10 +1482,11 @@ const make = Effect.gen(function* () {
       return yield* db.all(
         "monitoring.lateSites",
         MonitoredSiteRow,
-        sql`SELECT * FROM monitored_sites WHERE status = 'verified' AND ownership_expires_at > ${now}
+        sql`SELECT * FROM monitored_sites WHERE (status = 'verified' AND ownership_expires_at > ${now}
               AND ((schedule IS NOT NULL AND next_run_at <= ${before})
                 OR (ownership_expires_at - ${recheckWindowMs} <= ${before}
-                  AND (ownership_checked_at IS NULL OR ownership_checked_at <= ${before})))
+                  AND (ownership_checked_at IS NULL OR ownership_checked_at <= ${before}))))
+              OR (status IN ('verified', 'paused') AND ownership_expires_at + ${expiryGraceMs} <= ${before})
             ORDER BY id LIMIT ${limit}`,
       );
     });
