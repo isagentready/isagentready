@@ -31,13 +31,27 @@ const declaresShadowRoot = (info: ElementInfo): boolean =>
   info.tag === "template" &&
   shadowRootModes.has(downcase(attributeText(info.element, "shadowrootmode")));
 
+/** The first slot of each name in each shadow root. `treeOf` is in document order. */
+const slotsOf = (
+  treeOf: ReadonlyMap<ElementInfo, ElementInfo>,
+): ReadonlyMap<ElementInfo, ReadonlyMap<string, ElementInfo>> => {
+  const slots = new Map<ElementInfo, Map<string, ElementInfo>>();
+  for (const [info, tree] of treeOf) {
+    const name = attributeText(info.element, "name");
+    const named = slots.get(tree) ?? new Map<string, ElementInfo>();
+    if (info.tag === "slot" && !named.has(name)) {
+      slots.set(tree, named.set(name, info));
+    }
+  }
+  return slots;
+};
+
 /** One pass: a parent comes before its children in document order. */
 export const readShadowTrees = (page: SemanticsPage): ShadowTrees => {
   const rootOfHost = new Map<ElementInfo, ElementInfo>();
   const roots = new Set<ElementInfo>();
   const treeOf = new Map<ElementInfo, ElementInfo>();
   const detached = new Set<ElementInfo>();
-  const slots = new Map<ElementInfo, Map<string, ElementInfo>>();
   for (const info of page.tree.elements) {
     const { parent } = info;
     if (parent === undefined) {
@@ -50,17 +64,13 @@ export const readShadowTrees = (page: SemanticsPage): ShadowTrees => {
     const tree = roots.has(parent) ? parent : treeOf.get(parent);
     if (tree !== undefined) {
       treeOf.set(info, tree);
-      const name = attributeText(info.element, "name");
-      const named = slots.get(tree) ?? new Map<string, ElementInfo>();
-      if (info.tag === "slot" && !named.has(name)) {
-        slots.set(tree, named.set(name, info));
-      }
     }
     if (!rootOfHost.has(parent) && declaresShadowRoot(info)) {
       rootOfHost.set(parent, info);
       roots.add(info);
     }
   }
+  const slots = slotsOf(treeOf);
   return {
     rootOfHost,
     roots,
