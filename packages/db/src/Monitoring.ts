@@ -148,6 +148,43 @@ export type NewDelivery = typeof NewDelivery.Type;
 
 const McpDelivery = Schema.Struct({ id: Schema.String, subscription_id: Schema.String });
 
+/** A delivery that the sweep sends again, with its attempts at the time of the sweep. */
+const UnsentDelivery = Schema.Struct({ ...NewDelivery.fields, attempts: Schema.Int });
+
+/**
+ * An MCP delivery that the sweep sends again. `claimed` is 1 when a worker
+ * claimed it before. `updated_at` is its version at the time of the sweep.
+ */
+const UnsentMcpDelivery = Schema.Struct({
+  id: Schema.String,
+  updated_at: Schema.Int,
+  claimed: Schema.Literals([0, 1]),
+});
+
+/**
+ * The state of a delivery that the sweep saw. A claim for the sweep holds only
+ * when no worker claimed the row after it. A row with an attempt also needs an
+ * insert after `insertedAfter`.
+ */
+export interface ResendGuard {
+  readonly attempts: number;
+  readonly insertedAfter: number;
+}
+
+/** The times and the limits of `unsentDeliveries`. Each time is in milliseconds. */
+export interface UnsentDeliveryRules {
+  /** A delivery without a claim is late when its insert is at or before this time. */
+  readonly insertedBefore: number;
+  /** A claim without an end is stranded when it started at or before this time. */
+  readonly claimedBefore: number;
+  /** A planned attempt is lost when the last attempt ended at or before this time. */
+  readonly attemptedBefore: number;
+  /** A claimed e-mail or webhook goes out again only when its insert is after this time. */
+  readonly insertedAfter: number;
+  /** The most attempts of each kind of channel. */
+  readonly maxAttempts: Readonly<Record<MonitoringChannelRow["kind"], number>>;
+}
+
 const RunRef = Schema.Struct({ id: Schema.String, monitored_site_id: Schema.String });
 
 const make = Effect.gen(function* () {
@@ -1091,14 +1128,21 @@ const make = Effect.gen(function* () {
    * the claim marker, unless a live claim exists. A delivery of a channel
    * that is no longer verified fails here. `None` means nothing to send now.
    * The send happens outside the database; `finishDelivery` checks the claim.
+   * With a `resend` guard, the claim also needs the state that the sweep saw,
+   * so a late or a second message of the sweep takes no attempt.
    * Port of `claim_webhook_delivery/1`, `locked_delivery/2` and `deliver_email/1`.
    */
   const claimDelivery = (
     deliveryId: string,
     kind: MonitoringChannelRow["kind"],
+    resend: ResendGuard | null = null,
   ): Effect.Effect<Option.Option<DeliveryClaim>, QueryError> =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
+      const guard =
+        resend === null
+          ? sql`1 = 1`
+          : sql`attempts = ${resend.attempts} AND (attempts = 0 OR inserted_at > ${resend.insertedAfter})`;
       const results = yield* db.batch("monitoring.claimDelivery", [
         sql`UPDATE monitoring_deliveries SET status = 'failed', last_error = 'channel_not_verified',
               updated_at = ${now}
@@ -1106,7 +1150,7 @@ const make = Effect.gen(function* () {
               WHERE c.id = monitoring_deliveries.channel_id AND c.kind = ${kind} AND c.status <> 'verified')`,
         sql`UPDATE monitoring_deliveries SET attempts = attempts + 1, last_error = ${DELIVERY_CLAIM_MARKER},
               updated_at = ${now}
-            WHERE id = ${deliveryId} AND status = 'pending'
+            WHERE id = ${deliveryId} AND status = 'pending' AND ${guard}
               AND NOT (last_error IS ${DELIVERY_CLAIM_MARKER} AND updated_at > ${now - DELIVERY_CLAIM_TIMEOUT_MS})
               AND EXISTS (SELECT 1 FROM monitoring_channels AS c WHERE c.id = monitoring_deliveries.channel_id
                 AND c.kind = ${kind} AND c.status = 'verified')
@@ -1315,33 +1359,55 @@ const make = Effect.gen(function* () {
     });
 
   /**
-   * The pending alert deliveries that no worker ever claimed by `before`,
-   * oldest first, for the five-minute sweep. Recovers deliveries stranded
-   * when a queue send fails after `persistEvaluation` or `markOwnershipLost`.
+   * The pending alert deliveries that no queue message serves any more, oldest
+   * first, for the five-minute sweep:
+   *
+   * - No worker claimed the delivery. The queue send after `persistEvaluation`
+   *   or `markOwnershipLost` failed.
+   * - A worker claimed the delivery and stopped before the end.
+   * - An attempt failed, and the message of the next attempt was lost.
+   *
+   * An e-mail or a webhook of the last two kinds has attempts left and an
+   * insert after `insertedAfter`. The states of an MCP delivery are in
+   * `McpEvents.finishDelivery`.
    */
   const unsentDeliveries = (
-    before: number,
+    rules: UnsentDeliveryRules,
     limit = 100,
   ): Effect.Effect<
     {
-      readonly deliveries: ReadonlyArray<NewDelivery>;
-      readonly mcpDeliveries: ReadonlyArray<typeof McpDelivery.Type>;
+      readonly deliveries: ReadonlyArray<typeof UnsentDelivery.Type>;
+      readonly mcpDeliveries: ReadonlyArray<typeof UnsentMcpDelivery.Type>;
     },
     QueryError
   > =>
     Effect.gen(function* () {
       const results = yield* db.batch("monitoring.unsentDeliveries", [
-        sql`SELECT d.id, c.kind FROM monitoring_deliveries AS d
+        sql`SELECT d.id, c.kind, d.attempts FROM monitoring_deliveries AS d
             JOIN monitoring_channels AS c ON c.id = d.channel_id
-            WHERE d.status = 'pending' AND d.attempts = 0 AND d.inserted_at <= ${before}
+            WHERE d.status = 'pending' AND ((d.attempts = 0 AND d.inserted_at <= ${rules.insertedBefore})
+              OR (d.attempts > 0 AND d.inserted_at > ${rules.insertedAfter}
+                AND d.attempts < CASE c.kind WHEN 'email' THEN ${rules.maxAttempts.email}
+                  ELSE ${rules.maxAttempts.webhook} END
+                AND d.updated_at <= CASE WHEN d.last_error IS ${DELIVERY_CLAIM_MARKER}
+                  THEN ${rules.claimedBefore} ELSE ${rules.attemptedBefore} END))
             ORDER BY d.inserted_at, d.id LIMIT ${limit}`,
-        sql`SELECT d.id, d.subscription_id FROM mcp_event_deliveries AS d
-            WHERE d.status = 'pending' AND d.updated_at = d.inserted_at AND d.inserted_at <= ${before}
+        sql`SELECT d.id, d.updated_at, d.updated_at <> d.inserted_at AS claimed
+            FROM mcp_event_deliveries AS d
+            WHERE d.status = 'pending' AND (
+              (d.updated_at = d.inserted_at AND d.inserted_at <= ${rules.insertedBefore})
+              OR (d.updated_at > d.inserted_at AND d.updated_at <= ${rules.claimedBefore})
+              OR (d.updated_at < d.inserted_at
+                AND 2 * d.inserted_at - d.updated_at - 1 <= ${rules.attemptedBefore}))
             ORDER BY d.inserted_at, d.id LIMIT ${limit}`,
       ]);
       return {
-        deliveries: yield* db.decodeAll("monitoring.unsentDeliveries", NewDelivery, results[0]),
-        mcpDeliveries: yield* db.decodeAll("monitoring.unsentDeliveries", McpDelivery, results[1]),
+        deliveries: yield* db.decodeAll("monitoring.unsentDeliveries", UnsentDelivery, results[0]),
+        mcpDeliveries: yield* db.decodeAll(
+          "monitoring.unsentDeliveries",
+          UnsentMcpDelivery,
+          results[1],
+        ),
       };
     });
 
@@ -1470,7 +1536,11 @@ const make = Effect.gen(function* () {
    * - A verified or paused site whose ownership expired `expiryGraceMs` ago.
    *
    * The site that waits longest comes first, so the limit hides no kind of
-   * late site behind another kind.
+   * late site behind another kind. The alarm of a slot has a jitter, so a due
+   * slot is not always late. It sorts as if it had the longest jitter
+   * (`slotJitterMs`). So a slot that is not late yet comes after each expiry and
+   * each recheck that is late. The place of a late slot in the order can be
+   * wrong by that jitter at most.
    */
   const lateSites = (
     before: number,
@@ -1478,10 +1548,12 @@ const make = Effect.gen(function* () {
       recheckWindowMs,
       recheckIntervalMs,
       expiryGraceMs,
+      slotJitterMs,
     }: {
       readonly recheckWindowMs: number;
       readonly recheckIntervalMs: number;
       readonly expiryGraceMs: number;
+      readonly slotJitterMs: number;
     },
     limit = 100,
   ): Effect.Effect<ReadonlyArray<MonitoredSiteRow>, QueryError> =>
@@ -1496,7 +1568,7 @@ const make = Effect.gen(function* () {
                   AND (ownership_checked_at IS NULL OR ownership_checked_at + ${recheckIntervalMs} <= ${before}))))
               OR (status IN ('verified', 'paused') AND ownership_expires_at + ${expiryGraceMs} <= ${before})
             ORDER BY CASE WHEN ownership_expires_at <= ${now} THEN ownership_expires_at + ${expiryGraceMs}
-              ELSE min(coalesce(next_run_at, ownership_expires_at),
+              ELSE min(coalesce(next_run_at + ${slotJitterMs}, ownership_expires_at),
                 max(ownership_expires_at - ${recheckWindowMs}, coalesce(ownership_checked_at + ${recheckIntervalMs}, 0)))
               END, id LIMIT ${limit}`,
       );

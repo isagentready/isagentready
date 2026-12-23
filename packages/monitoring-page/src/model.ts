@@ -263,7 +263,10 @@ export const MonitoringView = Schema.Union([
 ]);
 export type MonitoringView = typeof MonitoringView.Type;
 
-/** The answer of the view endpoint. `sessionValid: false` tells the web Worker to clear the cookie. */
+/**
+ * The answer of the view endpoint. `sessionValid: false` means that the request has no session or
+ * an ended one. The web Worker keeps the cookie: a newer answer can have replaced it.
+ */
 export const ViewAnswer = Schema.Struct({
   view: MonitoringView,
   sessionValid: Schema.Boolean,

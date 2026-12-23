@@ -742,7 +742,7 @@ const removeSite = (input: ActionInput) =>
  * Port of `MonitoringWorkspaceController.create/2`: a fresh sign-in, then the
  * save. A refused save never clears the cookie: after a double click, the
  * second post has an ended session, and the browser already has the cookie of
- * the workspace. The view clears a cookie without a session.
+ * the workspace. A view also keeps the cookie of an ended session.
  */
 const saveToWorkspace = (input: ActionInput) =>
   Effect.gen(function* () {

@@ -110,9 +110,9 @@ A presented token with the wrong form gives `None` without a database read (`pre
 | ownership rechecks of `ScheduleJob` | the same alarm (`recheck: true`), then a queue message `{ siteId, ifDue: true }` | `recheckOwnership` | With `ifDue`, a recheck in the 5 minutes after another one does nothing, so repeated alarms count one failure. A redelivery by the queue ignores `ifDue`, because it follows a failure. `operational` may retry 3 times; every outcome is safe to repeat. A repeated message after a loss gives the unclaimed deliveries of the alert, with `changed` or `checked`; send them again |
 | `OwnershipVerificationJob` | queue message `{ siteId }` | `recheckOwnership` | The check always runs. Quick repeated failures count one time, see "Ownership proof" |
 | `EvaluateJob` | queue message `{ siteId, runId }` from the scan workflow and from `runSiteAlarm`; a Cron Trigger every 5 minutes with `waitingRunMessages` | `evaluateRun` | idempotent; `waiting` asks for a retry after `EVALUATION_RETRY_SECONDS`; `already_evaluated` gives the deliveries that no worker claimed, so a delivery message that was lost after the batch goes out again |
-| `EmailDeliveryJob` | queue message `{ deliveryId }` | `deliverEmail` | `DeliveryStep`; 5 attempts |
-| `WebhookDeliveryJob` | queue message `{ deliveryId }` | `deliverWebhook` | `DeliveryStep`; 8 attempts, `retry-after` up to 1 hour |
-| `EventsDeliveryJob` | queue message `{ deliveryId }` with the attempt number | `deliverMcpEvent` | `DeliveryStep`; 8 attempts |
+| `EmailDeliveryJob` | queue message `{ deliveryId }` | `deliverEmail` | `DeliveryStep`; 5 attempts. See "Stranded deliveries" |
+| `WebhookDeliveryJob` | queue message `{ deliveryId }` | `deliverWebhook` | `DeliveryStep`; 8 attempts, `retry-after` up to 1 hour. See "Stranded deliveries" |
+| `EventsDeliveryJob` | queue message `{ deliveryId }` with the attempt number | `deliverMcpEvent` | `DeliveryStep`; 8 attempts. See "Stranded deliveries" |
 | `ChannelEmailJob` | queue message `ChannelEmailMessage`; a Cron Trigger every 5 minutes with `outboxMessages` | `deliverChannelEmail` | a failure fails the message and frees the outbox row; 3 attempts, then the outbox sends again (at most 5 attempts in total) |
 | scan start (part of `ScheduleJob`) | after `runSiteAlarm`; a Cron Trigger every 5 minutes with `outboxMessages` | `startScan` | a failure frees the outbox row; the workflow instance id is the scan id |
 | (none) | a Cron Trigger every 5 minutes | `lateSiteAlarms` | lists the sites whose alarm is 10 minutes late, also a site whose ownership expired before; the caller calls each Durable Object |
@@ -229,7 +229,8 @@ Elixir inserts an Oban job in the transaction that needs it. A Worker can send a
 | The scan start of a new scan | `scheduleSite` in `runSiteAlarm` | Outbox row `scan_start`. `startScan` claims the row; the workflow uses the scan id as its instance id. |
 | The alarm of a site after an activation, a resume or a schedule change | `activateSite`, `updateSite` | No row: the site row holds the slot. `lateSiteAlarms` (a Cron Trigger every 5 minutes) lists each site whose alarm is 10 minutes late, and the caller calls its Durable Object. |
 | The evaluation message of a new run | `runSiteAlarm` | No row: `waitingRunMessages` (a Cron Trigger every 5 minutes) sends it again for each waiting run whose scan ended. |
-| The delivery messages of an alert | `evaluateRun`, `recheckOwnership` | No row: the queue repeats the message of the evaluation or the recheck until its handler ends, and a repeated message gives the deliveries that no worker claimed. |
+| The delivery messages of an alert | `evaluateRun`, `recheckOwnership` | No row: the queue repeats the message of the evaluation or the recheck until its handler ends, and a repeated message gives the deliveries that no worker claimed. After 10 minutes, `unsentDeliveryMessages` gives them too. |
+| The message of the next attempt of a delivery | `deliverEmail`, `deliverWebhook`, `deliverMcpEvent` | No row: `unsentDeliveryMessages` gives the delivery again. See "Stranded deliveries". |
 | The ownership recheck message | `runSiteAlarm` (`recheck: true`) | No row: the next alarm, 5 minutes later, asks again. |
 | An access link e-mail | `requestSetup`, `requestSensitiveLink` and the other link requests | No row: the link stays inactive and retention deletes it. The person asks again; Elixir also sends it once, after the commit. |
 | The security notice to a former access address | `consumeRequest` | No row: Elixir sends it once after the commit, and a lost notice blocks no state. |
@@ -241,6 +242,28 @@ The outbox contract (`Outbox.ts`):
 2. The sender claims the row. A sent row, or a row that another sender holds (2 minutes), gives `skipped`.
 3. A successful send marks the row sent. A failed send frees it. A stale confirmation ends only at the token version that the sender read (`retireOutbox`). When a recovery moved the row, the sender decides again. A confirmation without a saved body goes out only when each earlier attempt came from a sender that saves the body first (`snapshot_attempts` in the payload is equal to `attempts`).
 4. `outboxMessages` (a Cron Trigger every 5 minutes) gives each row again that is unsent 10 minutes after its batch, at most 5 attempts. A row with 5 attempts stays for an operator. The claim of a confirmation has the same limit, so a late retry of the queue sends nothing.
+
+### Stranded deliveries
+
+A worker can claim a delivery and stop before the end. The queue can also lose the message of the next attempt. The queue repeats a failed message 5 times and then moves it to the dead-letter queue. The consumer of that queue only writes a log line. `unsentDeliveryMessages` (a Cron Trigger every 5 minutes) therefore gives these pending deliveries again:
+
+| Delivery | Given again | Attempts |
+| --- | --- | --- |
+| no worker claimed it | 10 minutes after the alert | from the first attempt |
+| an e-mail or a webhook with a claim that did not end | 20 minutes after the claim (the lease is 2 minutes) | below 5 for an e-mail, below 8 for a webhook |
+| an e-mail or a webhook whose last attempt failed | 70 minutes after that attempt (the longest `retry-after` is 1 hour) | below 5 for an e-mail, below 8 for a webhook |
+| an MCP event with a claim that did not end | 20 minutes after the claim | one time with attempt 8, the last one |
+| an MCP event whose last attempt failed | 70 minutes after that attempt | one time with attempt 8, the last one |
+
+- **State of the row.** Each message of this job has the state that the job saw (`seenAttempts` or `updatedAt`). The claim needs the same state. So two messages take one attempt, and a late message does not disturb a planned attempt.
+- **No second e-mail.** A stopped worker can have sent the e-mail. Each attempt uses the delivery id as the idempotency key, and the mail provider honors a key for one day. The job gives a claimed e-mail or webhook again only in the 23 hours after the alert. The claim checks this again, also for the retries of that attempt.
+- **Second event.** A receiver of a webhook or an MCP event can get the same event two times. The event id is the same.
+- **Attempt limits.** The job gives no attempt above the limit. A message that the queue still holds can add an attempt after the last one, as before this job. The row then ends as `failed` or `delivered`. An MCP event has the number of the message as its attempt number. When the queue repeats a message after a worker stopped, the receiver can get more than 8 requests.
+- **Last attempt of an MCP event.** The row has no attempt count. The claim of attempt 8 stores `failed` before the send, and a good answer changes it to `delivered`. A worker that stops in this attempt leaves the event `failed`.
+- **State of an MCP event.** `updated_at` holds the state of a pending row: equal to `inserted_at` without a claim, later during a claim, and earlier when the next attempt is planned (see `McpEvents.finishDelivery`).
+- **What stays pending.** A claimed e-mail or webhook stays pending when its 23 hours end or its attempts are used up. The dead-letter queue names it in a log line only when its message used up the retries of the queue. In the other cases, only the row in D1 shows it.
+
+The e-mail of an expired ownership is not sent after a new proof. `deliverEmail` reads the site again as the last step before the send. Known limit: a proof that is stored during the request to the mail provider comes too late, and the owner gets the e-mail.
 
 ## Conversion requirements
 

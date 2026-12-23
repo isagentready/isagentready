@@ -169,19 +169,30 @@ const make = Effect.gen(function* () {
    * is final, another worker holds a live lease, or the subscription may no
    * longer receive events (the delivery is then `skipped`). Port of `Delivery.deliver/1`
    * without the row locks: no external call holds a lock.
+   *
+   * - `last`: the claim of the last attempt stores `failed` before the send.
+   *   A worker that stops then leaves a final row, so no worker sends again.
+   *   `finishDelivery` changes it to `delivered` after a good answer.
+   * - `updatedAt`: the claim holds only for this version of the row, so a late
+   *   or a second message of the sweep does nothing.
    */
-  const claimDelivery = (id: string): Effect.Effect<Option.Option<McpDeliveryClaim>, QueryError> =>
+  const claimDelivery = (
+    id: string,
+    options: { readonly last?: boolean; readonly updatedAt?: number | undefined } = {},
+  ): Effect.Effect<Option.Option<McpDeliveryClaim>, QueryError> =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
+      const claimed = options.last === true ? "failed" : "pending";
+      const seen = options.updatedAt ?? null;
       const results = yield* db.batch("mcpEvents.claimDelivery", [
         // A delivery of a subscription that may no longer receive events is skipped.
         sql`UPDATE mcp_event_deliveries SET status = 'skipped', updated_at = max(${now}, inserted_at + 1)
-            WHERE id = ${id} AND status = 'pending' AND NOT EXISTS (
+            WHERE id = ${id} AND status = 'pending' AND (${seen} IS NULL OR updated_at = ${seen}) AND NOT EXISTS (
               SELECT 1 FROM mcp_event_subscriptions AS s JOIN monitored_sites AS m ON m.id = s.monitored_site_id
               WHERE s.id = mcp_event_deliveries.subscription_id AND ${authorized(now)})`,
-        sql`UPDATE mcp_event_deliveries SET updated_at = max(${now}, inserted_at + 1)
-            WHERE id = ${id} AND status = 'pending'
-              AND (updated_at = inserted_at OR updated_at <= ${now - MCP_DELIVERY_LEASE_MS})
+        sql`UPDATE mcp_event_deliveries SET status = ${claimed}, updated_at = max(${now}, inserted_at + 1)
+            WHERE id = ${id} AND status = 'pending' AND (${seen} IS NULL OR updated_at = ${seen})
+              AND (updated_at <= inserted_at OR updated_at <= ${now - MCP_DELIVERY_LEASE_MS})
             RETURNING id`,
         sql`SELECT * FROM mcp_event_deliveries WHERE id = ${id}`,
         sql`SELECT s.* FROM mcp_event_subscriptions AS s JOIN mcp_event_deliveries AS d
@@ -207,6 +218,17 @@ const make = Effect.gen(function* () {
    * Finishes a claimed delivery when the lease still holds. A `revoke`
    * outcome also revokes the subscription in the same batch. `false` means
    * the lease was lost. Port of `finalize/2` and the revoke path.
+   *
+   * The row has no column for the claim, so `updated_at` of a pending row holds
+   * its state:
+   *
+   * - Equal to `inserted_at`: no worker claimed it.
+   * - After `inserted_at`: a worker claimed it at that time.
+   * - Before `inserted_at`: an attempt failed, and the next one is planned. The
+   *   distance to `inserted_at`, less 1 ms, is the age of the row at that time.
+   *
+   * So a planned attempt never has the time of a claim, and a worker with an
+   * old claim cannot finish it.
    */
   const finishDelivery = (
     claim: McpDeliveryClaim,
@@ -215,10 +237,14 @@ const make = Effect.gen(function* () {
   ): Effect.Effect<boolean, QueryError> =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
+      const { inserted_at: insertedAt } = claim.delivery;
+      const updatedAt =
+        status === "pending"
+          ? insertedAt - Math.max(now - insertedAt, 0) - 1
+          : Math.max(now, claim.delivery.updated_at + 1);
       const results = yield* db.batch("mcpEvents.finishDelivery", [
-        sql`UPDATE mcp_event_deliveries SET status = ${status},
-              updated_at = CASE WHEN ${status} = 'pending' THEN inserted_at ELSE ${Math.max(now, claim.delivery.updated_at + 1)} END
-            WHERE id = ${claim.delivery.id} AND status = 'pending' AND updated_at = ${claim.delivery.updated_at}
+        sql`UPDATE mcp_event_deliveries SET status = ${status}, updated_at = ${updatedAt}
+            WHERE id = ${claim.delivery.id} AND status = ${claim.delivery.status} AND updated_at = ${claim.delivery.updated_at}
             RETURNING id`,
         sql`UPDATE mcp_event_subscriptions SET status = 'revoked', updated_at = ${now}
             WHERE id = ${claim.subscription.id} AND changes() = 1
