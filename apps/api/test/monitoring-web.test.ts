@@ -564,6 +564,57 @@ describe("the monitoring page logic", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
+  it.effect("asks for a confirmation in the workspace list when an ownership expired", () =>
+    Effect.gen(function* () {
+      const ports = yield* pagePorts;
+      const domain = "expired-list.example.com";
+      const site = yield* verifiedSite(ports, domain);
+      const website = yield* (yield* Scanning).findOrCreateWebsite({
+        domain,
+        url: `https://${domain}`,
+      });
+      const scan = yield* completedScan(website, {
+        at: 123_456,
+        score: 80,
+        checkpoints: [["1.1", "pass"]],
+      });
+      yield* act(ports, {
+        action: "choose_baseline",
+        sessionToken: site.token,
+        siteId: site.siteId,
+        fields: { scan: scan.id, selected_checks: ["1.1"] },
+      });
+      const saved = yield* act(ports, { action: "save_to_workspace", sessionToken: site.token });
+      const token = saved.session._tag === "Set" ? saved.session.token : "";
+      const sql = yield* SqlClient.SqlClient;
+      const now = yield* Clock.currentTimeMillis;
+      const next = now + DAY;
+      const active = { status: "active", nextCheckAt: next };
+      const paused = { status: "paused", nextCheckAt: null };
+      const expired = { status: "needs_confirmation", nextCheckAt: null };
+      for (const [status, schedule, nextRunAt, expiresAt, shown, displayState] of [
+        ["verified", "daily", next, now + 1, active, "first_check_pending"],
+        ["verified", "daily", next, now, expired, "ownership_lost"],
+        ["paused", null, null, now + 1, paused, "paused"],
+        ["paused", null, null, now, expired, "ownership_lost"],
+      ] as const) {
+        yield* sql`UPDATE monitored_sites SET status = ${status}, schedule = ${schedule},
+          next_run_at = ${nextRunAt}, ownership_expires_at = ${expiresAt} WHERE id = ${site.siteId}`;
+        const list = yield* view(token);
+        expect(list.view, `${status} ${expiresAt}`).toMatchObject({
+          _tag: "Workspace",
+          sites: [shown],
+        });
+        // The page of the site tells the same.
+        const page = yield* view(token, site.siteId);
+        expect(page.view, `${status} ${expiresAt}`).toMatchObject({
+          capability: displayState === "ownership_lost" ? "reverify" : "manage",
+          projection: { displayState, nextCheckAt: shown.nextCheckAt },
+        });
+      }
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("sends the link of an e-mail change to the new address, after a fresh sign-in", () =>
     Effect.gen(function* () {
       const ports = yield* pagePorts;
