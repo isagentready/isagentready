@@ -21,7 +21,7 @@ const decodeText = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unkno
 const textOf = (value: unknown) =>
   Effect.gen(function* () {
     const { text } = (yield* decodeTool(toolJson(value))).content[0];
-    return { bytes: new TextEncoder().encode(text).length, json: yield* decodeText(text) };
+    return { text, bytes: new TextEncoder().encode(text).length, json: yield* decodeText(text) };
   });
 
 /** Each letter is 2 bytes in UTF-8, so a limit in characters gives a text that is too long. */
@@ -45,7 +45,7 @@ describe("the compact MCP text of a report", () => {
       });
       // A report of an old contract has no panels.
       for (const report of [sections, withPanels]) {
-        const { json } = yield* textOf({ issues: [], ...report(check) });
+        const { json, text } = yield* textOf({ issues: [], ...report(check) });
         expect(json).toEqual({
           ...report(kept),
           issues: [],
@@ -53,6 +53,8 @@ describe("the compact MCP text of a report", () => {
           original_bytes: expect.any(Number),
           hint: expect.any(String),
         });
+        // The keys have a fixed order.
+        expect(text).toContain('"checkpoints":[{"applicable":false,"id":"4.5","status":"fail"}]');
       }
     }),
   );
