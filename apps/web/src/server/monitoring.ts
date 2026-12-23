@@ -20,6 +20,8 @@ import {
   type ActionName,
   LegacyAnswer,
   LinkAnswer,
+  type MonitoringView,
+  type Notice,
   ViewAnswer,
 } from "@isagentready/monitoring-page/model";
 import * as Effect from "effect/Effect";
@@ -90,7 +92,7 @@ export const noticeCookie = (notice: {
   readonly kind: "status" | "alert";
   readonly key: string;
 }): string => cookie(NOTICE_COOKIE, `${notice.kind}.${notice.key}`, NOTICE_MAX_AGE_SECONDS);
-export const clearNoticeCookie = (): string => cookie(NOTICE_COOKIE, "", 0);
+const clearNoticeCookie = (): string => cookie(NOTICE_COOKIE, "", 0);
 
 /** True for a token that may be in a link. */
 export const isLinkToken = (value: string | null): value is string =>
@@ -147,12 +149,65 @@ const contextOf = (request: Request) => ({
 });
 
 /** The view of a monitoring page for the browser of the request. `null` when the API failed. */
-export const fetchView = async (
+const fetchView = async (
   api: ApiFetcher,
   request: Request,
   input: { readonly siteId: string | null; readonly newSite: boolean },
 ): Promise<ViewAnswer | null> =>
   decode(ViewAnswer)(await call(api, "view", input, contextOf(request)));
+
+/** The data of a monitoring page. */
+export interface MonitoringLoad {
+  readonly view: MonitoringView | null;
+  readonly notice: Notice | null;
+}
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const lookupSiteId = (id: string | null): string | null =>
+  id === null || uuid.test(id) ? id : "00000000-0000-4000-8000-000000000000";
+
+/** The view and the HTTP status of a page. The view keeps the site id of the path. */
+const pageView = (
+  answer: ViewAnswer | null,
+  id: string | null,
+): { readonly view: MonitoringView | null; readonly status: number } => {
+  if (answer === null) {
+    return { view: null, status: 503 };
+  }
+  const view = answer.view;
+  return view._tag === "PrivateAccessRequired"
+    ? { view: { ...view, siteId: id ?? view.siteId }, status: 404 }
+    : { view, status: 200 };
+};
+
+/** The data, the HTTP status and the `Set-Cookie` values of a GET of a monitoring page. */
+export const loadPage = async (
+  api: ApiFetcher,
+  request: Request,
+  input: { readonly siteId: string | null; readonly newSite: boolean },
+): Promise<{
+  readonly load: MonitoringLoad;
+  readonly status: number;
+  readonly cookies: ReadonlyArray<string>;
+}> => {
+  const notice = noticeOf(request);
+  const answer = await fetchView(api, request, {
+    siteId: lookupSiteId(input.siteId),
+    newSite: input.newSite,
+  });
+  const { view, status } = pageView(answer, input.siteId);
+  return {
+    load: { view, notice },
+    status,
+    cookies: [
+      ...(notice === null ? [] : [clearNoticeCookie()]),
+      ...(answer?.sessionValid === false && sessionToken(request) !== ""
+        ? [clearSessionCookie()]
+        : []),
+    ],
+  };
+};
 
 /** Runs a form post. `null` when the API failed; `rate_limited` for its limit. */
 export const postAction = async (
