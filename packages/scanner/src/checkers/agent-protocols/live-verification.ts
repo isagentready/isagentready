@@ -290,15 +290,13 @@ const swaggerServer = (
   return `${scheme}://${host === "" ? siteHost : host}${path}`;
 };
 
-const operationServer = (
+/** The first server URL of an OpenAPI 3 operation. */
+const openApiServer = (
   baseUrl: string,
   spec: JsonObject,
   pathItem: JsonObject,
   operation: JsonObject,
 ): string | undefined => {
-  if (jsonField(spec, "swagger") === "2.0") {
-    return swaggerServer(baseUrl, spec, operation);
-  }
   const servers =
     orElse(
       orElse(jsonField(operation, "servers"), jsonField(pathItem, "servers")),
@@ -313,6 +311,16 @@ const operationServer = (
   const url = server === undefined ? undefined : jsonField(server, "url");
   return typeof url === "string" && !Str.includes(url, "{") ? url : undefined;
 };
+
+const operationServer = (
+  baseUrl: string,
+  spec: JsonObject,
+  pathItem: JsonObject,
+  operation: JsonObject,
+): string | undefined =>
+  jsonField(spec, "swagger") === "2.0"
+    ? swaggerServer(baseUrl, spec, operation)
+    : openApiServer(baseUrl, spec, pathItem, operation);
 
 /** `join_url_paths/2`: the server path and the operation path with one slash. */
 const joinUrlPaths = (basePath: string | undefined, operationPath: string): string => {
