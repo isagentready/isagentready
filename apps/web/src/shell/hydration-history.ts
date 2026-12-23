@@ -98,6 +98,11 @@ export type HydrationHistory = {
   readonly afterHydration: (navigate: () => Promise<void>) => Promise<void>;
   /** Reports the URL of the browser from now on. Only the first call has an effect. */
   readonly endHydration: () => Promise<void>;
+  /**
+   * True during the hydration of a page that can only start at the top. Its entry is new, so it has
+   * no saved scroll position. Its URL has no fragment, and the visitor did not go Back or Forward.
+   */
+  readonly startsAtTop: () => boolean;
 };
 
 /** The path and the query of a location, as the `data-rendered-url` attribute holds them. */
@@ -263,6 +268,8 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
   };
   /** The position of the entry in the browser. `undefined` without the Navigation API. */
   const position = (): number | undefined => win.navigation?.currentEntry?.index;
+  /** An entry gets its key at its first load, and it keeps that key after a reload. */
+  const isNewEntry = entryKey(win.history.state) === undefined;
   completeEntry(() => position() ?? 0);
   /**
    * The distance between the index and the position of an entry. It changes when the browser
@@ -510,13 +517,11 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
     }
     phase = { kind: "hydrated" };
   };
-  active = { history, afterHydration, endHydration };
+  const startsAtTop = (): boolean =>
+    phase.kind === "hydrating" && isNewEntry && !traversed && win.location.hash === "";
+  active = { history, afterHydration, endHydration, startsAtTop };
   return active;
 };
-
-/** The history option of the router: a hydration history in the browser, none on the server. */
-export const routerHistoryOption = (): { readonly history?: RouterHistory } =>
-  typeof window === "undefined" ? {} : { history: hydrationHistory(window).history };
 
 /**
  * Starts the navigation now, or after the end of the hydration of the browser router. The router
@@ -524,6 +529,33 @@ export const routerHistoryOption = (): { readonly history?: RouterHistory } =>
  */
 export const afterHydration = (navigate: () => Promise<void>): Promise<void> =>
   active === undefined ? navigate() : active.afterHydration(navigate);
+
+/**
+ * The router asks this after each render if it must set the scroll position. The answer is no at
+ * the hydration of a page that can only start at the top: another position comes from a visitor who
+ * scrolled before the hydration. The scroll event tells the router that position, so a later Back
+ * returns to it. In each other case the router sets the position again, for example after a reload,
+ * because WebKit can lose the position that the script in the server HTML restores.
+ */
+const setsScrollPosition = (): boolean => {
+  if (active === undefined || !active.startsAtTop()) {
+    return true;
+  }
+  document.dispatchEvent(new Event("scroll"));
+  return false;
+};
+
+/**
+ * The options of the router that depend on the hydration, in the browser: the hydration history
+ * and the scroll restoration. The server has none.
+ */
+export const routerHistoryOption = (): {
+  readonly history?: RouterHistory;
+  readonly scrollRestoration?: () => boolean;
+} =>
+  typeof window === "undefined"
+    ? {}
+    : { history: hydrationHistory(window).history, scrollRestoration: setsScrollPosition };
 
 /** Ends the hydration of the browser router after the first commit of the calling component. */
 export const useHydrationEnd = (): void => {

@@ -40,4 +40,7 @@ const router = createRouter({
 
 const root = document.createElement("div");
 document.body.replaceChildren(root);
-createRoot(root).render(createElement(RouterProvider, { router }));
+// The router has its matches before the first render, as after the server HTML.
+void router.load().then(() => {
+  createRoot(root).render(createElement(RouterProvider, { router }));
+});
