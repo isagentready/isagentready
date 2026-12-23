@@ -15,8 +15,9 @@
  * Deliberate correction: Elixir rejects a stream with an event that has an
  * empty `data` field. MCP 2025-11-25 tells a server to start a stream with
  * such an event, so that the client can reconnect. The event holds no
- * JSON-RPC message, so the port ignores it. Two empty `data` lines, or a
- * `data` line without a colon beside an empty one, stay invalid.
+ * JSON-RPC message, so the port ignores it. Two empty `data:` lines, or a
+ * `data` line without a colon beside an empty `data:` line, stay invalid. An
+ * event with only `data` lines without a colon stays ignored, as in Elixir.
  */
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
