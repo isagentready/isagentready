@@ -151,9 +151,9 @@ const verifiedSite = (ports: Ports, domain: string) =>
   });
 
 describe("sessionTokenOf", () => {
-  it("reads the new and the earlier name of the header", () => {
+  it("reads only the header with the redacted name", () => {
     expect(sessionTokenOf({ "x-monitoring-session-token": "iar_a" })).toBe("iar_a");
-    expect(sessionTokenOf({ "x-monitoring-session": "iar_b" })).toBe("iar_b");
+    expect(sessionTokenOf({ "x-monitoring-session": "iar_b" })).toBe("");
     expect(sessionTokenOf({ "x-monitoring-session-token": Str.repeat(513)("a") })).toBe("");
     expect(sessionTokenOf({})).toBe("");
   });

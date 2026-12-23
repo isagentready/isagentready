@@ -49,9 +49,6 @@ import { buildView, type ViewServices } from "./view.ts";
  */
 const SESSION_HEADER = "x-monitoring-session-token";
 
-/** The earlier name. The web Worker sends it until each API Worker reads the new name. */
-const EARLIER_SESSION_HEADER = "x-monitoring-session";
-
 /** The hourly limits of the endpoints, per client address. */
 const monitoringWebLimits = { action: 300, proof: 60, link: 60, legacy: 20 } as const;
 
@@ -86,7 +83,7 @@ const bodyAs = <A, I>(schema: Schema.Codec<A, I>) =>
 
 /** The session token of a request, or an empty string. */
 export const sessionTokenOf = (headers: Readonly<Record<string, string | undefined>>): string => {
-  const value = headers[SESSION_HEADER] ?? headers[EARLIER_SESSION_HEADER] ?? "";
+  const value = headers[SESSION_HEADER] ?? "";
   return value.length <= 512 ? value : "";
 };
 
