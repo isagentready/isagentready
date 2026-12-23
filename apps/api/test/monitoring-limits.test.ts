@@ -1,9 +1,14 @@
 import { describe, expect, it } from "@effect/vitest";
-import { AccessRateLimiter, Throttle } from "@isagentready/monitoring/Services";
+import {
+  AccessRateLimiter,
+  ConfirmationLimiter,
+  Throttle,
+} from "@isagentready/monitoring/Services";
 import * as Arr from "effect/Array";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Ref from "effect/Ref";
 import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
 import {
@@ -18,35 +23,16 @@ import {
   accessBuckets,
   accessRateLimiterLayer,
   checkRecoveryLimit,
+  confirmationLimiterLayer,
   recoveryBucketKey,
   throttleLayer,
 } from "../src/monitoring/limits.ts";
 import { memoryStore } from "./support/harness.ts";
 import { memoryRequestQuota } from "./support/app.ts";
+import { memoryCounters } from "./support/monitoring.ts";
 
 const MINUTE = 60_000;
 const HOUR = 3_600_000;
-
-/** The counters in memory, one store per key, with the test clock. */
-const memoryCounters = (stores: Map<string, Map<string, unknown>>): Layer.Layer<SpanCounters> => {
-  const store = (key: string) => {
-    const entries = stores.get(key) ?? new Map<string, unknown>();
-    stores.set(key, entries);
-    return memoryStore(entries);
-  };
-  const now = Effect.clockWith((clock) => clock.currentTimeMillis);
-  return Layer.succeed(SpanCounters, {
-    take: (bucket, requestId) =>
-      Effect.flatMap(now, (time) =>
-        takeSpan(store(bucket.key), { ...bucket, requestId, now: time }),
-      ),
-    peek: (bucket) =>
-      Effect.flatMap(now, (time) => peekSpan(store(bucket.key), { ...bucket, now: time })),
-    refund: (key, requestId) => refundSpan(store(key), requestId),
-    admit: (key, windowMs) =>
-      Effect.flatMap(now, (time) => admitOnce(store(key), { windowMs, now: time })),
-  });
-};
 
 describe("window counters", () => {
   it.effect("count one window, refund a request and expire ended windows", () =>
@@ -135,6 +121,69 @@ describe("the monitoring limits", () => {
       ).toEqual([[`span:${86_400_000}`, 1]]);
       yield* TestClock.adjust(MINUTE);
       yield* check("203.0.113.2");
+    }),
+  );
+
+  it.effect("limits the channel confirmations of a mailbox and of a site", () =>
+    Effect.gen(function* () {
+      const stores = new Map<string, Map<string, unknown>>();
+      const take = (siteId: string, emailKey: string) =>
+        Effect.flatMap(Effect.service(ConfirmationLimiter), (limiter) =>
+          limiter.take({ siteId, emailKey }),
+        ).pipe(
+          Effect.provide(
+            confirmationLimiterLayer.pipe(
+              Layer.provide(Layer.merge(memoryCounters(stores), SecureRandom.layerWebCrypto)),
+            ),
+          ),
+        );
+      yield* TestClock.setTime(48 * HOUR + 1_000);
+      // Other sites and other tags count for the same mailbox.
+      for (const index of Arr.range(1, 5)) {
+        yield* take(`site-${index}`, `alerts+${index}@example.com`);
+      }
+      const denied = yield* Effect.flip(take("site-1", "alerts@example.com"));
+      expect(denied.retryAfterSeconds).toBe(3599);
+      expect(Arr.filter([...stores.keys()], Str.includes("example.com"))).toEqual([]);
+      yield* TestClock.adjust(HOUR);
+      const unit = yield* take("site-1", "alerts@example.com");
+      yield* unit.giveBack;
+      // The refused unit and the returned unit do not count: site-1 has 19 left.
+      for (const index of Arr.range(1, 19)) {
+        yield* take("site-1", `person${index}@example.com`);
+      }
+      const full = yield* Effect.flip(take("site-1", "last@example.com"));
+      expect(full.retryAfterSeconds).toBe(23 * 3600 - 1);
+      // The refused request returned its unit of the mailbox, so 5 are left.
+      for (const _ of Arr.range(1, 5)) {
+        yield* take("site-2", "last@example.com");
+      }
+    }),
+  );
+
+  it.effect("returns the unit of a site when the counter of the mailbox fails", () =>
+    Effect.gen(function* () {
+      const refunded = yield* Ref.make<ReadonlyArray<string>>([]);
+      const counters = Layer.succeed(SpanCounters, {
+        take: () => Effect.succeed({ _tag: "Allowed" as const }),
+        peek: () => Effect.succeed({ _tag: "Allowed" as const }),
+        admit: () => Effect.succeed(true),
+        refund: (key) =>
+          Str.includes(":mailbox:")(key)
+            ? Effect.die("counter unavailable")
+            : Ref.update(refunded, Arr.append(key)),
+      });
+      const unit = yield* Effect.flatMap(Effect.service(ConfirmationLimiter), (limiter) =>
+        limiter.take({ siteId: "site-1", emailKey: "alerts@example.com" }),
+      ).pipe(
+        Effect.provide(
+          confirmationLimiterLayer.pipe(
+            Layer.provide(Layer.merge(counters, SecureRandom.layerWebCrypto)),
+          ),
+        ),
+      );
+      yield* unit.giveBack;
+      expect(yield* Ref.get(refunded)).toEqual(["monitoring_confirmation:site:site-1"]);
     }),
   );
 

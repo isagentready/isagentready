@@ -3,8 +3,13 @@
  * `RateLimit.check_monitoring_recovery/1`, `RateLimit.check_monitoring_access/3`
  * and the Oban `unique` periods (`Throttle`).
  */
+import { mailboxOf } from "@isagentready/email-address";
 import { RateLimited } from "@isagentready/monitoring/Errors";
-import { AccessRateLimiter, Throttle } from "@isagentready/monitoring/Services";
+import {
+  AccessRateLimiter,
+  ConfirmationLimiter,
+  Throttle,
+} from "@isagentready/monitoring/Services";
 import * as Arr from "effect/Array";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -24,6 +29,10 @@ export const monitoringLimits = {
   accessResendsPerMinute: 1,
   accessRequestsPerHour: 5,
   accessRequestsPerDay: 10,
+  /** The confirmation e-mails to one mailbox, for all sites. */
+  confirmationsPerMailboxPerHour: 5,
+  /** A site has at most 10 channels, so an owner can fill each place two times a day. */
+  confirmationsPerSitePerDay: 20,
 } as const;
 
 /** The SHA-256 of a text for a bucket key, so a key holds no address. */
@@ -123,6 +132,68 @@ export const accessRateLimiterLayer: Layer.Layer<
           Effect.flatMap(SecureRandom.SecureRandom, (random) => random.uuidV4()),
           (requestId) => takeAll(accessBuckets(input.emailDigest, input.ip), requestId),
         ).pipe(Effect.provideContext(context)),
+    }),
+  ),
+);
+
+/** The buckets of a channel confirmation, sorted by key. */
+const confirmationBuckets = (
+  siteId: string,
+  emailKey: string,
+): Effect.Effect<ReadonlyArray<SpanBucket>> =>
+  Effect.map(sha256Base64Url(mailboxOf(emailKey)), (mailbox) => [
+    {
+      key: `monitoring_confirmation:mailbox:${mailbox}`,
+      windowMs: HOUR_MS,
+      limit: monitoringLimits.confirmationsPerMailboxPerHour,
+    },
+    {
+      key: `monitoring_confirmation:site:${siteId}`,
+      windowMs: DAY_MS,
+      limit: monitoringLimits.confirmationsPerSitePerDay,
+    },
+  ]);
+
+/**
+ * Gives the unit of one bucket back. The counter does this at most one time
+ * for a request id, so a retry is safe. A failure keeps the unit spent and does
+ * not change the answer of the request.
+ */
+const giveBackUnit = (
+  counters: SpanCounters["Service"],
+  key: string,
+  requestId: string,
+): Effect.Effect<void> =>
+  counters.refund(key, requestId).pipe(
+    Effect.sandbox,
+    Effect.retry({ times: 2 }),
+    Effect.catch((cause) =>
+      Effect.logWarning("Confirmation limit refund failed").pipe(Effect.annotateLogs({ cause })),
+    ),
+    Effect.uninterruptible,
+  );
+
+/** `ConfirmationLimiter` on the window counters. */
+export const confirmationLimiterLayer: Layer.Layer<
+  ConfirmationLimiter,
+  never,
+  SpanCounters | SecureRandom.SecureRandom
+> = Layer.effect(
+  ConfirmationLimiter,
+  Effect.map(Effect.context<SpanCounters | SecureRandom.SecureRandom>(), (context) =>
+    ConfirmationLimiter.of({
+      take: (input) =>
+        Effect.gen(function* () {
+          const counters = yield* SpanCounters;
+          const requestId = yield* (yield* SecureRandom.SecureRandom).uuidV4();
+          const buckets = yield* confirmationBuckets(input.siteId, input.emailKey);
+          yield* takeAll(buckets, requestId);
+          return {
+            giveBack: Effect.forEach(buckets, ({ key }) => giveBackUnit(counters, key, requestId), {
+              discard: true,
+            }),
+          };
+        }).pipe(Effect.provideContext(context)),
     }),
   ),
 );

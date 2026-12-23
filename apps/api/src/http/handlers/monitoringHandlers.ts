@@ -418,6 +418,10 @@ const channelFailure = (
         return problem(yield* currentPath, 422, "validation_error", {
           extra: { details: channelDetails(error, params) },
         });
+      case "@isagentready/monitoring/RateLimited":
+        return problem(yield* currentPath, 429, "rate_limited", {
+          headers: { "retry-after": String(error.retryAfterSeconds) },
+        });
       default:
         return yield* Effect.die(error);
     }

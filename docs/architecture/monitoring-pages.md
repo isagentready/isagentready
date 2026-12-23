@@ -178,6 +178,8 @@ File proof (`ownership_file`), webhook deliveries (`webhook_delivery`), and MCP 
 | Legacy migrations per client address | 20 an hour | `monitoring-legacy` |
 | Scheduled scans per site and globally | 2 and 100 an hour | `monitoringScanQuotaLayer` on the scan quota counters |
 | Channels per site | 10 | `MAX_CHANNELS` |
+| Channel confirmation e-mails per mailbox, for all sites | 5 an hour | `ConfirmationLimiter` (API unit) |
+| Channel confirmation e-mails per site | 20 a day | `ConfirmationLimiter` (API unit) |
 | Deliveries per site and day | no daily delivery quota; one delivery per alert and eligible channel, with separate retry limits | the domain |
 | Webhook requests per destination host, all accounts | the host object of the outbound runner (API unit) | |
 | Sites per account | none, as in Phoenix | open question |

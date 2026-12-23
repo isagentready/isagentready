@@ -27,8 +27,16 @@ import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import type * as SqlClient from "effect/sql/SqlClient";
 import * as Str from "effect/String";
+import {
+  admitOnce,
+  peekSpan,
+  refundSpan,
+  SpanCounters,
+  takeSpan,
+} from "../../src/monitoring/counters.ts";
 import { websiteDirectoryLayer } from "../../src/monitoring/directory.ts";
 import { recordingJobsLayer } from "../../src/monitoring/jobs.ts";
+import { confirmationLimiterLayer } from "../../src/monitoring/limits.ts";
 import type { Send } from "../../src/monitoring/messages.ts";
 import {
   type MonitoringBaseServices,
@@ -36,6 +44,7 @@ import {
   type OutboundPurpose,
   MonitoringRuntime,
 } from "../../src/monitoring/runtime.ts";
+import { memoryStore } from "./harness.ts";
 
 export interface MonitoringRecorder {
   readonly sent: Ref.Ref<ReadonlyArray<Send>>;
@@ -71,6 +80,29 @@ export const makeMonitoringRecorder: Effect.Effect<MonitoringRecorder> = Effect.
   };
 });
 
+/** The counters in memory, one store per key, with the test clock. */
+export const memoryCounters = (
+  stores: Map<string, Map<string, unknown>>,
+): Layer.Layer<SpanCounters> => {
+  const store = (key: string) => {
+    const entries = stores.get(key) ?? new Map<string, unknown>();
+    stores.set(key, entries);
+    return memoryStore(entries);
+  };
+  const now = Effect.clockWith((clock) => clock.currentTimeMillis);
+  return Layer.succeed(SpanCounters, {
+    take: (bucket, requestId) =>
+      Effect.flatMap(now, (time) =>
+        takeSpan(store(bucket.key), { ...bucket, requestId, now: time }),
+      ),
+    peek: (bucket) =>
+      Effect.flatMap(now, (time) => peekSpan(store(bucket.key), { ...bucket, now: time })),
+    refund: (key, requestId) => refundSpan(store(key), requestId),
+    admit: (key, windowMs) =>
+      Effect.flatMap(now, (time) => admitOnce(store(key), { windowMs, now: time })),
+  });
+};
+
 const baseServices = (
   recorder: MonitoringRecorder,
 ): Layer.Layer<
@@ -85,6 +117,7 @@ const baseServices = (
     MonitoringConfig.test,
     Throttle.memory,
     AccessRateLimiter.unlimited,
+    confirmationLimiterLayer.pipe(Layer.provide(memoryCounters(new Map()))),
     SecurityReporter.silent,
     DnsResolver.fixed(new Map()),
     Mailer.recording(recorder.mail),
