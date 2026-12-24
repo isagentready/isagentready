@@ -66,7 +66,7 @@ No path starts work or sends an outbound request without these limits:
 | Limit | Value | Where |
 | --- | --- | --- |
 | Request body that reaches the router | 1 MiB, also without a declared length, whatever the path | `boundedRequest` in `apps/web/src/shell/pipeline.ts`. TanStack Start parses the whole body of a server function call before its validator runs. |
-| Form body | 1 MiB, URL-encoded only | `readForm` in `apps/web/src/server/tools.ts` |
+| Form body | 1 MiB, URL-encoded only | `readToolForm` in `apps/web/src/server/tools.ts` |
 | Server function data | 16 form fields, 1 Mi code units; each llms.txt field cut before a pass over it | `apps/web/src/pages/tools/tool-call.ts` |
 | Cross-origin post | refused (no tool run) | `sameOrigin` |
 | String field on the wire | 1 MiB | `Wire.ts` |

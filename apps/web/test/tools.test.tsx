@@ -34,7 +34,7 @@ import { resultAfter } from "../src/pages/tools/result-after.ts";
 import { llmsFieldLimits, type StructuredDataView } from "../src/pages/tools/view.ts";
 import { fieldLimits } from "@isagentready/tools/llms-txt-generator";
 import {
-  readForm,
+  readToolForm,
   runToolForm,
   sameOrigin,
   servesTools,
@@ -272,11 +272,11 @@ describe("a posted form on the server", () => {
     });
 
   it("reads an URL-encoded body up to the limit", async () => {
-    expect((await readForm(post("fetch%5Burl%5D=example.com")))?.get("fetch[url]")).toBe(
+    expect((await readToolForm(post("fetch%5Burl%5D=example.com")))?.get("fetch[url]")).toBe(
       "example.com",
     );
-    expect(await readForm(post("a=".padEnd(2_000, "b")), 1_000)).toBeNull();
-    expect(await readForm(post("a=b", { "content-type": "text/plain" }))).toBeNull();
+    expect(await readToolForm(post("a=".padEnd(2_000, "b")), 1_000)).toBeNull();
+    expect(await readToolForm(post("a=b", { "content-type": "text/plain" }))).toBeNull();
   });
 
   it("refuses a post from another origin", () => {

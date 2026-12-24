@@ -18,6 +18,6 @@ describe("the privacy statement", () => {
     expect(analyticsBody("nl")).toContain("de keuze van een tool in de installatiekaart");
     expect(analyticsBody("nl")).toContain("De gekopieerde tekst wordt nooit verstuurd.");
     expect(analyticsBody("nl")).toContain("Fallow Cloud");
-    expect(privacyLastUpdated).toBe("2026-12-18");
+    expect(privacyLastUpdated).toBe("2026-12-24");
   });
 });
