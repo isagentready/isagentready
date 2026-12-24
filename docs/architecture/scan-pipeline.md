@@ -14,7 +14,7 @@ Labels: "measured" is a number from a run that this document describes. "Inferre
 | --- | --- | --- |
 | Scan API (`POST /api/v1/scan`, `GET /api/v1/scan/{domain}`, `POST /api/v1/scans/{id}/cancel`) | `apps/api/src/http/ScanApi.ts`, `scanHandlers.ts` | `Api.V1.ScanController` |
 | Initiation: plan, quota, one D1 batch, workflow start | `apps/api/src/scans/initiation.ts` | `Scanning.initiate_scans/3` |
-| Scan quota: one Durable Object per bucket | `apps/api/src/ScanQuotaCounter.ts`, `scans/quota.ts` | `RateLimit` scan buckets, `scan_rate_limits` |
+| Scan quota: one Durable Object per bucket | `apps/api/src/ScanQuotaCounter.ts`, `scans/quotaCounter.ts`, `scans/quota.ts` | `RateLimit` scan buckets, `scan_rate_limits` |
 | Initiation of a page scan. No public route calls it yet. | `apps/api/src/scans/pageInitiation.ts` | (new) |
 | The reads and the writes of a site scan and of a page scan | `apps/api/src/scans/lifecycle.ts`, `pageLifecycle.ts` | (new) |
 | Burst limit per client address | Rate Limiting binding in `apps/api/src/ApiRuntime.ts` | `RateLimiter` plug (approximate) |
@@ -204,7 +204,7 @@ const subscription = subscribeToScanProgress({
 - A refund that fails does not stop the refunds of the other buckets.
 - A request id makes a second `consume` of one request a no-op.
 - One Durable Object runs the calls of one bucket one at a time. Its storage calls do not open the input gate, so no other call runs between the read and the write of a count. The concurrency tests in `apps/api/test` use a store whose calls yield, and they fail when the counter has no lock.
-- An alarm after each hour deletes the old windows (`cleanup_expired_scan_buckets/1`).
+- An alarm after each hour deletes the old windows (`cleanup_expired_scan_buckets/1`). When a window of the current hour stays, the alarm sets the next alarm.
 
 ## Access
 
