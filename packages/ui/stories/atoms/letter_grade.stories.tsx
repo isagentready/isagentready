@@ -35,14 +35,15 @@ export const Sizes = group(1, (): ReactElement => (
 
 export const WithScore = group(2, (): ReactElement => (
   <>
-    <LetterGrade id="letter-grade-with-score-score-green" grade="A+" score={92} />
-    <LetterGrade id="letter-grade-with-score-score-orange" grade="C" score={55} />
-    <LetterGrade id="letter-grade-with-score-score-red" grade="D" score={28} />
+    <LetterGrade id="letter-grade-with-score-score-green" grade="A+" score={92} band="green" />
+    <LetterGrade id="letter-grade-with-score-score-orange" grade="C" score={55} band="orange" />
+    <LetterGrade id="letter-grade-with-score-score-red" grade="D" score={28} band="red" />
     <LetterGrade
       id="letter-grade-with-score-score-horizontal"
       grade="A"
       orientation="horizontal"
       score={85}
+      band="green"
     />
   </>
 ));

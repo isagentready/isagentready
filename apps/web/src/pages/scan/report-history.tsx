@@ -4,7 +4,7 @@ import type { ComparisonView, ScanPage } from "@isagentready/scan-page/model";
 import { Badge } from "@isagentready/ui/atoms/badge";
 import { Button } from "@isagentready/ui/core/button";
 import { ResultDisclosure } from "@isagentready/ui/features/result-disclosure";
-import { scoreColor } from "@isagentready/ui/helpers";
+import { legacyScoreBands, scoreColor } from "@isagentready/ui/helpers";
 import type { ReactElement, ReactNode } from "react";
 import { comparisonUnavailable, signedDelta } from "./copy.ts";
 import { cx } from "./cx.ts";
@@ -30,10 +30,11 @@ const historyTone = (id: string, current: string, compareTo: string | null): str
 
 type HistoryEntry = ScanPage["history"][number];
 
+/** The color of an earlier score. Only an entry of contract 4.0 has a report grade. */
 const historyScoreColor = (entry: HistoryEntry): string | null => {
   const band = reportGradeBand(entry.report_grade);
   return band === undefined
-    ? scoreColor(entry.overall_score)
+    ? scoreColor(entry.overall_score, legacyScoreBands)
     : { green: "text-success", orange: "text-warning", red: "text-error" }[band];
 };
 

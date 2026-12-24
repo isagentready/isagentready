@@ -66,6 +66,7 @@ describe("a ranking row with a category that does not apply", () => {
         domain="a.example"
         score={90}
         grade="A"
+        band="green"
         categories={categories(90)}
         href="/a"
       />,
@@ -76,6 +77,7 @@ describe("a ranking row with a category that does not apply", () => {
         domain="b.example"
         score={60}
         grade="C"
+        band="orange"
         categories={categories(null)}
         href="/b"
       />,

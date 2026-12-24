@@ -32,7 +32,7 @@ import { IsAgentReadyApi } from "../Api.ts";
 import { parsePositiveInt, type QueryParams, queryParams } from "../frame/params.ts";
 import { jsonResponse, problem, requestPath } from "../frame/problem.ts";
 import type { GroupLayer } from "../services.ts";
-import { currentColourBands } from "@isagentready/scanner/current-version";
+import { currentColourBands } from "@isagentready/scanner/score-colours";
 
 /** The score colours of the ranking: the colours of the current methodology version. */
 const currentColours = currentColourBands;

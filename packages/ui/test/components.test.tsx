@@ -10,6 +10,7 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 import { Callout } from "../src/atoms/callout.tsx";
+import { legacyScoreBands } from "../src/lib/helpers.tsx";
 import { PillNav } from "../src/atoms/pill-nav.tsx";
 import { InlineCode, Prose, ProseHeading, ProseList, ProseText } from "../src/atoms/prose.tsx";
 import { VsBadge } from "../src/atoms/vs-badge.tsx";
@@ -273,6 +274,7 @@ const cases: Readonly<Record<string, () => ReactElement>> = {
       domain="example.com"
       score={82}
       grade="A"
+      band="green"
       categories={categories}
       highlightCategory="protocols"
       href="/en/scan/example.com"
@@ -284,6 +286,7 @@ const cases: Readonly<Record<string, () => ReactElement>> = {
       domain="example.org"
       score={40}
       grade="C"
+      band="orange"
       categories={categories}
       size="compact"
       surface="elevated"
@@ -293,6 +296,7 @@ const cases: Readonly<Record<string, () => ReactElement>> = {
   "result_summary_card/default": () => (
     <ResultSummaryCard
       score={78}
+      bands={legacyScoreBands}
       grade="B"
       methodology="Methodology 2026-10-30"
       passed={30}
@@ -304,6 +308,7 @@ const cases: Readonly<Record<string, () => ReactElement>> = {
   ),
   "result_summary_card/audit": () => (
     <ResultSummaryCard
+      bands={legacyScoreBands}
       passed={10}
       partial={2}
       failed={1}

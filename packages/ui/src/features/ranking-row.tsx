@@ -33,7 +33,8 @@ export type RankingRowProps = {
   readonly domain: string;
   readonly score: number;
   readonly grade: string;
-  readonly band?: ScoreBand | undefined;
+  /** The color band of the score in its methodology version. */
+  readonly band: ScoreBand;
   readonly categories?: ReadonlyArray<RankingCategory> | undefined;
   /** The category slug of the active filter. */
   readonly highlightCategory?: string | null | undefined;

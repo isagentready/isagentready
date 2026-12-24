@@ -11,7 +11,7 @@ import {
 import { progressiveDisclosure, type MaterializeRequest } from "../hooks/progressive-disclosure.ts";
 import { mountOn } from "../hooks/use-dom-hook.ts";
 import { cx } from "../lib/cx.ts";
-import { categoryBarBg, scoreColor } from "../lib/helpers.tsx";
+import { categoryBarBg, scoreColor, type ScoreBands } from "../lib/helpers.tsx";
 
 type Category = "discovery" | "search" | "semantics" | "protocols" | "security" | "training";
 
@@ -27,14 +27,17 @@ export type LazyCategory = {
   readonly onRequest: MaterializeRequest;
 };
 
+/** The category score from 0 to 100 with the color limits of its methodology version, or no score. */
+type CategoryScore =
+  | { readonly score: number | null; readonly bands: ScoreBands }
+  | { readonly score?: undefined; readonly bands?: undefined };
+
 /** What the summary row of a category shows. */
-type CategoryHeading = {
+type CategoryHeading = CategoryScore & {
   readonly label: string;
   readonly category: Category;
   /** The points in the headline score. They win over the score. */
   readonly points?: CategoryPoints | null | undefined;
-  /** The category score from 0 to 100. Null for a category without a score. */
-  readonly score?: number | null | undefined;
   readonly weight?: number | null | undefined;
   readonly subtitle?: string | null | undefined;
   /** The status text in place of a missing score. */
@@ -109,13 +112,14 @@ const FigureOrState = ({
   category,
   points,
   score,
+  bands,
   state,
-}: Pick<CategoryHeading, "category" | "points" | "score" | "state">): ReactElement | null => {
+}: CategoryHeading): ReactElement | null => {
   if (points !== null && points !== undefined) {
     return <Figure category={category} value={points.earned} max={points.max} tone={null} />;
   }
   if (score !== null && score !== undefined) {
-    return <Figure category={category} value={score} max={100} tone={scoreColor(score)} />;
+    return <Figure category={category} value={score} max={100} tone={scoreColor(score, bands)} />;
   }
   return state === null || state === undefined ? null : (
     <span className="max-w-[180px] shrink-0 text-right max-sm:sr-only text-[13px] font-semibold leading-4 text-muted">

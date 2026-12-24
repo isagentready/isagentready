@@ -5,7 +5,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import * as SqlClient from "effect/sql/SqlClient";
-import { Rankings } from "../src/Rankings.ts";
+import { GRADE_RANGES, Rankings } from "../src/Rankings.ts";
 import { Scanning } from "../src/Scanning.ts";
 import {
   completedScan,
@@ -309,7 +309,7 @@ describe("Rankings.stats, countRanked and badge", () => {
   it.effect("computes the bands from the latest scan of each website", () =>
     Effect.gen(function* () {
       const rankings = yield* Rankings;
-      expect(yield* rankings.stats()).toEqual({
+      expect(yield* rankings.stats(GRADE_RANGES)).toEqual({
         total: 0,
         avgScore: 0,
         green: 0,
@@ -322,21 +322,21 @@ describe("Rankings.stats, countRanked and badge", () => {
       yield* completedScan(site.id, { methodologyVersion: "2027-01", score: 75, at: 10_000_000 });
       yield* rankedWebsite("b.example", 50, 1_000, { category: "retail" });
       yield* rankedWebsite("c.example", 20, 1_000, { category: "finance" });
-      expect(yield* rankings.stats()).toEqual({
+      expect(yield* rankings.stats(GRADE_RANGES)).toEqual({
         total: 3,
         avgScore: 48,
         green: 1,
         orange: 1,
         red: 1,
       });
-      expect(yield* rankings.stats("retail")).toEqual({
+      expect(yield* rankings.stats(GRADE_RANGES, "retail")).toEqual({
         total: 2,
         avgScore: 63,
         green: 1,
         orange: 1,
         red: 0,
       });
-      expect((yield* rankings.stats("none")).total).toBe(0);
+      expect((yield* rankings.stats(GRADE_RANGES, "none")).total).toBe(0);
       expect(yield* rankings.countRanked).toBe(3);
     }).pipe(Effect.provide(layer)),
   );

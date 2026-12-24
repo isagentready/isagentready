@@ -57,9 +57,9 @@ export interface RankingOptions {
   readonly industry?: string | undefined;
   readonly rankNlOnly?: boolean | undefined;
   /**
-   * The score colours of the ranking, from its methodology version. Default:
-   * the colours of the Elixir versions. The ranking scope (0013) decides
-   * which scans rank.
+   * The score colours of the ranking, from its methodology version. The
+   * ranking scope (0013) decides which scans rank. Without colours, the grade
+   * filter uses `GRADE_RANGES`: the MCP tool `get_rankings` depends on it.
    */
   readonly colours?: ColourBands | undefined;
 }
@@ -472,21 +472,23 @@ const make = Effect.gen(function* () {
       };
     });
 
-  /** Port of `rankings_stats/1`. The average is rounded, as in Elixir. */
+  /**
+   * Port of `rankings_stats/1`. The average is rounded, as in Elixir. The
+   * caller gives the score colours of the ranking.
+   */
   const stats = (
+    colours: ColourBands,
     industry?: string,
-    colours?: ColourBands,
   ): Effect.Effect<RankingStats, QueryError> =>
     Effect.gen(function* () {
-      const bands = colours ?? GRADE_RANGES;
       const row = yield* db.first(
         "rankings.stats",
         Stats,
         sql`SELECT count(*) AS total, avg(w.latest_ranked_overall_score) AS avg_score,
-              sum(w.latest_ranked_overall_score >= ${bands.high[0]}) AS green,
-              sum(w.latest_ranked_overall_score >= ${bands.mid[0]}
-                AND w.latest_ranked_overall_score < ${bands.high[0]}) AS orange,
-              sum(w.latest_ranked_overall_score < ${bands.mid[0]}) AS red
+              sum(w.latest_ranked_overall_score >= ${colours.high[0]}) AS green,
+              sum(w.latest_ranked_overall_score >= ${colours.mid[0]}
+                AND w.latest_ranked_overall_score < ${colours.high[0]}) AS orange,
+              sum(w.latest_ranked_overall_score < ${colours.mid[0]}) AS red
             FROM websites AS w WHERE ${filters({ industry })}`,
       );
       return Option.match(row, {

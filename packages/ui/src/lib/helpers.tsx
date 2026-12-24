@@ -22,18 +22,29 @@ export const formatInteger = (value: number): string =>
 
 export type ScoreBand = "green" | "orange" | "red";
 
-/** The score bands as `[minimum score, band]`, highest first. */
-export const scoreBands: ReadonlyArray<readonly [number, ScoreBand]> = [
+/** The limits of the score colors as `[minimum score, band]`, highest first. */
+export type ScoreBands = ReadonlyArray<readonly [number, ScoreBand]>;
+
+/** The score bands of a report before contract 4.0. */
+export const legacyScoreBands: ScoreBands = [
   [70, "green"],
   [40, "orange"],
   [0, "red"],
 ];
 
-/** The score band of a score: the single source of the score color thresholds. */
-export const scoreBand = (
-  score: number,
-  bands: ReadonlyArray<readonly [number, ScoreBand]> = scoreBands,
-): ScoreBand => bands.find(([minimum]) => score >= minimum)?.[1] ?? "red";
+/** The score bands from the inclusive score ranges of a methodology version. */
+export const scoreBandsOf = (colours: {
+  readonly high: readonly [number, number];
+  readonly mid: readonly [number, number];
+}): ScoreBands => [
+  [colours.high[0], "green"],
+  [colours.mid[0], "orange"],
+  [0, "red"],
+];
+
+/** The score band of a score. The caller gives the limits of the methodology version of its scan. */
+export const scoreBand = (score: number, bands: ScoreBands): ScoreBand =>
+  bands.find(([minimum]) => score >= minimum)?.[1] ?? "red";
 
 const scoreBandColors: Readonly<Record<ScoreBand, string>> = {
   green: "text-success",
@@ -45,8 +56,8 @@ const scoreBandColors: Readonly<Record<ScoreBand, string>> = {
 export const bandColor = (band: ScoreBand): string => scoreBandColors[band];
 
 /** The text color class of a score. A missing score has no color. */
-export const scoreColor = (score: number | null | undefined, band?: ScoreBand): string | null =>
-  score === null || score === undefined ? null : scoreBandColors[band ?? scoreBand(score)];
+export const scoreColor = (score: number | null | undefined, bands: ScoreBands): string | null =>
+  score === null || score === undefined ? null : scoreBandColors[scoreBand(score, bands)];
 
 /** The color tone and the icon of a category of methodology 2027-01. */
 export type HeadlineCategoryStyle = { readonly tone: CategoryTone; readonly icon: string };

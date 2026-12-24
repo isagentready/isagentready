@@ -4,7 +4,7 @@
  */
 import type { ScanPage, ScanPageModel } from "@isagentready/scan-page/model";
 import type { PageScanModel, PageScanView } from "@isagentready/scan-page/page-scan";
-import { scoreBand, type ScoreBand } from "@isagentready/ui/helpers";
+import { legacyScoreBands, scoreBand, type ScoreBand } from "@isagentready/ui/helpers";
 import type { ApiError, ApiResult, PageScanQuery } from "../../server/api-client.ts";
 import type { ScanPageSite } from "./paths.ts";
 import type { PageNav } from "../../shell/page-nav.ts";
@@ -65,7 +65,7 @@ const headlineBand = (result: ScanPage["result"], score: number | null): ScoreBa
   if (result === null || score === null) return undefined;
   return "grade_bands" in result
     ? reportGradeBand(result.grade_bands.find(({ min_score }) => score >= min_score)?.grade)
-    : scoreBand(score);
+    : scoreBand(score, legacyScoreBands);
 };
 
 /** The navigation state of a scan page: the scan headline and the WebMCP tools of the scan. */
