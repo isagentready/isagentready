@@ -11,6 +11,7 @@ import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 import { LetterGrade } from "../src/atoms/letter-grade.tsx";
+import { legacyScoreBands } from "../src/lib/helpers.tsx";
 import { ProseHeading } from "../src/atoms/prose.tsx";
 import { ScoreComposition } from "../src/features/score-composition.tsx";
 import { compositionText, scoredComposition } from "../stories/next/fixtures.ts";
@@ -720,7 +721,9 @@ describe("the heading weights", () => {
     ["an animated score", 0],
   ])("gives the suffix of %s no Archivo weight outside 700 to 800", (_name, animateFrom) => {
     const doc = new DOMParser().parseFromString(
-      renderToStaticMarkup(<LetterGrade score={78} suffix="/100" animateFrom={animateFrom} />),
+      renderToStaticMarkup(
+        <LetterGrade score={78} bands={legacyScoreBands} suffix="/100" animateFrom={animateFrom} />,
+      ),
       "text/html",
     );
     const suffix = [...doc.querySelectorAll(".text-score span")].find(

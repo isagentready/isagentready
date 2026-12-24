@@ -2,7 +2,7 @@ import { m } from "@isagentready/i18n";
 import type { HTMLAttributes, ReactElement, ReactNode } from "react";
 import { Eyebrow } from "../atoms/eyebrow.tsx";
 import { cx } from "../lib/cx.ts";
-import { scoreColor } from "../lib/helpers.tsx";
+import { scoreColor, type ScoreBands } from "../lib/helpers.tsx";
 import { StageStrip, type StageCheckpoint } from "./stage-strip.tsx";
 
 export type ResultSummaryCardProps = Omit<
@@ -10,6 +10,8 @@ export type ResultSummaryCardProps = Omit<
   "className" | "children"
 > & {
   readonly score?: number | null | undefined;
+  /** The color limits of the methodology version of the score. */
+  readonly bands: ScoreBands;
   readonly grade?: string | null | undefined;
   /** The methodology label below the score. */
   readonly methodology?: string | null | undefined;
@@ -63,11 +65,13 @@ const scoreLabel = (auditMode: boolean, coreScoring: boolean): string => {
 
 const Score = ({
   score,
+  bands,
   grade,
   auditMode,
   coreScoring,
 }: {
   readonly score: number | null;
+  readonly bands: ScoreBands;
   readonly grade: string | null;
   readonly auditMode: boolean;
   readonly coreScoring: boolean;
@@ -75,7 +79,7 @@ const Score = ({
   <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
     <div data-result-score="">
       <Eyebrow>{scoreLabel(auditMode, coreScoring)}</Eyebrow>
-      <p className={cx("text-score mt-1 text-6xl sm:text-7xl", scoreColor(score))}>
+      <p className={cx("text-score mt-1 text-6xl sm:text-7xl", scoreColor(score, bands))}>
         {score === null ? (
           <span className="text-2xl">
             {coreScoring && !auditMode
@@ -93,7 +97,7 @@ const Score = ({
     {(grade !== null || auditMode) && (
       <div data-result-grade="" className="pb-2">
         <Eyebrow>{m.default_methodology_grade_f46726d1()}</Eyebrow>
-        <p className={cx("text-score mt-1 text-4xl", scoreColor(score))}>
+        <p className={cx("text-score mt-1 text-4xl", scoreColor(score, bands))}>
           {grade ?? m.default_not_assessed_0d1165e7()}
         </p>
       </div>
@@ -137,6 +141,7 @@ const Counts = ({
 /** The summary of a scan result: the visualization, the score, the grade and the counts. */
 export const ResultSummaryCard = ({
   score = null,
+  bands,
   grade = null,
   methodology,
   passed,
@@ -166,7 +171,13 @@ export const ResultSummaryCard = ({
       </div>
       <div data-result-facts="" className="space-y-6">
         <div>
-          <Score score={score} grade={grade} auditMode={auditMode} coreScoring={coreScoring} />
+          <Score
+            score={score}
+            bands={bands}
+            grade={grade}
+            auditMode={auditMode}
+            coreScoring={coreScoring}
+          />
           {methodology !== null && methodology !== undefined && (
             <p className="mt-2 text-xs text-base-content/60">{methodology}</p>
           )}

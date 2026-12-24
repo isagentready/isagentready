@@ -6,7 +6,7 @@
  */
 import { pipe } from "effect/Function";
 import * as Str from "effect/String";
-import { currentColourBands } from "@isagentready/scanner/current-version";
+import { currentColourBands } from "@isagentready/scanner/score-colours";
 
 const HEIGHT = 20;
 const FONT_SIZE = 11;

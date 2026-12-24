@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { SegmentedGauge } from "../../src/charts/charts.tsx";
+import { legacyScale, SegmentedGauge } from "../../src/charts/charts.tsx";
 import { group } from "../support.tsx";
 
 /** The five category segments with the scan weights, in the order of the Phoenix story. */
@@ -39,6 +39,7 @@ export default {
 export const ScanResults = group(0, (): ReactElement => (
   <>
     <SegmentedGauge
+      scale={legacyScale}
       id="segmented-gauge-scan-results-bol-com"
       label="bol.com"
       segments={categorySegments(85, 72, 60, 45, 90)}
@@ -46,6 +47,7 @@ export const ScanResults = group(0, (): ReactElement => (
       size="lg"
     />
     <SegmentedGauge
+      scale={legacyScale}
       id="segmented-gauge-scan-results-nos-nl"
       label="nos.nl"
       segments={categorySegments(55, 68, 45, 20, 55)}
@@ -53,6 +55,7 @@ export const ScanResults = group(0, (): ReactElement => (
       size="lg"
     />
     <SegmentedGauge
+      scale={legacyScale}
       id="segmented-gauge-scan-results-example-nl"
       label="example.nl"
       segments={categorySegments(15, 30, 25, 5, 35)}
@@ -65,6 +68,7 @@ export const ScanResults = group(0, (): ReactElement => (
 export const Sizes = group(1, (): ReactElement => (
   <>
     <SegmentedGauge
+      scale={legacyScale}
       id="segmented-gauge-sizes-xl"
       label="Overall"
       segments={categorySegments(85, 72, 60, 45, 90)}
@@ -72,18 +76,21 @@ export const Sizes = group(1, (): ReactElement => (
       size="xl"
     />
     <SegmentedGauge
+      scale={legacyScale}
       id="segmented-gauge-sizes-lg"
       label="Score"
       segments={categorySegments(85, 72, 60, 45, 90)}
       size="lg"
     />
     <SegmentedGauge
+      scale={legacyScale}
       id="segmented-gauge-sizes-md"
       label="Score"
       segments={categorySegments(85, 72, 60, 45, 90)}
       size="md"
     />
     <SegmentedGauge
+      scale={legacyScale}
       id="segmented-gauge-sizes-sm"
       segments={categorySegments(85, 72, 60, 45, 90)}
       showLegend={false}
@@ -95,6 +102,7 @@ export const Sizes = group(1, (): ReactElement => (
 export const EqualWeights = group(2, (): ReactElement => (
   <>
     <SegmentedGauge
+      scale={legacyScale}
       id="segmented-gauge-equal-weights-three-segments"
       label="Checkpoints"
       segments={[
@@ -105,6 +113,7 @@ export const EqualWeights = group(2, (): ReactElement => (
       size="lg"
     />
     <SegmentedGauge
+      scale={legacyScale}
       id="segmented-gauge-equal-weights-two-segments"
       label="Compliance"
       segments={[
@@ -119,6 +128,7 @@ export const EqualWeights = group(2, (): ReactElement => (
 export const Options = group(3, (): ReactElement => (
   <>
     <SegmentedGauge
+      scale={legacyScale}
       id="segmented-gauge-options-no-legend"
       label="Score"
       segments={categorySegments(85, 72, 60, 45, 90)}
@@ -127,6 +137,7 @@ export const Options = group(3, (): ReactElement => (
       size="lg"
     />
     <SegmentedGauge
+      scale={legacyScale}
       id="segmented-gauge-options-all-perfect"
       label="Perfect"
       segments={categorySegments(100, 100, 100, 100, 100)}
@@ -134,6 +145,7 @@ export const Options = group(3, (): ReactElement => (
       size="lg"
     />
     <SegmentedGauge
+      scale={legacyScale}
       id="segmented-gauge-options-all-low"
       label="Poor"
       segments={categorySegments(10, 15, 5, 8, 12)}

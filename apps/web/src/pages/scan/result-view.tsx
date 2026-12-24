@@ -14,7 +14,7 @@ import type {
 } from "@isagentready/scan-page/model";
 import { DisplayHeading } from "@isagentready/ui/atoms/display-heading";
 import { Expandable } from "@isagentready/ui/atoms/expandable";
-import { RadarChart } from "@isagentready/ui/charts";
+import { RadarChart, withBands } from "@isagentready/ui/charts";
 import { CategorySection } from "@isagentready/ui/features/category-section";
 import { CheckpointChips } from "@isagentready/ui/features/checkpoint-chips";
 import { CheckpointRow } from "@isagentready/ui/features/checkpoint-row";
@@ -26,6 +26,7 @@ import {
 import { ResultDisclosure } from "@isagentready/ui/features/result-disclosure";
 import { ResultSummaryCard } from "@isagentready/ui/features/result-summary-card";
 import { TrainingExposurePanel } from "@isagentready/ui/features/training-exposure-panel";
+import { legacyScoreBands } from "@isagentready/ui/helpers";
 import type { ReactElement, ReactNode } from "react";
 import { skillPlatforms } from "../../shell/dev-tools.ts";
 import {
@@ -152,6 +153,7 @@ const ResultSummary = ({
     </h2>
     <ResultSummaryCard
       score={result.overall_score}
+      bands={legacyScoreBands}
       grade={result.letter_grade}
       auditMode={result.audit_mode}
       coreScoring={result.core_scoring}
@@ -168,7 +170,7 @@ const ResultSummary = ({
           ariaLabel={m.default_interactive_radar_chart_b234e3fd()}
           weightLabel={m.default_weight_7846da2f().toLowerCase()}
           weightTooltipLabel={m.default_weight_7846da2f()}
-          data={result.radar}
+          data={withBands(result.radar, legacyScoreBands)}
           showWeights={!result.audit_mode}
           height={420}
           className="mx-auto"
@@ -380,6 +382,7 @@ const CategoryResult = ({
       label={category.label}
       category={categoryKey(category.ui_key)}
       score={figures.display_score}
+      bands={legacyScoreBands}
       weight={category.weight}
       state={m.default_not_assessed_0d1165e7()}
       failureSummary={categorySummary(figures)}

@@ -1,6 +1,7 @@
 /** The text formats of the home page. The server and the browser give the same text. */
 import type { Locale } from "@isagentready/i18n";
-import type { ScoreBand } from "@isagentready/ui/helpers";
+import { currentColourBands } from "@isagentready/scanner/score-colours";
+import { scoreBand, scoreBandsOf, type ScoreBand } from "@isagentready/ui/helpers";
 
 type ElapsedUnit = "second" | "minute" | "hour" | "day";
 
@@ -38,8 +39,14 @@ export const dayText = (time: number, locale: Locale): string => {
 /** The UTC time, for example `09:42`. */
 export const timeText = (time: number): string => new Date(time).toISOString().slice(11, 16);
 
-export const scoreTones: Readonly<Record<ScoreBand, string>> = {
+const scoreTones: Readonly<Record<ScoreBand, string>> = {
   green: "text-score-high-text",
   orange: "text-score-mid-text",
   red: "text-score-low-text",
 };
+
+/** The color limits of the current methodology version. */
+const currentScoreBands = scoreBandsOf(currentColourBands);
+
+/** The text tone of a public score. The home page shows only scans of the current version. */
+export const scoreTone = (score: number): string => scoreTones[scoreBand(score, currentScoreBands)];

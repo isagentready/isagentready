@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactElement } from "react";
-import { RadarChart } from "../../src/charts/charts.tsx";
+import { RadarChart, type RadarPoint, withBands } from "../../src/charts/charts.tsx";
+import { legacyScoreBands } from "../../src/lib/helpers.tsx";
 import { group } from "../support.tsx";
 
 /** The five category axes with the scan weights, in the order of the Phoenix story. */
@@ -26,8 +27,13 @@ const categoryAxes = (
  * The Phoenix story has no `aria_label`, which the component requires, so Phoenix cannot render
  * the story. The React story adds the label.
  */
-const Radar = (props: Omit<ComponentProps<typeof RadarChart>, "ariaLabel">): ReactElement => (
-  <RadarChart ariaLabel="Category scores" {...props} />
+const Radar = ({
+  data,
+  ...props
+}: Omit<ComponentProps<typeof RadarChart>, "ariaLabel" | "data"> & {
+  readonly data: ReadonlyArray<RadarPoint>;
+}): ReactElement => (
+  <RadarChart ariaLabel="Category scores" data={withBands(data, legacyScoreBands)} {...props} />
 );
 
 export default {
