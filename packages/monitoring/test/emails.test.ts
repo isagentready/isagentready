@@ -230,6 +230,15 @@ describe("Security notice", () => {
       expect(email.text).not.toContain("/monitoring");
     }).pipe(Effect.provide(MonitoringConfig.test)),
   );
+
+  it.effect("says that the previous management token stopped", () =>
+    Effect.gen(function* () {
+      const english = yield* accessEmailChanged({ to: "old@example.com", locale: "en" });
+      expect(english.text).toContain("The previous token no longer works.");
+      const dutch = yield* accessEmailChanged({ to: "old@example.com", locale: "nl" });
+      expect(dutch.text).toContain("Het vorige token werkt niet meer.");
+    }).pipe(Effect.provide(MonitoringConfig.test)),
+  );
 });
 
 describe("Hostile outside text in e-mails", () => {

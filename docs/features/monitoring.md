@@ -102,6 +102,10 @@ can then see all of its sites.
   `POST /sites/:site_id/verify` also accepts it before the first proof.
 - Outcome and discoverability routes need a verified site with a current proof.
 - An unknown site and a wrong token give the same `404` response.
+- A recovery replaces the token. A change of an existing access email also
+  replaces it. The owner then asks for a recovery link to get a new token, and
+  makes the MCP event subscriptions again. A paused site gets no recovery link,
+  so the owner resumes the site first.
 
 ## Routes
 

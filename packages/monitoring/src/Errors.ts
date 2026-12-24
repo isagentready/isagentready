@@ -37,6 +37,7 @@ export const InvalidInputCode = Schema.Literals([
   "too_long",
   "invalid_url",
   "invalid_email",
+  "unchanged",
   "invalid_schedule",
   "invalid_locale",
   "not_https",

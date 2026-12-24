@@ -7,7 +7,7 @@ import { m } from "@isagentready/i18n";
 import type { ActionAnswer, MonitoringView, Notice } from "@isagentready/monitoring-page/model";
 import type { ReactElement, ReactNode } from "react";
 import { Acquisition, NewSite, WorkspaceSignInForm } from "./acquisition.tsx";
-import { text } from "./copy.ts";
+import { noticeText, text } from "./copy.ts";
 import { NoticeMessage } from "./notice.tsx";
 import { isOutcomeNotice } from "./outcome-imports.tsx";
 import {
@@ -124,7 +124,7 @@ type SiteMessages = {
 const siteMessages = ({ data, locale, notice, form }: ViewRenderProps): SiteMessages => {
   if (form?.name === "email_change") {
     const key = form.errors["email"];
-    const emailError = key === undefined ? null : text(key, locale);
+    const emailError = key === undefined ? null : noticeText(key, locale);
     return { tab: "settings", emailError, page: null, imports: null };
   }
   const place = isOutcomeNotice(notice)

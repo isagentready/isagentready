@@ -11,7 +11,7 @@ import * as Option from "effect/Option";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 import type { SiteChanges } from "@isagentready/db/Monitoring";
-import type { SiteEvent } from "@isagentready/db/MonitoringAccessFlows";
+import type { SiteEvent, SiteProof } from "@isagentready/db/MonitoringAccessFlows";
 import type { MonitoredSiteRow } from "@isagentready/db/Rows";
 import type { TransportOptions, TransportResponse } from "@isagentready/outbound-transport";
 import type { RequestError } from "@isagentready/outbound-transport/errors";
@@ -79,6 +79,22 @@ export const siteChallenge = (
   site.ownership_challenge !== null && site.ownership_challenge !== ""
     ? Effect.succeed(site.ownership_challenge)
     : deriveChallenge(key, { kind: "site", id: site.id, version: site.ownership_token_version });
+
+/**
+ * The proof of a site to store when its token version goes up: a site without
+ * a stored proof has a proof by file with its derived challenge.
+ */
+export const siteProof = (
+  key: SecretKey,
+  site: Pick<
+    MonitoredSiteRow,
+    "id" | "ownership_token_version" | "ownership_method" | "ownership_challenge"
+  >,
+): Effect.Effect<SiteProof> =>
+  Effect.map(siteChallenge(key, site), (challenge) => ({
+    method: site.ownership_method ?? "file",
+    challenge,
+  }));
 
 const WHITE_SPACE_EDGES = /^\p{White_Space}+|\p{White_Space}+$/gu;
 
@@ -291,7 +307,8 @@ export const verifiedChange = (
  * later row `current` of the same site. The site id fixes the domain. The
  * other fields that the proof depends on are:
  *
- * - `ownership_token_version`: each claim, recovery and new challenge raises it.
+ * - `ownership_token_version`: each claim, recovery, new challenge and change of
+ *   the access e-mail raises it.
  * - `ownership_method`: a proof by file says nothing about DNS, and the reverse.
  * - `ownership_challenge`: the exact value that the check compared. `null`
  *   means the challenge that the id and the token version give.

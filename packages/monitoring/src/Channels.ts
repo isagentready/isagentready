@@ -27,7 +27,7 @@ import { channelVerificationEmail, recoveryEmail } from "./Emails.ts";
 import { AccessDenied, InvalidInput, NotFound, orNotFound, StateConflict } from "./Errors.ts";
 import { alertsUpdatedEvent } from "./EventData.ts";
 import { preparedVerificationEmail } from "./Confirmation.ts";
-import { deriveChallenge } from "./Ownership.ts";
+import { siteProof } from "./Ownership.ts";
 import { type OutboxItem, outboxItem, sendOnce } from "./Outbox.ts";
 import { MonitoringSecrets } from "./Secrets.ts";
 import {
@@ -473,22 +473,13 @@ export const confirmRecovery = (
       return yield* denied;
     }
     const management = yield* issueToken("management");
-    const proof =
-      site.ownership_method === null && site.ownership_challenge === null
-        ? {
-            ownership_method: "file" as const,
-            ownership_challenge: yield* deriveChallenge(secrets.challengeKey, {
-              kind: "site",
-              id: site.id,
-              version: site.ownership_token_version,
-            }),
-          }
-        : {};
+    const proof = yield* siteProof(secrets.challengeKey, site);
     const updated = yield* monitoring
       .confirmRecovery(site, claims.value.version, {
         management_token_digest: management.digest,
         ownership_token_version: claims.value.version + 1,
-        ...proof,
+        ownership_method: proof.method,
+        ownership_challenge: proof.challenge,
       })
       .pipe(Effect.catchTag("@isagentready/db/BatchConflict", () => Effect.fail(denied)));
     return { site: updated, managementToken: management.raw };

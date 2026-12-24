@@ -19,7 +19,7 @@ export const text = (key: string, locale: Locale, inputs: object = {}): string =
   return isMessage(message) ? Reflect.apply(message, undefined, [inputs, { locale }]) : key;
 };
 
-/** The texts of the controllers, by notice key. */
+/** The texts of the controllers and of this port, by key. */
 const noticeMessages: Readonly<Record<string, (locale: Locale) => string>> = {
   proof_confirmed: (locale) => m.default_we_confirmed_control_of_this_site_bb4ae5a9({}, { locale }),
   proof_record_not_found: (locale) =>
@@ -38,6 +38,7 @@ const noticeMessages: Readonly<Record<string, (locale: Locale) => string>> = {
     m.web_the_two_dns_resolvers_gave_different_f425ea9d({}, { locale }),
   private_setup_error: (locale) =>
     m.default_your_private_setup_access_could_not_b4124803({}, { locale }),
+  field_same_email: (locale) => m.web_this_is_already_the_access_email_94edf795({}, { locale }),
   method_switched: (locale) =>
     `${monitoringCopy.verification_copy.switch_title({}, { locale })} ${monitoringCopy.verification_copy.switch_body({}, { locale })}`,
   scan_started: (locale) => monitoringCopy.starting_point_copy.scan_queued({}, { locale }),
@@ -79,6 +80,8 @@ export const linkText = {
     m.default_existing_api_monitoring_setup_7e9eacfa({}, { locale }),
   legacyBody: (locale: Locale): string =>
     m.default_use_the_management_token_from_your_4b0ce1e6({}, { locale }),
+  legacyReplaces: (locale: Locale): string =>
+    m.web_if_this_site_already_has_another_8bbe9fb1({}, { locale }),
   emailAddress: (locale: Locale): string => m.default_email_address_e8d25251({}, { locale }),
   managementToken: (locale: Locale): string => m.default_management_token_5297272d({}, { locale }),
   legacyContinue: (locale: Locale): string =>

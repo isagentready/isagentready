@@ -4,6 +4,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { carryChannelEmails } from "./ChannelEmails.ts";
+import { endSessionEmailChanges, endSiteEmailChanges } from "./EmailChanges.ts";
 import type { BatchError } from "./Errors.ts";
 import type { EventInput } from "./Monitoring.ts";
 import {
@@ -62,6 +63,16 @@ export type ConsumeClause =
       readonly channel: NewChannel;
       /** The `access_email_changed` event, when the address changes. */
       readonly event: SiteEvent | null;
+      /**
+       * The proof of the present token version. The change raises the version,
+       * and a site without a stored proof derives its challenge from it.
+       */
+      readonly proof: SiteProof;
+      /**
+       * The digest of the next management token, or `null` when the site gets
+       * its first access e-mail and keeps its token.
+       */
+      readonly managementDigest: Uint8Array | null;
     }
   | {
       readonly kind: "site_access";
@@ -75,6 +86,12 @@ export type ConsumeClause =
       /** The account that matched the e-mail and the digests, if one exists. */
       readonly account: { readonly id: string; readonly membershipId: string } | null;
     };
+
+/** The proof method of a site and the challenge that it publishes. */
+export interface SiteProof {
+  readonly method: NonNullable<MonitoredSiteRow["ownership_method"]>;
+  readonly challenge: string;
+}
 
 /** The input of `consume`. */
 export interface ConsumeInput {
@@ -139,10 +156,15 @@ const make = Effect.gen(function* () {
     ];
   };
 
-  /** Revokes every open session of a site. Port of `revoke_site_sessions/2`. */
-  const revokeSiteSessions = (siteId: string, now: number): AccessStatement =>
+  /**
+   * Revokes every open session of a site, and ends its open changes of the
+   * access e-mail. Port of `revoke_site_sessions/2`.
+   */
+  const revokeSiteSessions = (siteId: string, now: number): ReadonlyArray<AccessStatement> => [
+    endSiteEmailChanges(sql, siteId, now),
     sql`UPDATE monitoring_browser_sessions SET revoked_at = ${now}, updated_at = ${now}
-        WHERE monitored_site_id = ${siteId} AND revoked_at IS NULL`;
+        WHERE monitored_site_id = ${siteId} AND revoked_at IS NULL`,
+  ];
 
   /**
    * The compare-and-set on an account: the e-mail and one of the digests
@@ -354,6 +376,7 @@ const make = Effect.gen(function* () {
     statements: [
       ...matchSite(clause.siteId, input.digests, null, now),
       ...statements.assertMembership(clause.siteId, clause.accountId),
+      endSessionEmailChanges(sql, clause.sourceSessionId, now),
       // The source session is live, belongs to the account and to the
       // address, and is revoked in the same statement.
       sql`UPDATE monitoring_browser_sessions SET revoked_at = ${now}, updated_at = ${now}
@@ -373,7 +396,7 @@ const make = Effect.gen(function* () {
   ): ClauseResult => ({
     statements: [
       ...matchSite(clause.siteId, input.digests, null, now),
-      revokeSiteSessions(clause.siteId, now),
+      ...revokeSiteSessions(clause.siteId, now),
     ],
     destination: { kind: "site", id: clause.siteId },
   });
@@ -393,11 +416,15 @@ const make = Effect.gen(function* () {
           ...statements.linkSite(clause.membershipId, clause.site.id, input.emailDigest, true, now),
           sql`UPDATE monitored_sites SET access_email = ${input.address.entered},
                 access_email_key = ${input.address.key}, access_email_digest = ${input.emailDigest.digest},
-                access_email_digest_key_id = ${input.emailDigest.keyId}, updated_at = max(${now}, updated_at + 1)
+                access_email_digest_key_id = ${input.emailDigest.keyId}, updated_at = max(${now}, updated_at + 1),
+                ownership_token_version = ownership_token_version + 1,
+                ownership_method = ${clause.proof.method}, ownership_challenge = ${clause.proof.challenge},
+                management_token_digest = coalesce(${clause.managementDigest}, management_token_digest)
               WHERE id = ${clause.site.id}`,
+          carryChannelEmails(sql, clause.site.id, now),
           ...mergeAccessManagedChannel(clause.site.id, input.address, clause.channel, now),
           ...events,
-          revokeSiteSessions(clause.site.id, now),
+          ...revokeSiteSessions(clause.site.id, now),
         ],
         destination: { kind: "account_by_email", email: input.email },
       }),
@@ -545,7 +572,7 @@ const make = Effect.gen(function* () {
         db.assertChanged,
         statements.upsertAccount(input.accountId, address, input.emailDigest, now),
         ...statements.linkSite(input.membershipId, siteId, input.emailDigest, false, now),
-        revokeSiteSessions(siteId, now),
+        ...revokeSiteSessions(siteId, now),
         ...insertSession(
           input.session,
           input.emailDigest,
@@ -697,7 +724,7 @@ const make = Effect.gen(function* () {
         ...mergeAccessManagedChannel(siteId, address, input.channel, now),
         ...(site.kind === "existing"
           ? [
-              revokeSiteSessions(siteId, now),
+              ...revokeSiteSessions(siteId, now),
               ...removeFormerAccess(siteId, address.key, now),
               ...settleFormerChannels(siteId, site.row.access_email_key, address.key, now),
             ]
