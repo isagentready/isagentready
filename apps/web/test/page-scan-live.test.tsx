@@ -11,6 +11,7 @@ import {
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { POLL_INTERVAL_MS } from "../src/pages/scan/live-progress.ts";
 import { PageScanPageView } from "../src/pages/scan/page-scan/page-scan-view.tsx";
 import { pageScanView, scanId, stored } from "./fixtures/page-scans.ts";
 
@@ -144,4 +145,54 @@ it("asks the state of the page scan when the socket does not work", async () => 
   });
   expect(pollPage).toHaveBeenCalledWith({ data: { scanId } });
   expect(invalidate).toHaveBeenCalledTimes(1);
+});
+
+it("keeps one chain of polls when the socket drops again during a poll", async () => {
+  vi.useFakeTimers();
+  const running = {
+    ok: true,
+    data: { status: "running", queue_position: 0, error_message: null },
+  };
+  let answerFirstPoll = (): void => undefined;
+  const slow = new Promise((resolve) => {
+    answerFirstPoll = () => resolve(running);
+  });
+  pollPage.mockReturnValueOnce(slow).mockReturnValue(running);
+  show(pageScanView({ status: "running" }));
+  const drop = async (): Promise<void> =>
+    act(async () => {
+      sockets[0]?.onConnectionChange?.("reconnecting");
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+  await drop();
+  act(() =>
+    sockets[0]?.onState({
+      scan_id: scanId,
+      sequence: 1,
+      updated_at: 0,
+      error: null,
+      queue_position: null,
+      message: null,
+      phase: "running",
+      checker: null,
+      percent: 40,
+      steps: {},
+    }),
+  );
+  await drop();
+  // The next connection fails too.
+  await drop();
+  expect(pollPage).toHaveBeenCalledTimes(2);
+
+  // The answer of the first poll comes after the second drop.
+  await act(async () => {
+    answerFirstPoll();
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+  });
+  expect(pollPage).toHaveBeenCalledTimes(3);
+
+  act(() => root.unmount());
+  await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+  expect(pollPage).toHaveBeenCalledTimes(3);
 });
