@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { CategorySection } from "../../src/features/category-section.tsx";
 import { CheckpointRow } from "../../src/features/checkpoint-row.tsx";
+import { legacyScoreBands } from "../../src/lib/helpers.tsx";
 import { group, Template } from "../support.tsx";
 
 export default {
@@ -24,6 +25,7 @@ export const Closed = group(0, (): ReactElement => (
         category="discovery"
         label="AI Content Discovery"
         score={78}
+        bands={legacyScoreBands}
         weight={30}
       >
         <CheckpointRow label="robots.txt present" status="pass" points="3/3" />
@@ -43,6 +45,7 @@ export const Open = group(1, (): ReactElement => (
         label="AI Content Discovery"
         open
         score={78}
+        bands={legacyScoreBands}
         weight={30}
       >
         <CheckpointRow label="robots.txt present" status="pass" points="3/3" />
@@ -70,6 +73,7 @@ export const HighScore = group(2, (): ReactElement => (
         label="Security & Trust"
         open
         score={91}
+        bands={legacyScoreBands}
         weight={15}
       >
         <CheckpointRow label="HTTPS enabled" status="pass" points="3/3" />
@@ -92,6 +96,7 @@ export const LowScore = group(3, (): ReactElement => (
         label="Agent Protocols"
         open
         score={22}
+        bands={legacyScoreBands}
         weight={15}
       >
         <CheckpointRow label="WebMCP declarative" status="fail" points="0/5" />
@@ -118,6 +123,7 @@ export const StructuredData = group(4, (): ReactElement => (
         category="search"
         label="Structured Data"
         score={65}
+        bands={legacyScoreBands}
         weight={25}
       >
         <CheckpointRow

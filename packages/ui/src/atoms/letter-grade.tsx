@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, type ComponentPropsWithoutRef, type ReactElem
 import { countUp } from "../hooks/count-up.ts";
 import { mountOn } from "../hooks/use-dom-hook.ts";
 import { cx } from "../lib/cx.ts";
-import { scoreBand, type ScoreBand } from "../lib/helpers.tsx";
+import { scoreBand, type ScoreBand, type ScoreBands } from "../lib/helpers.tsx";
 
 type Size = "sm" | "md" | "lg" | "xl";
 
@@ -15,6 +15,8 @@ type ScoreOnlyProps = CommonProps &
   Omit<ComponentPropsWithoutRef<"span">, "className" | "children"> & {
     readonly grade?: undefined;
     readonly score: number;
+    /** The color limits of the methodology version of the score. */
+    readonly bands: ScoreBands;
     /** A suffix such as `/100`. */
     readonly suffix?: string | undefined;
     /** The start value of the count-up animation. Without it, the score does not animate. */
@@ -23,16 +25,25 @@ type ScoreOnlyProps = CommonProps &
     readonly duration?: number | undefined;
   };
 
-type GradeProps = CommonProps &
+type GradeOnlyProps = CommonProps &
   Omit<ComponentPropsWithoutRef<"div">, "className" | "children"> & {
     readonly grade: string;
+    /** The color band of the grade. Without it, the letter selects the band. */
     readonly band?: ScoreBand | undefined;
-    readonly score?: number | undefined;
-    /** The layout when the grade and the score show together. */
+    readonly score?: undefined;
+  };
+
+type GradeAndScoreProps = CommonProps &
+  Omit<ComponentPropsWithoutRef<"div">, "className" | "children"> & {
+    readonly grade: string;
+    readonly score: number;
+    /** The color band of the score in its methodology version. */
+    readonly band: ScoreBand;
+    /** The layout of the grade and the score. */
     readonly orientation?: "vertical" | "horizontal" | undefined;
   };
 
-export type LetterGradeProps = ScoreOnlyProps | GradeProps;
+export type LetterGradeProps = ScoreOnlyProps | GradeOnlyProps | GradeAndScoreProps;
 
 const scoreSizes: Readonly<Record<Size, string>> = {
   sm: "text-2xl",
@@ -106,11 +117,8 @@ const dividers: Readonly<Record<ScoreBand, string>> = {
   red: "bg-score-low/50",
 };
 
-/** The color band from the score. Without a score, the grade selects the band. */
-const colorBand = (score: number | undefined, grade: string): ScoreBand => {
-  if (score !== undefined) {
-    return scoreBand(score);
-  }
+/** The color band of a grade letter. */
+const gradeBand = (grade: string): ScoreBand => {
   if (["A+", "A", "B", "B+"].includes(grade)) {
     return "green";
   }
@@ -124,6 +132,7 @@ const Suffix = ({ suffix }: { readonly suffix: string | undefined }): ReactEleme
 
 const AnimatedScore = ({
   score,
+  bands,
   size = "md",
   suffix,
   animateFrom = 0,
@@ -144,7 +153,7 @@ const AnimatedScore = ({
         "text-score inline-flex items-baseline gap-1",
         "animate-stat-value",
         scoreSizes[size],
-        texts[scoreBand(score)],
+        texts[scoreBand(score, bands)],
         className,
       )}
       data-from={animateFrom}
@@ -163,6 +172,7 @@ const ScoreOnly = (props: ScoreOnlyProps): ReactElement => {
   }
   const {
     score,
+    bands,
     size = "md",
     suffix,
     animateFrom: _animateFrom,
@@ -175,7 +185,7 @@ const ScoreOnly = (props: ScoreOnlyProps): ReactElement => {
       className={cx(
         "text-score inline-flex items-baseline gap-1",
         scoreSizes[size],
-        texts[scoreBand(score)],
+        texts[scoreBand(score, bands)],
         className,
       )}
       {...rest}
@@ -188,14 +198,13 @@ const ScoreOnly = (props: ScoreOnlyProps): ReactElement => {
 
 const GradeAndScore = ({
   grade,
-  band: selectedBand,
-  score = 0,
+  band,
+  score,
   orientation = "vertical",
   size = "md",
   className,
   ...rest
-}: GradeProps): ReactElement => {
-  const band = selectedBand ?? colorBand(score, grade);
+}: GradeAndScoreProps): ReactElement => {
   if (orientation === "horizontal") {
     return (
       <div
@@ -259,10 +268,9 @@ const GradeOnly = ({
   className,
   band: selectedBand,
   score: _score,
-  orientation: _orientation,
   ...rest
-}: GradeProps): ReactElement => {
-  const band = selectedBand ?? colorBand(undefined, grade);
+}: GradeOnlyProps): ReactElement => {
+  const band = selectedBand ?? gradeBand(grade);
   return (
     <span
       className={cx(
@@ -279,8 +287,8 @@ const GradeOnly = ({
 };
 
 /**
- * The score display. It shows the grade only, the score only, or both. The score sets the color
- * band. Without a score, the grade sets it.
+ * The score display. It shows the grade only, the score only, or both. The caller gives the color
+ * band or the color limits of a score. A grade without a score and a band sets its own color.
  */
 export const LetterGrade = (props: LetterGradeProps): ReactElement => {
   if (props.grade === undefined) {

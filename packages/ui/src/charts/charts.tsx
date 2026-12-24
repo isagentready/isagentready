@@ -12,7 +12,7 @@ import {
 } from "react";
 import { cx } from "../lib/cx.ts";
 import { hostChart as host } from "./draw/chart-host.ts";
-import { scoreBand, scoreBands, type ScoreBand } from "../lib/helpers.tsx";
+import { legacyScoreBands, scoreBand, type ScoreBand, type ScoreBands } from "../lib/helpers.tsx";
 import { encodeConfig, type Json } from "./json.ts";
 import { startLazyChart, type LazyChartOptions, type Mount } from "./lazy-chart.ts";
 
@@ -33,17 +33,17 @@ export const letterGrade = (
 ): string => grades.find(([minimum]) => score >= minimum)?.[1] ?? "F";
 
 /**
- * The grade and color thresholds of a methodology version, highest first. The
- * default is the scale of the Elixir versions; a report of methodology
- * 2027-01 passes its own scale, so 70 to 74 is orange and no grade is A+.
+ * The grade and color thresholds of a methodology version, highest first. A
+ * report of methodology 2027-01 passes its own scale, so 70 to 74 is orange
+ * and no grade is A+.
  */
 export type ChartScale = {
   readonly grades: ReadonlyArray<readonly [number, string]>;
-  readonly bands: ReadonlyArray<readonly [number, ScoreBand]>;
+  readonly bands: ScoreBands;
 };
 
 /** The scale of the Elixir methodology versions. */
-export const defaultScale: ChartScale = { grades: gradeBands, bands: scoreBands };
+export const legacyScale: ChartScale = { grades: gradeBands, bands: legacyScoreBands };
 
 /**
  * The scale of a report from its published grade bands. A grade in `green`
@@ -255,16 +255,25 @@ export const LineChart = ({
 
 // ── Radar chart ───────────────────────────────────────────────────────
 
-export type RadarDatum = {
+/** A value of a radar chart that has no color band. */
+export type RadarPoint = {
   readonly axis: string;
   readonly value: number;
   readonly weight?: number | undefined;
   readonly color?: string | undefined;
-  /** The score band of the value. The default is the band of the current scale. */
-  readonly band?: ScoreBand | undefined;
   /** The anchor of the category section that a click on the axis opens. */
   readonly target?: string | undefined;
 };
+
+/** A radar value with the score band of its methodology version. */
+export type RadarDatum = RadarPoint & { readonly band: ScoreBand };
+
+/** The radar data with the score band of each value under the color limits of the caller. */
+export const withBands = (
+  data: ReadonlyArray<RadarPoint>,
+  bands: ScoreBands,
+): ReadonlyArray<RadarDatum> =>
+  data.map((datum) => ({ ...datum, band: scoreBand(datum.value, bands) }));
 
 export type RadarChartProps = Common & {
   readonly data: ReadonlyArray<RadarDatum>;
@@ -292,12 +301,6 @@ const radarStyle = (showLabels: boolean, height: number): CSSProperties =>
 
 const radarHeights = { sm: 180, default: 320 } as const;
 const compactLevels = 3;
-
-/** The radar data with the score band of each value. */
-const withBands = (
-  data: ReadonlyArray<RadarDatum>,
-): ReadonlyArray<RadarDatum & { readonly band: string }> =>
-  data.map((datum) => ({ ...datum, band: datum.band ?? scoreBand(datum.value) }));
 
 type RadarConfig = Parameters<typeof import("./draw/radar-chart.ts").mountRadarChart>[1];
 
@@ -328,7 +331,7 @@ export const RadarChart = ({
   const compact = size === "sm";
   const computedHeight = height ?? radarHeights[size];
   const config = {
-    data: withBands(data),
+    data,
     color,
     height: computedHeight,
     compact,
@@ -360,8 +363,8 @@ export const RadarChart = ({
 // ── Comparison radar chart ────────────────────────────────────────────
 
 export type ComparisonRadarChartProps = Common & {
-  readonly data1: ReadonlyArray<RadarDatum>;
-  readonly data2: ReadonlyArray<RadarDatum>;
+  readonly data1: ReadonlyArray<RadarPoint>;
+  readonly data2: ReadonlyArray<RadarPoint>;
   readonly domain1: string;
   readonly domain2: string;
   readonly height?: number | undefined;
@@ -497,8 +500,8 @@ export type ScoreGaugeProps = Common & {
   readonly showValue?: boolean | undefined;
   readonly showGrade?: boolean | undefined;
   readonly trackColor?: string | null | undefined;
-  /** The grade and color thresholds of the methodology. The default is the Elixir scale. */
-  readonly scale?: ChartScale | undefined;
+  /** The grade and color thresholds of the methodology version of the score. */
+  readonly scale: ChartScale;
 };
 
 const gaugeSizes: Readonly<Record<GaugeSize, number>> = { xs: 40, sm: 80, md: 120, lg: 200 };
@@ -515,7 +518,7 @@ export const ScoreGauge = ({
   showGrade = false,
   animate = true,
   trackColor = null,
-  scale = defaultScale,
+  scale,
   className,
 }: ScoreGaugeProps): ReactElement => {
   const percent = max > 0 ? Math.round((value * 100) / max) : 0;
@@ -617,8 +620,8 @@ export type SegmentedGaugeProps = Common & {
   readonly showGrade?: boolean | undefined;
   readonly showLegend?: boolean | undefined;
   readonly trackColor?: string | null | undefined;
-  /** The grade and color thresholds of the methodology. The default is the Elixir scale. */
-  readonly scale?: ChartScale | undefined;
+  /** The grade and color thresholds of the methodology version of the score. */
+  readonly scale: ChartScale;
 };
 
 const segmentedGaugeSizes: Readonly<
@@ -663,7 +666,7 @@ export const SegmentedGauge = ({
   showLegend = true,
   animate = true,
   trackColor = null,
-  scale = defaultScale,
+  scale,
   className,
 }: SegmentedGaugeProps): ReactElement => {
   const config = {

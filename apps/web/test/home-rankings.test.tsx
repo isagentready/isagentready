@@ -13,6 +13,7 @@ import {
   HomeTopRankings,
   settleHome,
 } from "../src/slots/home-rankings.tsx";
+import { LatestScansCard } from "../src/pages/home/latest-scans.tsx";
 
 const row = (rank: number, domain: string, score: number, slugs: ReadonlyArray<string>): Row => ({
   rank,
@@ -208,5 +209,62 @@ describe("a failed load of the home data", () => {
     });
     const view = { kind: "unavailable" } as const;
     await expect(settleHome(Promise.resolve(view))).resolves.toBe(view);
+  });
+});
+
+/** The tone class of the score of each row, from its limits in methodology 2027-01. */
+const limitTones = [
+  [76, "text-score-high-text"],
+  [75, "text-score-high-text"],
+  [74, "text-score-mid-text"],
+  [72, "text-score-mid-text"],
+  [60, "text-score-mid-text"],
+  [59, "text-score-low-text"],
+  [45, "text-score-low-text"],
+] as const;
+
+/** The class of the element whose text is the score. */
+const scoreClass = (html: string, score: number): string =>
+  new RegExp(`<span class="([^"]*)">${score}</span>`, "u").exec(html)?.[1] ?? "";
+
+describe("the colour of a score of methodology 2027-01", () => {
+  it.each(limitTones)("colours a ranking row with a score of %i as %s", (score, tone) => {
+    const html = renderToStaticMarkup(
+      <HomeTopRankings
+        locale="en"
+        load={{ kind: "view", view: view([row(1, "one.example", score, allSlugs)]), loadedAt: 0 }}
+      />,
+    );
+    expect(scoreClass(html, score).split(" ")).toContain(tone);
+  });
+
+  it.each(limitTones)("colours a latest scan with a score of %i as %s", (score, tone) => {
+    const html = renderToStaticMarkup(
+      <LatestScansCard
+        locale="en"
+        load={{
+          kind: "view",
+          loadedAt: 0,
+          view: {
+            ...view([]),
+            activity: {
+              latest: [
+                {
+                  domain: "one.example",
+                  label: "one.example",
+                  completedAt: 0,
+                  result: { score, grade: "C" },
+                },
+              ],
+              scanned: 1,
+              growth: [1],
+              averageGrade: "C",
+              distribution: [],
+            },
+          },
+        }}
+      />,
+    );
+    expect(scoreClass(html, score).split(" ")).toContain(tone);
   });
 });

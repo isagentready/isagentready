@@ -3,11 +3,10 @@ import { m, type Locale } from "@isagentready/i18n";
 import type { HomeActivity, LatestScan } from "@isagentready/rankings-page/model";
 import { GradeTile } from "@isagentready/ui/atoms/grade-tile";
 import { Skeleton } from "@isagentready/ui/atoms/skeleton";
-import { scoreBand } from "@isagentready/ui/helpers";
 import { Link } from "@isagentready/ui/link";
 import type { ReactElement, ReactNode } from "react";
 import type { HomeLoad } from "../../server/rankings-request.ts";
-import { dayText, elapsed, scoreTones, timeText } from "./format.ts";
+import { dayText, elapsed, scoreTone, timeText } from "./format.ts";
 
 const agoText = (completedAt: number, now: number): string => {
   const { unit, count } = elapsed(now - completedAt);
@@ -54,7 +53,7 @@ const ScanResult = ({ result }: Pick<LatestScan, "result">): ReactElement =>
   ) : (
     <span className="flex shrink-0 items-baseline gap-[3px]">
       <span
-        className={`font-display text-lg font-extrabold leading-none ${scoreTones[scoreBand(result.score)]}`}
+        className={`font-display text-lg font-extrabold leading-none ${scoreTone(result.score)}`}
       >
         {result.score}
       </span>

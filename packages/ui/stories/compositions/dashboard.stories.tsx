@@ -6,13 +6,16 @@ import { StatCard } from "../../src/cards/stat-card.tsx";
 import {
   BarChart,
   DonutChart,
+  legacyScale,
   LineChart,
   RadarChart,
   ScoreGauge,
   SegmentedBar,
   SegmentedGauge,
   SparklineChart,
+  withBands,
 } from "../../src/charts/charts.tsx";
+import { legacyScoreBands } from "../../src/lib/helpers.tsx";
 import { group } from "../support.tsx";
 
 export default {
@@ -199,14 +202,21 @@ const AnalysisRow = (): ReactElement => (
       actions={<Badge variant="green">READY</Badge>}
     >
       <div className="flex justify-center">
-        <SegmentedGauge id="dash-gauge" segments={segments} size="lg" label="bol.com" showGrade />
+        <SegmentedGauge
+          scale={legacyScale}
+          id="dash-gauge"
+          segments={segments}
+          size="lg"
+          label="bol.com"
+          showGrade
+        />
       </div>
     </Card>
     <Card variant="default" size="md" icon="ph-radar-bold" title={<>CATEGORY FINGERPRINT</>}>
       <RadarChart
         id="dash-radar"
         ariaLabel="Category readiness comparison"
-        data={radarData}
+        data={withBands(radarData, legacyScoreBands)}
         color="teal"
         height={280}
         showValues
@@ -270,7 +280,14 @@ export const Dashboard = group(0, (): ReactElement => (
           title={<>{gauge.title}</>}
         >
           <div className="flex justify-center py-2">
-            <ScoreGauge id={gauge.id} value={gauge.value} size="md" color="auto" showGrade />
+            <ScoreGauge
+              scale={legacyScale}
+              id={gauge.id}
+              value={gauge.value}
+              size="md"
+              color="auto"
+              showGrade
+            />
           </div>
         </Card>
       ))}

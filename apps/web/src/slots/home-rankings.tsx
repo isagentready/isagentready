@@ -15,10 +15,10 @@ import { AlertCard } from "@isagentready/ui/cards/alert-card";
 import { Button } from "@isagentready/ui/core/button";
 import { EmptyState } from "@isagentready/ui/features/empty-state";
 import type { RankingCategory } from "@isagentready/ui/features/ranking-row";
-import { categoryBarBg, formatInteger, scoreBand } from "@isagentready/ui/helpers";
+import { categoryBarBg, formatInteger } from "@isagentready/ui/helpers";
 import { Link } from "@isagentready/ui/link";
 import { Suspense, use, type ReactElement, type ReactNode } from "react";
-import { scoreTones } from "../pages/home/format.ts";
+import { scoreTone } from "../pages/home/format.ts";
 import { gradeFills, rowCategories } from "../pages/ranking-colors.ts";
 import type { HomeLoad } from "../server/rankings-request.ts";
 
@@ -340,7 +340,7 @@ const HomeRanking = ({
   readonly row: Row;
   readonly categories: ReadonlyArray<RankingCategory>;
 }): ReactElement => {
-  const tone = scoreTones[scoreBand(row.score)];
+  const tone = scoreTone(row.score);
   return (
     <Link
       href={`/${locale}/scan/${encodeURIComponent(row.domain)}`}

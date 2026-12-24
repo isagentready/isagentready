@@ -7,7 +7,18 @@ import { Eyebrow } from "@isagentready/ui/atoms/eyebrow";
 import { InlineCode } from "@isagentready/ui/atoms/prose";
 import { TextLink, type TextLinkProps } from "@isagentready/ui/atoms/text-link";
 import { Card } from "@isagentready/ui/cards/card";
-import { BarChart, DonutChart, LineChart, RadarChart, SegmentedBar } from "@isagentready/ui/charts";
+import { currentColourBands } from "@isagentready/scanner/current-version";
+import {
+  BarChart,
+  DonutChart,
+  LineChart,
+  RadarChart,
+  type RadarChartProps,
+  type RadarPoint,
+  SegmentedBar,
+  withBands,
+} from "@isagentready/ui/charts";
+import { scoreBandsOf } from "@isagentready/ui/helpers";
 import { Link } from "@isagentready/ui/link";
 import type { ComponentType, ReactElement, ReactNode } from "react";
 import {
@@ -77,6 +88,16 @@ const ProseTextLink = ({
   );
 };
 
+const currentScoreBands = scoreBandsOf(currentColourBands);
+
+/** A radar chart in a post. Its scores have the colors of the current methodology version. */
+const ArticleRadarChart = ({
+  data,
+  ...rest
+}: Omit<RadarChartProps, "data"> & { readonly data: ReadonlyArray<RadarPoint> }): ReactElement => (
+  <RadarChart {...rest} data={withBands(data, currentScoreBands)} />
+);
+
 /** The components of a post, plus `CheckpointCount`, which shows the count of the methodology. */
 export const blogComponents = (
   checkpointCount: number,
@@ -94,7 +115,7 @@ export const blogComponents = (
   ProseHeading: ArticleHeading,
   ProseList: ArticleList,
   ProseText: ArticleText,
-  RadarChart,
+  RadarChart: ArticleRadarChart,
   SegmentedBar,
   StatCard: ArticleStat,
   TextLink: ProseTextLink,

@@ -12,7 +12,8 @@ import { Skeleton } from "../../../src/atoms/skeleton.tsx";
 import { Tabs } from "../../../src/atoms/tabs.tsx";
 import { TextLink } from "../../../src/atoms/text-link.tsx";
 import { VsBadge } from "../../../src/atoms/vs-badge.tsx";
-import { ScoreGauge } from "../../../src/charts/charts.tsx";
+import { legacyScale, ScoreGauge } from "../../../src/charts/charts.tsx";
+import { legacyScoreBands } from "../../../src/lib/helpers.tsx";
 
 const root = document.getElementById("root");
 if (root !== null) {
@@ -21,8 +22,8 @@ if (root !== null) {
       <Eyebrow>Readiness</Eyebrow>
       <DisplayHeading>example.com</DisplayHeading>
       <Badge variant="green">READY</Badge>
-      <LetterGrade score={82} />
-      <ScoreGauge id="gauge" value={82} size="md" color="auto" showGrade />
+      <LetterGrade score={82} bands={legacyScoreBands} />
+      <ScoreGauge scale={legacyScale} id="gauge" value={82} size="md" color="auto" showGrade />
       <Tabs
         id="tabs"
         mode="tabs"

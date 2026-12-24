@@ -90,7 +90,14 @@ describe("Heading outline and pagination accessibility", () => {
 
   it("lets RankingRow render h2 headings on the rankings page while defaulting to h3", () => {
     const defaultHtml = renderToStaticMarkup(
-      <RankingRow rank={1} domain="stripe.com" score={95} grade="A" href="/en/scan/stripe.com" />,
+      <RankingRow
+        rank={1}
+        domain="stripe.com"
+        score={95}
+        grade="A"
+        band="green"
+        href="/en/scan/stripe.com"
+      />,
     );
     expect(defaultHtml).toContain("<h3 ");
     const h2Html = renderToStaticMarkup(
@@ -99,6 +106,7 @@ describe("Heading outline and pagination accessibility", () => {
         domain="stripe.com"
         score={95}
         grade="A"
+        band="green"
         headingLevel="h2"
         href="/en/scan/stripe.com"
       />,
