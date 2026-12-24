@@ -36,7 +36,7 @@ import { recordName } from "./DnsOwnership.ts";
 import { accessEmail, accessEmailChanged } from "./Emails.ts";
 import { AccessDenied, firstDenial, InvalidInput, NotFound, RateLimited } from "./Errors.ts";
 import { accessEmailChangedEvent } from "./EventData.ts";
-import { deriveChallenge, proofUrl } from "./Ownership.ts";
+import { deriveChallenge, proofUrl, siteProof } from "./Ownership.ts";
 import { PROOF_CHALLENGE_LIFETIME_MS } from "./SessionPolicy.ts";
 import {
   ACCESS_REQUEST_LIFETIME_MS,
@@ -540,7 +540,7 @@ interface ConsumePlan {
 type PlanEffect = Effect.Effect<
   ConsumePlan | null,
   QueryError,
-  MonitoringAccess | Monitoring | SecureRandom.SecureRandom
+  MonitoringAccess | Monitoring | MonitoringSecrets | SecureRandom.SecureRandom
 >;
 
 const plan = (
@@ -600,27 +600,33 @@ const setupPlan = (setupId: string): PlanEffect =>
         );
   });
 
-/** The plan of a change of the access e-mail. */
+/** The plan of a change of the access e-mail, or `null` when the site already has the address. */
 const changeEmailPlan = (
   request: MonitoringAccessRequestRow,
   site: MonitoredSiteRow,
   digests: ReadonlyArray<AccessDigest>,
 ): PlanEffect =>
   Effect.gen(function* () {
+    if (site.access_email_key === request.email_key) {
+      return null;
+    }
     const random = yield* SecureRandom.SecureRandom;
-    const event =
-      site.access_email_key === request.email_key
-        ? null
-        : yield* accessEmailChangedEvent(request.id, request.email);
+    const event = yield* accessEmailChangedEvent(request.id, request.email);
     // An account of the new address keeps its id; otherwise the batch creates one.
     const existing = yield* findAccount(request.email_key, digests);
     const accountId = existing?.id ?? (yield* random.uuidV4());
     const notice =
       site.access_email === null ? null : { to: site.access_email, locale: site.locale };
+    // Nobody gets the next token. A recovery sends one to the new address. The
+    // first access e-mail has no former holder, so the token stays.
+    const managementDigest =
+      site.access_email === null ? null : (yield* issueToken("management")).digest;
     return plan(
       {
         kind: "change_email",
         site,
+        proof: yield* siteProof((yield* MonitoringSecrets).challengeKey, site),
+        managementDigest,
         accountId,
         membershipId: yield* random.uuidV4(),
         channel: { id: yield* random.uuidV4(), requestId: yield* random.uuidV4() },
@@ -1189,6 +1195,19 @@ const sensitiveSubject = (
       }
     : { subject: { kind: "site", id: site.id }, sourceSessionId: null, selectedSiteId: null };
 
+/** The address of a sensitive link: another address for a change, else the present address. */
+const linkAddress = (
+  requested: EmailAddress | null,
+  site: MonitoredSiteRow,
+): Effect.Effect<EmailAddress, InvalidInput> => {
+  if (requested === null) {
+    return parseEmail(site.access_email);
+  }
+  return requested.key === site.access_email_key
+    ? Effect.fail(new InvalidInput({ field: "email", code: "unchanged" }))
+    : Effect.succeed(requested);
+};
+
 export const requestSensitiveLink = (input: {
   readonly sessionId: string;
   readonly siteId: string;
@@ -1214,7 +1233,7 @@ export const requestSensitiveLink = (input: {
     if (changeEmail && !isSessionFresh(session, now)) {
       return yield* denied("reauthentication_required");
     }
-    const address = requested ?? (yield* parseEmail(site.access_email));
+    const address = yield* linkAddress(requested, site);
     yield* rateLimit(address.key, site.website_id, input.ip);
     const digests = yield* digestsOf(address.key);
     const token = yield* issueToken("access");
@@ -1334,7 +1353,8 @@ export const saveSiteToWorkspace = (
 /**
  * Sends a confirmation link for an access e-mail to the holder of a current
  * management token. An unknown site or a wrong token gets the same answer
- * and no e-mail. Port of `request_legacy_migration/6`.
+ * and no e-mail. The present access e-mail gets a sign-in link, which changes
+ * nothing on the site. Port of `request_legacy_migration/6`.
  */
 export const requestLegacyMigration = (input: {
   /** The answer of `authorizeManagementToken`, or `null` when it failed. */
@@ -1359,7 +1379,7 @@ export const requestLegacyMigration = (input: {
     const now = yield* Clock.currentTimeMillis;
     return yield* issueOptionalLink(
       { kind: "site", id: site.id },
-      "change_email",
+      address.key === site.access_email_key ? "access" : "change_email",
       address,
       normalizeLocale(input.locale),
       yield* authorizationStatements(actor, "manage", now),

@@ -3,9 +3,15 @@
  * `RateLimit.check_monitoring_recovery/1`, `RateLimit.check_monitoring_access/3`
  * and the Oban `unique` periods (`Throttle`).
  */
-import { RateLimited } from "@isagentready/monitoring/Errors";
-import { AccessRateLimiter, Throttle } from "@isagentready/monitoring/Services";
+import { mailboxOf } from "@isagentready/email-address";
+import { LimitUnavailable, RateLimited } from "@isagentready/monitoring/Errors";
+import {
+  AccessRateLimiter,
+  ConfirmationLimiter,
+  Throttle,
+} from "@isagentready/monitoring/Services";
 import * as Arr from "effect/Array";
+import * as Cause from "effect/Cause";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Base64Url from "effect/encoding/Base64Url";
@@ -24,9 +30,14 @@ export const monitoringLimits = {
   accessResendsPerMinute: 1,
   accessRequestsPerHour: 5,
   accessRequestsPerDay: 10,
+  /** The confirmation e-mails to one mailbox, for all sites. */
+  confirmationsPerMailboxPerHour: 5,
+  /** A site has at most 10 channels, so an owner can fill each place two times a day. */
+  confirmationsPerSitePerDay: 20,
 } as const;
 
-const sha256Base64Url = (text: string): Effect.Effect<string> =>
+/** The SHA-256 of a text for a bucket key, so a key holds no address. */
+export const sha256Base64Url = (text: string): Effect.Effect<string> =>
   Effect.map(
     Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))),
     (digest) => Base64Url.encode(new Uint8Array(digest)),
@@ -78,34 +89,83 @@ export const accessBuckets = (emailDigest: Uint8Array, ip: string): ReadonlyArra
   );
 };
 
+/** A counter that fails, but not an interrupted request. */
+const counterFailed = (cause: Cause.Cause<never>): boolean => !Cause.hasInterruptsOnly(cause);
+
+/** The log line of a failed counter call. It holds no bucket key and no error text. */
+const logCounterFailure = (operation: "take" | "peek" | "refund"): Effect.Effect<void> =>
+  Effect.logWarning("Window counter failed").pipe(
+    Effect.annotateLogs({ operation, reason: "counter_unavailable" }),
+  );
+
+/**
+ * Gives the unit of one bucket back. The counter does this at most one time
+ * for a request id, so a retry is safe. A failure keeps the unit spent and does
+ * not change the answer of the request.
+ */
+const giveBackUnit = (
+  counters: SpanCounters["Service"],
+  key: string,
+  requestId: string,
+): Effect.Effect<void> =>
+  counters.refund(key, requestId).pipe(
+    Effect.sandbox,
+    Effect.retry({ times: 2 }),
+    Effect.catch(() => logCounterFailure("refund")),
+    Effect.uninterruptible,
+  );
+
+const giveBackAll = (
+  counters: SpanCounters["Service"],
+  buckets: ReadonlyArray<SpanBucket>,
+  requestId: string,
+): Effect.Effect<void> =>
+  Effect.forEach(buckets, ({ key }) => giveBackUnit(counters, key, requestId), { discard: true });
+
+/** The wait of a full bucket, or 0. A failed counter adds no wait. */
+const waitOf = (counters: SpanCounters["Service"], bucket: SpanBucket): Effect.Effect<number> =>
+  counters.peek(bucket).pipe(
+    Effect.map((result) => (result._tag === "Denied" ? result.retryAfterSeconds : 0)),
+    Effect.catchCauseIf(counterFailed, () => Effect.as(logCounterFailure("peek"), 0)),
+  );
+
 /**
  * Takes one unit of each bucket, in key order. When a bucket denies, the
  * buckets before it get their unit back, and the answer is the longest wait
- * of every full bucket, as `check_durable_buckets/2` gives.
+ * of every full bucket, as `check_durable_buckets/2` gives. When a counter
+ * fails or the request stops, each bucket gets its unit back. This includes
+ * the failed bucket, because its counter can have the unit without an answer.
  */
 const takeAll = (
   buckets: ReadonlyArray<SpanBucket>,
   requestId: string,
-): Effect.Effect<void, RateLimited, SpanCounters> =>
+): Effect.Effect<void, RateLimited | LimitUnavailable, SpanCounters> =>
   Effect.gen(function* () {
     const counters = yield* SpanCounters;
-    for (const [index, bucket] of buckets.entries()) {
-      const result = yield* counters.take(bucket, requestId);
-      if (result._tag === "Denied") {
-        yield* Effect.forEach(
-          Arr.take(buckets, index),
-          (taken) => counters.refund(taken.key, requestId),
-          { discard: true },
-        );
-        const rest = yield* Effect.forEach(Arr.drop(buckets, index + 1), counters.peek);
-        const waits = Arr.flatMap(rest, (other) =>
-          other._tag === "Denied" ? [other.retryAfterSeconds] : [],
-        );
-        return yield* new RateLimited({
-          retryAfterSeconds: Math.max(result.retryAfterSeconds, ...waits),
-        });
+    const takeEach = Effect.gen(function* () {
+      for (const [index, bucket] of buckets.entries()) {
+        const result = yield* counters
+          .take(bucket, requestId)
+          .pipe(
+            Effect.catchCauseIf(counterFailed, () =>
+              logCounterFailure("take").pipe(
+                Effect.andThen(giveBackAll(counters, Arr.take(buckets, index + 1), requestId)),
+                Effect.andThen(Effect.fail(new LimitUnavailable())),
+              ),
+            ),
+          );
+        if (result._tag === "Denied") {
+          yield* giveBackAll(counters, Arr.take(buckets, index), requestId);
+          const waits = yield* Effect.forEach(Arr.drop(buckets, index + 1), (other) =>
+            waitOf(counters, other),
+          );
+          return yield* new RateLimited({
+            retryAfterSeconds: Math.max(result.retryAfterSeconds, ...waits),
+          });
+        }
       }
-    }
+    });
+    yield* Effect.onInterrupt(takeEach, () => giveBackAll(counters, buckets, requestId));
   });
 
 /** `AccessRateLimiter` on the window counters. */
@@ -121,7 +181,52 @@ export const accessRateLimiterLayer: Layer.Layer<
         Effect.flatMap(
           Effect.flatMap(SecureRandom.SecureRandom, (random) => random.uuidV4()),
           (requestId) => takeAll(accessBuckets(input.emailDigest, input.ip), requestId),
-        ).pipe(Effect.provideContext(context)),
+        ).pipe(
+          // An access request without its limit stays a server error.
+          Effect.catchTag("@isagentready/monitoring/LimitUnavailable", Effect.die),
+          Effect.provideContext(context),
+        ),
+    }),
+  ),
+);
+
+/** The buckets of a channel confirmation, sorted by key. */
+const confirmationBuckets = (
+  siteId: string,
+  emailKey: string,
+): Effect.Effect<ReadonlyArray<SpanBucket>> =>
+  Effect.map(sha256Base64Url(mailboxOf(emailKey)), (mailbox) => [
+    {
+      key: `monitoring_confirmation:mailbox:${mailbox}`,
+      windowMs: HOUR_MS,
+      limit: monitoringLimits.confirmationsPerMailboxPerHour,
+    },
+    {
+      key: `monitoring_confirmation:site:${siteId}`,
+      windowMs: DAY_MS,
+      limit: monitoringLimits.confirmationsPerSitePerDay,
+    },
+  ]);
+
+/** `ConfirmationLimiter` on the window counters. */
+export const confirmationLimiterLayer: Layer.Layer<
+  ConfirmationLimiter,
+  never,
+  SpanCounters | SecureRandom.SecureRandom
+> = Layer.effect(
+  ConfirmationLimiter,
+  Effect.map(Effect.context<SpanCounters | SecureRandom.SecureRandom>(), (context) =>
+    ConfirmationLimiter.of({
+      take: (input) =>
+        Effect.gen(function* () {
+          const counters = yield* SpanCounters;
+          const requestId = yield* (yield* SecureRandom.SecureRandom).uuidV4();
+          const buckets = yield* confirmationBuckets(input.siteId, input.emailKey);
+          yield* takeAll(buckets, requestId);
+          return {
+            giveBack: giveBackAll(counters, buckets, requestId),
+          };
+        }).pipe(Effect.provideContext(context)),
     }),
   ),
 );

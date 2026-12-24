@@ -30,6 +30,7 @@ import { InvalidInput, RateLimited } from "../src/Errors.ts";
 import { testSecretsLayer } from "../src/Secrets.ts";
 import {
   AccessRateLimiter,
+  ConfirmationLimiter,
   MailFailed,
   Mailer,
   MonitoringConfig,
@@ -256,6 +257,7 @@ export const flowLayer = fakes.pipe(
       MonitoringConfig.test,
       Throttle.memory,
       AccessRateLimiter.unlimited,
+      ConfirmationLimiter.unlimited,
       ScanDocumentStore.memory,
     ),
   ),

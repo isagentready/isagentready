@@ -24,6 +24,7 @@ The package `packages/monitoring` holds the rules of monitoring between the data
 | `MonitoringConfig` | `Services.ts` | the public origin; `allowHttpWebhooks` is false in production | same |
 | `Mailer` | `Services.ts` | the e-mail provider, with a 15-second timeout | not used |
 | `AccessRateLimiter` | `Services.ts` | the access rate limit Durable Object (e-mail digest, scope, address) | not used |
+| `ConfirmationLimiter` | `Services.ts` | window counters on the quota Durable Objects: by mailbox and by site | not used |
 | `Throttle` | `Services.ts` | a Durable Object that admits one key per window | not used |
 | `ScanQuota` | `Services.ts` | the site Durable Object and the global scan quota | not used |
 | `WebsiteDirectory` | `Services.ts` | the URL rules and the website row of the scan pipeline | not used |
@@ -45,13 +46,22 @@ Each entry is `id:base64url` with at least 32 bytes.
 
 | Token | Form | Entropy | Stored | Expiry | Single use |
 | --- | --- | --- | --- | --- | --- |
-| Management token | `iar_mon_` and 43 base64url characters | 256 bits | SHA-256 | none: it lives until a recovery replaces it | the recovery replaces it |
-| Access link | `iar_access_` and 43 characters | 256 bits | SHA-256 | 30 minutes, never after the setup | `consumed_at` in the consume batch |
+| Management token | `iar_mon_` and 43 base64url characters | 256 bits | SHA-256 | none: it lives until a recovery or a change of the access e-mail replaces it | the recovery or the change replaces it |
+| Access link | `iar_access_` and 43 characters | 256 bits | SHA-256 | 30 minutes, never after the setup. A link to change the access e-mail also ends when the session that manages the site ends, and at a recovery | `consumed_at` in the consume batch |
 | Browser session | `iar_session_` and 43 characters | 256 bits | SHA-256 | 7 days idle, 30 days absolute | revoked on log out, recovery, change of e-mail, workspace save |
 | Channel confirmation link | `v1.<key id>.<payload>.<tag>` | HMAC-SHA-256 tag, 256 bits | not stored | 24 hours | the channel leaves `pending` |
 | Recovery link | as above | 256 bits | not stored | 30 minutes | the token version moves on |
 | Webhook channel secret | base64url of HMAC-SHA-256 | 256 bits | not stored (derived) | until a rotation | not applicable |
 | MCP verification challenge | 32 random bytes, base64url | 256 bits | not stored | one request | one request |
+
+A request with the present access e-mail is not a change. The settings page refuses it, the legacy migration sends a sign-in link instead, and an earlier change link to that address no longer works. A change of the access e-mail (`changeEmailClause`) does these steps in one batch:
+
+1. It raises `ownership_token_version`, so each earlier recovery link and queued recovery e-mail ends.
+2. It stores the present proof, because a site without a stored proof derives its challenge from the version.
+3. It replaces the digest of the management token. Nobody gets the new token. The new address gets one through a recovery link.
+4. It moves the queued confirmations of the channels to the new version (`carryChannelEmails`).
+
+The MCP event subscriptions of the previous token get no more events, because each subscription stores the digest of its token. A site that gets its first access e-mail keeps its token.
 
 A presented token with the wrong form gives `None` without a database read (`presentedTokenDigest`). A comparison in code uses `constantTimeEqual`. No function logs a token.
 

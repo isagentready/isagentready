@@ -141,6 +141,9 @@ importers:
       '@isagentready/discoverability':
         specifier: workspace:*
         version: link:../../packages/discoverability
+      '@isagentready/email-address':
+        specifier: workspace:*
+        version: link:../../lib/email-address
       '@isagentready/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n

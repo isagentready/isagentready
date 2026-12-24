@@ -10,7 +10,7 @@
  * | `MonitoringJobs` | the queue `MonitoringJobs`, one `sendBatch` per call |
  * | `DnsResolver` | DNS over HTTPS to Cloudflare and Google; an answer only when both agree |
  * | `Mailer` | Resend over `fetch`, 15 seconds |
- * | `Throttle`, `AccessRateLimiter` | the quota Durable Objects (`ScanQuotaCounter`) |
+ * | `Throttle`, `AccessRateLimiter`, `ConfirmationLimiter` | the quota Durable Objects (`ScanQuotaCounter`) |
  * | `WebsiteDirectory` | the URL rules and the website row of the scan pipeline |
  * | `SecurityReporter` | a log line with ids only |
  *
@@ -37,7 +37,11 @@ import { SpanCounters } from "./monitoring/counters.ts";
 import { websiteDirectoryLayer, securityReporterLayer } from "./monitoring/directory.ts";
 import { dnsOverHttpsLayer } from "./monitoring/dns.ts";
 import { sendJobs } from "./monitoring/jobs.ts";
-import { accessRateLimiterLayer, throttleLayer } from "./monitoring/limits.ts";
+import {
+  accessRateLimiterLayer,
+  confirmationLimiterLayer,
+  throttleLayer,
+} from "./monitoring/limits.ts";
 import { resendMailerLayer } from "./monitoring/mailer.ts";
 import { JobSendFailed, MonitoringJobs } from "./monitoring/messages.ts";
 import { type MonitoringBaseServices, MonitoringRuntime } from "./monitoring/runtime.ts";
@@ -148,7 +152,9 @@ const baseServicesLayer = (
     websiteDirectoryLayer.pipe(Layer.provide(Scanning.layer), Layer.provide(database)),
     jobsLayer(bindings),
     throttleLayer.pipe(Layer.provide(counters)),
-    accessRateLimiterLayer.pipe(Layer.provide(Layer.merge(counters, SecureRandom.layerWebCrypto))),
+    Layer.merge(accessRateLimiterLayer, confirmationLimiterLayer).pipe(
+      Layer.provide(Layer.merge(counters, SecureRandom.layerWebCrypto)),
+    ),
     Layer.succeed(MonitoringConfig, {
       baseUrl: bindings.settings.baseUrl,
       allowHttpWebhooks: bindings.settings.allowHttpWebhooks,

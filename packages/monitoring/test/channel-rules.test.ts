@@ -25,7 +25,7 @@ import { alertsUpdatedEvent } from "../src/EventData.ts";
 import { deriveChallenge } from "../src/Ownership.ts";
 import { recheckOwnership } from "../src/OwnershipChecks.ts";
 import { MonitoringSecrets } from "../src/Secrets.ts";
-import { MonitoringConfig, Throttle } from "../src/Services.ts";
+import { ConfirmationLimiter, MonitoringConfig, Throttle } from "../src/Services.ts";
 import { authorizeManagementToken } from "../src/Sites.ts";
 import { signLink } from "../src/Tokens.ts";
 import { encodedChannelSecret, signedEvent } from "../src/Webhook.ts";
@@ -107,6 +107,36 @@ describe("Channel request", () => {
         code: "invalid_email",
       });
       expect(yield* channelsOf(siteId)).toEqual([]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("takes a confirmation unit only for a new e-mail channel", () =>
+    Effect.gen(function* () {
+      const units = yield* Ref.make(0);
+      const change = (step: number) => Ref.update(units, (count) => count + step);
+      const site = yield* owner("channel-units.example.com");
+      const create = (kind: string, target: string, requestId = uuidV4Unsafe()) =>
+        createChannel({
+          actor: site.actor,
+          siteId: site.siteId,
+          body: { request_id: requestId, kind, target },
+        }).pipe(
+          Effect.provideService(ConfirmationLimiter, {
+            take: () => Effect.as(change(1), { giveBack: change(-1) }),
+          }),
+        );
+      const requestId = uuidV4Unsafe();
+      yield* create("email", "a@example.com", requestId);
+      yield* create("email", "a@example.com", requestId);
+      yield* create("webhook", HOOK);
+      expect(yield* Ref.get(units)).toBe(1);
+      for (const index of Arr.range(1, 8)) {
+        yield* create("email", `a${index}@example.com`);
+      }
+      expect(yield* Effect.flip(create("email", "last@example.com"))).toMatchObject({
+        reason: "channel_limit_exceeded",
+      });
+      expect(yield* Ref.get(units)).toBe(9);
     }).pipe(Effect.provide(flowLayer)),
   );
 

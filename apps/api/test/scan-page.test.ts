@@ -33,7 +33,7 @@ import { completedWorkflowScan, completeResult } from "./support/results.ts";
 import { RequestQuota } from "../src/http/frame/rateLimit.ts";
 import { scanPageLimits } from "../src/http/handlers/webReads.ts";
 import { loadScanPage } from "../src/scanPage/load.ts";
-import { mailboxOf, requestReport } from "../src/scanPage/reportRequest.ts";
+import { requestReport } from "../src/scanPage/reportRequest.ts";
 import { ReportDeliveryFailed, ReportMailer } from "../src/scanPage/services.ts";
 import { ScanQuota } from "../src/scans/quota.ts";
 import { burstLimit, faviconDoubles, memoryRequestQuota, serve } from "./support/app.ts";
@@ -980,13 +980,6 @@ describe("POST /internal/web/report-requests", () => {
 
   const gmail = (local: string): string => `${local}@gmail.com`;
   const googlemail = (local: string): string => `${local}@googlemail.com`;
-
-  it("drops a + tag and the dots of a Gmail local part from the mailbox", () => {
-    expect(mailboxOf(gmail("sam.ple+news"))).toBe(gmail("sample"));
-    expect(mailboxOf(googlemail("sam.ple"))).toBe(gmail("sample"));
-    expect(mailboxOf("first.last+x@example.com")).toBe("first.last@example.com");
-    expect(mailboxOf("plain@example.com")).toBe("plain@example.com");
-  });
 
   it.effect("sends one mailbox at most 5 report e-mails an hour, from any client", () =>
     run((recorder) =>

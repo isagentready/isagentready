@@ -163,7 +163,7 @@ Rules of the handlers:
 | `MonitoringJobs` | the queue `MonitoringJobs` (`monitoring/jobs.ts`) |
 | `DnsResolver` | DNS over HTTPS to two providers (`monitoring/dns.ts`) |
 | `Mailer` | Resend over `fetch`, 15 seconds, with the redacted `RESEND_API_KEY` (`monitoring/mailer.ts`); see "The e-mail provider" |
-| `Throttle`, `AccessRateLimiter` | window counters on the quota Durable Objects (`monitoring/counters.ts`, `monitoring/limits.ts`) |
+| `Throttle`, `AccessRateLimiter`, `ConfirmationLimiter` | window counters on the quota Durable Objects (`monitoring/counters.ts`, `monitoring/limits.ts`) |
 | `WebsiteDirectory` | `scanTarget` and `Scanning.findOrCreateWebsite`; a refused URL is `InvalidInput` (`url`, `invalid_url`) |
 | `SecurityReporter` | a log line with ids only |
 
@@ -210,6 +210,7 @@ The limits use the quota Durable Objects of the scan pipeline (`ScanQuotaCounter
 
 - Recovery: 3 per site per hour, in the hourly request buckets (`check_monitoring_recovery/1`).
 - Access requests: per e-mail digest and per address, 1 per minute, 5 per hour and 10 per day (`check_monitoring_access/3`). A denied request gives back the units that it took. Elixir ignores the scope argument; so does the port.
+- Channel confirmations: 5 per mailbox per hour for all sites, and 20 per site per day. The mailbox drops a `+` tag and the dots of a Gmail address (`mailboxOf`), and its bucket key is a SHA-256. A new e-mail channel takes the units before the write, so a denied request stores no channel and answers 429 with `Retry-After`. A request that stores no new channel gives its units back. When a counter fails, the request gives its units back, stores no channel and answers 503.
 - `Throttle`: one admission per key per window, from the first admission (the Oban `unique` period).
 
 #### Decision: the status 503

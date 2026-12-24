@@ -391,6 +391,19 @@
     "reason": "The description names methodology 2027-01 of new scans and its 4 weighted headline categories, and says that the v1 report keeps the 5 evidence categories of contract 3.2. Only the text changes."
   },
   {
+    "difference": "paths > /api/v1/monitoring/sites/{site_id}/channels > operations > POST > responses > added",
+    "value": ["429", "503"],
+    "reason": "A new e-mail channel sends a confirmation e-mail. The create answers 429 with Retry-After above the limit of the mailbox or of the site, and 503 when a counter of the limit fails. Both store no channel."
+  },
+  {
+    "difference": "paths > /api/v1/monitoring/sites/{site_id}/channels > operations > POST > description",
+    "value": {
+      "from": "Create an email or webhook notification channel. Webhook channels receive signed JSON deliveries; the signing secret is returned once on creation. Requires the management bearer token.",
+      "to": "Create an email or webhook notification channel. Webhook channels receive signed JSON deliveries; the signing secret is returned once on creation. An email channel sends a confirmation email, with a limit of 5 an hour for each mailbox and 20 a day for each site. Requires the management bearer token."
+    },
+    "reason": "The text names the limits of the confirmation e-mails."
+  },
+  {
     "difference": "paths > /api/v1/scan > operations > POST > responses > added",
     "value": ["503"],
     "reason": "The scan start answers 503 with Retry-After when the quota or workflow service fails before a scan exists. Before, it answered 500. The maintainer approved this status in issue 24 (PR 66)."
