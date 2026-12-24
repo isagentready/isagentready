@@ -183,6 +183,15 @@ const crawlOf = (stored: StoredCrawl, urls: ReadonlyArray<string>): CrawlState =
   return { ...rest, rules: decodeRules(rules), seen: urls, queue: urls.slice(queueHead) };
 };
 
+/**
+ * Gives a rescued attempt a full crawl window from its claim, while keeping
+ * the stored deadline when it is later (as on the first attempt).
+ */
+const contextOf = (stored: AuditContext, run: SiteAuditRunRow): AuditContext => ({
+  ...stored,
+  deadline: Math.max(stored.deadline, (run.started_at ?? 0) + auditTimeoutMillis),
+});
+
 /** The outcome of a claim. */
 export type ClaimOutcome =
   | { readonly kind: "claimed"; readonly run: SiteAuditRunRow }
@@ -483,7 +492,7 @@ const pageStep = <E, R>(
       yield* failAuditRun(claimOf(run), "invalid_crawl_state");
       return { kind: "finished", status: "failed" };
     }
-    const context = stored.value.context;
+    const context = contextOf(stored.value.context, run);
     const step = yield* next({ context, crawl: crawlOf(stored.value, urls) });
     if (step.page !== null || !step.done) {
       return yield* saveStep(run, urls.length, context, step.crawl, step.page);
