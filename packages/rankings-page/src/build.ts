@@ -19,7 +19,8 @@ import type {
 } from "@isagentready/db/Rankings";
 import type { PageQuery } from "@isagentready/db/RankingsPageSql";
 import { round } from "@isagentready/scanner/elixir";
-import { currentColourBands, currentGradeBands } from "@isagentready/scanner/current-version";
+import { currentGradeBands } from "@isagentready/scanner/current-version";
+import { currentColourBands } from "@isagentready/scanner/score-colours";
 import { headlineCategoryLabels, version202701 } from "@isagentready/scanner/methodology-2027-01";
 import { gradeIn } from "@isagentready/scanner/headline-scoring";
 

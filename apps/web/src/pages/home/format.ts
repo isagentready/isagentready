@@ -1,6 +1,6 @@
 /** The text formats of the home page. The server and the browser give the same text. */
 import type { Locale } from "@isagentready/i18n";
-import { currentColourBands } from "@isagentready/scanner/current-version";
+import { currentColourBands } from "@isagentready/scanner/score-colours";
 import { scoreBand, scoreBandsOf, type ScoreBand } from "@isagentready/ui/helpers";
 
 type ElapsedUnit = "second" | "minute" | "hour" | "day";

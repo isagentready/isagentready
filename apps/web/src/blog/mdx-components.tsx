@@ -7,7 +7,7 @@ import { Eyebrow } from "@isagentready/ui/atoms/eyebrow";
 import { InlineCode } from "@isagentready/ui/atoms/prose";
 import { TextLink, type TextLinkProps } from "@isagentready/ui/atoms/text-link";
 import { Card } from "@isagentready/ui/cards/card";
-import { currentColourBands } from "@isagentready/scanner/current-version";
+import { currentColourBands } from "@isagentready/scanner/score-colours";
 import {
   BarChart,
   DonutChart,
