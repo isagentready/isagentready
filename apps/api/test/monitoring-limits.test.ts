@@ -200,7 +200,8 @@ describe("the monitoring limits", () => {
       expect(yield* Effect.flip(take("site-1", "alerts@example.com"))).toMatchObject({
         retryAfterSeconds: 3599,
       });
-      expect(Arr.filter([...stores.keys()], Str.includes("example.com"))).toEqual([]);
+      expect(Arr.filter([...stores.keys()], Str.includes("@"))).toEqual([]);
+      expect(Arr.filter([...stores.keys()], Str.includes("alerts"))).toEqual([]);
       yield* TestClock.adjust(HOUR);
       const unit = yield* take("site-1", "alerts@example.com");
       yield* unit.giveBack;
