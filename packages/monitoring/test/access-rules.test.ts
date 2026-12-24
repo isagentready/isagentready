@@ -208,14 +208,13 @@ describe("Change of the access e-mail", () => {
   it.effect("records a change event only for another address", () =>
     Effect.gen(function* () {
       const site = yield* siteSession("change-event.example.com");
-      const consumed = yield* consumeRequest({
-        token: yield* sendLink(yield* change(site, "OWNER@example.com")),
-        locale: "en",
+      expect(yield* Effect.flip(change(site, "OWNER@example.com"))).toMatchObject({
+        _tag: "@isagentready/monitoring/InvalidInput",
+        code: "unchanged",
       });
       expect(yield* eventKinds(site.siteId)).not.toContain("access_email_changed");
-      const next = { siteId: site.siteId, id: yield* sessionId(consumed.sessionToken) };
       yield* consumeRequest({
-        token: yield* sendLink(yield* change(next, "new@example.com")),
+        token: yield* sendLink(yield* change(site, "new@example.com")),
         locale: "en",
       });
       expect(yield* eventKinds(site.siteId)).toContain("access_email_changed");

@@ -12798,30 +12798,30 @@
       }
     },
     {
-      "id": "web_this_change_also_replaces_your_api_facddc5b",
+      "id": "web_this_change_also_replaces_your_api_ba759b27",
       "context": null,
-      "msgid": "This change also replaces your API management token. API clients and MCP event subscriptions stop until you request a recovery link and use the new token.",
+      "msgid": "This change also replaces your API management token. API clients and MCP event subscriptions stop. To use the API again, request a recovery link for a new token, and then create the MCP event subscriptions again. You do not need the token to sign in: the new address gets its own sign-in links.",
       "plural": null,
       "translations": {
         "en": [
-          "This change also replaces your API management token. API clients and MCP event subscriptions stop until you request a recovery link and use the new token."
+          "This change also replaces your API management token. API clients and MCP event subscriptions stop. To use the API again, request a recovery link for a new token, and then create the MCP event subscriptions again. You do not need the token to sign in: the new address gets its own sign-in links."
         ],
         "nl": [
-          "Deze wijziging vervangt ook je beheertoken voor de API. API-clients en abonnementen op MCP-events stoppen tot je een herstellink aanvraagt en het nieuwe token gebruikt."
+          "Deze wijziging vervangt ook je beheertoken voor de API. API-clients en abonnementen op MCP-events stoppen. Wil je de API weer gebruiken? Vraag dan een herstellink aan voor een nieuw token en maak de abonnementen op MCP-events opnieuw aan. Om in te loggen heb je het token niet nodig: het nieuwe adres krijgt eigen inloglinks."
         ]
       }
     },
     {
-      "id": "web_if_this_site_already_has_an_403d8ef3",
+      "id": "web_if_this_site_already_has_another_8bbe9fb1",
       "context": null,
-      "msgid": "If this site already has an access email, the change also replaces the management token. Request a recovery link to get a new one.",
+      "msgid": "If this site already has another access email, the change also replaces the management token and stops the MCP event subscriptions. To use the API again, request a recovery link for a new token, and then create the subscriptions again.",
       "plural": null,
       "translations": {
         "en": [
-          "If this site already has an access email, the change also replaces the management token. Request a recovery link to get a new one."
+          "If this site already has another access email, the change also replaces the management token and stops the MCP event subscriptions. To use the API again, request a recovery link for a new token, and then create the subscriptions again."
         ],
         "nl": [
-          "Als deze site al een e-mailadres voor toegang heeft, vervangt de wijziging ook het beheertoken. Vraag een herstellink aan om een nieuw token te krijgen."
+          "Als deze site al een ander e-mailadres voor toegang heeft, vervangt de wijziging ook het beheertoken en stoppen de abonnementen op MCP-events. Wil je de API weer gebruiken? Vraag dan een herstellink aan voor een nieuw token en maak de abonnementen opnieuw aan."
         ]
       }
     },
@@ -12836,6 +12836,20 @@
         ],
         "nl": [
           "De wijziging heeft ook het beheertoken voor de API vervangen. Het vorige token werkt niet meer."
+        ]
+      }
+    },
+    {
+      "id": "web_this_is_already_the_access_email_94edf795",
+      "context": null,
+      "msgid": "This is already the access email of this site. Enter another address.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "This is already the access email of this site. Enter another address."
+        ],
+        "nl": [
+          "Dit is al het e-mailadres voor toegang tot deze site. Vul een ander adres in."
         ]
       }
     }

@@ -53,7 +53,7 @@ Each entry is `id:base64url` with at least 32 bytes.
 | Webhook channel secret | base64url of HMAC-SHA-256 | 256 bits | not stored (derived) | until a rotation | not applicable |
 | MCP verification challenge | 32 random bytes, base64url | 256 bits | not stored | one request | one request |
 
-A change of the access e-mail (`changeEmailClause`) does these steps in one batch:
+A request with the present access e-mail is not a change. The settings page refuses it, the legacy migration sends a sign-in link instead, and an earlier change link to that address no longer works. A change of the access e-mail (`changeEmailClause`) does these steps in one batch:
 
 1. It raises `ownership_token_version`, so each earlier recovery link and queued recovery e-mail ends.
 2. It stores the present proof, because a site without a stored proof derives its challenge from the version.

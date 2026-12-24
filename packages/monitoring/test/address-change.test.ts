@@ -254,6 +254,65 @@ describe("a changed access e-mail", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
+  it.effect("refuses the present access e-mail as the new one", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(START);
+      const { verified } = yield* verifiedBrowserSite("same.example.com");
+      const refused = yield* Effect.flip(
+        sensitiveLink(verified.siteId, verified.sessionToken, {
+          purpose: "change_email",
+          email: "OWNER@example.com",
+        }),
+      );
+      expect(refused).toMatchObject({ field: "email", code: "unchanged" });
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("signs in the present access e-mail with a management token and keeps the token", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(START);
+      const { verified } = yield* verifiedBrowserSite("signin.example.com");
+      const { siteId } = verified;
+      const { managementToken } = yield* confirmRecovery(yield* recoveryLink(siteId));
+      const before = yield* siteOf(siteId);
+      const request = yield* requestLegacyMigration({
+        authorized: yield* authorize(siteId, managementToken),
+        email: "owner@example.com",
+        locale: "en",
+        ip: "203.0.113.1",
+      });
+      const consumed = yield* use(yield* sentLink(request));
+      expect(consumed).toMatchObject({
+        destination: { kind: "site", id: siteId },
+        securityNotice: null,
+      });
+      const after = yield* authorize(siteId, managementToken);
+      expect(after.site.ownership_token_version).toBe(before.ownership_token_version);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("refuses a change link when the site already has its address", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(START);
+      const sql = yield* SqlClient.SqlClient;
+      const { verified } = yield* verifiedBrowserSite("already.example.com");
+      const { siteId } = verified;
+      const { managementToken } = yield* confirmRecovery(yield* recoveryLink(siteId));
+      const change = yield* sentLink(
+        yield* requestLegacyMigration({
+          authorized: yield* authorize(siteId, managementToken),
+          email: NEXT.email,
+          locale: "en",
+          ip: "203.0.113.1",
+        }),
+      );
+      yield* sql`UPDATE monitored_sites SET access_email = 'Next@Example.org',
+        access_email_key = 'next@example.org' WHERE id = ${siteId}`;
+      expect(tag(yield* Effect.flip(use(change)))).toBe("AccessDenied");
+      yield* authorize(siteId, managementToken);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("keeps the token and the proof of a site that gets its first access e-mail", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;

@@ -266,7 +266,7 @@ describe("MonitoringAccessFlows consume", () => {
           membershipId: "membership-new",
           channel: { id: "channel-new", requestId: "channel-request" },
           proof: { method: "file", challenge: "challenge" },
-          managementDigest: null,
+          managementDigest: digest(99),
           event: {
             kind: "access_email_changed",
             eventKey: "access-email:test",
@@ -275,8 +275,11 @@ describe("MonitoringAccessFlows consume", () => {
         },
       });
       expect(
-        one(yield* sql`SELECT access_email FROM monitored_sites WHERE id = ${siteId}`),
-      ).toEqual({ access_email: "new@example.com" });
+        one(
+          yield* sql`SELECT access_email, hex(management_token_digest) AS digest
+            FROM monitored_sites WHERE id = ${siteId}`,
+        ),
+      ).toEqual({ access_email: "new@example.com", digest: Str.repeat(32)("63") });
       expect(
         one(
           yield* sql`SELECT account_id FROM monitoring_memberships WHERE monitored_site_id = ${siteId}`,
@@ -1256,13 +1259,16 @@ describe("MonitoringAccessFlows removal of the former access", () => {
           membershipId: "membership-new",
           channel: { id: "channel-new", requestId: "channel-request" },
           proof: { method: "file", challenge: "challenge" },
-          managementDigest: null,
+          managementDigest: digest(99),
           event: null,
         },
       });
       expect(
         yield* sql`SELECT account_id FROM monitoring_memberships WHERE monitored_site_id = ${siteA}`,
       ).toEqual([{ account_id: "account-new" }]);
+      expect(
+        yield* sql`SELECT hex(management_token_digest) AS digest FROM monitored_sites WHERE id = ${siteA}`,
+      ).toEqual([{ digest: Str.repeat(32)("63") }]);
       expect(Arr.map(yield* access.sitesOfAccount(oldAccount), (row) => row.id)).toEqual([siteB]);
       expect(
         yield* sql`SELECT revoked_at FROM monitoring_access_requests WHERE id = ${reauth.id}`,

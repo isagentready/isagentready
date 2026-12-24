@@ -538,6 +538,12 @@ describe("the monitoring page logic", () => {
         values: { email: "not an address" },
       });
       expect(invalid.to).toEqual([]);
+      const same = yield* change("Owner@example.com");
+      expect(same.answer.form).toMatchObject({
+        name: "email_change",
+        errors: { email: "field_same_email" },
+      });
+      expect(same.to).toEqual([]);
 
       const sent = { kind: "status", key: "confirmation_sent" };
       const fresh = yield* change("new-owner@example.com");
