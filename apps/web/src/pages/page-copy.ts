@@ -1,7 +1,7 @@
 /**
- * The copy of the contact and privacy pages. Phoenix keeps it as `{English, Dutch}` pairs outside
- * Gettext, so the legal text stays one document per language. `scripts/export-page-copy.exs`
- * writes `page-copy.json` from the Elixir modules.
+ * The copy of the contact, privacy and developer pages. `page-copy.json` is the source: edit it by
+ * hand, in English and Dutch. It stays outside the message catalog, so the legal text is one
+ * document per language. `test/privacy-facts.test.ts` checks the facts of the privacy statement.
  */
 import type { Locale } from "@isagentready/i18n";
 import type { SiteKey } from "../shell/site.ts";

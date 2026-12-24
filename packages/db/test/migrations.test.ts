@@ -1,6 +1,8 @@
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import { migrations } from "./support/migrations.ts";
 
 describe("migrations", () => {
@@ -35,8 +37,90 @@ describe("migrations", () => {
       "0018_page_scans.sql",
       "0019_ownership_failed_at.sql",
       "0020_drop_scans_updated_at_index.sql",
+      "0021_report_request_attempts.sql",
     ]);
   });
+});
+
+describe("migration 0021", () => {
+  const apply = (db: DatabaseSync, keep: (name: string) => boolean): void =>
+    Arr.forEach(
+      Arr.filter(migrations, (migration) => keep(migration.name)),
+      (migration) => db.exec(migration.sql),
+    );
+
+  const seedPre0021 = (): DatabaseSync => {
+    const db = new DatabaseSync(":memory:");
+    db.exec("PRAGMA foreign_keys = ON");
+    apply(db, (name) => name < "0021");
+    db.exec(`
+      INSERT INTO websites (id, url, domain, inserted_at, updated_at)
+        VALUES ('w1', 'https://a.example', 'a.example', 10, 10);
+      INSERT INTO scans (id, website_id, status, inserted_at, updated_at)
+        VALUES ('s1', 'w1', 'pending', 20, 20);
+      INSERT INTO leads (id, email, email_key, source, inserted_at, updated_at)
+        VALUES ('l1', 'a@example.com', 'a@example.com', 'isagentready', 30, 30);
+      INSERT INTO report_requests (id, scan_id, lead_id, locale, status, inserted_at, updated_at, email_sent_at, site)
+        VALUES ('r1', 's1', 'l1', 'nl', 'pending', 40, 50, NULL, 'webmcpaudit');
+    `);
+    return db;
+  };
+
+  it("keeps existing report_requests rows intact with default attempt and null failure fields", () => {
+    const db = seedPre0021();
+    apply(db, (name) => name >= "0021");
+    expect(db.prepare("SELECT * FROM report_requests WHERE id = 'r1'").all()).toEqual([
+      {
+        id: "r1",
+        scan_id: "s1",
+        lead_id: "l1",
+        locale: "nl",
+        status: "pending",
+        inserted_at: 40,
+        updated_at: 50,
+        email_sent_at: null,
+        site: "webmcpaudit",
+        attempt: 1,
+        failed_at: null,
+        failure_reason: null,
+      },
+    ]);
+    db.close();
+  });
+
+  // The deployed API Worker decodes rows with the pre-0021 ReportRequestRow schema
+  // until the follow-up code deploy lands.
+  it.effect("decodes a post-0021 row with the pre-0021 ReportRequestRow schema", () =>
+    Effect.gen(function* () {
+      const OldReportRequestRow = Schema.Struct({
+        id: Schema.String,
+        scan_id: Schema.String,
+        lead_id: Schema.String,
+        locale: Schema.String,
+        status: Schema.Literals(["pending", "completed"]),
+        inserted_at: Schema.Int,
+        updated_at: Schema.Int,
+        email_sent_at: Schema.NullOr(Schema.Int),
+        site: Schema.Literals(["isagentready", "webmcpaudit"]),
+      });
+      const db = seedPre0021();
+      apply(db, (name) => name >= "0021");
+      const row = db.prepare("SELECT * FROM report_requests WHERE id = 'r1'").get();
+      db.close();
+      const decoded = yield* Schema.decodeUnknownEffect(OldReportRequestRow)(row);
+      expect(decoded).toEqual({
+        id: "r1",
+        scan_id: "s1",
+        lead_id: "l1",
+        locale: "nl",
+        status: "pending",
+        inserted_at: 40,
+        updated_at: 50,
+        email_sent_at: null,
+        site: "webmcpaudit",
+      });
+    }),
+  );
 });
 
 describe("migration 0019", () => {

@@ -12,7 +12,7 @@ import { workerEnv } from "./env.ts";
 import { internalApi } from "./internal-api.ts";
 import type { ToolKind, ToolView } from "../pages/tools/view.ts";
 import {
-  readForm,
+  readToolForm,
   runToolForm,
   sameOrigin,
   servesTools,
@@ -63,4 +63,4 @@ export const postedTool = async (
   request: Request,
   kind: ToolKind,
   params: unknown,
-): Promise<ToolView> => serveTool(request, kind, await readForm(request), localeOf(params));
+): Promise<ToolView> => serveTool(request, kind, await readToolForm(request), localeOf(params));

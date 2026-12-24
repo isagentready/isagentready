@@ -36,14 +36,16 @@ import {
   type ToolRunRequest,
   type LlmsDraftPayload,
 } from "@isagentready/tools/wire";
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
-import type { ScanQuota } from "../scans/quota.ts";
+import * as Schema from "effect/Schema";
+import { causeKind, type ScanQuota } from "../scans/quota.ts";
 import { ApiRateLimit } from "../http/handlers/scanHandlers.ts";
 import type { ToolRunnerError } from "./errors.ts";
 import { ToolRunLeases } from "./lease.ts";
-import { refundToolUnits, toolQuotaOnCounters } from "./quota.ts";
+import { refundToolUnits, toolQuotaOnCounters, ToolQuotaUnavailable } from "./quota.ts";
 
 /** The tool runner host in front of the container. The Worker binds it to the Durable Object. */
 export class ToolRunnerGateway extends Context.Service<
@@ -79,6 +81,52 @@ const newRequestId: Effect.Effect<string, never, SecureRandom.SecureRandom> = Ef
   (random) => random.uuidV4(),
 );
 
+const isToolQuotaUnavailable = Schema.is(ToolQuotaUnavailable);
+
+/** Extracts a `ToolQuotaUnavailable` defect from a non-interrupt cause. */
+const quotaDefect = (cause: Cause.Cause<unknown>): ToolQuotaUnavailable | undefined => {
+  if (Cause.hasInterruptsOnly(cause)) {
+    return undefined;
+  }
+  const error = Cause.squash(cause);
+  return isToolQuotaUnavailable(error) ? error : undefined;
+};
+
+/** Maps a `ToolQuotaUnavailable` defect to `ToolsBusy` and logs only the safe reason. */
+const quotaOrBusy = <A, R>(
+  effect: Effect.Effect<A, never, R>,
+): Effect.Effect<A | Failed, never, R> =>
+  effect.pipe(
+    Effect.catchCauseIf(
+      (cause) => quotaDefect(cause) !== undefined,
+      (cause) => {
+        const defect = quotaDefect(cause);
+        return Effect.as(
+          Effect.logWarning("Tools quota failed").pipe(
+            Effect.annotateLogs({ reason: defect ? defect.reason : "unknown" }),
+          ),
+          failed({ _tag: "ToolsBusy" }),
+        );
+      },
+    ),
+  );
+
+/** Gives back the units of a run that did not start. A failed refund keeps the answer. */
+const refundOrLog = (
+  action: ToolAction,
+  caller: ToolCaller,
+  requestId: string,
+): Effect.Effect<void, never, ScanQuota> =>
+  refundToolUnits(action, caller, requestId).pipe(
+    Effect.catchCauseIf(
+      (cause) => !Cause.hasInterruptsOnly(cause),
+      (cause) =>
+        Effect.logWarning("Tools quota refund failed").pipe(
+          Effect.annotateLogs({ reason: causeKind(cause) }),
+        ),
+    ),
+  );
+
 /** Spends one unit of `action` on the counters. */
 const spend = (
   action: ToolAction,
@@ -99,7 +147,7 @@ const runnerFailure = (
 ): Effect.Effect<Failed, never, ScanQuota> => {
   switch (error._tag) {
     case "@isagentready/api/ToolRunnerUnavailable":
-      return Effect.as(refundToolUnits("fetch", caller, requestId), failed({ _tag: "ToolsBusy" }));
+      return Effect.as(refundOrLog("fetch", caller, requestId), failed({ _tag: "ToolsBusy" }));
     case "@isagentready/api/ToolRunDeadlineExceeded":
       return Effect.succeed(failed({ _tag: "ToolTimeout" }));
     case "@isagentready/api/ToolRunnerCrashed":
@@ -194,9 +242,15 @@ const leasedRun = <A>(
   ScanQuota | ToolRunnerGateway
 > =>
   Effect.gen(function* () {
-    const spent = yield* Effect.result(spend("fetch", caller, requestId));
-    if (spent._tag === "Failure") {
-      return failed(toolFailure(spent.failure));
+    const quotaFailure = yield* quotaOrBusy(
+      Effect.result(spend("fetch", caller, requestId)).pipe(
+        Effect.map((spent) =>
+          spent._tag === "Failure" ? failed(toolFailure(spent.failure)) : undefined,
+        ),
+      ),
+    );
+    if (quotaFailure !== undefined) {
+      return quotaFailure;
     }
     const gateway = yield* ToolRunnerGateway;
     const outcome = yield* Effect.result(gateway.run(request, requestId));
@@ -211,7 +265,7 @@ const leasedRun = <A>(
     }
     if (value._tag === "Busy") {
       // A fresh instance per run never answers Busy. If it does, the run did not start.
-      yield* refundToolUnits("fetch", caller, requestId);
+      yield* refundOrLog("fetch", caller, requestId);
       return failed({ _tag: "ToolsBusy" });
     }
     const result = complete(value);
@@ -261,7 +315,7 @@ export const structuredDataFetch = (
   );
 
 /** A paste run in the Worker, with the paste quota on the counters. */
-const pasteRun = <A>(
+export const pasteRun = <A>(
   run: Effect.Effect<A, ToolError, ToolQuota>,
 ): Effect.Effect<{ readonly _tag: "Completed"; readonly result: A } | Failed, never, Services> =>
   Effect.flatMap(newRequestId, (requestId) =>
@@ -269,6 +323,7 @@ const pasteRun = <A>(
       Effect.provide(toolQuotaOnCounters(requestId)),
       Effect.map((result) => ({ _tag: "Completed" as const, result })),
       Effect.catch((error) => Effect.succeed(failed(toolFailure(error)))),
+      quotaOrBusy,
     ),
   );
 

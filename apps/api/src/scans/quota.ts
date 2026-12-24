@@ -274,16 +274,17 @@ const windowOfKey = (key: string): number | undefined => {
   return Number.isInteger(value) ? value : undefined;
 };
 
-/** Deletes the windows and the requests of an earlier hour. Port of `cleanup_expired_scan_buckets/1`. */
-export const expire = <R>(store: CounterStore<R>, now: number): Effect.Effect<void, never, R> =>
+/**
+ * Deletes the windows and the requests of an earlier hour. Port of `cleanup_expired_scan_buckets/1`.
+ * Returns `true` when a window of the current hour stays. That window and its requests need the
+ * next alarm.
+ */
+export const expire = <R>(store: CounterStore<R>, now: number): Effect.Effect<boolean, never, R> =>
   Effect.gen(function* () {
     const current = Math.floor(now / HOUR_MS) * HOUR_MS;
     const windows = yield* store.keys("window:");
-    yield* Effect.forEach(
-      Arr.filter(windows, (key) => (windowOfKey(key) ?? 0) < current),
-      store.delete,
-      { discard: true },
-    );
+    const ended = Arr.filter(windows, (key) => (windowOfKey(key) ?? 0) < current);
+    yield* Effect.forEach(ended, store.delete, { discard: true });
     const requests = yield* store.keys("request:");
     yield* Effect.forEach(
       requests,
@@ -298,6 +299,7 @@ export const expire = <R>(store: CounterStore<R>, now: number): Effect.Effect<vo
         ),
       { discard: true },
     );
+    return ended.length < windows.length;
   });
 
 /** The counters of all buckets. The Worker implements it with one Durable Object per bucket. */
@@ -314,7 +316,8 @@ export class ScanQuota extends Context.Service<
   }
 >()("@isagentready/api/ScanQuota") {}
 
-const causeKind = (cause: Cause.Cause<unknown>): string => {
+/** The tag or class name of a cause, never its message. */
+export const causeKind = (cause: Cause.Cause<unknown>): string => {
   const error = Cause.squash(cause);
   if (Predicate.isObject(error) && Predicate.isString(error["_tag"])) {
     return error["_tag"];
