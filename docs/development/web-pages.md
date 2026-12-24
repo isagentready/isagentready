@@ -126,7 +126,7 @@ A page that has no data for its parameters (for example an unknown blog slug) mu
 
 All copy comes from `@isagentready/i18n`. Import `m` and call the message function. The message uses the locale of the request on the server and the locale of the path in the browser. [Translations](i18n.md) describes the identifiers. To find the identifier of a Gettext message, search `packages/i18n/catalog/default.json` for the `msgid`.
 
-Copy that Phoenix writes inline per locale (not in Gettext) stays as a table per locale in the module that uses it, as `packages/ui/src/monitoring/copy.ts` does. Large copy, such as the privacy statement, comes from the Elixir module through `scripts/export-page-copy.exs`, so both applications show the same text.
+Copy that Phoenix writes inline per locale (not in Gettext) stays as a table per locale in the module that uses it, as `packages/ui/src/monitoring/copy.ts` does. Large copy, such as the privacy statement, is in `apps/web/src/pages/page-copy.json`. Edit that file by hand, in English and Dutch.
 
 ## Slots
 
