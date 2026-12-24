@@ -1,6 +1,7 @@
 /**
  * The program of one quota counter object: the hourly windows of `quota.ts`, the windows of
- * `monitoring/counters.ts`, and the one alarm that deletes the values of ended windows.
+ * `monitoring/counters.ts`, and the one alarm that deletes the values of ended windows. The alarm
+ * also deletes the object when no value stays.
  * `ScanQuotaCounter.ts` connects the program to the storage of the Durable Object.
  */
 import * as Effect from "effect/Effect";
@@ -28,6 +29,8 @@ import {
 interface QuotaCounterStorage<R> extends CounterStore<R>, AtomicCounterStore<R> {
   readonly getAlarm: Effect.Effect<number | null, never, R>;
   readonly setAlarm: (at: number) => Effect.Effect<void, never, R>;
+  /** Deletes the values, the alarm and the metadata of the object. */
+  readonly deleteAll: Effect.Effect<void, never, R>;
 }
 
 /** The calls of the counter object. */
@@ -137,6 +140,11 @@ export const makeQuotaCounter = <R>(
         const next = yield* expireSpans(storage, now);
         if (next !== undefined) {
           yield* scheduleSpanExpiry(next);
+        }
+        // The object of a client address exists until its storage is empty. A deleted value leaves
+        // metadata there. Only `deleteAll` removes the metadata.
+        if ((yield* storage.keys("")).length === 0) {
+          yield* storage.deleteAll;
         }
       }),
   };

@@ -1,6 +1,6 @@
 /**
  * The program of one quota counter object, on memory storage with one alarm. The alarm must
- * delete each value, also when the bucket gets no request after it.
+ * delete each value and then the object, also when the bucket gets no request after it.
  */
 import { describe, expect, it } from "@effect/vitest";
 import * as Clock from "effect/Clock";
@@ -15,14 +15,22 @@ const at = (time: string): number => Date.parse(`2027-01-01T${time}Z`);
 const makeCounter = Effect.gen(function* () {
   const entries = new Map<string, unknown>();
   const alarm = yield* Ref.make<number | null>(null);
+  // An alarm leaves metadata in the storage of the platform. Only `deleteAll` removes it.
+  const metadata = yield* Ref.make(false);
   const counter = makeQuotaCounter(
     {
       ...memoryStore(entries),
       getAlarm: Ref.get(alarm),
-      setAlarm: (time) => Ref.set(alarm, time),
+      setAlarm: (time) => Effect.andThen(Ref.set(metadata, true), Ref.set(alarm, time)),
+      deleteAll: Effect.suspend(() => {
+        entries.clear();
+        return Effect.andThen(Ref.set(metadata, false), Ref.set(alarm, null));
+      }),
     },
     Clock.currentTimeMillis,
   );
+  /** The platform keeps the object while its storage holds a value or metadata. */
+  const exists = Effect.map(Ref.get(metadata), (left) => left || entries.size > 0);
   /**
    * Runs the alarm at its time, as the platform does. The result is that time, or `null` when no
    * alarm is set.
@@ -36,13 +44,41 @@ const makeCounter = Effect.gen(function* () {
     yield* counter.alarm();
     return time;
   });
-  return { counter, entries, runAlarm };
+  return { counter, entries, exists, runAlarm };
 });
 
 describe("the alarm of a quota counter", () => {
+  it.effect("ends the object of a bucket without a later request", () =>
+    Effect.gen(function* () {
+      const { counter, exists, runAlarm } = yield* makeCounter;
+      yield* TestClock.setTime(at("00:30:00"));
+      yield* counter.consume({ requestId: "a", units: 1, limit: 5 });
+      expect(yield* exists).toBe(true);
+
+      expect(yield* runAlarm).toBe(at("01:01:00"));
+      expect(yield* exists).toBe(false);
+      expect(yield* runAlarm).toBeNull();
+    }),
+  );
+
+  it.effect("keeps an admission that is longer than the hour window", () =>
+    Effect.gen(function* () {
+      const { counter, exists, runAlarm } = yield* makeCounter;
+      yield* TestClock.setTime(at("00:30:00"));
+      yield* counter.hit({ limit: 5 });
+      expect(yield* counter.admit({ windowMs: 7_200_000 })).toBe(true);
+
+      expect(yield* runAlarm).toBe(at("01:01:00"));
+      expect(yield* counter.admit({ windowMs: 7_200_000 })).toBe(false);
+
+      expect(yield* runAlarm).toBe(at("02:30:01"));
+      expect(yield* exists).toBe(false);
+    }),
+  );
+
   it.effect("deletes the window of a request that comes before the alarm of the hour before", () =>
     Effect.gen(function* () {
-      const { counter, entries, runAlarm } = yield* makeCounter;
+      const { counter, entries, exists, runAlarm } = yield* makeCounter;
       yield* TestClock.setTime(at("00:30:00"));
       yield* counter.hit({ limit: 1 });
       yield* TestClock.setTime(at("01:00:10"));
@@ -53,14 +89,14 @@ describe("the alarm of a quota counter", () => {
       expect((yield* counter.hit({ limit: 1 }))._tag).toBe("Denied");
 
       expect(yield* runAlarm).toBe(at("02:01:00"));
-      expect([...entries]).toEqual([]);
+      expect(yield* exists).toBe(false);
       expect(yield* runAlarm).toBeNull();
     }),
   );
 
   it.effect("deletes the scan units that come before the alarm of the hour before", () =>
     Effect.gen(function* () {
-      const { counter, entries, runAlarm } = yield* makeCounter;
+      const { counter, entries, exists, runAlarm } = yield* makeCounter;
       yield* TestClock.setTime(at("00:30:00"));
       yield* counter.consume({ requestId: "a", units: 1, limit: 5 });
       yield* TestClock.setTime(at("01:00:10"));
@@ -70,14 +106,14 @@ describe("the alarm of a quota counter", () => {
       expect([...entries.keys()]).toEqual([`window:${at("01:00:00")}`, "request:b"]);
 
       expect(yield* runAlarm).toBe(at("02:01:00"));
-      expect([...entries]).toEqual([]);
+      expect(yield* exists).toBe(false);
       expect(yield* runAlarm).toBeNull();
     }),
   );
 
   it.effect("runs first at the end of a shorter window of the same counter", () =>
     Effect.gen(function* () {
-      const { counter, entries, runAlarm } = yield* makeCounter;
+      const { counter, entries, exists, runAlarm } = yield* makeCounter;
       yield* TestClock.setTime(at("00:30:00"));
       yield* counter.hit({ limit: 5 });
       yield* TestClock.setTime(at("01:00:10"));
@@ -89,7 +125,7 @@ describe("the alarm of a quota counter", () => {
       expect([...entries.keys()]).toEqual([`window:${at("01:00:00")}`]);
 
       expect(yield* runAlarm).toBe(at("02:01:00"));
-      expect([...entries]).toEqual([]);
+      expect(yield* exists).toBe(false);
       expect(yield* runAlarm).toBeNull();
     }),
   );
