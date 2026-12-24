@@ -62,7 +62,7 @@ const run = <A, E>(
       LeadActions,
       leadActions(
         options.configured === false ? Option.none() : Option.some(linksLayer),
-        (requestId) =>
+        ({ requestId }) =>
           Effect.gen(function* () {
             if (options.failEnqueue !== undefined && (yield* Ref.get(options.failEnqueue))) {
               return false;

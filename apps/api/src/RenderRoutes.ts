@@ -165,7 +165,7 @@ const testRoutes = (services: RenderServices, workflow: ReportWorkflowClient) =>
           leadId: lead.lead.id,
           locale: body.locale,
         });
-        yield* workflow.start({ requestId: created.id });
+        yield* workflow.start({ requestId: created.id, attempt: created.attempt });
         return HttpServerResponse.jsonUnsafe({ requestId: created.id });
       }).pipe(Effect.provide(services), Effect.orDie),
     ),

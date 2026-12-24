@@ -275,9 +275,10 @@ All text for people comes from `packages/i18n`. The Gettext catalogs have no tex
 | `render` | `head` of the key: an object means no render. Else load the stored scan, build the HTML, print with a time limit of 45 s, check `%PDF-` and the size, store create-only with the SHA-256 as metadata. Two more attempts after 5 s and 10 s. | The key comes from the request; the store never replaces an object. |
 | `release` | Free the slot. A defect of the render step frees the slot first. | A release of a free slot changes nothing. |
 | `complete` | `Scanning.completeReportRequest`: the report row and the completed request in one batch. | The unique index and the status condition. |
+| `fail/<reason>` | `Scanning.failReportRequest`: records `failed_at` and the fixed `failure_reason` (`no_slot`, `render_failed`, or `no_report`) when the request is still pending at the current attempt. | Writes only while `status = 'pending'`, `attempt` matches, and `failed_at IS NULL`. |
 | `notify` | Sign a token and call `ReportReadyNotifier` with the download path. | The notifier (leads unit) claims the send with `claimReportEmail`. |
 
-The idempotency key is the request id, so a second start of one request is the same run.
+The idempotency key is `requestId` for attempt 1 (or an omitted attempt) and `${requestId}:${attempt}` for later attempts. A second start of the same attempt is the same run. A stale run whose attempt no longer matches the row skips with `attempt_replaced`. On an unexpected workflow failure, `Effect.tapError` records `workflow_failed` on a best-effort basis.
 
 ## Storage
 
@@ -447,7 +448,7 @@ Measure there: the session time of a print (`X-Browser-Ms-Used` is not sent on a
 ## Open questions
 
 1. **Browser probe.** Resolved on 2026-12-03: the owner dropped the probe. See "Browser probe".
-2. **A report that fails three renders, or that finds no gate slot in 90 questions,** stays `pending`. A second start of the same request is the same finished run. Should the leads unit start a new run with an attempt number, or should a cron job retry pending requests once a day?
+2. **A report that fails three renders, or that finds no gate slot in 90 questions.** Resolved on 2026-12-24: migration `0021_report_request_attempts.sql` adds `attempt`, `failed_at`, and `failure_reason` to `report_requests` without changing the `status` constraint. The report workflow records `no_slot`, `render_failed`, `no_report`, or `workflow_failed` on failure. When the visitor requests the report again for the same scan, `requestReport` advances `attempt` up to `MAX_REPORT_ATTEMPTS` (3) and clears `failed_at` and `failure_reason`, and verification starts the workflow with the new attempt number. There is no retry cron job and no failure e-mail.
 3. **Font licence.** Resolved on 2026-12-03: the owner keeps Clash Display, and the repository holds no copy of its files. The licence allows the web font and the PDF embedding; it does not allow redistribution through a repository. See "Fonts". The Elixir copy in `priv/static/fonts/clash-display/` goes with the Elixir code in phase 12. Changed on 2026-12-07: the maintainer chose Archivo (OFL) for the headings, and the install-time download of Clash Display is gone.
 4. **R2 lifecycle** for old OG versions: 180 days on `og/` (proposal).
 5. **The OG image of other pages.** Only the scan pages have a dynamic image; the other pages use the static image of the site.

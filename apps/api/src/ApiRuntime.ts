@@ -328,8 +328,8 @@ export const apiRuntime = Effect.gen(function* () {
       Layer.effect(
         LeadActions,
         Effect.map(Effect.context<RuntimeContext>(), (runtime) =>
-          leadActions(links, (requestId) =>
-            reportWorkflow.start({ requestId }).pipe(
+          leadActions(links, ({ requestId, attempt }) =>
+            reportWorkflow.start({ requestId, attempt }).pipe(
               Effect.as(true),
               Effect.catchCause(() => Effect.succeed(false)),
               Effect.provideContext(runtime),
