@@ -129,6 +129,16 @@ export const ScanCheckpointRow = Schema.Struct({
 
 export type ScanCheckpointRow = typeof ScanCheckpointRow.Type;
 
+/** Fixed reasons recorded when a report request attempt fails. */
+export const ReportFailureReason = Schema.Literals([
+  "no_slot",
+  "render_failed",
+  "no_report",
+  "workflow_failed",
+]);
+
+export type ReportFailureReason = typeof ReportFailureReason.Type;
+
 /** One row of `report_requests`. */
 export const ReportRequestRow = Schema.Struct({
   id: Schema.String,
@@ -141,15 +151,20 @@ export const ReportRequestRow = Schema.Struct({
   email_sent_at: Schema.NullOr(Schema.Int),
   /** The site of the request. WebMCP Audit renders the PDF with the Agent interfaces score. */
   site: Schema.Literals(["isagentready", "webmcpaudit"]),
-  // Optional until migration 0021 is deployed on production D1.
-  attempt: Schema.optionalKey(Schema.Int),
-  failed_at: Schema.optionalKey(Schema.NullOr(Schema.Int)),
-  failure_reason: Schema.optionalKey(
-    Schema.NullOr(Schema.Literals(["no_slot", "render_failed", "no_report", "workflow_failed"])),
-  ),
+  attempt: Schema.Int,
+  failed_at: Schema.NullOr(Schema.Int),
+  failure_reason: Schema.NullOr(ReportFailureReason),
 });
 
 export type ReportRequestRow = typeof ReportRequestRow.Type;
+
+/** The visible state of a report request from its status and failure record. */
+export const reportRequestState = (
+  row: Pick<ReportRequestRow, "status" | "failed_at">,
+): "pending" | "failed" | "completed" => {
+  if (row.status === "completed") return "completed";
+  return row.failed_at !== null ? "failed" : "pending";
+};
 
 /** One row of `reports`. */
 export const ReportRow = Schema.Struct({

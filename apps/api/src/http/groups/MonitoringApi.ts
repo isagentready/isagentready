@@ -286,13 +286,13 @@ export class MonitoringGroup extends HttpApiGroup.make("monitoring")
     HttpApiEndpoint.post("createMonitoringChannel", "/api/v1/monitoring/sites/:site_id/channels", {
       params: { site_id: Schema.String },
       success: MonitoringChannelResponse.pipe(HttpApiSchema.status(201)),
-      error: [problemStatus(404), problemStatus(422)],
+      error: [problemStatus(404), problemStatus(422), problemStatus(429), problemStatus(503)],
     }).annotateMerge(
       operation({
         operationId: "createMonitoringChannel",
         summary: "Create an email or webhook channel",
         description:
-          "Create an email or webhook notification channel. Webhook channels receive signed JSON deliveries; the signing secret is returned once on creation. Requires the management bearer token.",
+          "Create an email or webhook notification channel. Webhook channels receive signed JSON deliveries; the signing secret is returned once on creation. An email channel sends a confirmation email, with a limit of 5 an hour for each mailbox and 20 a day for each site. Requires the management bearer token.",
         parameters: [uuidPath("site_id")],
         requestBody: { content: { "application/json": MonitoringChannelInput }, required: true },
         security: "bearerAuth",
@@ -300,6 +300,8 @@ export class MonitoringGroup extends HttpApiGroup.make("monitoring")
           201: { description: "Channel and optional one-time webhook secret" },
           404: { description: "Site or resource not found" },
           422: { description: "Invalid monitoring request" },
+          429: { description: "Rate limit exceeded" },
+          503: { description: "Service temporarily unavailable" },
         },
       }),
     ),

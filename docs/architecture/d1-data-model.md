@@ -14,6 +14,7 @@ Artefacts:
 | `packages/db/migrations/0018_page_scans.sql` | The page targets and the page scans (see [Page scans](#page-scans-0018_page_scanssql)) |
 | `packages/db/migrations/0019_ownership_failed_at.sql` | `monitored_sites.ownership_failed_at`: the time of the last counted proof failure |
 | `packages/db/migrations/0020_drop_scans_updated_at_index.sql` | Drops `scans_updated_at_index`, which no query needs |
+| `packages/db/migrations/0021_report_request_attempts.sql` | `report_requests.attempt`, `failed_at`, and `failure_reason`: visible failure state and retry attempts |
 | `packages/db/conversion/rebuild_projections.sql` | Computes the read model of the rankings (0011, 0013, 0015) from the rows; the data conversion runs it after its load (d1-data-conversion.md) |
 | `packages/db/queries/*.sql` | The main read queries, as named statements |
 | `packages/db/queries/fill.sql` | Synthetic data at production row counts |
@@ -210,6 +211,9 @@ Source: `report_requests`. Target: `report_requests`. Production rows (2026-12-0
 | `status` | varchar | TEXT | None. |
 | `inserted_at` | timestamp (µs) | INTEGER (ms, UTC) | Microseconds are truncated to milliseconds. |
 | `updated_at` | timestamp (µs) | INTEGER (ms, UTC) | Microseconds are truncated to milliseconds. |
+| `attempt` | none | INTEGER | New (0021). Render attempt number, default `1`, `CHECK (attempt >= 1)`. |
+| `failed_at` | none | INTEGER | New (0021). Time in milliseconds when the current attempt failed, or NULL. |
+| `failure_reason` | none | TEXT | New (0021). Fixed failure reason (`no_slot`, `render_failed`, `no_report`, or `workflow_failed`), or NULL. |
 
 #### `reports`
 

@@ -340,7 +340,7 @@ export const testServices = (
             Redacted.make("test-only-secret-key-base-0123456789012345678901234567890123456789"),
           ),
         ),
-        (requestId) =>
+        ({ requestId }) =>
           Ref.update(recorder.started, (all) => [...all, requestId]).pipe(Effect.as(true)),
       ),
     ),

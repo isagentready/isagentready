@@ -294,6 +294,7 @@ export const LegacyAccess = ({
         {linkText.legacyHeading(locale)}
       </h1>
       <p className={cardText}>{linkText.legacyBody(locale)}</p>
+      <p className={cardText}>{linkText.legacyReplaces(locale)}</p>
       {state === "missing" && (
         <p
           role="alert"

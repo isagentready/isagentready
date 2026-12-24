@@ -401,6 +401,36 @@ const diff = (siteId: string, runId: string) =>
     }),
   );
 
+/** The answer of a channel that `createChannel` refused. */
+const channelFailure = (
+  error: Effect.Error<ReturnType<typeof createChannel>>,
+  params: Parameters<typeof channelDetails>[1],
+) =>
+  Effect.gen(function* () {
+    switch (error._tag) {
+      case "@isagentready/monitoring/NotFound":
+        return yield* failure(404, "not_found");
+      case "@isagentready/monitoring/StateConflict":
+        return error.reason === "channel_limit_exceeded"
+          ? yield* failure(409, "channel_limit_exceeded")
+          : yield* failure(422, "validation_error");
+      case "@isagentready/monitoring/InvalidInput":
+        return problem(yield* currentPath, 422, "validation_error", {
+          extra: { details: channelDetails(error, params) },
+        });
+      case "@isagentready/monitoring/RateLimited":
+        return problem(yield* currentPath, 429, "rate_limited", {
+          headers: { "retry-after": String(error.retryAfterSeconds) },
+        });
+      case "@isagentready/monitoring/LimitUnavailable":
+        return problem(yield* currentPath, 503, "unavailable", {
+          detail: "The channel could not be created. Try again later.",
+        });
+      default:
+        return yield* Effect.die(error);
+    }
+  });
+
 const newChannel = (siteId: string) =>
   authorized(siteId, "current", ({ site, actor }) =>
     Effect.gen(function* () {
@@ -415,21 +445,7 @@ const newChannel = (siteId: string) =>
         return yield* unavailable;
       }
       if (created._tag === "Failure") {
-        const error = created.failure;
-        switch (error._tag) {
-          case "@isagentready/monitoring/NotFound":
-            return yield* failure(404, "not_found");
-          case "@isagentready/monitoring/StateConflict":
-            return error.reason === "channel_limit_exceeded"
-              ? yield* failure(409, "channel_limit_exceeded")
-              : yield* failure(422, "validation_error");
-          case "@isagentready/monitoring/InvalidInput":
-            return problem(yield* currentPath, 422, "validation_error", {
-              extra: { details: channelDetails(error, params) },
-            });
-          default:
-            return yield* Effect.die(error);
-        }
+        return yield* channelFailure(created.failure, params);
       }
       const { channel, webhookSecret, email } = created.success;
       if (email !== null) {

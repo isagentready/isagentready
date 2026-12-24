@@ -7,7 +7,12 @@ import type { MonitoringView, Projection } from "@isagentready/monitoring-page/m
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 import { MonitoringPage } from "../src/pages/monitoring/page.tsx";
-import { InvalidLink, LinkConfirmation, LinkResult } from "../src/pages/monitoring/links.tsx";
+import {
+  InvalidLink,
+  LegacyAccess,
+  LinkConfirmation,
+  LinkResult,
+} from "../src/pages/monitoring/links.tsx";
 import { siteTitleKeyOf, validateMonitoringSearch } from "../src/pages/monitoring/route-data.ts";
 import { isMonitoringPath, monitoringHeaders } from "../src/shell/monitoring-private.ts";
 import type { ApiFetcher } from "../src/server/internal-api.ts";
@@ -468,6 +473,65 @@ describe("the monitoring pages", () => {
       expect(html).not.toContain(rtl);
       expect(html).not.toContain(bell);
       expect(html).not.toContain("a".repeat(400));
+    }
+  });
+
+  it("say that a change of the access email replaces the management token", () => {
+    for (const [locale, setting, legacy] of [
+      [
+        "en",
+        "This change also replaces your API management token.",
+        "the change also replaces the management token and stops",
+      ],
+      [
+        "nl",
+        "Deze wijziging vervangt ook je beheertoken voor de API.",
+        "vervangt de wijziging ook het beheertoken en stoppen",
+      ],
+    ] as const) {
+      expect(page(siteView(), locale, "settings")).toContain(setting);
+      expect(
+        renderToString(<LegacyAccess locale={locale} action="/legacy" state="form" />),
+      ).toContain(legacy);
+    }
+  });
+
+  it("tell that a new token does not restore the MCP event subscriptions", () => {
+    for (const [locale, create, signIn] of [
+      ["en", "then create the MCP event subscriptions again", "do not need the token to sign in"],
+      ["nl", "maak de abonnementen op MCP-events opnieuw aan", "Om in te loggen heb je het token"],
+    ] as const) {
+      const html = page(siteView(), locale, "settings");
+      expect(html).toContain(create);
+      expect(html).toContain(signIn);
+    }
+  });
+
+  it("refuse the present access email at its field", () => {
+    const posted = {
+      redirect: null,
+      session: { _tag: "Keep" },
+      notice: null,
+      form: {
+        name: "email_change",
+        state: "form",
+        errors: { email: "field_same_email" },
+        values: { email: "owner@example.com" },
+        maskedEmail: null,
+      },
+    } as const;
+    for (const [locale, message] of [
+      ["en", "This is already the access email of this site."],
+      ["nl", "Dit is al het e-mailadres voor toegang tot deze site."],
+    ] as const) {
+      expect(
+        renderToString(
+          <MonitoringPage
+            locale={locale}
+            data={{ view: siteView(), notice: null, posted, recoveryOpen: false, tab: "overview" }}
+          />,
+        ),
+      ).toContain(message);
     }
   });
 

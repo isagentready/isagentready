@@ -488,6 +488,18 @@ const previousSchedule = (siteId: string) =>
     },
   );
 
+/** The e-mail form again, with the reason at its field. */
+const refusedAddress = (input: ActionInput, failure: InvalidInput): ActionAnswer => ({
+  ...answer(null, null),
+  form: {
+    name: "email_change",
+    state: "form",
+    errors: { email: failure.code === "unchanged" ? "field_same_email" : "field_invalid_email" },
+    values: { email: field(input, "email") },
+    maskedEmail: null,
+  },
+});
+
 /** A sensitive link: a fresh sign-in or a change of e-mail. Port of `request_fresh_confirmation/1`. */
 const sensitiveLink = (
   input: ActionInput,
@@ -531,16 +543,7 @@ const sensitiveLink = (
       case "@isagentready/monitoring/RateLimited":
         return answer(sitePath(input.locale, context.siteId), alert("rate_limited_request"));
       case "@isagentready/monitoring/InvalidInput":
-        return {
-          ...answer(null, null),
-          form: {
-            name: "email_change",
-            state: "form",
-            errors: { email: "field_invalid_email" },
-            values: { email: field(input, "email") },
-            maskedEmail: null,
-          },
-        } satisfies ActionAnswer;
+        return refusedAddress(input, failure);
       default:
         return yield* failure;
     }

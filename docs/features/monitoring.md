@@ -102,6 +102,10 @@ can then see all of its sites.
   `POST /sites/:site_id/verify` also accepts it before the first proof.
 - Outcome and discoverability routes need a verified site with a current proof.
 - An unknown site and a wrong token give the same `404` response.
+- A recovery replaces the token. A change of an existing access email also
+  replaces it. The owner then asks for a recovery link to get a new token, and
+  makes the MCP event subscriptions again. A paused site gets no recovery link,
+  so the owner resumes the site first.
 
 ## Routes
 
@@ -140,6 +144,14 @@ API routes, under `/api/v1/monitoring`:
 | `DELETE /sites/:site_id/discoverability-observations/:batch_id` | Verified site |
 
 The Worker serves the API contract at `/openapi.json`. `pnpm api:contract` checks it against `apps/api/contract/openapi.json`.
+
+## Email channels
+
+A new email channel sends a confirmation email. One mailbox gets at most 5 of
+these emails an hour, for all sites. One site sends at most 20 a day. Above a
+limit, `POST /sites/:site_id/channels` answers `429` with `Retry-After` and
+stores no channel. A replay of a known `request_id` does not count. When the
+limit cannot be checked, the route answers `503` and stores no channel.
 
 ## Webhook channels
 

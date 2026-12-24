@@ -149,7 +149,13 @@ export const accessEmailChanged = (input: {
   Effect.map(context, ({ baseUrl, year }) => {
     const options = { locale: input.locale };
     const subject = m.default_your_monitoring_access_email_changed_cdac2ce4({}, options);
-    const body = m.default_the_access_email_for_your_monitoring_12d74839({}, options);
+    const body = Arr.join(
+      [
+        m.default_the_access_email_for_your_monitoring_12d74839({}, options),
+        m.web_the_change_also_replaced_the_management_9cee54bb({}, options),
+      ],
+      " ",
+    );
     return {
       to: safeAddress(input.to),
       from: MONITORING_SENDER,

@@ -26,7 +26,11 @@ import { WorkflowEngine } from "effect/workflow";
 import { beforeAll } from "vite-plus/test";
 import { resolveReportDownload } from "../src/rendering/downloads.ts";
 import { OgFonts, ogImage } from "../src/rendering/og.ts";
-import { ReportWorkflow, reportPipeline } from "../src/rendering/reportPipeline.ts";
+import {
+  ReportWorkflow,
+  reportPipeline,
+  reportWorkflowKey,
+} from "../src/rendering/reportPipeline.ts";
 import { leadMailContentLayer } from "../src/reportMail/content.ts";
 import {
   ReportDeliveryFailed,
@@ -71,8 +75,8 @@ const withRendering = <A, E, R>(
     return yield* Effect.provide(body(recorder), layer);
   });
 
-const runReport = (requestId: string) =>
-  ReportWorkflow.execute({ requestId }).pipe(
+const runReport = (requestId: string, attempt?: number) =>
+  ReportWorkflow.execute(attempt === undefined ? { requestId } : { requestId, attempt }).pipe(
     Effect.provide(ReportWorkflow.toLayer(reportPipeline)),
   );
 
@@ -324,6 +328,146 @@ describe("report workflow", () => {
       }),
     ),
   );
+
+  it.live("records no_slot when the render gate never grants a slot", () =>
+    withRendering((recorder) =>
+      Effect.gen(function* () {
+        yield* Ref.set(recorder.gate, {
+          slots: { a: Number.MAX_SAFE_INTEGER, b: Number.MAX_SAFE_INTEGER },
+          day: "",
+          counted: [],
+        });
+        const scanId = yield* completedScan("site.example.com");
+        const request = yield* reportRequest(scanId);
+        yield* runReport(request.id, request.attempt);
+        const row = Option.getOrThrow(yield* (yield* Scanning).getReportRequest(request.id));
+        expect(row.status).toBe("pending");
+        expect(row.failed_at).not.toBeNull();
+        expect(row.failure_reason).toBe("no_slot");
+      }),
+    ),
+  );
+
+  it.live("records render_failed when the printer fails three times", () =>
+    withRendering((recorder) =>
+      Effect.gen(function* () {
+        yield* Ref.set(recorder.script, ["html"]);
+        const scanId = yield* completedScan("site.example.com");
+        const request = yield* reportRequest(scanId);
+        yield* runReport(request.id, request.attempt);
+        expect((yield* Ref.get(recorder.prints)).length).toBe(3);
+        const row = Option.getOrThrow(yield* (yield* Scanning).getReportRequest(request.id));
+        expect(row.status).toBe("pending");
+        expect(row.failed_at).not.toBeNull();
+        expect(row.failure_reason).toBe("render_failed");
+      }),
+    ),
+  );
+
+  it.live("records no_report when the scan document is missing", () =>
+    withRendering(() =>
+      Effect.gen(function* () {
+        const scanId = yield* completedScan("site.example.com");
+        const request = yield* reportRequest(scanId);
+        const scanning = yield* Scanning;
+        const missingScanDoc = Layer.succeed(Scanning, {
+          ...scanning,
+          getScan: () => Effect.succeedNone,
+        });
+        yield* runReport(request.id, request.attempt).pipe(Effect.provide(missingScanDoc));
+        const row = Option.getOrThrow(yield* scanning.getReportRequest(request.id));
+        expect(row.status).toBe("pending");
+        expect(row.failed_at).not.toBeNull();
+        expect(row.failure_reason).toBe("no_report");
+      }),
+    ),
+  );
+
+  it.live("records workflow_failed when an infrastructure error fails the workflow", () =>
+    withRendering(() =>
+      Effect.gen(function* () {
+        const scanId = yield* completedScan("site.example.com");
+        const request = yield* reportRequest(scanId);
+        const result = yield* Effect.result(
+          runReport(request.id, request.attempt).pipe(
+            Effect.provide(Layer.fresh(ScanDocumentStore.memory)),
+          ),
+        );
+        expect(result._tag).toBe("Failure");
+        const row = Option.getOrThrow(yield* (yield* Scanning).getReportRequest(request.id));
+        expect(row.status).toBe("pending");
+        expect(row.failed_at).not.toBeNull();
+        expect(row.failure_reason).toBe("workflow_failed");
+      }),
+    ),
+  );
+
+  it.live("renders and completes on attempt 2 after a no_slot failure", () =>
+    withRendering((recorder) =>
+      Effect.gen(function* () {
+        yield* Ref.set(recorder.gate, {
+          slots: { a: Number.MAX_SAFE_INTEGER, b: Number.MAX_SAFE_INTEGER },
+          day: "",
+          counted: [],
+        });
+        const scanId = yield* completedScan("site.example.com");
+        const first = yield* reportRequest(scanId);
+        yield* runReport(first.id, first.attempt);
+        const afterFail = Option.getOrThrow(yield* (yield* Scanning).getReportRequest(first.id));
+        expect(afterFail.failure_reason).toBe("no_slot");
+
+        // Free the gate and request the report again for the same scan and lead.
+        yield* Ref.set(recorder.gate, { slots: {}, day: "", counted: [] });
+        const second = yield* (yield* Scanning).requestReport({
+          scanId,
+          leadId: first.lead_id,
+          locale: first.locale,
+        });
+        expect(second.attempt).toBe(2);
+        expect(second.failed_at).toBeNull();
+
+        yield* runReport(second.id, second.attempt);
+        const completed = Option.getOrThrow(yield* (yield* Scanning).getReportRequest(first.id));
+        expect(completed.status).toBe("completed");
+        expect(completed.failed_at).toBeNull();
+        expect(completed.failure_reason).toBeNull();
+        expect((yield* Ref.get(recorder.prints)).length).toBe(1);
+      }),
+    ),
+  );
+
+  it.effect("skips a stale attempt 1 run when the request has moved to attempt 2", () =>
+    withRendering((recorder) =>
+      Effect.gen(function* () {
+        const scanId = yield* completedScan("site.example.com");
+        const first = yield* reportRequest(scanId);
+        const scanning = yield* Scanning;
+        yield* scanning.failReportRequest(first.id, 1, "no_slot");
+        const second = yield* scanning.requestReport({
+          scanId,
+          leadId: first.lead_id,
+          locale: first.locale,
+        });
+        expect(second.attempt).toBe(2);
+
+        yield* runReport(first.id, 1);
+        expect((yield* Ref.get(recorder.prints)).length).toBe(0);
+        expect(recorder.objects.size).toBe(0);
+        const row = Option.getOrThrow(yield* scanning.getReportRequest(first.id));
+        expect(row.status).toBe("pending");
+        expect(row.attempt).toBe(2);
+        expect(row.failed_at).toBeNull();
+        expect(row.failure_reason).toBeNull();
+      }),
+    ),
+  );
+
+  it("keeps requestId as the workflow key for attempt undefined or 1 and appends :attempt after", () => {
+    expect(reportWorkflowKey({ requestId: "req-1" })).toBe("req-1");
+    expect(reportWorkflowKey({ requestId: "req-1", attempt: undefined })).toBe("req-1");
+    expect(reportWorkflowKey({ requestId: "req-1", attempt: 1 })).toBe("req-1");
+    expect(reportWorkflowKey({ requestId: "req-1", attempt: 2 })).toBe("req-1:2");
+  });
 });
 
 describe("download by token", () => {

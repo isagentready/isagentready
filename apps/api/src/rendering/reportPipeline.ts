@@ -12,6 +12,7 @@
  * | `notify` | Queue the report-ready e-mail. | The outbox accepts the first ready event for the request. |
  */
 import { DatabaseError, LimitExceeded, ScanDocumentError } from "@isagentready/db/Errors";
+import type { ReportFailureReason } from "@isagentready/db/Rows";
 import { ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
 import { Scanning } from "@isagentready/db/Scanning";
 import { reportFonts } from "@isagentready/rendering/fonts";
@@ -97,11 +98,27 @@ const InfraError = Schema.Union([
   RenderStorageFailed,
 ]);
 
+/**
+ * Derives the workflow idempotency key. Attempt 1 and omitted attempts keep the
+ * plain `requestId` so in-flight runs started before attempt tracking stay on
+ * the same key.
+ */
+export const reportWorkflowKey = ({
+  requestId,
+  attempt,
+}: {
+  readonly requestId: string;
+  readonly attempt?: number | undefined;
+}): string => (attempt === undefined || attempt === 1 ? requestId : `${requestId}:${attempt}`);
+
 export const ReportWorkflow = Workflow.make("Report", {
-  payload: { requestId: Schema.String },
+  payload: {
+    requestId: Schema.String,
+    attempt: Schema.optionalKey(Schema.Int),
+  },
   success: Schema.Void,
   error: Schema.Union([InfraError, ReportDeliveryFailed]),
-  idempotencyKey: ({ requestId }) => requestId,
+  idempotencyKey: reportWorkflowKey,
 });
 
 const LoadOutcome = Schema.Union([
@@ -167,8 +184,8 @@ export const reportDocumentHtml = (
       });
 };
 
-/** `ReportJob.perform/1`: skip a missing or completed request, reuse an existing report. */
-const loadStep = (requestId: string) =>
+/** `ReportJob.perform/1`: skip a missing, completed, or superseded request, or reuse an existing report. */
+const loadStep = (requestId: string, expectedAttempt: number) =>
   Activity.make({
     name: "load",
     success: LoadOutcome,
@@ -181,6 +198,9 @@ const loadStep = (requestId: string) =>
       }
       if (request.value.status === "completed") {
         return { _tag: "Skip" as const, reason: "completed" };
+      }
+      if (request.value.attempt !== expectedAttempt) {
+        return { _tag: "Skip" as const, reason: "attempt_replaced" };
       }
       const detail = yield* scanning.getScanDetail(request.value.scan_id);
       if (Option.isNone(detail) || detail.value.scan.status !== "completed") {
@@ -278,6 +298,16 @@ const renderStep = (requestId: string, job: RenderJob) =>
     }),
   });
 
+const failStep = (requestId: string, attempt: number, reason: ReportFailureReason) =>
+  Activity.make({
+    name: `fail/${reason}`,
+    success: Schema.Boolean,
+    error: InfraError,
+    execute: Effect.flatMap(Effect.service(Scanning), (scanning) =>
+      scanning.failReportRequest(requestId, attempt, reason),
+    ),
+  });
+
 const completeStep = (
   requestId: string,
   artifact: { readonly filePath: string; readonly fileSizeBytes: number | null },
@@ -350,8 +380,10 @@ const waitForSlot = (requestId: string) =>
 /** The body of the report workflow. */
 export const reportPipeline = ({
   requestId,
+  attempt,
 }: {
   readonly requestId: string;
+  readonly attempt?: number | undefined;
 }): Effect.Effect<
   void,
   DatabaseError | LimitExceeded | ScanDocumentError | RenderStorageFailed | ReportDeliveryFailed,
@@ -363,12 +395,13 @@ export const reportPipeline = ({
   | ReportMailer
   | WorkflowEngine.WorkflowEngine
   | WorkflowEngine.WorkflowInstance
-> =>
-  Effect.gen(function* () {
-    const load = yield* withInfraRetry(loadStep(requestId), "load/retry");
+> => {
+  const expectedAttempt = attempt ?? 1;
+  return Effect.gen(function* () {
+    const load = yield* withInfraRetry(loadStep(requestId, expectedAttempt), "load/retry");
     if (load._tag === "Skip") {
       yield* Effect.logInfo("Report skipped").pipe(
-        Effect.annotateLogs({ requestId, reason: load.reason }),
+        Effect.annotateLogs({ requestId, attempt: expectedAttempt, reason: load.reason }),
       );
       return;
     }
@@ -378,8 +411,12 @@ export const reportPipeline = ({
         : { filePath: load.key, fileSizeBytes: null };
     if (load._tag === "Render") {
       if ((yield* waitForSlot(requestId)) === "GiveUp") {
+        yield* withInfraRetry(
+          failStep(requestId, expectedAttempt, "no_slot"),
+          "fail/no_slot/retry",
+        );
         yield* Effect.logError("Report render found no slot").pipe(
-          Effect.annotateLogs({ requestId }),
+          Effect.annotateLogs({ requestId, attempt: expectedAttempt }),
         );
         return;
       }
@@ -396,16 +433,28 @@ export const reportPipeline = ({
       yield* releaseStep(requestId);
       if (rendered._tag === "Failure") {
         if (rendered.failure._tag === "@isagentready/api/RenderFailed") {
+          yield* withInfraRetry(
+            failStep(requestId, expectedAttempt, "render_failed"),
+            "fail/render_failed/retry",
+          );
           yield* Effect.logError("Report render failed").pipe(
-            Effect.annotateLogs({ requestId, reason: rendered.failure.reason }),
+            Effect.annotateLogs({
+              requestId,
+              attempt: expectedAttempt,
+              reason: rendered.failure.reason,
+            }),
           );
           return;
         }
         return yield* rendered.failure;
       }
       if (rendered.success._tag === "NoReport") {
+        yield* withInfraRetry(
+          failStep(requestId, expectedAttempt, "no_report"),
+          "fail/no_report/retry",
+        );
         yield* Effect.logError("Report has no readable scan").pipe(
-          Effect.annotateLogs({ requestId }),
+          Effect.annotateLogs({ requestId, attempt: expectedAttempt }),
         );
         return;
       }
@@ -418,4 +467,24 @@ export const reportPipeline = ({
     if (completed !== null) {
       yield* notifyStep(requestId, completed);
     }
-  });
+  }).pipe(
+    Effect.tapError((error) =>
+      Effect.flatMap(Effect.service(Scanning), (scanning) =>
+        scanning.failReportRequest(requestId, expectedAttempt, "workflow_failed"),
+      ).pipe(
+        Effect.tapError((recordError) =>
+          Effect.logError("Could not record report failure").pipe(
+            Effect.annotateLogs({
+              requestId,
+              attempt: expectedAttempt,
+              reason: "workflow_failed",
+              errorKind: error._tag,
+              recordErrorKind: recordError._tag,
+            }),
+          ),
+        ),
+        Effect.ignore,
+      ),
+    ),
+  );
+};

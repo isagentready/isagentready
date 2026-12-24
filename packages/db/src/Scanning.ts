@@ -9,6 +9,7 @@ import * as Schema from "effect/Schema";
 import type { BatchError, QueryError } from "./Errors.ts";
 import {
   Blob,
+  type ReportFailureReason,
   ReportRequestRow,
   ReportRow,
   ScanCategoryRow,
@@ -26,6 +27,9 @@ export const STARTING_SCAN_FAILURE_VISIBILITY_MS = 86_400_000;
 
 /** The default age of a stale scan. Port of `@stale_scan_timeout_seconds`. */
 export const STALE_SCAN_TIMEOUT_MS = 300_000;
+
+/** The maximum render attempts for one report request when the visitor requests again. */
+export const MAX_REPORT_ATTEMPTS = 3;
 
 const REPLACED_MESSAGE = "Scan had no executable background job and was replaced.";
 const STALE_MESSAGE = "Scan was stuck, timed out, and its background job was cancelled. Try again.";
@@ -835,12 +839,39 @@ const make = Effect.gen(function* () {
         sql`INSERT INTO report_requests (id, scan_id, lead_id, locale, site, status, inserted_at, updated_at)
             VALUES (${id}, ${input.scanId}, ${input.leadId}, ${input.locale}, ${input.site ?? "isagentready"}, 'pending', ${now}, ${now})
             ON CONFLICT (scan_id, lead_id) DO NOTHING`,
+        sql`UPDATE report_requests
+            SET attempt = attempt + 1, failed_at = NULL, failure_reason = NULL, updated_at = ${now}
+            WHERE scan_id = ${input.scanId} AND lead_id = ${input.leadId}
+              AND status = 'pending' AND failed_at IS NOT NULL AND attempt < ${MAX_REPORT_ATTEMPTS}`,
         sql`UPDATE report_requests SET locale = ${input.locale}, updated_at = ${now}
             WHERE scan_id = ${input.scanId} AND lead_id = ${input.leadId} AND status = 'pending'
               AND ${input.updatePendingLocale === true ? 1 : 0} = 1 AND locale <> ${input.locale}`,
         sql`SELECT * FROM report_requests WHERE scan_id = ${input.scanId} AND lead_id = ${input.leadId}`,
       ]);
-      return yield* db.decodeOne("scanning.requestReport", ReportRequestRow, results[2]);
+      return yield* db.decodeOne("scanning.requestReport", ReportRequestRow, results[3]);
+    });
+
+  /**
+   * Records a failed render attempt for a pending report request. Writes only
+   * when the request is still pending, matches `attempt`, and has no recorded
+   * failure yet.
+   */
+  const failReportRequest = (
+    requestId: string,
+    attempt: number,
+    reason: ReportFailureReason,
+  ): Effect.Effect<boolean, QueryError> =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      const rows = yield* db.run(
+        "scanning.failReportRequest",
+        sql`UPDATE report_requests
+            SET failed_at = ${now}, failure_reason = ${reason}, updated_at = ${now}
+            WHERE id = ${requestId} AND status = 'pending'
+              AND attempt = ${attempt} AND failed_at IS NULL
+            RETURNING id`,
+      );
+      return changed(rows) === 1;
     });
 
   /** Port of `get_report_request/1`. */
@@ -886,7 +917,8 @@ const make = Effect.gen(function* () {
             SELECT ${id}, scan_id, lead_id, ${artifact.filePath}, ${artifact.fileSizeBytes}, 0, ${now}, ${now}
             FROM report_requests WHERE id = ${requestId}
             ON CONFLICT (scan_id, lead_id) DO NOTHING`,
-        sql`UPDATE report_requests SET status = 'completed', updated_at = ${now}
+        sql`UPDATE report_requests
+            SET status = 'completed', failed_at = NULL, failure_reason = NULL, updated_at = ${now}
             WHERE id = ${requestId} AND status <> 'completed'`,
         sql`SELECT * FROM report_requests WHERE id = ${requestId}`,
         sql`SELECT r.* FROM reports AS r JOIN report_requests AS q
@@ -992,6 +1024,7 @@ const make = Effect.gen(function* () {
     publicScanHistory,
     sitemapDomains,
     requestReport,
+    failReportRequest,
     getReportRequest,
     pendingReportRequests,
     completeReportRequest,

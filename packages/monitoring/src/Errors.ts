@@ -37,6 +37,7 @@ export const InvalidInputCode = Schema.Literals([
   "too_long",
   "invalid_url",
   "invalid_email",
+  "unchanged",
   "invalid_schedule",
   "invalid_locale",
   "not_https",
@@ -89,6 +90,12 @@ export class StateConflict extends Schema.TaggedError<StateConflict>()(tag("Stat
 export class RateLimited extends Schema.TaggedError<RateLimited>()(tag("RateLimited"), {
   retryAfterSeconds: Schema.Int,
 }) {}
+
+/** The counter of a rate limit did not answer, so the request is refused. */
+export class LimitUnavailable extends Schema.TaggedError<LimitUnavailable>()(
+  tag("LimitUnavailable"),
+  {},
+) {}
 
 /** The reasons of `ProofFailed`. */
 export const ProofFailureReason = Schema.Literals([

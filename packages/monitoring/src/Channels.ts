@@ -24,13 +24,23 @@ import type {
 import { OutboundTransport, type TransportResponse } from "@isagentready/outbound-transport";
 import { actorTarget, authorizationStatements, type SiteActor } from "./Actors.ts";
 import { channelVerificationEmail, recoveryEmail } from "./Emails.ts";
-import { AccessDenied, InvalidInput, NotFound, orNotFound, StateConflict } from "./Errors.ts";
+import {
+  AccessDenied,
+  InvalidInput,
+  type LimitUnavailable,
+  NotFound,
+  orNotFound,
+  type RateLimited,
+  StateConflict,
+} from "./Errors.ts";
 import { alertsUpdatedEvent } from "./EventData.ts";
 import { preparedVerificationEmail } from "./Confirmation.ts";
-import { deriveChallenge } from "./Ownership.ts";
+import { siteProof } from "./Ownership.ts";
 import { type OutboxItem, outboxItem, sendOnce } from "./Outbox.ts";
 import { MonitoringSecrets } from "./Secrets.ts";
 import {
+  ConfirmationLimiter,
+  type ConfirmationUnit,
   Mailer,
   type MailFailed,
   MonitoringConfig,
@@ -84,17 +94,35 @@ const channelRequest = (params: {
     : Effect.fail(new InvalidInput({ field: "kind", code: "invalid" }));
 };
 
-/** The stored target: the entered form of an address, or a checked webhook URL. */
+/**
+ * The stored target, and the key of the mailbox that gets a confirmation
+ * e-mail: an address, or a checked webhook URL without a mailbox.
+ */
 const channelTarget = (
   kind: "email" | "webhook",
   target: string,
-): Effect.Effect<string, InvalidInput, OutboundTransport | MonitoringConfig> =>
+): Effect.Effect<
+  { readonly target: string; readonly emailKey: string | null },
+  InvalidInput,
+  OutboundTransport | MonitoringConfig
+> =>
   kind === "email"
-    ? Effect.mapError(
-        Effect.map(Effect.fromResult(parseEmailAddress(target)), (address) => address.entered),
-        () => new InvalidInput({ field: "target", code: "invalid_email" }),
-      )
-    : validateWebhookTarget(target);
+    ? Effect.mapBoth(Effect.fromResult(parseEmailAddress(target)), {
+        onSuccess: (address) => ({ target: address.entered, emailKey: address.key }),
+        onFailure: () => new InvalidInput({ field: "target", code: "invalid_email" }),
+      })
+    : Effect.map(validateWebhookTarget(target), (url) => ({ target: url, emailKey: null }));
+
+/** Takes a unit for the confirmation e-mail of a channel. A webhook channel sends none. */
+const takeConfirmation = (
+  siteId: string,
+  emailKey: string | null,
+): Effect.Effect<ConfirmationUnit, RateLimited | LimitUnavailable, ConfirmationLimiter> =>
+  emailKey === null
+    ? Effect.succeed({ giveBack: Effect.void })
+    : Effect.flatMap(Effect.service(ConfirmationLimiter), (limiter) =>
+        limiter.take({ siteId, emailKey }),
+      );
 
 const ChannelParams = Schema.Struct({
   request_id: Schema.String.check(Schema.isMaxLength(64)),
@@ -190,7 +218,8 @@ export interface CreatedChannelResult {
  * Creates a channel under the limit of 10, idempotent by request id. A new
  * webhook channel gets its secret and a signed verification request; a new
  * e-mail channel gets a confirmation e-mail. Port of `create_channel/3`
- * (`manage`).
+ * (`manage`). A new e-mail channel takes a unit of `ConfirmationLimiter`
+ * before the write, so a refused request stores no channel.
  */
 export const createChannel = (input: {
   readonly actor: SiteActor;
@@ -198,8 +227,13 @@ export const createChannel = (input: {
   readonly body: unknown;
 }): Effect.Effect<
   CreatedChannelResult,
-  InvalidInput | StateConflict | NotFound | QueryError,
-  Monitoring | MonitoringAccess | OutboundTransport | MonitoringSecrets | MonitoringConfig
+  InvalidInput | StateConflict | NotFound | RateLimited | LimitUnavailable | QueryError,
+  | Monitoring
+  | MonitoringAccess
+  | OutboundTransport
+  | MonitoringSecrets
+  | MonitoringConfig
+  | ConfirmationLimiter
 > =>
   Effect.gen(function* () {
     yield* actorTarget(input.actor, input.siteId);
@@ -226,9 +260,10 @@ export const createChannel = (input: {
         code: "ownership_not_verified",
       });
     }
-    const target = yield* channelTarget(kind, params.value.target);
+    const { target, emailKey } = yield* channelTarget(kind, params.value.target);
     const event = yield* alertsUpdatedEvent({ id: requestId, kind, target }, "added");
     const authorization = yield* authorizationStatements(input.actor, "manage", now);
+    const unit = yield* takeConfirmation(site.id, emailKey);
     const created = yield* monitoring
       .createChannel({
         siteId: site.id,
@@ -240,13 +275,24 @@ export const createChannel = (input: {
         authorization,
       })
       .pipe(
+        // These failures store no channel. After another failure the row can
+        // exist, and the outbox then sends its e-mail.
         Effect.catchTags({
           "@isagentready/db/BatchConflict": () =>
-            Effect.fail(new StateConflict({ reason: "channel_limit_exceeded" })),
+            Effect.andThen(
+              unit.giveBack,
+              Effect.fail(new StateConflict({ reason: "channel_limit_exceeded" })),
+            ),
           "@isagentready/email-address/InvalidEmailAddress": () =>
-            Effect.fail(new InvalidInput({ field: "target", code: "invalid_email" })),
+            Effect.andThen(
+              unit.giveBack,
+              Effect.fail(new InvalidInput({ field: "target", code: "invalid_email" })),
+            ),
         }),
       );
+    if (!created.created) {
+      yield* unit.giveBack;
+    }
     return yield* createdResult(created, site);
   });
 
@@ -473,22 +519,13 @@ export const confirmRecovery = (
       return yield* denied;
     }
     const management = yield* issueToken("management");
-    const proof =
-      site.ownership_method === null && site.ownership_challenge === null
-        ? {
-            ownership_method: "file" as const,
-            ownership_challenge: yield* deriveChallenge(secrets.challengeKey, {
-              kind: "site",
-              id: site.id,
-              version: site.ownership_token_version,
-            }),
-          }
-        : {};
+    const proof = yield* siteProof(secrets.challengeKey, site);
     const updated = yield* monitoring
       .confirmRecovery(site, claims.value.version, {
         management_token_digest: management.digest,
         ownership_token_version: claims.value.version + 1,
-        ...proof,
+        ownership_method: proof.method,
+        ownership_challenge: proof.challenge,
       })
       .pipe(Effect.catchTag("@isagentready/db/BatchConflict", () => Effect.fail(denied)));
     return { site: updated, managementToken: management.raw };

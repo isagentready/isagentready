@@ -7,7 +7,8 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
 import { Leads } from "../src/Leads.ts";
-import { Scanning } from "../src/Scanning.ts";
+import { reportRequestState } from "../src/Rows.ts";
+import { MAX_REPORT_ATTEMPTS, Scanning } from "../src/Scanning.ts";
 import { completedScan, pendingScan, rankedWebsite, website } from "./support/fixtures.ts";
 import { withDatabase } from "./support/layers.ts";
 import { type RecordedStatement, recordingSqliteTestLayer } from "./support/sqlite-client.ts";
@@ -715,6 +716,127 @@ describe("Scanning reports", () => {
       expect(yield* scanning.claimReportEmail(id, { deliveryAt: -1 })).toBe(false);
       expect(yield* scanning.claimReportEmail(id, { deliveryAt: 1_000 })).toBe(true);
     }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect(
+    "advances attempt on a failed request up to MAX_REPORT_ATTEMPTS and keeps pending attempt",
+    () =>
+      Effect.gen(function* () {
+        const scanning = yield* Scanning;
+        const leads = yield* Leads;
+        const { scan } = yield* rankedWebsite("retry.example", 50, 1_000);
+        const { lead } = yield* leads.findOrCreate({ email: "retry@example.com" });
+
+        const first = yield* scanning.requestReport({
+          scanId: scan.id,
+          leadId: lead.id,
+          locale: "en",
+        });
+        expect(MAX_REPORT_ATTEMPTS).toBe(3);
+        expect([first.attempt, first.failed_at, first.failure_reason]).toEqual([1, null, null]);
+        expect(reportRequestState(first)).toBe("pending");
+
+        // A pending request without failure keeps its attempt on the next requestReport.
+        const stillPending = yield* scanning.requestReport({
+          scanId: scan.id,
+          leadId: lead.id,
+          locale: "en",
+        });
+        expect([stillPending.attempt, stillPending.failed_at, stillPending.failure_reason]).toEqual(
+          [1, null, null],
+        );
+
+        // Failure 1 -> next requestReport advances to attempt 2 and clears failure fields.
+        yield* TestClock.setTime(2_000);
+        expect(yield* scanning.failReportRequest(first.id, 1, "no_slot")).toBe(true);
+        const second = yield* scanning.requestReport({
+          scanId: scan.id,
+          leadId: lead.id,
+          locale: "en",
+        });
+        expect([second.attempt, second.failed_at, second.failure_reason]).toEqual([2, null, null]);
+
+        // Failure 2 -> next requestReport advances to attempt 3 and clears failure fields.
+        yield* TestClock.setTime(3_000);
+        expect(yield* scanning.failReportRequest(first.id, 2, "render_failed")).toBe(true);
+        const third = yield* scanning.requestReport({
+          scanId: scan.id,
+          leadId: lead.id,
+          locale: "en",
+        });
+        expect([third.attempt, third.failed_at, third.failure_reason]).toEqual([3, null, null]);
+
+        // Failure 3 -> 4th requestReport changes nothing.
+        yield* TestClock.setTime(4_000);
+        expect(yield* scanning.failReportRequest(first.id, 3, "no_report")).toBe(true);
+        const fourth = yield* scanning.requestReport({
+          scanId: scan.id,
+          leadId: lead.id,
+          locale: "en",
+        });
+        expect([fourth.attempt, fourth.failed_at, fourth.failure_reason]).toEqual([
+          3,
+          4_000,
+          "no_report",
+        ]);
+        expect(reportRequestState(fourth)).toBe("failed");
+      }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect(
+    "failReportRequest sets failure fields only when pending, attempt matches, and failed_at is null",
+    () =>
+      Effect.gen(function* () {
+        const scanning = yield* Scanning;
+        const leads = yield* Leads;
+        const { scan } = yield* rankedWebsite("guard.example", 50, 1_000);
+        const { lead } = yield* leads.findOrCreate({ email: "guard@example.com" });
+        const request = yield* scanning.requestReport({
+          scanId: scan.id,
+          leadId: lead.id,
+          locale: "en",
+        });
+
+        // Wrong attempt does nothing.
+        yield* TestClock.setTime(2_000);
+        expect(yield* scanning.failReportRequest(request.id, 2, "no_slot")).toBe(false);
+        const afterWrongAttempt = Option.getOrThrow(yield* scanning.getReportRequest(request.id));
+        expect([afterWrongAttempt.failed_at, afterWrongAttempt.failure_reason]).toEqual([
+          null,
+          null,
+        ]);
+
+        // Matching attempt records failure once.
+        expect(yield* scanning.failReportRequest(request.id, 1, "render_failed")).toBe(true);
+        // Second failure while failed_at is already set does nothing.
+        yield* TestClock.setTime(3_000);
+        expect(yield* scanning.failReportRequest(request.id, 1, "no_slot")).toBe(false);
+        const afterDoubleFail = Option.getOrThrow(yield* scanning.getReportRequest(request.id));
+        expect([afterDoubleFail.failed_at, afterDoubleFail.failure_reason]).toEqual([
+          2_000,
+          "render_failed",
+        ]);
+
+        // Completed request cannot be failed.
+        const secondLead = (yield* leads.findOrCreate({ email: "done@example.com" })).lead;
+        const doneReq = yield* scanning.requestReport({
+          scanId: scan.id,
+          leadId: secondLead.id,
+          locale: "en",
+        });
+        yield* scanning.completeReportRequest(doneReq.id, {
+          filePath: "reports/done.pdf",
+          fileSizeBytes: 10,
+        });
+        expect(yield* scanning.failReportRequest(doneReq.id, 1, "workflow_failed")).toBe(false);
+        const afterComplete = Option.getOrThrow(yield* scanning.getReportRequest(doneReq.id));
+        expect([
+          afterComplete.status,
+          afterComplete.failed_at,
+          afterComplete.failure_reason,
+        ]).toEqual(["completed", null, null]);
+        expect(reportRequestState(afterComplete)).toBe("completed");
+      }).pipe(Effect.provide(layer)),
   );
 });
 
