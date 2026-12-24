@@ -26,7 +26,7 @@ import { emptyFields, fieldNames, llmsFieldLimits } from "../pages/tools/view.ts
 const maxFormBytes = 1024 * 1024;
 
 /** The cookie of the browser session. The API Worker counts the session bucket of the tools on it. */
-const sessionCookie = "iar_session";
+export const TOOL_SESSION_COOKIE = "iar_session";
 
 /** The header that carries the session to the API Worker. */
 const sessionHeader = "x-tool-session-token";
@@ -39,7 +39,7 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 export const sessionFromCookie = (cookie: string | null): string | null => {
   for (const part of (cookie ?? "").split(";")) {
     const [name, value] = part.trim().split("=");
-    if (name === sessionCookie && value !== undefined && uuidPattern.test(value)) {
+    if (name === TOOL_SESSION_COOKIE && value !== undefined && uuidPattern.test(value)) {
       return value;
     }
   }
@@ -48,7 +48,7 @@ export const sessionFromCookie = (cookie: string | null): string | null => {
 
 /** The `Set-Cookie` value of a new session. It lives as long as the browser session, as in Phoenix. */
 export const sessionCookieHeader = (id: string, secure: boolean): string =>
-  `${sessionCookie}=${id}; Path=/; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
+  `${TOOL_SESSION_COOKIE}=${id}; Path=/; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
 
 /** The visitor of a request: the address that Cloudflare saw and the browser session. */
 type Visitor = { readonly ip: string; readonly sessionId: string | null };
@@ -76,7 +76,7 @@ export const sameOrigin = (request: Request): boolean => {
 };
 
 /** Reads an URL-encoded form body up to `maxBytes`. A larger body, or another type, gives `null`. */
-export const readForm = async (
+export const readToolForm = async (
   request: Request,
   maxBytes: number = maxFormBytes,
 ): Promise<URLSearchParams | null> => {

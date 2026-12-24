@@ -202,7 +202,7 @@ The tool pages (`/:locale/tools`) were the first pages after the shell. These po
 
 - A route with a `component` and `server.handlers.POST` runs the handler as a middleware. The handler gets `next`. Call `next({ context: { ... } })` to render the page. The loader of the route then finds the value in `serverContext`. Read it with a type guard: `"serverContext" in options`. See `apps/web/src/pages/tools/route-data.ts` and `apps/web/src/routes/$locale/tools/robots-txt-tester.tsx`.
 - Type the handler inline in the route file (`POST: async ({ request, params, next }) => next(...)`). A handler that a helper module types gets a type error from `RouteMethodHandlerFn`.
-- Read the body with a limit (`readForm` in `apps/web/src/server/tools.ts`). `request.formData()` reads a body of any size.
+- Read the body with a limit (`readToolForm` in `apps/web/src/server/tools.ts`). `request.formData()` reads a body of any size.
 - Refuse a post whose `Origin` names another host. The Worker has no CSRF token. A page of another site can otherwise make a visitor spend a quota.
 - With JavaScript, a `createServerFn` handler can call the same server code. Then the page shows the result without a reload. Keep one function for both paths (`serveTool`), so both give the same result.
 
