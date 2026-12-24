@@ -392,8 +392,8 @@
   },
   {
     "difference": "paths > /api/v1/monitoring/sites/{site_id}/channels > operations > POST > responses > added",
-    "value": ["429"],
-    "reason": "A new e-mail channel sends a confirmation e-mail. The create answers 429 with Retry-After above the limit of the mailbox or of the site, and stores no channel."
+    "value": ["429", "503"],
+    "reason": "A new e-mail channel sends a confirmation e-mail. The create answers 429 with Retry-After above the limit of the mailbox or of the site, and 503 when a counter of the limit fails. Both store no channel."
   },
   {
     "difference": "paths > /api/v1/monitoring/sites/{site_id}/channels > operations > POST > description",

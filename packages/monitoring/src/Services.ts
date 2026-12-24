@@ -20,7 +20,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import type { WebsiteRow } from "@isagentready/db/Rows";
-import { InvalidInput, RateLimited } from "./Errors.ts";
+import { InvalidInput, type LimitUnavailable, RateLimited } from "./Errors.ts";
 
 /** Fixed configuration. */
 export class MonitoringConfig extends Context.Service<
@@ -87,7 +87,7 @@ export class ConfirmationLimiter extends Context.Service<
       readonly siteId: string;
       /** The canonical key of the address. */
       readonly emailKey: string;
-    }) => Effect.Effect<ConfirmationUnit, RateLimited>;
+    }) => Effect.Effect<ConfirmationUnit, RateLimited | LimitUnavailable>;
   }
 >()("@isagentready/monitoring/ConfirmationLimiter") {
   static readonly unlimited: Layer.Layer<ConfirmationLimiter> = Layer.succeed(ConfirmationLimiter, {

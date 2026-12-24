@@ -49,6 +49,8 @@ import { memoryStore } from "./harness.ts";
 export interface MonitoringRecorder {
   readonly sent: Ref.Ref<ReadonlyArray<Send>>;
   readonly queueDown: Ref.Ref<boolean>;
+  /** True while the counters of the confirmation limit fail. */
+  readonly countersDown: Ref.Ref<boolean>;
   readonly mail: Ref.Ref<ReadonlyArray<OutgoingEmail>>;
   readonly requests: Ref.Ref<
     ReadonlyArray<{
@@ -68,6 +70,7 @@ export const makeMonitoringRecorder: Effect.Effect<MonitoringRecorder> = Effect.
   return {
     sent: yield* Ref.make<ReadonlyArray<Send>>([]),
     queueDown: yield* Ref.make(false),
+    countersDown: yield* Ref.make(false),
     mail: yield* Ref.make<ReadonlyArray<OutgoingEmail>>([]),
     requests: yield* Ref.make<
       ReadonlyArray<{
@@ -103,6 +106,19 @@ export const memoryCounters = (
   });
 };
 
+/** The counters in memory. A take fails while `down` is true. */
+const breakableCounters = (down: Ref.Ref<boolean>): Layer.Layer<SpanCounters> =>
+  Layer.effect(
+    SpanCounters,
+    Effect.map(Effect.service(SpanCounters), (counters) => ({
+      ...counters,
+      take: (bucket, requestId) =>
+        Effect.flatMap(Ref.get(down), (broken) =>
+          broken ? Effect.die("counter unavailable") : counters.take(bucket, requestId),
+        ),
+    })),
+  ).pipe(Layer.provide(memoryCounters(new Map())));
+
 const baseServices = (
   recorder: MonitoringRecorder,
 ): Layer.Layer<
@@ -117,7 +133,7 @@ const baseServices = (
     MonitoringConfig.test,
     Throttle.memory,
     AccessRateLimiter.unlimited,
-    confirmationLimiterLayer.pipe(Layer.provide(memoryCounters(new Map()))),
+    confirmationLimiterLayer.pipe(Layer.provide(breakableCounters(recorder.countersDown))),
     SecurityReporter.silent,
     DnsResolver.fixed(new Map()),
     Mailer.recording(recorder.mail),

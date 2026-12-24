@@ -286,7 +286,7 @@ export class MonitoringGroup extends HttpApiGroup.make("monitoring")
     HttpApiEndpoint.post("createMonitoringChannel", "/api/v1/monitoring/sites/:site_id/channels", {
       params: { site_id: Schema.String },
       success: MonitoringChannelResponse.pipe(HttpApiSchema.status(201)),
-      error: [problemStatus(404), problemStatus(422), problemStatus(429)],
+      error: [problemStatus(404), problemStatus(422), problemStatus(429), problemStatus(503)],
     }).annotateMerge(
       operation({
         operationId: "createMonitoringChannel",
@@ -301,6 +301,7 @@ export class MonitoringGroup extends HttpApiGroup.make("monitoring")
           404: { description: "Site or resource not found" },
           422: { description: "Invalid monitoring request" },
           429: { description: "Rate limit exceeded" },
+          503: { description: "Service temporarily unavailable" },
         },
       }),
     ),

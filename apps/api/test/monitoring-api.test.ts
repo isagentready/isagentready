@@ -534,6 +534,24 @@ describe("channels", () => {
     ),
   );
 
+  it.effect("answers 503 and stores no channel when the confirmation limit fails", () =>
+    run((recorder) =>
+      Effect.gen(function* () {
+        const { site, token } = yield* verifiedSite("counters.example.com");
+        const create = call("POST", `${sites}/${site.id}/channels`, {
+          token,
+          body: { request_id: uuidV4Unsafe(), kind: "email", target: "alerts@example.com" },
+        });
+        yield* Ref.set(recorder.countersDown, true);
+        expect(yield* create).toMatchObject({ status: 503, body: { error: "unavailable" } });
+        expect(yield* (yield* Monitoring).channels(site.id)).toEqual([]);
+        expect(yield* Ref.get(recorder.sent)).toEqual([]);
+        yield* Ref.set(recorder.countersDown, false);
+        expect((yield* create).status).toBe(201);
+      }),
+    ),
+  );
+
   it.effect(
     "creates and rotates a webhook channel with a signed check on the channel transport",
     () =>

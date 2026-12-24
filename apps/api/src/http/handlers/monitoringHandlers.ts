@@ -422,6 +422,10 @@ const channelFailure = (
         return problem(yield* currentPath, 429, "rate_limited", {
           headers: { "retry-after": String(error.retryAfterSeconds) },
         });
+      case "@isagentready/monitoring/LimitUnavailable":
+        return problem(yield* currentPath, 503, "unavailable", {
+          detail: "The channel could not be created. Try again later.",
+        });
       default:
         return yield* Effect.die(error);
     }

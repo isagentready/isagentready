@@ -6,8 +6,11 @@ import {
 } from "@isagentready/monitoring/Services";
 import * as Arr from "effect/Array";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Ref from "effect/Ref";
 import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
@@ -33,6 +36,58 @@ import { memoryCounters } from "./support/monitoring.ts";
 
 const MINUTE = 60_000;
 const HOUR = 3_600_000;
+
+const MAILBOX = ":mailbox:";
+const SITE_BUCKET = "monitoring_confirmation:site:site-1";
+const FAULT_TEXT = "counter of alerts@example.com broke";
+
+/** Counters that fail, deny or hang for the bucket keys that hold the given text. */
+const faultyCounters = (faults: {
+  readonly take?: string;
+  readonly peek?: string;
+  readonly refund?: string;
+  readonly denied?: string;
+  readonly hang?: string;
+}) =>
+  Effect.gen(function* () {
+    const refunded = yield* Ref.make<ReadonlyArray<string>>([]);
+    const hanging = yield* Deferred.make<void>();
+    const hits = (text: string | undefined, key: string): boolean =>
+      text !== undefined && Str.includes(text)(key);
+    const broken = Effect.die(FAULT_TEXT);
+    const layer = Layer.succeed(SpanCounters, {
+      take: ({ key }) => {
+        if (hits(faults.take, key)) {
+          return broken;
+        }
+        if (hits(faults.hang, key)) {
+          return Effect.andThen(Deferred.succeed(hanging, undefined), Effect.never);
+        }
+        return Effect.succeed(
+          hits(faults.denied, key)
+            ? { _tag: "Denied" as const, retryAfterSeconds: 40 }
+            : { _tag: "Allowed" as const },
+        );
+      },
+      peek: ({ key }) =>
+        hits(faults.peek, key) ? broken : Effect.succeed({ _tag: "Allowed" as const }),
+      admit: () => Effect.succeed(true),
+      refund: (key) => (hits(faults.refund, key) ? broken : Ref.update(refunded, Arr.append(key))),
+    });
+    return { layer, refunded, hanging };
+  });
+
+/** Takes a confirmation unit of `site-1` with the given counters. */
+const confirm = (counters: Layer.Layer<SpanCounters>) =>
+  Effect.flatMap(Effect.service(ConfirmationLimiter), (limiter) =>
+    limiter.take({ siteId: "site-1", emailKey: "alerts@example.com" }),
+  ).pipe(
+    Effect.provide(
+      confirmationLimiterLayer.pipe(
+        Layer.provide(Layer.merge(counters, SecureRandom.layerWebCrypto)),
+      ),
+    ),
+  );
 
 describe("window counters", () => {
   it.effect("count one window, refund a request and expire ended windows", () =>
@@ -142,8 +197,9 @@ describe("the monitoring limits", () => {
       for (const index of Arr.range(1, 5)) {
         yield* take(`site-${index}`, `alerts+${index}@example.com`);
       }
-      const denied = yield* Effect.flip(take("site-1", "alerts@example.com"));
-      expect(denied.retryAfterSeconds).toBe(3599);
+      expect(yield* Effect.flip(take("site-1", "alerts@example.com"))).toMatchObject({
+        retryAfterSeconds: 3599,
+      });
       expect(Arr.filter([...stores.keys()], Str.includes("example.com"))).toEqual([]);
       yield* TestClock.adjust(HOUR);
       const unit = yield* take("site-1", "alerts@example.com");
@@ -152,8 +208,9 @@ describe("the monitoring limits", () => {
       for (const index of Arr.range(1, 19)) {
         yield* take("site-1", `person${index}@example.com`);
       }
-      const full = yield* Effect.flip(take("site-1", "last@example.com"));
-      expect(full.retryAfterSeconds).toBe(23 * 3600 - 1);
+      expect(yield* Effect.flip(take("site-1", "last@example.com"))).toMatchObject({
+        retryAfterSeconds: 23 * 3600 - 1,
+      });
       // The refused request returned its unit of the mailbox, so 5 are left.
       for (const _ of Arr.range(1, 5)) {
         yield* take("site-2", "last@example.com");
@@ -163,27 +220,79 @@ describe("the monitoring limits", () => {
 
   it.effect("returns the unit of a site when the counter of the mailbox fails", () =>
     Effect.gen(function* () {
-      const refunded = yield* Ref.make<ReadonlyArray<string>>([]);
-      const counters = Layer.succeed(SpanCounters, {
-        take: () => Effect.succeed({ _tag: "Allowed" as const }),
-        peek: () => Effect.succeed({ _tag: "Allowed" as const }),
-        admit: () => Effect.succeed(true),
-        refund: (key) =>
-          Str.includes(":mailbox:")(key)
-            ? Effect.die("counter unavailable")
-            : Ref.update(refunded, Arr.append(key)),
-      });
-      const unit = yield* Effect.flatMap(Effect.service(ConfirmationLimiter), (limiter) =>
-        limiter.take({ siteId: "site-1", emailKey: "alerts@example.com" }),
-      ).pipe(
-        Effect.provide(
-          confirmationLimiterLayer.pipe(
-            Layer.provide(Layer.merge(counters, SecureRandom.layerWebCrypto)),
-          ),
-        ),
-      );
+      const counters = yield* faultyCounters({ refund: MAILBOX });
+      const unit = yield* confirm(counters.layer);
       yield* unit.giveBack;
-      expect(yield* Ref.get(refunded)).toEqual(["monitoring_confirmation:site:site-1"]);
+      expect(yield* Ref.get(counters.refunded)).toEqual([SITE_BUCKET]);
+    }),
+  );
+
+  it.effect("keeps the denial when a refund fails", () =>
+    Effect.gen(function* () {
+      const counters = yield* faultyCounters({ refund: MAILBOX, denied: ":site:" });
+      expect(yield* Effect.flip(confirm(counters.layer))).toMatchObject({
+        _tag: "@isagentready/monitoring/RateLimited",
+        retryAfterSeconds: 40,
+      });
+    }),
+  );
+
+  it.effect("keeps the denial when another counter gives no wait", () =>
+    Effect.gen(function* () {
+      const counters = yield* faultyCounters({ peek: ":site:", denied: MAILBOX });
+      expect(yield* Effect.flip(confirm(counters.layer))).toMatchObject({
+        _tag: "@isagentready/monitoring/RateLimited",
+        retryAfterSeconds: 40,
+      });
+    }),
+  );
+
+  it.effect("refuses the request and returns every unit when a counter fails", () =>
+    Effect.gen(function* () {
+      const counters = yield* faultyCounters({ take: ":site:" });
+      expect(yield* Effect.flip(confirm(counters.layer))).toMatchObject({
+        _tag: "@isagentready/monitoring/LimitUnavailable",
+      });
+      const refunded = yield* Ref.get(counters.refunded);
+      expect(refunded).toHaveLength(2);
+      expect(refunded[0]).toContain(MAILBOX);
+      expect(refunded[1]).toBe(SITE_BUCKET);
+    }),
+  );
+
+  it.effect("returns every unit when the request stops during a take", () =>
+    Effect.gen(function* () {
+      const counters = yield* faultyCounters({ hang: ":site:" });
+      const fiber = yield* Effect.forkChild(confirm(counters.layer));
+      yield* Deferred.await(counters.hanging);
+      yield* Fiber.interrupt(fiber);
+      expect(yield* Ref.get(counters.refunded)).toHaveLength(2);
+    }),
+  );
+
+  it.effect("logs a fixed reason, not the error text, when a counter fails", () =>
+    Effect.gen(function* () {
+      const lines: Array<string> = [];
+      const capture = Logger.layer([
+        Logger.map(Logger.formatJson, (line) => {
+          lines.push(line);
+        }),
+      ]);
+      for (const faults of [
+        { refund: MAILBOX, denied: ":site:" },
+        { peek: ":site:", denied: MAILBOX },
+        { take: ":site:" },
+      ]) {
+        const counters = yield* faultyCounters(faults);
+        yield* Effect.flip(confirm(counters.layer)).pipe(Effect.provide(capture));
+      }
+      expect(lines).toHaveLength(3);
+      for (const [index, operation] of ["refund", "peek", "take"].entries()) {
+        expect(lines[index]).toContain(operation);
+        expect(lines[index]).toContain("counter_unavailable");
+        expect(lines[index]).not.toContain(FAULT_TEXT);
+        expect(lines[index]).not.toContain("monitoring_confirmation");
+      }
     }),
   );
 

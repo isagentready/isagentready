@@ -27,6 +27,7 @@ import { channelVerificationEmail, recoveryEmail } from "./Emails.ts";
 import {
   AccessDenied,
   InvalidInput,
+  type LimitUnavailable,
   NotFound,
   orNotFound,
   type RateLimited,
@@ -116,7 +117,7 @@ const channelTarget = (
 const takeConfirmation = (
   siteId: string,
   emailKey: string | null,
-): Effect.Effect<ConfirmationUnit, RateLimited, ConfirmationLimiter> =>
+): Effect.Effect<ConfirmationUnit, RateLimited | LimitUnavailable, ConfirmationLimiter> =>
   emailKey === null
     ? Effect.succeed({ giveBack: Effect.void })
     : Effect.flatMap(Effect.service(ConfirmationLimiter), (limiter) =>
@@ -226,7 +227,7 @@ export const createChannel = (input: {
   readonly body: unknown;
 }): Effect.Effect<
   CreatedChannelResult,
-  InvalidInput | StateConflict | NotFound | RateLimited | QueryError,
+  InvalidInput | StateConflict | NotFound | RateLimited | LimitUnavailable | QueryError,
   | Monitoring
   | MonitoringAccess
   | OutboundTransport
