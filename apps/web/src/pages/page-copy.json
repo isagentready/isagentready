@@ -482,7 +482,7 @@
         },
         {
           "title": "Processors and hosting",
-          "body": "The application runs on Cloudflare (Workers and Containers). Scan data is stored in Cloudflare D1 and files, such as PDF reports, in Cloudflare R2. Both are located in Western Europe (WEUR). PDF reports are made with Cloudflare Browser Rendering. Cloudflare handles incoming requests at the nearest network location, which can be outside Western Europe. Server logs are kept for 7 days in Cloudflare Workers Observability. Emails are sent through Resend. Stripe processes payments for site audits. Analytics run on PostHog (EU hosting) and consented browser diagnostics on Fallow Cloud."
+          "body": "The application runs on Cloudflare (Workers and Containers). Application data is stored in Cloudflare D1 and files, such as PDF reports, in Cloudflare R2. Both are located in Western Europe (WEUR). PDF reports are made with Cloudflare Browser Rendering. Cloudflare handles incoming requests at the nearest network location, which can be outside Western Europe. Server logs are kept for 7 days in Cloudflare Workers Observability. Emails are sent through Resend. Stripe processes payments for site audits. Analytics run on PostHog (EU hosting) and consented browser diagnostics on Fallow Cloud."
         },
         {
           "title": "Retention",
@@ -532,7 +532,7 @@
         },
         {
           "title": "Verwerkers en hosting",
-          "body": "De applicatie draait op Cloudflare (Workers en Containers). Scangegevens worden opgeslagen in Cloudflare D1 en bestanden, zoals PDF-rapporten, in Cloudflare R2. Beide staan in West-Europa (WEUR). PDF-rapporten worden gemaakt met Cloudflare Browser Rendering. Cloudflare verwerkt binnenkomende verzoeken op de dichtstbijzijnde netwerklocatie; die kan buiten West-Europa liggen. Serverlogs worden 7 dagen bewaard in Cloudflare Workers Observability. E-mails worden verzonden via Resend. Stripe verwerkt betalingen voor siteaudits. Analytics draait op PostHog (EU-hosting) en browserdiagnostiek na toestemming op Fallow Cloud."
+          "body": "De applicatie draait op Cloudflare (Workers en Containers). Applicatiegegevens worden opgeslagen in Cloudflare D1 en bestanden, zoals PDF-rapporten, in Cloudflare R2. Beide staan in West-Europa (WEUR). PDF-rapporten worden gemaakt met Cloudflare Browser Rendering. Cloudflare verwerkt binnenkomende verzoeken op de dichtstbijzijnde netwerklocatie; die kan buiten West-Europa liggen. Serverlogs worden 7 dagen bewaard in Cloudflare Workers Observability. E-mails worden verzonden via Resend. Stripe verwerkt betalingen voor siteaudits. Analytics draait op PostHog (EU-hosting) en browserdiagnostiek na toestemming op Fallow Cloud."
         },
         {
           "title": "Bewaartermijnen",
