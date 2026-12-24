@@ -129,7 +129,11 @@ export const makeQuotaCounter = <R>(
     alarm: () =>
       Effect.gen(function* () {
         const now = yield* currentTimeMillis;
-        yield* expire(storage, now);
+        // A request in the first minute of an hour keeps the alarm of the hour before. That alarm
+        // runs here, so the window of the current hour needs its own alarm.
+        if (yield* expire(storage, now)) {
+          yield* scheduleExpiry(now);
+        }
         const next = yield* expireSpans(storage, now);
         if (next !== undefined) {
           yield* scheduleSpanExpiry(next);

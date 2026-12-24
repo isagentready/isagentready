@@ -204,7 +204,7 @@ const subscription = subscribeToScanProgress({
 - A refund that fails does not stop the refunds of the other buckets.
 - A request id makes a second `consume` of one request a no-op.
 - One Durable Object runs the calls of one bucket one at a time. Its storage calls do not open the input gate, so no other call runs between the read and the write of a count. The concurrency tests in `apps/api/test` use a store whose calls yield, and they fail when the counter has no lock.
-- An alarm after each hour deletes the old windows (`cleanup_expired_scan_buckets/1`).
+- An alarm after each hour deletes the old windows (`cleanup_expired_scan_buckets/1`). When a window of the current hour stays, the alarm sets the next alarm.
 
 ## Access
 
