@@ -350,7 +350,7 @@ const makeReportWorkflow = (settings: ReportSettings) =>
     Effect.gen(function* () {
       const services = renderServicesLayer(yield* bindRendering, settings);
       const outbox = reportMailerLayer(yield* LeadMailOutbox);
-      return (payload: { readonly requestId: string }) =>
+      return (payload: { readonly requestId: string; readonly attempt?: number | undefined }) =>
         reportPipeline(payload).pipe(Effect.provide(Layer.merge(services, outbox)));
     }),
   );

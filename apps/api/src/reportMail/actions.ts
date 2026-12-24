@@ -31,11 +31,18 @@ export class LeadActions extends Context.Service<
 
 export const leadActionStatus = (outcome: keyof typeof statuses): number => statuses[outcome];
 
-const verify = (token: unknown, start: (id: string) => Effect.Effect<boolean>) =>
+type ReportStartTarget = { readonly requestId: string; readonly attempt: number };
+
+const verify = (token: unknown, start: (target: ReportStartTarget) => Effect.Effect<boolean>) =>
   Effect.gen(function* () {
     const verification = yield* Effect.result(verifyReportRequest(token));
     if (Result.isSuccess(verification)) {
-      return (yield* start(verification.success.id)) ? "verified" : "enqueue_failed";
+      return (yield* start({
+        requestId: verification.success.id,
+        attempt: verification.success.attempt,
+      }))
+        ? "verified"
+        : "enqueue_failed";
     }
     const error = verification.failure;
     if (error._tag !== "@isagentready/leads/LeadLinkRefused") return "unavailable";
@@ -53,7 +60,7 @@ const verify = (token: unknown, start: (id: string) => Effect.Effect<boolean>) =
 
 export const leadActions = (
   links: Option.Option<Layer.Layer<LeadLinks>>,
-  start: (id: string) => Effect.Effect<boolean>,
+  start: (target: ReportStartTarget) => Effect.Effect<boolean>,
 ): typeof LeadActions.Service => ({
   submit: (action, token) => {
     if (Option.isNone(links)) return Effect.succeed("unavailable");
