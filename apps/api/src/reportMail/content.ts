@@ -2,9 +2,11 @@ import type { ReportRow } from "@isagentready/db/Rows";
 import type { ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
 import { Scanning } from "@isagentready/db/Scanning";
 import type { Locale } from "@isagentready/i18n";
+import type { ReportCopy } from "@isagentready/leads/Emails";
 import { LeadMailContent } from "@isagentready/leads/Jobs";
 import { MailFailed } from "@isagentready/mail/Mailer";
 import { signDownloadToken } from "@isagentready/rendering/download-token";
+import { colourBandsOf } from "@isagentready/scanner/current-version";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -12,6 +14,18 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { DownloadSecrets } from "../rendering/services.ts";
 import { loadDocument, projectionBuilder } from "../reports/builder.ts";
+
+/** The tone of the score, in the colours of the methodology version of the scan. */
+const scoreTone = (
+  score: number | null,
+  grade: string | null,
+  version: string | null,
+): ReportCopy["tone"] => {
+  if (score === null || grade === null) return "neutral";
+  const { high, mid } = colourBandsOf(version);
+  if (score >= high[0]) return "success";
+  return score >= mid[0] ? "warning" : "danger";
+};
 
 const reportCopy = (report: ReportRow, locale: Locale) =>
   Effect.gen(function* () {
@@ -30,10 +44,12 @@ const reportCopy = (report: ReportRow, locale: Locale) =>
       secret,
       nowMillis: yield* Clock.currentTimeMillis,
     });
+    const { overall_score: score, letter_grade: grade } = projection.success;
     return {
       domain,
-      score: projection.success.overall_score,
-      grade: projection.success.letter_grade,
+      score,
+      grade,
+      tone: scoreTone(score, grade, scan.methodology_version ?? null),
       downloadPath: `/${locale}/reports/${token}`,
     };
   }).pipe(

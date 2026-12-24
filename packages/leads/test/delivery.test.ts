@@ -31,6 +31,7 @@ const services = Layer.mergeAll(
         domain: "reports.example",
         score: 85,
         grade: "A",
+        tone: "success",
         downloadPath: `/${locale}/reports/${report.id}`,
       }),
   }),
@@ -96,6 +97,7 @@ it.effect("retries the saved report after a provider failure and checks consent 
             domain: "reports.example",
             score: null,
             grade: null,
+            tone: "neutral",
             downloadPath: "/nl/reports/../other",
           }),
       }),
@@ -307,7 +309,13 @@ it.effect("refuses a malformed job and a download path outside the report locale
         Effect.provideService(LeadMailContent, {
           origin: "https://reports.example",
           report: () =>
-            Effect.succeed({ domain: "paths.example", score: 85, grade: "A", downloadPath }),
+            Effect.succeed({
+              domain: "paths.example",
+              score: 85,
+              grade: "A",
+              tone: "success",
+              downloadPath,
+            }),
         }),
         Effect.flip,
       );

@@ -25,15 +25,16 @@ it("adds the one-click URL and reports only complete score evidence", () => {
     domain: "sample.example",
     score: 85,
     grade: "A",
+    tone: "success",
     downloadPath: "/en/reports/example",
-  };
+  } as const;
   const mail = reportEmail(context, report, "optout");
   expect(mail.subject).toContain("sample.example");
   expect(mail.text).toContain("\n\n");
   for (const link of [report.downloadPath, "/en/scan/sample.example", "/unsubscribe/optout"]) {
     expect(mail.text).toContain(context.baseUrl + link);
   }
-  const incomplete = reportEmail(context, { ...report, grade: null }, "optout");
+  const incomplete = reportEmail(context, { ...report, grade: null, tone: "neutral" }, "optout");
   expect(incomplete.html).toContain('data-score-band="neutral"');
   expect(incomplete.html).toContain(">Score unavailable</p>");
   expect(incomplete.html).not.toContain("Methodology grade:");
@@ -57,19 +58,13 @@ it("adds the one-click URL and reports only complete score evidence", () => {
   expect(incomplete.html).toMatch(
     /<p style="[^"]*">\s*<\/p>\s*<p style="[^"]*">Score unavailable<\/p>/,
   );
-  for (const [score, band] of [
-    [100, "success"],
-    [70, "success"],
-    [69, "warning"],
-    [40, "warning"],
-    [39, "danger"],
-    [null, "neutral"],
-  ] as const) {
-    const sample = reportEmail(context, { ...report, score }, "optout");
-    expect(sample.html).toContain(`data-score-band="${band}"`);
-    if (score === null) {
-      expect(sample.text).toContain("Score unavailable");
-      expect(sample.html).not.toContain("Methodology grade: A");
-    }
+  for (const tone of ["success", "warning", "danger"] as const) {
+    const sample = reportEmail(context, { ...report, tone }, "optout");
+    expect(sample.html).toContain(`data-score-band="${tone}"`);
+    expect(sample.html).toContain(`data-email-tone="${tone}"`);
   }
+  const unscored = reportEmail(context, { ...report, score: null, tone: "neutral" }, "optout");
+  expect(unscored.html).toContain('data-score-band="neutral"');
+  expect(unscored.text).toContain("Score unavailable");
+  expect(unscored.html).not.toContain("Methodology grade: A");
 });

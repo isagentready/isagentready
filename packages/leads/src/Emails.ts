@@ -13,6 +13,8 @@ export interface ReportCopy {
   readonly domain: string;
   readonly score: number | null;
   readonly grade: string | null;
+  /** The colour of the score. The caller knows the methodology version of the scan. */
+  readonly tone: "success" | "warning" | "danger" | "neutral";
   readonly downloadPath: string;
 }
 export const verificationEmail = (context: MailContext, token: string): OutgoingEmail => {
@@ -52,17 +54,9 @@ export const reportEmail = (
   token: string,
 ): OutgoingEmail => {
   const { locale, baseUrl } = context;
-  const { domain, score, grade } = report;
+  const { domain, score, grade, tone } = report;
   const options = { locale };
   const headline = score !== null && grade !== null ? { score, grade } : null;
-  const tone =
-    headline === null
-      ? "neutral"
-      : headline.score >= 70
-        ? "success"
-        : headline.score >= 40
-          ? "warning"
-          : "danger";
   const download = baseUrl + report.downloadPath;
   const view = `${baseUrl}/${locale}/scan/${encodeURIComponent(domain)}`;
   const optOut = `${baseUrl}/unsubscribe/${token}`;
