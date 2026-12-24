@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
+import { DatabaseError } from "@isagentready/db/Errors";
 import { ToolRateLimited } from "@isagentready/tools/errors";
 import { spendToolQuota } from "@isagentready/tools/quota";
 import type { ToolRunOutcome, ToolRunRequest } from "@isagentready/tools/wire";
@@ -8,6 +9,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Ref from "effect/Ref";
 import * as Str from "effect/String";
 import { consume, refund, ScanQuota } from "../src/scans/quota.ts";
@@ -529,6 +531,94 @@ describe("review findings", () => {
         _tag: "Failed",
         failure: { _tag: "RunFailed" },
       });
+    }),
+  );
+
+  it.effect(
+    "F08: a quota defect on fetch answers ToolsBusy, releases the lease, and hides the error text",
+    () =>
+      Effect.gen(function* () {
+        const { calls, services } = yield* setup;
+        const leases = yield* makeMemoryToolRunLeases;
+        const secretMessage =
+          "quota counter failed at https://internal.example/do?token=secret-value";
+        const failingQuota = Layer.succeed(ScanQuota, {
+          consume: () =>
+            Effect.die(new DatabaseError({ operation: "quota.consume", message: secretMessage })),
+          refund: () => Effect.void,
+          refundOnce: () => Effect.void,
+        });
+        const lines: Array<string> = [];
+        const capture = Logger.layer([
+          Logger.map(Logger.formatJson, (line) => {
+            lines.push(line);
+          }),
+        ]);
+        const address = "203.0.113.44";
+        const targetCaller = { sessionId: "s-f08", clientIp: address };
+        const failingLayer = Layer.mergeAll(
+          services,
+          failingQuota,
+          Layer.succeed(ToolRunLeases, leases),
+          gateway(calls, Effect.die("not called")),
+          capture,
+        );
+
+        const first = yield* robotsFetch(targetCaller, { url: "example.com", path: null }).pipe(
+          Effect.provide(failingLayer),
+        );
+        expect(first).toEqual({ _tag: "Failed", failure: { _tag: "ToolsBusy" } });
+        expect(yield* Ref.get(calls)).toEqual([]);
+        const log = Arr.join(lines, "\n");
+        expect(log).toContain("Tools quota failed");
+        expect(log).toContain("@isagentready/db/DatabaseError");
+        expect(log).not.toContain("secret-value");
+
+        const workingLayer = Layer.mergeAll(
+          services,
+          Layer.succeed(ToolRunLeases, leases),
+          gateway(
+            calls,
+            Effect.succeed({ _tag: "Robots" as const, result: robotsResult, stats }),
+            leases.release,
+          ),
+        );
+        const second = yield* robotsFetch(targetCaller, { url: "example.com", path: null }).pipe(
+          Effect.provide(workingLayer),
+        );
+        expect(second).toEqual({ _tag: "Completed", result: robotsResult });
+        expect(yield* Ref.get(calls)).toHaveLength(1);
+      }),
+  );
+
+  it.effect("F08: a quota defect on paste answers ToolsBusy and hides the error text", () =>
+    Effect.gen(function* () {
+      const { services } = yield* setup;
+      const secretMessage =
+        "quota counter failed at https://internal.example/do?token=secret-value";
+      const failingQuota = Layer.succeed(ScanQuota, {
+        consume: () =>
+          Effect.die(new DatabaseError({ operation: "quota.consume", message: secretMessage })),
+        refund: () => Effect.void,
+        refundOnce: () => Effect.void,
+      });
+      const lines: Array<string> = [];
+      const capture = Logger.layer([
+        Logger.map(Logger.formatJson, (line) => {
+          lines.push(line);
+        }),
+      ]);
+
+      const reply = yield* robotsPaste(caller, {
+        body: "User-agent: GPTBot\nDisallow: /",
+        path: "/x",
+      }).pipe(Effect.provide(Layer.mergeAll(services, failingQuota, capture)));
+
+      expect(reply).toEqual({ _tag: "Failed", failure: { _tag: "ToolsBusy" } });
+      const log = Arr.join(lines, "\n");
+      expect(log).toContain("Tools quota failed");
+      expect(log).toContain("@isagentready/db/DatabaseError");
+      expect(log).not.toContain("secret-value");
     }),
   );
 });

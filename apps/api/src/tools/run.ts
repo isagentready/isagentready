@@ -36,9 +36,11 @@ import {
   type ToolRunRequest,
   type LlmsDraftPayload,
 } from "@isagentready/tools/wire";
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
+import * as Predicate from "effect/Predicate";
 import type { ScanQuota } from "../scans/quota.ts";
 import { ApiRateLimit } from "../http/handlers/scanHandlers.ts";
 import type { ToolRunnerError } from "./errors.ts";
@@ -78,6 +80,32 @@ const newRequestId: Effect.Effect<string, never, SecureRandom.SecureRandom> = Ef
   SecureRandom.SecureRandom,
   (random) => random.uuidV4(),
 );
+
+/** The tag or class name of a cause, never its message. */
+const causeKind = (cause: Cause.Cause<unknown>): string => {
+  const error = Cause.squash(cause);
+  if (Predicate.isObject(error) && Predicate.isString(error["_tag"])) {
+    return error["_tag"];
+  }
+  return error instanceof Error ? error.name : typeof error;
+};
+
+/** Maps a non-interrupt quota defect to `ToolsBusy` and logs only the cause kind. */
+const quotaOrBusy = <A, R>(
+  effect: Effect.Effect<A, never, R>,
+): Effect.Effect<A | Failed, never, R> =>
+  effect.pipe(
+    Effect.catchCauseIf(
+      (cause) => !Cause.hasInterruptsOnly(cause),
+      (cause) =>
+        Effect.as(
+          Effect.logWarning("Tools quota failed").pipe(
+            Effect.annotateLogs({ reason: causeKind(cause) }),
+          ),
+          failed({ _tag: "ToolsBusy" }),
+        ),
+    ),
+  );
 
 /** Spends one unit of `action` on the counters. */
 const spend = (
@@ -194,9 +222,15 @@ const leasedRun = <A>(
   ScanQuota | ToolRunnerGateway
 > =>
   Effect.gen(function* () {
-    const spent = yield* Effect.result(spend("fetch", caller, requestId));
-    if (spent._tag === "Failure") {
-      return failed(toolFailure(spent.failure));
+    const quotaFailure = yield* quotaOrBusy(
+      Effect.result(spend("fetch", caller, requestId)).pipe(
+        Effect.map((spent) =>
+          spent._tag === "Failure" ? failed(toolFailure(spent.failure)) : undefined,
+        ),
+      ),
+    );
+    if (quotaFailure !== undefined) {
+      return quotaFailure;
     }
     const gateway = yield* ToolRunnerGateway;
     const outcome = yield* Effect.result(gateway.run(request, requestId));
@@ -269,6 +303,7 @@ const pasteRun = <A>(
       Effect.provide(toolQuotaOnCounters(requestId)),
       Effect.map((result) => ({ _tag: "Completed" as const, result })),
       Effect.catch((error) => Effect.succeed(failed(toolFailure(error)))),
+      quotaOrBusy,
     ),
   );
 
