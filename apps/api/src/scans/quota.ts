@@ -316,7 +316,8 @@ export class ScanQuota extends Context.Service<
   }
 >()("@isagentready/api/ScanQuota") {}
 
-const causeKind = (cause: Cause.Cause<unknown>): string => {
+/** The tag or class name of a cause, never its message. */
+export const causeKind = (cause: Cause.Cause<unknown>): string => {
   const error = Cause.squash(cause);
   if (Predicate.isObject(error) && Predicate.isString(error["_tag"])) {
     return error["_tag"];
