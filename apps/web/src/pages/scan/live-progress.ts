@@ -124,8 +124,8 @@ export const useLiveProgress = (
     let received = false;
     let pollTimer: ReturnType<typeof setTimeout> | undefined;
     let polls = 0;
-    // A poll in flight when the socket recovers must not start the next poll.
-    let pollingActive = false;
+    // The chain of polls that runs now, or `null` while the socket works.
+    let activeChain: symbol | null = null;
     let delay = POLL_INTERVAL_MS;
     const close = { current: (): void => undefined };
     const finish = (phase: ScanPhase): void => {
@@ -136,9 +136,11 @@ export const useLiveProgress = (
         terminalHandler.current(phase);
       }
     };
-    const poll = async (): Promise<void> => {
+    const poll = async (chain: symbol): Promise<void> => {
       const state = await pollHandler.current({ data: { scanId } }).catch(() => null);
-      if (stopped || !pollingActive) {
+      // The socket recovered while this poll was in flight, so its chain ended. The socket can
+      // drop again before this answer comes: then a new chain asks for the state.
+      if (stopped || chain !== activeChain) {
         return;
       }
       if (state !== null && state.ok) {
@@ -157,21 +159,22 @@ export const useLiveProgress = (
       }
       polls += 1;
       delay = nextPollDelay(state, polls, delay);
-      pollTimer = setTimeout(() => void poll(), delay);
+      pollTimer = setTimeout(() => void poll(chain), delay);
     };
     /** The socket works again: the hook stops polling. */
     const stopPolling = (): void => {
-      if (pollingActive) {
-        pollingActive = false;
+      if (activeChain !== null) {
+        activeChain = null;
         clearTimeout(pollTimer);
         pollTimer = undefined;
         setProgress((current) => ({ ...current, polling: false }));
       }
     };
     const startPolling = (): void => {
-      if (!pollingActive && !stopped) {
-        pollingActive = true;
-        pollTimer = setTimeout(() => void poll(), 0);
+      if (activeChain === null && !stopped) {
+        const chain = Symbol("polls");
+        activeChain = chain;
+        pollTimer = setTimeout(() => void poll(chain), 0);
       }
     };
     const subscription = subscribeToScanProgress({
