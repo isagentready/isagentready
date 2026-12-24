@@ -161,6 +161,68 @@ describe("the claim of an attempt", () => {
   );
 });
 
+describe("a rescued run with stored steps", () => {
+  const twoPageRoutes: Routes = {
+    "https://example.com/": html('<a href="/next">next</a>'),
+    "https://example.com/next": html("<p>ok</p>"),
+  };
+
+  it.effect("continues the crawl at the stored step", () =>
+    Effect.gen(function* () {
+      const id = yield* purchase("https://example.com/");
+      yield* twoSteps(id);
+      yield* TestClock.adjust("66 minutes");
+      const { restart } = yield* rescueAuditRuns;
+      expect(restart).toHaveLength(1);
+      const first = Option.getOrThrow(Arr.head(restart));
+      expect(first.attempt).toBe(2);
+      const claim = yield* claimAuditRun(first.run.id, first.attempt, first.run.generation);
+      expect(claim.kind).toBe("claimed");
+      expect(yield* auditStep({ runId: id, generation: 0, attempt: 2 })).toEqual({
+        kind: "continue",
+      });
+      const pages = yield* (yield* SiteAudits).crawlPages(id, 0);
+      expect(pages).toMatchObject([
+        { url: "https://example.com/" },
+        { url: "https://example.com/next" },
+      ]);
+    }).pipe(Effect.provide(layerWith(twoPageRoutes))),
+  );
+
+  it.effect("ends the crawl 60 minutes after the claim of the new attempt", () =>
+    Effect.gen(function* () {
+      const id = yield* purchase("https://example.com/");
+      yield* twoSteps(id);
+      yield* TestClock.adjust("66 minutes");
+      const { restart } = yield* rescueAuditRuns;
+      expect(restart).toHaveLength(1);
+      const first = Option.getOrThrow(Arr.head(restart));
+      expect(first.attempt).toBe(2);
+      const claim = yield* claimAuditRun(first.run.id, first.attempt, first.run.generation);
+      expect(claim.kind).toBe("claimed");
+      yield* TestClock.adjust("61 minutes");
+      expect(yield* auditStep({ runId: id, generation: 0, attempt: 2 })).toEqual({
+        kind: "finished",
+        status: "completed",
+      });
+      const pages = yield* (yield* SiteAudits).crawlPages(id, 0);
+      expect(pages).toMatchObject([{ url: "https://example.com/" }]);
+    }).pipe(Effect.provide(layerWith(twoPageRoutes))),
+  );
+
+  it.effect("keeps the 60 minutes of the first attempt", () =>
+    Effect.gen(function* () {
+      const id = yield* purchase("https://example.com/");
+      yield* twoSteps(id);
+      yield* TestClock.adjust("61 minutes");
+      expect(yield* auditStep(firstAttempt(id))).toEqual({
+        kind: "finished",
+        status: "completed",
+      });
+    }).pipe(Effect.provide(layerWith(twoPageRoutes))),
+  );
+});
+
 describe("the stored report", () => {
   it.effect("keeps the first report of an attempt, so its digest matches D1", () =>
     Effect.gen(function* () {
