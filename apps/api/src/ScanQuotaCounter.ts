@@ -30,6 +30,7 @@ export const ScanQuotaCounterLive = ScanQuotaCounter.make(
           ...atomicCounterStoreOf(state.storage),
           getAlarm: Effect.map(state.storage.getAlarm(), (alarm) => alarm ?? null),
           setAlarm: (at) => state.storage.setAlarm(at),
+          deleteAll: state.storage.deleteAll(),
         },
         clock.currentTimeMillis,
       ),
