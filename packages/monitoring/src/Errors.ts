@@ -91,6 +91,12 @@ export class RateLimited extends Schema.TaggedError<RateLimited>()(tag("RateLimi
   retryAfterSeconds: Schema.Int,
 }) {}
 
+/** The counter of a rate limit did not answer, so the request is refused. */
+export class LimitUnavailable extends Schema.TaggedError<LimitUnavailable>()(
+  tag("LimitUnavailable"),
+  {},
+) {}
+
 /** The reasons of `ProofFailed`. */
 export const ProofFailureReason = Schema.Literals([
   "record_not_found",

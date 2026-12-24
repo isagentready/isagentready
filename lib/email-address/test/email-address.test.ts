@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
-import { emailKey, parseEmailAddress } from "../src/EmailAddress.ts";
+import { emailKey, mailboxOf, parseEmailAddress } from "../src/EmailAddress.ts";
 
 const key = (input: string): string =>
   Result.getOrElse(emailKey(input), (error) => `!${error.reason}`);
@@ -118,5 +118,17 @@ describe("emailKey properties", () => {
       }
     }
     expect(accepted).toBeGreaterThan(1_000);
+  });
+});
+
+describe("mailboxOf", () => {
+  const gmail = (local: string): string => `${local}@gmail.com`;
+  const example = (local: string): string => `${local}@example.com`;
+
+  it("drops a + tag and the dots of a Gmail local part", () => {
+    expect(mailboxOf(gmail("sam.ple+news"))).toBe(gmail("sample"));
+    expect(mailboxOf(Arr.join(["sam.ple", "googlemail.com"], "@"))).toBe(gmail("sample"));
+    expect(mailboxOf(example("first.last+x"))).toBe(example("first.last"));
+    expect(mailboxOf(example("plain"))).toBe(example("plain"));
   });
 });

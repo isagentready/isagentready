@@ -144,3 +144,18 @@ export const parseEmailAddress = (
 /** The canonical key of an address. */
 export const emailKey = (input: string): Result.Result<string, InvalidEmailAddress> =>
   Result.map(parseEmailAddress(input), (address) => address.key);
+
+const GMAIL_DOMAINS: ReadonlyArray<string> = ["gmail.com", "googlemail.com"];
+
+/**
+ * The mailbox of the key of an address. A `+` tag and the dots of a Gmail
+ * local part give other keys for the same mailbox, so the mailbox drops them.
+ */
+export const mailboxOf = (emailKey: string): string => {
+  // A key has exactly one `@` (`parseEmailAddress`).
+  const [address, domain = ""] = Str.split("@")(emailKey);
+  const [local] = Str.split("+")(address);
+  return GMAIL_DOMAINS.includes(domain)
+    ? `${Str.replaceAll(".", "")(local)}@gmail.com`
+    : `${local}@${domain}`;
+};

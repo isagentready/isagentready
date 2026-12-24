@@ -8,14 +8,15 @@
 import type { QueryError } from "@isagentready/db/Errors";
 import { Leads } from "@isagentready/db/Leads";
 import { Scanning } from "@isagentready/db/Scanning";
+import { mailboxOf } from "@isagentready/email-address";
 import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as SecureRandom from "effect/crypto/SecureRandom";
-import * as Base64Url from "effect/encoding/Base64Url";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import { RequestQuota } from "../http/frame/rateLimit.ts";
+import { sha256Base64Url } from "../monitoring/limits.ts";
 import { ScanQuota } from "../scans/quota.ts";
 import { publicWebsiteDomain } from "../scans/websiteDomain.ts";
 import { isFullUuid } from "./load.ts";
@@ -27,29 +28,9 @@ const LEADS_PER_IP_PER_HOUR = 20;
 /** The report e-mails of one mailbox in an hour, from any client. */
 const MAILS_PER_RECIPIENT_PER_HOUR = 5;
 
-const GMAIL_DOMAINS: ReadonlyArray<string> = ["gmail.com", "googlemail.com"];
-
-/**
- * The mailbox of the key of an address. A `+` tag and the dots of a Gmail
- * local part give other keys for the same mailbox, so the mailbox drops them.
- */
-export const mailboxOf = (emailKey: string): string => {
-  // A key has exactly one `@` (`parseEmailAddress`).
-  const [address, domain = ""] = Str.split("@")(emailKey);
-  const [local] = Str.split("+")(address);
-  return GMAIL_DOMAINS.includes(domain)
-    ? `${Str.replaceAll(".", "")(local)}@gmail.com`
-    : `${local}@${domain}`;
-};
-
 /** The bucket key of a mailbox: a SHA-256, so a key holds no e-mail address. */
 const mailboxBucket = (emailKey: string): Effect.Effect<string> =>
-  Effect.map(
-    Effect.promise(() =>
-      crypto.subtle.digest("SHA-256", new TextEncoder().encode(mailboxOf(emailKey))),
-    ),
-    (digest) => `lead-mail:${Base64Url.encode(new Uint8Array(digest))}`,
-  );
+  Effect.map(sha256Base64Url(mailboxOf(emailKey)), (digest) => `lead-mail:${digest}`);
 
 const EMAIL_MAX = 254;
 const COMPANY_MAX = 255;

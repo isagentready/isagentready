@@ -145,6 +145,14 @@ API routes, under `/api/v1/monitoring`:
 
 The Worker serves the API contract at `/openapi.json`. `pnpm api:contract` checks it against `apps/api/contract/openapi.json`.
 
+## Email channels
+
+A new email channel sends a confirmation email. One mailbox gets at most 5 of
+these emails an hour, for all sites. One site sends at most 20 a day. Above a
+limit, `POST /sites/:site_id/channels` answers `429` with `Retry-After` and
+stores no channel. A replay of a known `request_id` does not count. When the
+limit cannot be checked, the route answers `503` and stores no channel.
+
 ## Webhook channels
 
 [Readiness badge and CI check](readiness-badge.md#set-up-monitoring) gives the commands that create a site and a policy.

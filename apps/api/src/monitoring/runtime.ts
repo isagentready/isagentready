@@ -18,6 +18,7 @@ import type { InvalidSecrets } from "@isagentready/monitoring/Errors";
 import { MonitoringSecrets, type MonitoringSecretsShape } from "@isagentready/monitoring/Secrets";
 import type {
   AccessRateLimiter,
+  ConfirmationLimiter,
   Mailer,
   MonitoringConfig,
   SecurityReporter,
@@ -44,6 +45,7 @@ export type MonitoringBaseServices =
   | MonitoringConfig
   | Throttle
   | AccessRateLimiter
+  | ConfirmationLimiter
   | WebsiteDirectory
   | SecurityReporter
   | DnsResolver

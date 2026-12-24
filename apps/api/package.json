@@ -15,6 +15,7 @@
     "@isagentready/benchmarks": "workspace:*",
     "@isagentready/db": "workspace:*",
     "@isagentready/discoverability": "workspace:*",
+    "@isagentready/email-address": "workspace:*",
     "@isagentready/i18n": "workspace:*",
     "@isagentready/leads": "workspace:*",
     "@isagentready/mail": "workspace:*",

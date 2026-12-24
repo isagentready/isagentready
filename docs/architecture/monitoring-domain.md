@@ -24,6 +24,7 @@ The package `packages/monitoring` holds the rules of monitoring between the data
 | `MonitoringConfig` | `Services.ts` | the public origin; `allowHttpWebhooks` is false in production | same |
 | `Mailer` | `Services.ts` | the e-mail provider, with a 15-second timeout | not used |
 | `AccessRateLimiter` | `Services.ts` | the access rate limit Durable Object (e-mail digest, scope, address) | not used |
+| `ConfirmationLimiter` | `Services.ts` | window counters on the quota Durable Objects: by mailbox and by site | not used |
 | `Throttle` | `Services.ts` | a Durable Object that admits one key per window | not used |
 | `ScanQuota` | `Services.ts` | the site Durable Object and the global scan quota | not used |
 | `WebsiteDirectory` | `Services.ts` | the URL rules and the website row of the scan pipeline | not used |

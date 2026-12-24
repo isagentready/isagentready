@@ -9,6 +9,7 @@
  * | `MonitoringConfig` | The public base URL of the site |
  * | `Mailer` | The e-mail provider (Resend) |
  * | `AccessRateLimiter` | The access rate limit Durable Object |
+ * | `ConfirmationLimiter` | Window counters on the quota Durable Objects |
  * | `Throttle` | A Durable Object that admits one key per window |
  * | `ScanQuota` | The site Durable Object and the global scan quota |
  * | `WebsiteDirectory` | The URL check and website row of the scan pipeline |
@@ -19,7 +20,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import type { WebsiteRow } from "@isagentready/db/Rows";
-import { InvalidInput, RateLimited } from "./Errors.ts";
+import { InvalidInput, type LimitUnavailable, RateLimited } from "./Errors.ts";
 
 /** Fixed configuration. */
 export class MonitoringConfig extends Context.Service<
@@ -66,6 +67,31 @@ export class AccessRateLimiter extends Context.Service<
 >()("@isagentready/monitoring/AccessRateLimiter") {
   static readonly unlimited: Layer.Layer<AccessRateLimiter> = Layer.succeed(AccessRateLimiter, {
     check: () => Effect.void,
+  });
+}
+
+/** One taken unit of the limits of `ConfirmationLimiter`. */
+export interface ConfirmationUnit {
+  /** Gives the unit back, when no confirmation e-mail goes out for it. */
+  readonly giveBack: Effect.Effect<void>;
+}
+
+/**
+ * The limit of the confirmation e-mails of new channels: by mailbox, over all
+ * sites, and by site.
+ */
+export class ConfirmationLimiter extends Context.Service<
+  ConfirmationLimiter,
+  {
+    readonly take: (input: {
+      readonly siteId: string;
+      /** The canonical key of the address. */
+      readonly emailKey: string;
+    }) => Effect.Effect<ConfirmationUnit, RateLimited | LimitUnavailable>;
+  }
+>()("@isagentready/monitoring/ConfirmationLimiter") {
+  static readonly unlimited: Layer.Layer<ConfirmationLimiter> = Layer.succeed(ConfirmationLimiter, {
+    take: () => Effect.succeed({ giveBack: Effect.void }),
   });
 }
 
