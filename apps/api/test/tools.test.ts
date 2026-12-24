@@ -4,9 +4,11 @@ import { ToolRateLimited } from "@isagentready/tools/errors";
 import { spendToolQuota } from "@isagentready/tools/quota";
 import type { ToolRunOutcome, ToolRunRequest } from "@isagentready/tools/wire";
 import * as Arr from "effect/Array";
+import * as Cause from "effect/Cause";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
@@ -30,6 +32,7 @@ import {
 } from "../src/tools/quota.ts";
 import {
   llmsDraft,
+  pasteRun,
   robotsFetch,
   robotsPaste,
   structuredDataFetch,
@@ -619,6 +622,145 @@ describe("review findings", () => {
       expect(log).toContain("Tools quota failed");
       expect(log).toContain("@isagentready/db/DatabaseError");
       expect(log).not.toContain("secret-value");
+    }),
+  );
+
+  it.effect("F08: a defect inside a paste tool after spending quota is not ToolsBusy", () =>
+    Effect.gen(function* () {
+      const { services } = yield* setup;
+      const lines: Array<string> = [];
+      const capture = Logger.layer([
+        Logger.map(Logger.formatJson, (line) => {
+          lines.push(line);
+        }),
+      ]);
+      const bug = new Error("parser bug");
+      const exit = yield* Effect.exit(
+        pasteRun(Effect.andThen(spendToolQuota("paste", caller), Effect.die(bug))).pipe(
+          Effect.provide(Layer.mergeAll(services, capture)),
+        ),
+      );
+      expect(Exit.isFailure(exit)).toBe(true);
+      if (Exit.isFailure(exit)) {
+        expect(Cause.squash(exit.cause)).toBe(bug);
+      }
+      expect(Arr.join(lines, "\n")).not.toContain("Tools quota failed");
+    }),
+  );
+
+  it.effect("F08: a failing quota refund keeps ToolsBusy and hides the error text", () =>
+    Effect.gen(function* () {
+      const { calls, services } = yield* setup;
+      const secretMessage = "quota refund failed at https://internal.example/do?token=secret-value";
+      const failingRefundQuota = Layer.succeed(ScanQuota, {
+        consume: () => Effect.succeed({ _tag: "Allowed" as const }),
+        refund: () =>
+          Effect.die(new DatabaseError({ operation: "quota.refund", message: secretMessage })),
+        refundOnce: () => Effect.void,
+      });
+      const lines: Array<string> = [];
+      const capture = Logger.layer([
+        Logger.map(Logger.formatJson, (line) => {
+          lines.push(line);
+        }),
+      ]);
+
+      const unavailableReply = yield* llmsDraft(caller, {
+        url: "example.com",
+        pagesLabel: "Pages",
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            services,
+            failingRefundQuota,
+            gateway(calls, Effect.fail(new ToolRunnerUnavailable({ reason: "provisioning" }))),
+            capture,
+          ),
+        ),
+      );
+      expect(unavailableReply).toEqual({ _tag: "Failed", failure: { _tag: "ToolsBusy" } });
+
+      const busyReply = yield* robotsFetch(caller, { url: "example.com", path: null }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            services,
+            failingRefundQuota,
+            gateway(calls, Effect.succeed({ _tag: "Busy" as const, stats })),
+            capture,
+          ),
+        ),
+      );
+      expect(busyReply).toEqual({ _tag: "Failed", failure: { _tag: "ToolsBusy" } });
+
+      const log = Arr.join(lines, "\n");
+      expect(log).toContain("Tools quota refund failed");
+      expect(log).toContain("@isagentready/db/DatabaseError");
+      expect(log).not.toContain("secret-value");
+    }),
+  );
+
+  it.effect("F08: an interrupt in quota consume propagates without logging", () =>
+    Effect.gen(function* () {
+      const { calls, services } = yield* setup;
+      const leases = yield* makeMemoryToolRunLeases;
+      const interruptingQuota = Layer.succeed(ScanQuota, {
+        consume: () => Effect.interrupt,
+        refund: () => Effect.void,
+        refundOnce: () => Effect.void,
+      });
+      const lines: Array<string> = [];
+      const capture = Logger.layer([
+        Logger.map(Logger.formatJson, (line) => {
+          lines.push(line);
+        }),
+      ]);
+      const address = "203.0.113.45";
+      const targetCaller = { sessionId: "s-f08-int", clientIp: address };
+
+      const fetchExit = yield* Effect.exit(
+        robotsFetch(targetCaller, { url: "example.com", path: null }).pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              services,
+              interruptingQuota,
+              Layer.succeed(ToolRunLeases, leases),
+              gateway(calls, Effect.die("not called")),
+              capture,
+            ),
+          ),
+        ),
+      );
+      expect(Exit.isFailure(fetchExit)).toBe(true);
+      if (Exit.isFailure(fetchExit)) {
+        expect(Cause.hasInterruptsOnly(fetchExit.cause)).toBe(true);
+      }
+
+      const pasteExit = yield* Effect.exit(
+        robotsPaste(targetCaller, {
+          body: "User-agent: GPTBot\nDisallow: /",
+          path: "/x",
+        }).pipe(Effect.provide(Layer.mergeAll(services, interruptingQuota, capture))),
+      );
+      expect(Exit.isFailure(pasteExit)).toBe(true);
+      if (Exit.isFailure(pasteExit)) {
+        expect(Cause.hasInterruptsOnly(pasteExit.cause)).toBe(true);
+      }
+      expect(lines).toEqual([]);
+
+      const after = yield* robotsFetch(targetCaller, { url: "example.com", path: null }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            services,
+            Layer.succeed(ToolRunLeases, leases),
+            gateway(
+              calls,
+              Effect.succeed({ _tag: "Robots" as const, result: robotsResult, stats }),
+              leases.release,
+            ),
+          ),
+        ),
+      );
+      expect(after).toEqual({ _tag: "Completed", result: robotsResult });
     }),
   );
 });

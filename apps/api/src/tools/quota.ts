@@ -18,11 +18,19 @@ import {
 } from "@isagentready/tools/quota";
 import { ToolRateLimited } from "@isagentready/tools/errors";
 import * as Arr from "effect/Array";
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import { HOUR_MS, refundUnits, ScanQuota } from "../scans/quota.ts";
+import { causeKind, HOUR_MS, refundUnits, ScanQuota } from "../scans/quota.ts";
+
+/** A quota counter call failed with a non-interrupt defect. */
+export class ToolQuotaUnavailable extends Schema.TaggedError<ToolQuotaUnavailable>()(
+  "@isagentready/api/ToolQuotaUnavailable",
+  { reason: Schema.String },
+) {}
 
 /**
  * The limits of the tool buckets. The default is `toolLimits`, the limits of
@@ -80,6 +88,11 @@ export const toolQuotaOnCounters = (requestId: string): Layer.Layer<ToolQuota, n
                       { requestId, units: 1 },
                     )
                     .pipe(
+                      Effect.catchCauseIf(
+                        (cause) => !Cause.hasInterruptsOnly(cause),
+                        (cause) =>
+                          Effect.die(new ToolQuotaUnavailable({ reason: causeKind(cause) })),
+                      ),
                       Effect.flatMap((result) =>
                         result._tag === "Denied"
                           ? Effect.fail(
