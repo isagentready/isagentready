@@ -11,7 +11,19 @@
  * Both are `HttpOnly`, `Secure`, `SameSite=Lax` session cookies with the
  * `__Host-` prefix. A token never reaches the HTML, a URL or a log.
  */
+import { Offer, OrderView } from "@isagentready/site-audit-page/model";
+import * as Schema from "effect/Schema";
 import type { ApiFetcher } from "./internal-api.ts";
+
+export type {
+  ComparisonView,
+  FindingView,
+  Offer,
+  OrderState,
+  OrderView,
+  Plan,
+  ReportView,
+} from "@isagentready/site-audit-page/model";
 
 /** The name of the owner cookie. */
 export const OWNER_COOKIE = "__Host-iar_audit_owner";
@@ -138,202 +150,10 @@ const field = (value: unknown, key: string): unknown =>
   typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
 
 const isString = (value: unknown): value is string => typeof value === "string";
-const isNumber = (value: unknown): value is number =>
-  typeof value === "number" && Number.isFinite(value);
-const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
-const isNullOr =
-  <A>(guard: (value: unknown) => value is A) =>
-  (value: unknown): value is A | null =>
-    value === null || guard(value);
-const isArrayOf =
-  <A>(guard: (value: unknown) => value is A) =>
-  (value: unknown): value is ReadonlyArray<A> =>
-    Array.isArray(value) && value.every(guard);
-const hasFields = (value: unknown, checks: Readonly<Record<string, (field: unknown) => boolean>>) =>
-  typeof value === "object" &&
-  value !== null &&
-  Object.entries(checks).every(([key, check]) => check(field(value, key)));
 
-/** A purchase option. */
-export type Plan = {
-  readonly id: string;
-  readonly amountCents: number;
-  readonly currency: string;
-  readonly maxPages: number;
-};
+const isOffer = Schema.is(Offer);
 
-export type Offer = { readonly available: boolean; readonly plans: ReadonlyArray<Plan> };
-
-const isPlan = (value: unknown): value is Plan =>
-  hasFields(value, { id: isString, amountCents: isNumber, currency: isString, maxPages: isNumber });
-
-const isOffer = (value: unknown): value is Offer =>
-  hasFields(value, { available: isBoolean, plans: isArrayOf(isPlan) });
-
-export type OrderState =
-  | "pending"
-  | "expired"
-  | "refunded"
-  | "queued"
-  | "running"
-  | "completed"
-  | "failed"
-  | "preparing";
-
-const orderStates: ReadonlyArray<string> = [
-  "pending",
-  "expired",
-  "refunded",
-  "queued",
-  "running",
-  "completed",
-  "failed",
-  "preparing",
-];
-
-const isOrderState = (value: unknown): value is OrderState =>
-  isString(value) && orderStates.includes(value);
-
-type Reference = { readonly title: string; readonly url: string };
-type Affected = { readonly url: string; readonly detail: string | null };
-
-export type FindingView = {
-  readonly id: string;
-  readonly title: string | null;
-  readonly recommendation: string | null;
-  readonly why: string | null;
-  readonly codeExample: string | null;
-  readonly references: ReadonlyArray<Reference>;
-  readonly affected: ReadonlyArray<Affected>;
-  readonly affectedTotal: number;
-};
-
-type PageView = {
-  readonly url: string;
-  readonly status: "completed" | "blocked" | "failed";
-  readonly score: number | null;
-  readonly error: string | null;
-};
-
-export type ReportView = {
-  readonly overallScore: number | null;
-  readonly scanned: number;
-  readonly unavailable: number;
-  readonly limit: number;
-  readonly truncated: boolean;
-  readonly methodologyVersion: string;
-  readonly coreFindings: ReadonlyArray<FindingView>;
-  readonly optionalFindings: ReadonlyArray<FindingView>;
-  readonly pages: ReadonlyArray<PageView>;
-  readonly pagesTotal: number;
-};
-
-export type ComparisonView = {
-  readonly comparable: boolean;
-  readonly coverageChanged: boolean;
-  readonly resolved: number;
-  readonly new: number;
-  readonly regressed: number;
-};
-
-/** The actions and notes that the order page shows. */
-type OrderFlags = {
-  readonly canResume: boolean;
-  readonly canStartNew: boolean;
-  readonly retryAvailable: boolean;
-  readonly retryExhausted: boolean;
-  readonly incomplete: boolean;
-  /** `true` while the page looks at the state again. */
-  readonly live: boolean;
-};
-
-/** The view of an order that the API Worker sends (`apps/api/src/siteAudits/view.ts`). */
-export type OrderView = OrderFlags & {
-  readonly id: string;
-  readonly url: string;
-  readonly state: OrderState;
-  readonly maxPages: number;
-  readonly progress: { readonly checked: number; readonly unavailable: number } | null;
-  /** The place of a queued run in the audit queue (1 is next), or `null`. */
-  readonly queuePlace: number | null;
-  readonly recheckUntil: number | null;
-  readonly report: ReportView | null;
-  readonly comparison: ComparisonView | null;
-};
-
-const isReference = (value: unknown): value is Reference =>
-  hasFields(value, { title: isString, url: isString });
-
-const isAffected = (value: unknown): value is Affected =>
-  hasFields(value, { url: isString, detail: isNullOr(isString) });
-
-const isFinding = (value: unknown): value is FindingView =>
-  hasFields(value, {
-    id: isString,
-    title: isNullOr(isString),
-    recommendation: isNullOr(isString),
-    why: isNullOr(isString),
-    codeExample: isNullOr(isString),
-    references: isArrayOf(isReference),
-    affected: isArrayOf(isAffected),
-    affectedTotal: isNumber,
-  });
-
-const isPageStatus = (value: unknown): value is PageView["status"] =>
-  value === "completed" || value === "blocked" || value === "failed";
-
-const isPage = (value: unknown): value is PageView =>
-  hasFields(value, {
-    url: isString,
-    status: isPageStatus,
-    score: isNullOr(isNumber),
-    error: isNullOr(isString),
-  });
-
-const isReport = (value: unknown): value is ReportView =>
-  hasFields(value, {
-    overallScore: isNullOr(isNumber),
-    scanned: isNumber,
-    unavailable: isNumber,
-    limit: isNumber,
-    truncated: isBoolean,
-    methodologyVersion: isString,
-    coreFindings: isArrayOf(isFinding),
-    optionalFindings: isArrayOf(isFinding),
-    pages: isArrayOf(isPage),
-    pagesTotal: isNumber,
-  });
-
-const isComparison = (value: unknown): value is ComparisonView =>
-  hasFields(value, {
-    comparable: isBoolean,
-    coverageChanged: isBoolean,
-    resolved: isNumber,
-    new: isNumber,
-    regressed: isNumber,
-  });
-
-const isProgress = (value: unknown): value is OrderView["progress"] =>
-  value === null || hasFields(value, { checked: isNumber, unavailable: isNumber });
-
-const isOrderView = (value: unknown): value is OrderView =>
-  hasFields(value, {
-    id: isString,
-    url: isString,
-    state: isOrderState,
-    maxPages: isNumber,
-    progress: isProgress,
-    queuePlace: isNullOr(isNumber),
-    canResume: isBoolean,
-    canStartNew: isBoolean,
-    retryAvailable: isBoolean,
-    retryExhausted: isBoolean,
-    recheckUntil: isNullOr(isNumber),
-    report: isNullOr(isReport),
-    incomplete: isBoolean,
-    comparison: isNullOr(isComparison),
-    live: isBoolean,
-  });
+const isOrderView = Schema.is(OrderView);
 
 /** The result of a call that a page shows. */
 type Loaded<A> =

@@ -17,6 +17,7 @@
     "@isagentready/scan-page": "workspace:*",
     "@isagentready/scan-progress": "workspace:*",
     "@isagentready/scanner": "workspace:*",
+    "@isagentready/site-audit-page": "workspace:*",
     "@isagentready/tools": "workspace:*",
     "@isagentready/ui": "workspace:*",
     "@tanstack/history": "1.162.5",

@@ -202,6 +202,7 @@ const view: OrderView = {
   id: orderId,
   url: `https://example.com/${hostile}`,
   state: "completed",
+  orderStatus: "paid",
   maxPages: 100,
   progress: null,
   queuePlace: null,

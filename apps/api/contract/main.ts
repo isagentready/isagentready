@@ -20,8 +20,10 @@
  */
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import type { JsonSchema } from "@isagentready/report/json-schema";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as FileSystem from "effect/FileSystem";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
@@ -32,6 +34,8 @@ import { contractDocument } from "../src/http/contract/document.ts";
 import { AcceptedDifference, compareDifferences, differences } from "./differences.ts";
 import { FlagAdditions, flagAdditions, flagDifferences } from "./flagAdditions.ts";
 import { ContractCheckError, oasdiffBinary, runCommand } from "./oasdiff.ts";
+import { webModelsDocument } from "./webModels.ts";
+import { breakingChanges } from "./webModelsCompatibility.ts";
 
 const decodeAccepted = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.Array(AcceptedDifference)),
@@ -129,6 +133,51 @@ const checkPageScans = (committedFile: string, producedFile: string) =>
     }
   });
 
+const JsonSchemaNode: Schema.Codec<JsonSchema> = Schema.Record(
+  Schema.String,
+  Schema.Union([
+    Schema.String,
+    Schema.Finite,
+    Schema.Boolean,
+    Schema.Null,
+    Schema.suspend(() => JsonSchemaNode),
+    Schema.Array(
+      Schema.Union([
+        Schema.String,
+        Schema.Finite,
+        Schema.Boolean,
+        Schema.Null,
+        Schema.suspend(() => JsonSchemaNode),
+      ]),
+    ),
+  ]),
+);
+const decodeWebModels = Schema.decodeUnknownEffect(Schema.fromJsonString(JsonSchemaNode));
+
+/** The committed wire-model snapshot must match the live schemas with no breaking change. */
+const checkWebModels = (committedFile: string, producedFile: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const live = webModelsDocument();
+    yield* writeProduced(producedFile, live);
+    const committed = yield* Effect.flatMap(fs.readFileString(committedFile), decodeWebModels);
+    const breaking = breakingChanges(committed, live);
+    yield* Effect.forEach(breaking, (change) =>
+      Console.error(`web models breaking (${change.kind}) at ${change.path}: ${change.detail}`),
+    );
+    if (breaking.length > 0) {
+      return yield* fail(
+        `Live internal Worker wire models introduce breaking changes against ${committedFile}.`,
+      );
+    }
+    const produced = yield* Effect.flatMap(encodeJson(live), decodeWebModels);
+    if (!Equal.equals(committed, produced)) {
+      return yield* fail(
+        `Live internal Worker wire models differ from ${committedFile}. When the change is intended, copy ${producedFile} to it.`,
+      );
+    }
+  });
+
 const program = Effect.gen(function* () {
   const path = yield* Path.Path;
   const root = path.resolve(import.meta.dirname, "../../..");
@@ -148,8 +197,12 @@ const program = Effect.gen(function* () {
     path.join(import.meta.dirname, "page-scans.json"),
     path.join(cache, "page-scans.json"),
   );
+  yield* checkWebModels(
+    path.join(import.meta.dirname, "web-models.json"),
+    path.join(cache, "web-models.json"),
+  );
   yield* Console.log(
-    `The produced document matches the contract (${accepted} accepted differences). The additions of page scans match page-scans.json.`,
+    `The produced document matches the contract (${accepted} accepted differences). The additions of page scans match page-scans.json. Internal Worker wire models match web-models.json.`,
   );
 }).pipe(
   Effect.mapError((error) => (Schema.is(ContractCheckError)(error) ? error : fail(String(error)))),

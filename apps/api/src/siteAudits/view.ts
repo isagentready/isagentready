@@ -11,6 +11,13 @@
 import type { SiteAuditOrderRow, SiteAuditRunRow } from "@isagentready/db/Rows";
 import { MAX_ATTEMPTS } from "@isagentready/db/SiteAudits";
 import type { OrderWithRuns } from "@isagentready/db/SiteAudits";
+import type {
+  ComparisonView,
+  FindingView,
+  OrderState,
+  OrderView,
+  ReportView,
+} from "@isagentready/site-audit-page/model";
 import type { AuditReport, Finding } from "@isagentready/site-audits/report";
 import { isTrustedCheckoutUrl } from "@isagentready/site-audits/stripe";
 import * as Arr from "effect/Array";
@@ -32,79 +39,6 @@ const viewBounds = {
   /** References per repair task. */
   references: 10,
 } as const;
-
-type OrderState =
-  | "pending"
-  | "expired"
-  | "refunded"
-  | "queued"
-  | "running"
-  | "completed"
-  | "failed"
-  | "preparing";
-
-interface FindingView {
-  readonly id: string;
-  readonly title: string | null;
-  readonly recommendation: string | null;
-  readonly why: string | null;
-  readonly codeExample: string | null;
-  /** Only `http` and `https` references. */
-  readonly references: ReadonlyArray<{ readonly title: string; readonly url: string }>;
-  readonly affected: ReadonlyArray<{ readonly url: string; readonly detail: string | null }>;
-  readonly affectedTotal: number;
-}
-
-interface PageView {
-  readonly url: string;
-  readonly status: "completed" | "blocked" | "failed";
-  readonly score: number | null;
-  readonly error: string | null;
-}
-
-interface ReportView {
-  readonly overallScore: number | null;
-  readonly scanned: number;
-  readonly unavailable: number;
-  readonly limit: number;
-  readonly truncated: boolean;
-  readonly methodologyVersion: string;
-  readonly coreFindings: ReadonlyArray<FindingView>;
-  readonly optionalFindings: ReadonlyArray<FindingView>;
-  readonly pages: ReadonlyArray<PageView>;
-  readonly pagesTotal: number;
-}
-
-interface ComparisonView {
-  readonly comparable: boolean;
-  readonly coverageChanged: boolean;
-  readonly resolved: number;
-  readonly new: number;
-  readonly regressed: number;
-}
-
-interface OrderView {
-  readonly id: string;
-  readonly url: string;
-  readonly state: OrderState;
-  readonly orderStatus: SiteAuditOrderRow["status"];
-  readonly maxPages: number;
-  /** Progress of a running run: pages checked, pages unavailable. */
-  readonly progress: { readonly checked: number; readonly unavailable: number } | null;
-  /** The place of a queued run in the audit queue (1 is next), or `null`. */
-  readonly queuePlace: number | null;
-  readonly canResume: boolean;
-  readonly canStartNew: boolean;
-  readonly retryAvailable: boolean;
-  readonly retryExhausted: boolean;
-  /** The end of the recheck window in milliseconds, when a recheck is possible. */
-  readonly recheckUntil: number | null;
-  readonly report: ReportView | null;
-  readonly incomplete: boolean;
-  readonly comparison: ComparisonView | null;
-  /** `true` while the page must look again: payment, queue or crawl. */
-  readonly live: boolean;
-}
 
 /** The reports that the view needs, by run id. */
 export type ReportsByRun = ReadonlyMap<string, AuditReport>;
