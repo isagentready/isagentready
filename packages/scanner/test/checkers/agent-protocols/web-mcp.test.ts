@@ -533,7 +533,7 @@ describe("4.1 WebMCP real-world adapter shapes", () => {
     Effect.gen(function* () {
       const checkpoint = yield* declarativeOf(
         page(
-          '<script>window.toolManager.registerTool({ name: "search", naturalLanguageProperties: { description: "Search products", inputSchema: { type: "object" } }, execute: async (input) => ({ results: [] }) });</script>',
+          '<script>window.toolManager.registerTool({ name: "search", naturalLanguageProperties: { description: "Search products", inputSchema: { type: "object" }, outputSchema: { type: "object" } }, execute: async (input) => ({ results: [] }) });</script>',
         ),
       );
       expectPass(checkpoint);
@@ -582,7 +582,7 @@ await window.toolManager.registerTool({
       expectPass(
         yield* declarativeOf(
           page(
-            '<script type="module">await window?.toolManager?.registerTool({ name: "search_docs", naturalLanguageProperties: { description: "Search documentation" }, execute: async () => ({ results: [] }) });</script>',
+            '<script type="module">await window?.toolManager?.registerTool({ name: "search_docs", naturalLanguageProperties: { description: "Search documentation", inputSchema: { type: "object" }, outputSchema: { type: "object" } }, execute: async () => ({ results: [] }) });</script>',
           ),
         ),
       );
@@ -595,7 +595,7 @@ await window.toolManager.registerTool({
         '<html><head><script src="/assets/tools.js"></script></head><body><p>Hello</p></body></html>',
         {
           "https://example.com/assets/tools.js": js(
-            'window.toolManager.registerTool({ name: "get_pricing", naturalLanguageProperties: { description: "Get pricing information" }, execute: async () => ({ prices: [] }) });',
+            'window.toolManager.registerTool({ name: "get_pricing", naturalLanguageProperties: { description: "Get pricing information", inputSchema: { type: "object" }, outputSchema: { type: "object" } }, execute: async () => ({ prices: [] }) });',
           ),
         },
       );
@@ -625,7 +625,7 @@ await window.toolManager.registerTool({
       expectPartial(
         yield* declarativeOf(
           page(
-            '<script>window.toolManager.registerTool({ name: "search", naturalLanguageProperties: { description: "Search products" }, execute: searchProducts }); window.toolManager.registerTool({ name: "search", naturalLanguageProperties: { description: "Search docs" }, execute: searchDocs });</script>',
+            '<script>window.toolManager.registerTool({ name: "search", naturalLanguageProperties: { description: "Search products", inputSchema: { type: "object" }, outputSchema: { type: "object" } }, execute: searchProducts }); window.toolManager.registerTool({ name: "search", naturalLanguageProperties: { description: "Search docs", inputSchema: { type: "object" }, outputSchema: { type: "object" } }, execute: searchDocs });</script>',
           ),
         ),
       );
@@ -637,7 +637,7 @@ await window.toolManager.registerTool({
       expectPass(
         yield* declarativeOf(
           page(
-            '<script>if (window.toolManager) { window.toolManager.registerTool({ name: "search", naturalLanguageProperties: { description: "Search products" }, execute: searchProducts }); } else if (document.modelContext) { document.modelContext.registerTool({ name: "search", description: "Search products", execute: searchProducts }); }</script>',
+            '<script>if (window.toolManager) { window.toolManager.registerTool({ name: "search", naturalLanguageProperties: { description: "Search products", inputSchema: { type: "object" }, outputSchema: { type: "object" } }, execute: searchProducts }); } else if (document.modelContext) { document.modelContext.registerTool({ name: "search", description: "Search products", execute: searchProducts }); }</script>',
           ),
         ),
       );
@@ -647,10 +647,10 @@ await window.toolManager.registerTool({
   it.effect("dual registration with a reused alias name passes in either branch order", () =>
     Effect.gen(function* () {
       const tmFirst = page(
-        '<script>if (window.toolManager) { const c = window.toolManager; c.registerTool({ name: "search", naturalLanguageProperties: { description: "Search products" }, execute: searchProducts }); } else if (document.modelContext) { const c = document.modelContext; c.registerTool({ name: "search", description: "Search products", execute: searchProducts }); }</script>',
+        '<script>if (window.toolManager) { const c = window.toolManager; c.registerTool({ name: "search", naturalLanguageProperties: { description: "Search products", inputSchema: { type: "object" }, outputSchema: { type: "object" } }, execute: searchProducts }); } else if (document.modelContext) { const c = document.modelContext; c.registerTool({ name: "search", description: "Search products", execute: searchProducts }); }</script>',
       );
       const mcFirst = page(
-        '<script>if (document.modelContext) { const c = document.modelContext; c.registerTool({ name: "search", description: "Search products", execute: searchProducts }); } else if (window.toolManager) { const c = window.toolManager; c.registerTool({ name: "search", naturalLanguageProperties: { description: "Search products" }, execute: searchProducts }); }</script>',
+        '<script>if (document.modelContext) { const c = document.modelContext; c.registerTool({ name: "search", description: "Search products", execute: searchProducts }); } else if (window.toolManager) { const c = window.toolManager; c.registerTool({ name: "search", naturalLanguageProperties: { description: "Search products", inputSchema: { type: "object" }, outputSchema: { type: "object" } }, execute: searchProducts }); }</script>',
       );
       expectPass(yield* declarativeOf(tmFirst));
       expectPass(yield* declarativeOf(mcFirst));
@@ -661,10 +661,10 @@ await window.toolManager.registerTool({
     ["<script>this.toolManager.registerTool(new PencilTool());</script>"],
     ["<script>const toolManager = new ToolManager(); toolManager.registerTool(brush);</script>"],
     [
-      '<script>mywindow.toolManager.registerTool({ name: "search", naturalLanguageProperties: { description: "Search" }, execute: f });</script>',
+      '<script>mywindow.toolManager.registerTool({ name: "search", naturalLanguageProperties: { description: "Search", inputSchema: { type: "object" }, outputSchema: { type: "object" } }, execute: f });</script>',
     ],
     [
-      '<script>this.window.toolManager.registerTool({ name: "search", naturalLanguageProperties: { description: "Search" }, execute: f });</script>',
+      '<script>this.window.toolManager.registerTool({ name: "search", naturalLanguageProperties: { description: "Search", inputSchema: { type: "object" }, outputSchema: { type: "object" } }, execute: f });</script>',
     ],
   ])("does not treat unrelated toolManager or prefixed window as WebMCP %#", ([body]) =>
     Effect.gen(function* () {
@@ -697,7 +697,7 @@ await window.toolManager.registerTool({
       );
       const text: Record<string, TextResult> = {
         "https://example.com/js/toolmanager.js": js(
-          "window.toolManager.registerTool({name: 'lookup_page', naturalLanguageProperties: {description: 'Look up a page'}, execute: async () => ({})})",
+          "window.toolManager.registerTool({name: 'lookup_page', naturalLanguageProperties: {description: 'Look up a page', inputSchema: {type: 'object'}, outputSchema: {type: 'object'}}, execute: async () => ({})})",
         ),
       };
       for (let index = 1; index <= 6; index += 1) {

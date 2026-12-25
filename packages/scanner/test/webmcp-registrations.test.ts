@@ -155,7 +155,74 @@ context.registerTool(tool, {signal});`);
       `window.toolManager.registerTool({ name: "search", description: "Search products", execute: f });`,
     );
     expect(registration.valid).toBe(false);
-    expect(registration.issues).toEqual(["description"]);
+    expect(registration.issues).toEqual(["description", "input_schema", "output_schema"]);
+  });
+
+  it("requires both inputSchema and outputSchema inside naturalLanguageProperties", () => {
+    const missingInput = only(`window.toolManager.registerTool({
+  name: "search",
+  naturalLanguageProperties: {
+    description: "Search products",
+    outputSchema: {type: "object"}
+  },
+  execute: f
+});`);
+    expect(missingInput.valid).toBe(false);
+    expect(missingInput.issues).toEqual(["input_schema"]);
+
+    const missingOutput = only(`window.toolManager.registerTool({
+  name: "search",
+  naturalLanguageProperties: {
+    description: "Search products",
+    inputSchema: {type: "object"}
+  },
+  execute: f
+});`);
+    expect(missingOutput.valid).toBe(false);
+    expect(missingOutput.issues).toEqual(["output_schema"]);
+  });
+
+  it("strips leading comments inside naturalLanguageProperties and annotations", () => {
+    const found = registrations(
+      `window.toolManager.registerTool({
+  name: "search",
+  naturalLanguageProperties: {
+    // agent-facing description
+    description: "Search products",
+    inputSchema: {type: "object"},
+    outputSchema: {type: "object"},
+    annotations: {
+      // side-effect hint
+      effectHint: "none",
+      // output trust hint
+      outputTrustHint: "trusted"
+    }
+  },
+  execute: f
+});`,
+      "property_or_method",
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]?.valid).toBe(true);
+    expect(found[0]?.description).toBe("Search products");
+    expect(found[0]?.effect_hint).toBe("none");
+    expect(found[0]?.output_trust_hint).toBe("trusted");
+  });
+
+  it("does not treat outputTrustHint unknown as an explicit trust annotation", () => {
+    const registration = only(`window.toolManager.registerTool({
+  name: "search",
+  naturalLanguageProperties: {
+    description: "Search products",
+    inputSchema: {type: "object"},
+    outputSchema: {type: "object"},
+    annotations: {effectHint: "none", outputTrustHint: "unknown"}
+  },
+  execute: f
+});`);
+    expect(registration.valid).toBe(true);
+    expect(registration.effect_hint).toBe("none");
+    expect(registration.output_trust_hint).toBeNull();
   });
 
   it("rejects an invalid outputSchema inside naturalLanguageProperties", () => {
@@ -163,6 +230,7 @@ context.registerTool(tool, {signal});`);
   name: "search",
   naturalLanguageProperties: {
     description: "Search products",
+    inputSchema: {type: "object"},
     outputSchema: "not-an-object"
   },
   execute: f
@@ -173,17 +241,17 @@ context.registerTool(tool, {signal});`);
   });
 
   it("accepts window.toolManager optional chaining, whitespace, and aliases", () => {
+    const validNl =
+      "naturalLanguageProperties: {description: 'b', inputSchema: {type: 'object'}, outputSchema: {type: 'object'}}";
     expect(
-      registrations(
-        "window ?. toolManager ?. registerTool ({name: 'a', naturalLanguageProperties: {description: 'b'}, execute: f})",
-      ),
+      registrations(`window ?. toolManager ?. registerTool ({name: 'a', ${validNl}, execute: f})`),
     ).toHaveLength(1);
     const aliased = only(
-      "const tm = window.toolManager; tm.registerTool({name: 'a', naturalLanguageProperties: {description: 'b'}, execute: f});",
+      `const tm = window.toolManager; tm.registerTool({name: 'a', ${validNl}, execute: f});`,
     );
     expect(aliased.valid).toBe(true);
     const fallback = only(
-      "const api = window.toolManager ?? document.modelContext; api?.registerTool({name: 'a', naturalLanguageProperties: {description: 'b'}, execute: f});",
+      `const api = window.toolManager ?? document.modelContext; api?.registerTool({name: 'a', ${validNl}, execute: f});`,
     );
     expect(fallback.valid).toBe(true);
   });

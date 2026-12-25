@@ -907,7 +907,13 @@ describe("5.10 tool definition security", () => {
       name: "search",
       naturalLanguageProperties: {
         description: "Search products",
-        annotations: {effectHint: "none", outputTrustHint: "trusted"}
+        inputSchema: {type: "object"},
+        outputSchema: {type: "object"},
+        annotations: {
+          // read-only tool
+          effectHint: "none",
+          outputTrustHint: "trusted"
+        }
       },
       execute: async () => ({results: []})
     }, {exposedToOrigins: ["https://app.example"], signal: controller.signal});
@@ -929,6 +935,8 @@ describe("5.10 tool definition security", () => {
       name: "search",
       naturalLanguageProperties: {
         description: "Search products",
+        inputSchema: {type: "object"},
+        outputSchema: {type: "object"},
         annotations: {effectHint: "none", outputTrustHint: "trusted"}
       },
       execute: async () => ({results: []})

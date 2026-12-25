@@ -633,7 +633,7 @@ const nestedProperties = (value: PropertyValue, budget: Budget): ReadonlyArray<s
 };
 
 const effectHints = new Set(["none", "modifies", "consequential"]);
-const outputTrustHints = new Set(["trusted", "unknown", "untrusted"]);
+const outputTrustHints = new Set(["trusted", "untrusted"]);
 
 const enumStringValue = (value: PropertyValue, allowed: ReadonlySet<string>): string | null => {
   const parsed = stringValue(value);
@@ -702,19 +702,26 @@ const optionExposedOrigins = (
       ]
     : exposedOrigins(propertyValue(optionProperties, "exposedTo"));
 
+const isSchemaIssue = (status: InputSchemaStatus, required: boolean): boolean =>
+  status === "invalid" || (required && status === "absent");
+
+const cleanEntries = (parts: ReadonlyArray<string>, strip: boolean): ReadonlyArray<string> =>
+  strip ? Arr.map(parts, withoutLeadingComments) : parts;
+
 const definitionIssues = (
   name: string | null,
   description: string | null,
   executable: boolean,
   inputSchema: InputSchemaStatus,
   outputSchema: InputSchemaStatus,
+  isToolManager: boolean,
 ): ReadonlyArray<RegistrationIssue> => [
   ...(name === null ? ["name" as const] : []),
   ...(name !== null && !isValidToolName(name) ? ["name_format" as const] : []),
   ...(description === null ? ["description" as const] : []),
   ...(executable ? [] : ["execute" as const]),
-  ...(inputSchema === "invalid" ? ["input_schema" as const] : []),
-  ...(outputSchema === "invalid" ? ["output_schema" as const] : []),
+  ...(isSchemaIssue(inputSchema, isToolManager) ? ["input_schema" as const] : []),
+  ...(isSchemaIssue(outputSchema, isToolManager) ? ["output_schema" as const] : []),
 ];
 
 const analyzeDefinition = (
@@ -724,12 +731,14 @@ const analyzeDefinition = (
   executeRule: CheckerRules["webMcpExecute"],
   receiverIface: WebMcpInterface,
 ): Registration => {
-  const parts = splitTopLevel(body, budget);
-  const entries =
-    executeRule === "property_or_method" ? Arr.map(parts, withoutLeadingComments) : parts;
+  const stripComments = executeRule === "property_or_method";
+  const entries = cleanEntries(splitTopLevel(body, budget), stripComments);
   const isToolManager = receiverIface === "window.toolManager";
   const metadataEntries = isToolManager
-    ? nestedProperties(propertyValue(entries, "naturalLanguageProperties"), budget)
+    ? cleanEntries(
+        nestedProperties(propertyValue(entries, "naturalLanguageProperties"), budget),
+        stripComments,
+      )
     : entries;
   const name = stringValue(propertyValue(entries, "name"));
   const description = stringValue(propertyValue(metadataEntries, "description"));
@@ -738,9 +747,19 @@ const analyzeDefinition = (
   const outputSchema = isToolManager
     ? inputSchemaStatus(propertyValue(metadataEntries, "outputSchema"))
     : "absent";
-  const annotations = nestedProperties(propertyValue(metadataEntries, "annotations"), budget);
+  const annotations = cleanEntries(
+    nestedProperties(propertyValue(metadataEntries, "annotations"), budget),
+    stripComments || isToolManager,
+  );
   const optionProperties = nestedProperties(options, budget);
-  const issues = definitionIssues(name, description, executable, inputSchema, outputSchema);
+  const issues = definitionIssues(
+    name,
+    description,
+    executable,
+    inputSchema,
+    outputSchema,
+    isToolManager,
+  );
   return {
     valid: issues.length === 0,
     issues,
