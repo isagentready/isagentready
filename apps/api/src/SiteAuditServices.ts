@@ -10,6 +10,7 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import * as Layer from "effect/Layer";
 import * as Str from "effect/String";
 import { AuditRunnerHost } from "./AuditRunnerHost.ts";
+import { causeLogFields } from "./http/frame/defect.ts";
 import type { RequestQuota } from "./http/frame/rateLimit.ts";
 import { databaseLayer, documentBucketLayer, type ScanBindings } from "./ScanServices.ts";
 import { dohDestinationCheck } from "./siteAudits/destination.ts";
@@ -92,7 +93,7 @@ const runnerGatewayLayer = (bindings: SiteAuditBindings) =>
             .pipe(
               Effect.catchCause((cause) =>
                 Effect.logWarning("Audit runner stop failed").pipe(
-                  Effect.annotateLogs({ runId, cause }),
+                  Effect.annotateLogs({ runId, ...causeLogFields(cause) }),
                 ),
               ),
               Effect.provideContext(context),
@@ -142,7 +143,7 @@ const workflowsLayer = (workflow: AuditWorkflowClient) =>
           // The stale-audit check starts a queued run without a live workflow after 5 minutes.
           Effect.catchCause((cause) =>
             Effect.logWarning("Audit workflow start failed").pipe(
-              Effect.annotateLogs({ runId: payload.runId, cause }),
+              Effect.annotateLogs({ runId: payload.runId, ...causeLogFields(cause) }),
             ),
           ),
           Effect.provideContext(context),

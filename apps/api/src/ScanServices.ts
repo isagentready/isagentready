@@ -27,6 +27,7 @@ import * as Option from "effect/Option";
 import * as Record from "effect/Record";
 import { FaviconFetcher, FaviconStore, type StoredFavicon } from "./favicon/faviconCache.ts";
 import { fetchFavicon } from "./favicon/faviconFetch.ts";
+import { causeLogFields } from "./http/frame/defect.ts";
 import { RequestQuota } from "./http/frame/rateLimit.ts";
 import { ScanAdmission } from "./scans/admission.ts";
 import { ScanControl, stopEach } from "./scans/cancel.ts";
@@ -210,7 +211,9 @@ const faviconStoreLayer = (bindings: ScanBindings) =>
         bindings.bucket.put(key, body, { httpMetadata: { contentType } }).pipe(
           Effect.asVoid,
           Effect.catchCause((cause) =>
-            Effect.logWarning("Favicon store failed").pipe(Effect.annotateLogs({ cause })),
+            Effect.logWarning("Favicon store failed").pipe(
+              Effect.annotateLogs({ ...causeLogFields(cause) }),
+            ),
           ),
           Effect.provideContext(context),
         );
@@ -243,7 +246,7 @@ const progressSinkLayer = (bindings: ScanBindings) =>
             .pipe(
               Effect.catchCause((cause) =>
                 Effect.logWarning("Progress publish failed").pipe(
-                  Effect.annotateLogs({ scanId, cause }),
+                  Effect.annotateLogs({ scanId, ...causeLogFields(cause) }),
                 ),
               ),
               Effect.provideContext(context),
@@ -378,7 +381,9 @@ export const requestQuotaLayer = (
               // The quota is a guard. When its object fails, the request goes on.
               Effect.catchCause((cause) =>
                 Effect.as(
-                  Effect.logWarning("Request quota failed").pipe(Effect.annotateLogs({ cause })),
+                  Effect.logWarning("Request quota failed").pipe(
+                    Effect.annotateLogs({ ...causeLogFields(cause) }),
+                  ),
                   { _tag: "Allowed" as const, remaining: limit, resetSeconds: 3600 },
                 ),
               ),

@@ -41,6 +41,7 @@ import {
   sendBenchmarkJobs,
 } from "./benchmarksRuntime/messages.ts";
 import type { ParsedBody } from "./http/frame/body.ts";
+import { causeLogFields } from "./http/frame/defect.ts";
 import { runDailyOutcomesSweep } from "./outcomesRuntime/cron.ts";
 import type { InitiationSettings, ScanWorkflows } from "./scans/initiation.ts";
 import type { ProgressSink } from "./scans/pipeline.ts";
@@ -172,7 +173,9 @@ export const benchmarksOutcomesRuntime = (
         Effect.asVoid,
         Effect.provide(benchmarkServices),
         Effect.catchCause((cause) =>
-          Effect.logError("Benchmark sweep failed").pipe(Effect.annotateLogs({ cause })),
+          Effect.logError("Benchmark sweep failed").pipe(
+            Effect.annotateLogs({ ...causeLogFields(cause) }),
+          ),
         ),
       ),
     );
@@ -183,7 +186,9 @@ export const benchmarksOutcomesRuntime = (
         Effect.asVoid,
         Effect.provide(outcomesServices),
         Effect.catchCause((cause) =>
-          Effect.logError("Outcomes daily sweep failed").pipe(Effect.annotateLogs({ cause })),
+          Effect.logError("Outcomes daily sweep failed").pipe(
+            Effect.annotateLogs({ ...causeLogFields(cause) }),
+          ),
         ),
       ),
     );

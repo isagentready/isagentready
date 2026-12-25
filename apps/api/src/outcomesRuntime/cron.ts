@@ -16,6 +16,7 @@ import {
   type SourceRefused,
 } from "@isagentready/outcomes/sources";
 import * as Effect from "effect/Effect";
+import { causeLogFields } from "../http/frame/defect.ts";
 
 /** Batch sizes inside `Outcomes.applyRetention`. */
 export const RETENTION_IMPORT_BATCH_LIMIT = 500;
@@ -108,7 +109,9 @@ export const runDailyOutcomesSweep: Effect.Effect<
     ),
     Effect.catchCause((cause) =>
       Effect.as(
-        Effect.logError("Crawler source refresh failed").pipe(Effect.annotateLogs({ cause })),
+        Effect.logError("Crawler source refresh failed").pipe(
+          Effect.annotateLogs({ ...causeLogFields(cause) }),
+        ),
         false,
       ),
     ),
@@ -117,7 +120,9 @@ export const runDailyOutcomesSweep: Effect.Effect<
     Effect.as(true),
     Effect.catchCause((cause) =>
       Effect.as(
-        Effect.logError("Outcomes retention failed").pipe(Effect.annotateLogs({ cause })),
+        Effect.logError("Outcomes retention failed").pipe(
+          Effect.annotateLogs({ ...causeLogFields(cause) }),
+        ),
         false,
       ),
     ),

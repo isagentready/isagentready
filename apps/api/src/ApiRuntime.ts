@@ -15,6 +15,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
+import { causeLogFields } from "./http/frame/defect.ts";
 import { frame } from "./http/frame/frame.ts";
 import { routePath } from "./http/frame/routePath.ts";
 import { INTERNAL_SECRET_HEADER, internalAllowed } from "./http/frame/internal.ts";
@@ -388,14 +389,18 @@ export const apiRuntime = Effect.gen(function* () {
     const pageCleanup = cleanupPageScans(defaultCleanupSettings).pipe(
       Effect.provide(services),
       Effect.catchCause((cause) =>
-        Effect.logError("Page scan cleanup failed").pipe(Effect.annotateLogs({ cause })),
+        Effect.logError("Page scan cleanup failed").pipe(
+          Effect.annotateLogs({ ...causeLogFields(cause) }),
+        ),
       ),
     );
     yield* Cloudflare.Workers.cron("* * * * *", () =>
       cleanupScans(defaultCleanupSettings).pipe(
         Effect.provide(services),
         Effect.catchCause((cause) =>
-          Effect.logError("Scan cleanup failed").pipe(Effect.annotateLogs({ cause })),
+          Effect.logError("Scan cleanup failed").pipe(
+            Effect.annotateLogs({ ...causeLogFields(cause) }),
+          ),
         ),
         Effect.andThen(pageScansEnabled ? pageCleanup : Effect.void),
         Effect.ensuring(flushCoverage),
@@ -407,7 +412,9 @@ export const apiRuntime = Effect.gen(function* () {
         Effect.asVoid,
         Effect.provide(services),
         Effect.catchCause((cause) =>
-          Effect.logError("Ranking backfill failed").pipe(Effect.annotateLogs({ cause })),
+          Effect.logError("Ranking backfill failed").pipe(
+            Effect.annotateLogs({ ...causeLogFields(cause) }),
+          ),
         ),
         Effect.ensuring(flushCoverage),
       ),
@@ -419,7 +426,9 @@ export const apiRuntime = Effect.gen(function* () {
         Effect.provideService(AuditPipelineConfig, auditPipelineSettings),
         Effect.provide(auditServices),
         Effect.catchCause((cause) =>
-          Effect.logError("Audit sweep failed").pipe(Effect.annotateLogs({ cause })),
+          Effect.logError("Audit sweep failed").pipe(
+            Effect.annotateLogs({ ...causeLogFields(cause) }),
+          ),
         ),
         Effect.ensuring(flushCoverage),
       ),

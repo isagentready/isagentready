@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { causeLogFields } from "../http/frame/defect.ts";
 import { PageScansEnabled } from "./kind.ts";
 import { ProgressSink } from "./pipeline.ts";
 
@@ -132,7 +133,9 @@ export const stopEach = <E, R>(
     (stop) =>
       stop.pipe(
         Effect.catchCause((cause) =>
-          Effect.logWarning("Scan stop part failed").pipe(Effect.annotateLogs({ scanId, cause })),
+          Effect.logWarning("Scan stop part failed").pipe(
+            Effect.annotateLogs({ scanId, ...causeLogFields(cause) }),
+          ),
         ),
       ),
     { discard: true },
@@ -147,6 +150,8 @@ export const stopQuietly = (control: ScanControl["Service"], scanId: string): Ef
     .stop(scanId)
     .pipe(
       Effect.catchCause((cause) =>
-        Effect.logWarning("Scan stop failed").pipe(Effect.annotateLogs({ scanId, cause })),
+        Effect.logWarning("Scan stop failed").pipe(
+          Effect.annotateLogs({ scanId, ...causeLogFields(cause) }),
+        ),
       ),
     );
