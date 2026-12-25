@@ -1,6 +1,6 @@
 # Product domains in TypeScript
 
-Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/...` and `*.exs`) are not in this repository.
+Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/isagentready/...` and `*.exs`) are not in this repository.
 
 This document describes the domain logic of six product areas. Each area is one package. The Worker endpoints, the workflows and the pages call these packages. They do not repeat a rule of a package.
 

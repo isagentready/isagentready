@@ -1,6 +1,6 @@
 # Web routes
 
-Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/...` and `*.exs`) are not in this repository.
+Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/isagentready/...` and `*.exs`) are not in this repository.
 
 This table lists each route of the Phoenix router (`lib/isagentready_web/router.ex`) and its place in the TypeScript workspace. It also lists the new routes. The URLs are the same as in Phoenix. [Rankings and compare pages](rankings-pages.md) describes the rankings and compare routes. The site ranks in search, so each path, each redirect and each status code stays the same.
 

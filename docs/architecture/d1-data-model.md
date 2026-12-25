@@ -1,6 +1,6 @@
 # D1 data model
 
-Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/...` and `*.exs`) are not in this repository.
+Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/isagentready/...` and `*.exs`) are not in this repository.
 
 This document describes the relational data on D1 and the scan documents on R2. It gives the change for each table and column, the stored projections, the replacement for each PostgreSQL feature, the D1 limits, the indexes and the size. The copy from PostgreSQL is complete. Its tool and its document (`tools/etl`, `d1-data-conversion.md`) are not in this repository.
 
@@ -982,7 +982,7 @@ Write order at completion: the scan Workflow writes the R2 object first, then ru
 | `scans.ranking_overall_score`, `ranking_letter_grade`, `ranking_profile_results`, `ranking_v1_profile_results`, `ranking_projection_version` | The completion batch writes them. The application computes them from the scan document with the canonical projection (`rankingProjection` in `apps/api/src/scans/document.ts`). A scan with a report 4.0 headline gets version 3 and `ranking_headline`. Every other scan gets version 2. A Cron Trigger job (`apps/api/src/scans/backfill.ts`) reads the document of each `2027-01` scan below version 3 and writes its projection. When a document is not readable, `ranking_retry_at` holds the time of the next try. | `Scanning.stale_ranking_projections/1`, which projects old rows on read. All 14 599 converted scans had version 2 (measured), so the TypeScript port has no read fallback. |
 | `scans.stable_core_score` | The completion batch writes the integer `score_components.stable_core.score`, or NULL when the value is not an integer. | The fragment on `score_components` in `RecommendedBaseline.eligible/2`. The filter becomes `(overall_score IS NOT NULL OR stable_core_score IS NOT NULL)`. 7 100 scans have the value (measured). |
 | `ranking_score_counts` | Triggers on `websites` count the ranked websites per industry and score. The industry `''` is the total. | The totals and the statistics of the rankings pages |
-| `ranked_category_scores`, `ranking_category_counts` | Triggers on `websites` and `scan_categories` store the percentage of each category of a ranked website, and count these rows per category, industry and score. | The category sort and its totals |
+| `ranked_category_scores`, `ranking_category_counts` | Triggers on `websites` and `scan_categories` store the percentage of each category of a ranked website in `ranked_category_scores`. Triggers on that table count its rows in `ranking_category_counts` per category, industry and overall score. | The category sort and its totals |
 | `website_trigrams`, `trigram_counts` | Triggers on `websites` store the trigrams of each domain. `trigram_positions` holds the numbers that split a domain. | The domain search |
 | `unranked_results` | The trigger `websites_refresh_unranked` stores the newest completed scan of a website that does not rank, with its group (`not-measurable`, `incomplete` or `historical`) and reason. | The unranked lists |
 | `benchmark_checkpoint_rates` | The publish batch: `INSERT INTO benchmark_checkpoint_rates SELECT ...` (see `09_checkpoint_catalog.sql`, statement `checkpoint_rates_build`) while the report is `ready`, then `UPDATE benchmark_reports SET status = 'published'`. Triggers reject rates for a report that is not `ready`, and any change after publication. | `CheckpointCatalog.Aggregate.load_rows/0`, which reads the complete `aggregate_snapshot` of the latest published report and keeps it in ETS for 10 minutes. A checkpoint page now reads one row. |
@@ -1392,7 +1392,7 @@ The package turns this model into typed services on `effect/sql`. Each module is
 | `McpEvents.ts` | `Monitoring.Events` |
 | `ScanDocumentStore.ts` | The R2 scan documents |
 
-Helper modules without a service: `Addresses.ts` (e-mail keys), `AccessDigests.ts` (digest key ring), `ChannelEmails.ts`, `EmailChanges.ts`, `SiteActor.ts`, `Sql.ts`, `Rows.ts` and `Errors.ts`.
+Helper modules without a service: `Addresses.ts` (e-mail keys), `AccessDigests.ts` (digest key ring), `ChannelEmails.ts`, `EmailChanges.ts`, `SiteActor.ts`, `Rows.ts` and `Errors.ts`. `Sql.ts` defines the service `SqlBatch` and the checks of the D1 limits.
 
 Rules that the code enforces:
 

@@ -1,6 +1,6 @@
 # Site audit pages, workflow and webhook
 
-Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/...` and `*.exs`) are not in this repository.
+Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/isagentready/...` and `*.exs`) are not in this repository.
 
 This document describes the part of the site audits above the domain package (`packages/site-audits`, see [product domains](product-domains.md#site-audits-packagessite-audits)): the pages, the endpoints, the audit workflow, the audit runner and the Stripe webhook. The Elixir sources stay the specification of the behaviour: `SiteAuditLive`, `SiteAuditController`, `SiteAuditWebhookController`, `SiteAuditBodyReader`, `SiteAuditSession` and the `audits` queue.
 

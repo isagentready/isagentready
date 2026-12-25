@@ -1,6 +1,6 @@
 # Public report and result contract
 
-Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/...` and `*.exs`) are not in this repository.
+Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/isagentready/...` and `*.exs`) are not in this repository.
 
 The public report is the versioned shape of a scan result. The API, the MCP server, the A2A endpoint, the scan page, the Markdown export, the PDF report and the compare page read it. Outside consumers depend on it, so the port keeps contract version 3.2 byte for byte. Contract version 4.0 describes the results of methodology `2027-01`.
 

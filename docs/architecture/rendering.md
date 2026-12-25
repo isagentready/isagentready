@@ -1,6 +1,6 @@
 # Rendering: PDF reports, OG images, the badge and the dropped browser probe
 
-Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/...` and `*.exs`) are not in this repository.
+Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/isagentready/...` and `*.exs`) are not in this repository.
 
 This document records the decision for each output that the product renders outside a normal page, the measurements behind each decision, the code, the storage rules, the limits and the cost. The Elixir sources stay the specification of the behaviour: `Isagentready.Rendering`, `ReportGenerator`, `OgImageGenerator`, `ReportJob`, `report.html.heex`, `og_image.html.heex`, `ReportController`, `OgImageController` and `BadgeSVG`. `BrowserProbe`, `BrowserTasks` and `BrowserProxy` have no port: the owner dropped the browser probe on 2026-12-03.
 
@@ -284,7 +284,7 @@ The idempotency key is `requestId` for attempt 1 (or an omitted attempt) and `${
 
 | Object | Key | Content hash | Lifetime | Delete rule |
 | --- | --- | --- | --- | --- |
-| PDF report | `reports/<request date>/<request id>.pdf` (the Elixir key, so the converted reports keep their keys) | SHA-256 of the PDF in the custom metadata `sha256` | As long as the report row | With the lead: a privacy delete of a lead deletes the objects of its report rows before the D1 rows (the leads unit; `RenderBucket.remove`). D1 `ON DELETE CASCADE` removes the rows only, so an orphan object can stay; a monthly check can list `reports/` objects without a row. |
+| PDF report | `reports/<request date>/<request id>.pdf` (the Elixir key, so the converted reports keep their keys) | SHA-256 of the PDF in the custom metadata `sha256` | As long as the report row | With the lead. The Worker has no endpoint that deletes a lead. A manual delete must remove the objects of its report rows before the D1 rows. D1 `ON DELETE CASCADE` removes the rows only, so an orphan object can stay; a monthly check can list `reports/` objects without a row. |
 | OG image | `og/scan/<scan id>/v<card version>.png` | SHA-256 in `sha256` | As long as the scan | With the scan. A raise of `OG_CARD_VERSION` leaves the old objects; an R2 lifecycle rule on `og/` (for example 180 days) removes them. Proposal, not configured. |
 
 Both live in the private R2 bucket of the scan pipeline (`ScanDocuments`), next to `scans/` and `favicons/`. No object is public: the Worker reads each one and sets the headers. A separate bucket would add a binding and no protection.
@@ -412,8 +412,8 @@ One review read the change and the Elixir sources without these conclusions. It 
 | Unit | Contract |
 | --- | --- |
 | Scan page | It owns `/:locale/reports/:token` (web). The web route calls `GET /internal/reports/download` of `RenderRoutes.ts`, which calls `resolveReportDownload` (`apps/api/src/rendering/downloads.ts`). A storage or a database error gives `503`. The result page links `/og/scan/<domain>?scan_id=<id>`. |
-| Site audits | The PDF export calls `printPdfOnce({ key, html })` with the key `site-audits/<run id>/<generation>.pdf` and the HTML of `toHtml(report)`, from `apps/api/src/rendering/printOnce.ts`, with `renderServicesLayer`. It serves a stored PDF at once, else takes a slot of the render gate, prints within the time limit, checks `%PDF-` and stores create-only. `RenderBusy` (a full gate or day, with `retryAfterSeconds`) maps to `503` with `Retry-After`; `RenderFailed` and `RenderStorageFailed` map to `503`. The audit HTML must load nothing: the printer fails every request of the page. |
-| Leads | The e-mail verification starts the report workflow. The workflow `LeadMail` signs the download token, claims the send with `Scanning.claimReportEmail` and sends the report-ready e-mail. A lead delete removes the objects of its reports (`RenderBucket.remove`). |
+| Site audits | The PDF export calls `printPdfOnce({ key, html })` with the key `site-audits/<run id>/<generation>.pdf` and the HTML of `toHtml(report)`, from `apps/api/src/rendering/printOnce.ts`, with `pdfServicesLayer` (`apps/api/src/RenderServices.ts`). It serves a stored PDF at once, else takes a slot of the render gate, prints within the time limit, checks `%PDF-` and stores create-only. `RenderBusy` (a full gate or day, with `retryAfterSeconds`) maps to `503` with `Retry-After`; `RenderFailed` and `RenderStorageFailed` map to `503`. The audit HTML must load nothing: the printer fails every request of the page. |
+| Leads | The e-mail verification starts the report workflow. The workflow `LeadMail` signs the download token, claims the send with `Scanning.claimReportEmail` and sends the report-ready e-mail. The Worker has no endpoint that deletes a lead. |
 | API | The renders read a stored scan with `loadStoredScan` and build the report with `projectionBuilder` (`apps/api/src/reports/builder.ts`): no benchmark rates, so a retry gives the same report. |
 | Scan pipeline | A new fixture site `hostile.fixture.test` in `apps/scan-runner/src/fixtures/fixtureSites.ts`. |
 

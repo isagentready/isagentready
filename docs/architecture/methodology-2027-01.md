@@ -169,12 +169,13 @@ The scanner does not emit a retired checkpoint under `2027-01`. The catalog keep
 
 ### 1.10 Weak rules that the proposal keeps (candidates for the next version)
 
-The proposal decides "same rule" for these checkpoints. The methodology notes show a weakness. They stay as they are under `2027-01` (R13). The list had 3.14 and 3.15 too. Both now read the parsed document (`semanticsReading: "document"`), so their weakness is gone.
+The proposal decides "same rule" for these checkpoints. The methodology notes show a weakness. They stay as they are under `2027-01` (R13). For 3.14 and 3.15, `semanticsReading: "document"` corrects some matches on the parsed document, but the two weaknesses stay.
 
 | Id | Weak rule | Evidence |
 | --- | --- | --- |
 | 1.5 | `nofollow` alone gives partial, but it does not stop indexing. | PR 155 |
-| 3.11 | The raw page scan also counts text in scripts and comments. | PR 164 |
+| 3.11, 3.15 | The raw page scans also count text in scripts and comments. | PR 164 |
+| 3.14 | The hidden container ends at the first end tag of any name. The check then misses larger containers, mostly closed menus and dialogs that a style sheet hides. | PR 164 |
 | 3.7 | The vague link lists depend on the page language. | PR 164 |
 | 3.10 | The field name tokens are English only. | PR 164 |
 | 3.1 | A tracking pixel in `<noscript>` counts as a fallback. | PR 164 |

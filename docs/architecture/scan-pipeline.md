@@ -1,6 +1,6 @@
 # Scan pipeline on Cloudflare
 
-Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/...` and `*.exs`) are not in this repository.
+Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/isagentready/...` and `*.exs`) are not in this repository.
 
 This document describes how a scan runs on Cloudflare: from the API call to the stored document and the live progress. It replaces the Oban `ScanJob`, `StaleScanCleanupJob`, the scan part of `RateLimit` and the PubSub progress of the LiveView. The Elixir sources were the specification of the behavior.
 

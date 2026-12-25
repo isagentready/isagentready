@@ -1,6 +1,6 @@
 # Rankings and compare pages
 
-Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/...` and `*.exs`) are not in this repository.
+Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/isagentready/...` and `*.exs`) are not in this repository.
 
 This document describes the public rankings pages and the compare page on the TypeScript stack: the states, the data path, the queries and their measured cost, the limits, the cache rules, the deliberate differences from Phoenix, and what these pages need at the switch to the next methodology.
 

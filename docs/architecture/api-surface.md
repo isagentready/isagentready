@@ -1,6 +1,6 @@
 # API surface of the Worker
 
-Status: in production. First version: 2026-12-03. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/...` and `*.exs`) are not in this repository.
+Status: in production. First version: 2026-12-03. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/isagentready/...` and `*.exs`) are not in this repository.
 
 This document lists each machine-facing endpoint of the API Worker (`apps/api`): its group, the package function that it calls, its authentication, its limit and its state. The Phoenix router (`lib/isagentready_web/router.ex`) and its controllers are the specification. [The scan pipeline](scan-pipeline.md) describes the scan endpoints in depth. [Page scans](page-scans.md) describes the page scan endpoints. They exist only with the flag `PAGE_SCANS_ENABLED`, which is off.
 

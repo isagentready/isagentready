@@ -1,6 +1,6 @@
 # The scan page
 
-Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/...` and `*.exs`) are not in this repository.
+Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/isagentready/...` and `*.exs`) are not in this repository.
 
 The scan page is the main page of the product. A visitor enters a URL, follows the scan, and reads the result. This document describes the port of `IsagentreadyWeb.ScanLive` to the web app: the states, the data of each state, the endpoints and their limits, the work that other units must do, and what the page needs for report contract 4.0.
 

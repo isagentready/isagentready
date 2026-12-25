@@ -1,6 +1,6 @@
 # Monitoring domain
 
-Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/...` and `*.exs`) are not in this repository. Data layer: [d1-data-model.md](d1-data-model.md).
+Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/isagentready/...` and `*.exs`) are not in this repository. Data layer: [d1-data-model.md](d1-data-model.md).
 
 The package `packages/monitoring` holds the rules of monitoring between the data layer (`packages/db`) and the Worker. The Worker endpoints, the pages, the queue consumers, the Cron Triggers and the site Durable Object call its functions. They do not decide a rule themselves.
 

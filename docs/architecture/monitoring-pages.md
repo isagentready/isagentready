@@ -1,6 +1,6 @@
 # Monitoring pages and runtime
 
-Status: in production. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/...` and `*.exs`) are not in this repository.
+Status: in production. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/isagentready/...` and `*.exs`) are not in this repository.
 
 This document describes the monitoring pages of the web Worker, the internal endpoints that serve them, and the runtime of monitoring in the API Worker: the alarm of each site, the queue and its consumer, and the Cron Trigger jobs. The rules of monitoring live in `packages/monitoring` ([monitoring domain](monitoring-domain.md)). The service layers of the domain (secrets, mailer, resolvers, rate limits, transport) belong to the API unit (`apps/api/src/MonitoringServices.ts`, `apps/api/src/monitoring/`).
 

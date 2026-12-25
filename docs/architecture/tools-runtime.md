@@ -1,6 +1,6 @@
 # Where a free tool request runs
 
-Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/...` and `*.exs`) are not in this repository.
+Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/isagentready/...` and `*.exs`) are not in this repository.
 
 This document describes where a request of a free tool runs on Cloudflare, its limits and its measurements. The domain logic is in `packages/tools` ([product domains](product-domains.md), section "Free tools"). The pages are in `apps/web` ([web routes](web-routes.md), section "Free tools").
 
