@@ -86,6 +86,7 @@ describe("methodology 2027-01: scoring invariants", () => {
   });
 
   it("never lowers the headline when a measured checkpoint passes", () => {
+    let compared = 0;
     for (let seed = 1; seed <= cases; seed += 1) {
       const random = seeded(seed);
       const input = randomEvidence(random);
@@ -107,15 +108,18 @@ describe("methodology 2027-01: scoring invariants", () => {
         surfaces,
       );
       if (before.overall_score !== null && after.overall_score !== null) {
+        compared += 1;
         expect(after.overall_score, `seed ${seed}, ${id}`).toBeGreaterThanOrEqual(
           before.overall_score,
         );
       }
       expect(after.outcome.status, `seed ${seed}, ${id}`).toBe(before.outcome.status);
     }
+    expect(compared).toBeGreaterThan(0);
   });
 
   it("never lowers the headline of a site whose interface works when the interface is detected", () => {
+    let compared = 0;
     for (let seed = 1; seed <= cases; seed += 1) {
       const random = seeded(seed);
       const working = Rec.fromEntries(Arr.map(interfaceIds, (id) => [id, pass(id)]));
@@ -135,14 +139,17 @@ describe("methodology 2027-01: scoring invariants", () => {
         ) ?? [];
       const detected = scoreHeadline(version202701, input, surfaces);
       if (without.overall_score !== null && detected.overall_score !== null) {
+        compared += 1;
         expect(detected.overall_score, `seed ${seed}`).toBeGreaterThanOrEqual(
           without.overall_score,
         );
       }
     }
+    expect(compared).toBeGreaterThan(0);
   });
 
   it("divides by the sum of the weights of the scored categories", () => {
+    let checked = 0;
     for (let seed = 1; seed <= cases; seed += 1) {
       const random = seeded(seed);
       const result = scoreHeadline(version202701, randomEvidence(random), randomSurfaces(random));
@@ -150,6 +157,7 @@ describe("methodology 2027-01: scoring invariants", () => {
       if (result.overall_score === null || scored.length === 0) {
         continue;
       }
+      checked += 1;
       // The weighted mean of the rounded category percentages differs from
       // the exact headline by less than one point.
       const weights = Arr.reduce(scored, 0, (sum, category) => sum + category.weight);
@@ -163,6 +171,7 @@ describe("methodology 2027-01: scoring invariants", () => {
         `seed ${seed}`,
       ).toBeLessThanOrEqual(1);
     }
+    expect(checked).toBeGreaterThan(0);
   });
 
   it("gives the same headline as the categories when all scored categories have one percentage", () => {
@@ -183,6 +192,7 @@ describe("methodology 2027-01: scoring invariants", () => {
   });
 
   it("never counts a not-measured checkpoint as a fail", () => {
+    let compared = 0;
     for (let seed = 1; seed <= cases; seed += 1) {
       const random = seeded(seed);
       const input = randomEvidence(random);
@@ -199,6 +209,7 @@ describe("methodology 2027-01: scoring invariants", () => {
         surfaces,
       );
       if (asFail.overall_score !== null && asNotMeasured.overall_score !== null) {
+        compared += 1;
         expect(asNotMeasured.overall_score, `seed ${seed}, ${id}`).toBeGreaterThanOrEqual(
           asFail.overall_score,
         );
@@ -206,6 +217,7 @@ describe("methodology 2027-01: scoring invariants", () => {
       const failed = Arr.findFirst(asNotMeasured.checkpoints, (checkpoint) => checkpoint.id === id);
       expect(failed._tag === "Some" && failed.value.status, `seed ${seed}`).toBe("skip");
     }
+    expect(compared).toBeGreaterThan(0);
   });
 });
 

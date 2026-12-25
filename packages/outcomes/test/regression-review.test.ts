@@ -9,7 +9,6 @@ import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
 import * as Option from "effect/Option";
 import * as Arr from "effect/Array";
-import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
@@ -17,12 +16,14 @@ import { TestClock } from "effect/testing";
 import { monitoredSite, website } from "../../db/test/support/fixtures.ts";
 import { withDatabase } from "../../db/test/support/layers.ts";
 import { packEnvelope } from "../src/Envelope.ts";
+import { ImportRefused } from "../src/Errors.ts";
 import {
   createIntervention,
   deleteImport,
   deleteIntervention,
   importCrawlerLog,
   importSearchConsole,
+  InvalidIntervention,
 } from "../src/Imports.ts";
 
 const layer = withDatabase(Layer.merge(Outcomes.layer, Scanning.layer));
@@ -100,14 +101,15 @@ describe("regression: crawler log content hash", () => {
     Effect.gen(function* () {
       const site = yield* monitoredSite((yield* website("a.example")).id);
       yield* withSources;
-      const exit = yield* Effect.exit(
+      const error = yield* Effect.flip(
         importCrawlerLog({
           siteId: site,
           requestId,
           log: { size: 1.5, chunks: Stream.make(log) },
         }),
       );
-      expect(Exit.hasDies(exit)).toBe(false);
+      expect(error).toBeInstanceOf(ImportRefused);
+      expect(error).toMatchObject({ reason: "invalid_file" });
     }).pipe(Effect.provide(layer)),
   );
 });
@@ -181,7 +183,7 @@ describe("regression: UUID casts", () => {
         encoder.encode("Date,Clicks,Impressions,CTR,Position\n2026-07-01,2,10,20%,3.5\n"),
         encoder.encode("Filter,Value\nSearch type,Web\n"),
       );
-      yield* Effect.exit(
+      const error = yield* Effect.flip(
         importSearchConsole({
           siteId: site,
           requestId: "not-a-uuid",
@@ -189,6 +191,8 @@ describe("regression: UUID casts", () => {
           envelope,
         }),
       );
+      expect(error).toBeInstanceOf(ImportRefused);
+      expect(error).toMatchObject({ reason: "invalid_request_id" });
       expect(yield* count("outcome_import_batches")).toBe(0);
     }).pipe(Effect.provide(layer)),
   );
@@ -205,8 +209,9 @@ describe("regression: intervention replay", () => {
       const site = yield* monitoredSite((yield* website("a.example")).id);
       const base = { requestId, occurredAt: 1, kind: "other", relatedScanId: null } as const;
       yield* createIntervention(site, { ...base, title: "first" });
-      const second = yield* Effect.exit(createIntervention(site, { ...base, title: "second" }));
-      expect(Exit.isFailure(second)).toBe(true);
+      const second = yield* Effect.flip(createIntervention(site, { ...base, title: "second" }));
+      expect(second).toBeInstanceOf(InvalidIntervention);
+      expect(second).toMatchObject({ field: "request_id" });
     }).pipe(Effect.provide(layer)),
   );
 
@@ -262,6 +267,7 @@ describe("regression: fetched_at of a source set", () => {
       );
       yield* Effect.provide(refreshCrawlerSources, fetcher);
       const rows = yield* (yield* Outcomes).activeCrawlerSnapshots;
+      expect(rows).toHaveLength(crawlerIdentities.length);
       expect(Arr.map(rows, (row) => row.fetched_at)).toEqual(Arr.map(rows, () => start));
     }).pipe(Effect.provide(layer)),
   );
