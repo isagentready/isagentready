@@ -84,7 +84,15 @@ export const pageLifecycle: ScanLifecycle<PageScanning | PageScanDocumentStore> 
       return Option.isSome(scan) && scan.value.status === "completed";
     }),
   fail: (scanId, message) =>
-    Effect.flatMap(PageScanning, (scanning) =>
-      Effect.map(scanning.failScan(scanId, message), Option.isSome),
-    ),
+    Effect.gen(function* () {
+      const scanning = yield* PageScanning;
+      const updated = yield* scanning.failScan(scanId, message);
+      if (Option.isSome(updated)) {
+        return true;
+      }
+      // A step that runs again after a lost D1 answer finds the page scan failed.
+      // A canceled or completed scan keeps its own status.
+      const scan = yield* scanning.getScan(scanId);
+      return Option.isSome(scan) && scan.value.status === "failed";
+    }),
 };

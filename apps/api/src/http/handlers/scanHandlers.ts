@@ -24,12 +24,7 @@ import {
   type InitiationSettings,
 } from "../../scans/initiation.ts";
 import { buildV1, type V1Options } from "@isagentready/report/v1";
-import {
-  loadReadableScan,
-  loadStoredScan,
-  pageBuilder,
-  reportBuilder,
-} from "../../reports/builder.ts";
+import { loadReadableScan, pageBuilder, reportBuilder } from "../../reports/builder.ts";
 import { isContractV4Scan } from "@isagentready/report/generation";
 import { buildV4 } from "@isagentready/report/v4";
 import { methodologyLabel, pendingBody, POLL_INTERVAL_SECONDS } from "../../scans/report.ts";
@@ -37,6 +32,7 @@ import type { ScanAccepted } from "../../scans/reportShapes.ts";
 import { publicWebsiteDomain } from "../../scans/websiteDomain.ts";
 import { IsAgentReadyApi } from "../Api.ts";
 import { readParams } from "../frame/body.ts";
+import { defectLogFields } from "../frame/defect.ts";
 import { queryParams } from "../frame/params.ts";
 import { clientIp } from "../frame/frame.ts";
 import { jsonResponse } from "../frame/problem.ts";
@@ -189,6 +185,14 @@ const latestScanOf = (domain: string) =>
       : yield* scanning.latestScanByDomain(normalized);
   });
 
+/** The latest completed scan of a public domain, also when a newer scan runs or failed. */
+const latestCompletedOf = (domain: string) =>
+  Effect.gen(function* () {
+    const scanning = yield* Scanning;
+    const normalized = yield* publicWebsiteDomain(domain);
+    return normalized === undefined ? Option.none() : yield* scanning.latestSiteResult(normalized);
+  });
+
 export const getScan = (
   domain: string,
   query: V1Options,
@@ -225,11 +229,12 @@ export const getScan = (
 
 /**
  * `GET /api/v2/scans/{domain}/report`: report contract 4.0 of the latest
- * completed scan. A scan under an older methodology keeps contract 3.2, so
- * this endpoint answers 409 and names the v1 endpoint.
+ * completed scan, also when a newer scan runs or failed. A scan under an
+ * older methodology keeps contract 3.2, so this endpoint answers 409 and
+ * names the v1 endpoint.
  */
 const getScanReportV4 = (
-  domain: string,
+  requested: string,
   locale: "en" | "nl",
 ): Effect.Effect<
   HttpServerResponse.HttpServerResponse,
@@ -238,21 +243,22 @@ const getScanReportV4 = (
 > =>
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
-    const latest = yield* latestScanOf(domain);
-    const completed = Option.filter(latest, (scan) => scan.status === "completed");
+    const completed = yield* latestCompletedOf(requested);
     const loaded = Option.isSome(completed)
-      ? yield* loadStoredScan(completed.value.id)
+      ? yield* loadReadableScan(completed.value.scan_id)
       : Option.none();
-    if (Option.isNone(loaded)) {
-      return scanProblem(request, 404, "not_found", `No completed scan found for ${domain}.`);
+    if (Option.isNone(completed) || Option.isNone(loaded)) {
+      return scanProblem(request, 404, "not_found", `No completed scan found for ${requested}.`);
     }
+    // The request can spell the domain in another way than the stored scan.
+    const domain = completed.value.domain;
     const scan = loaded.value.scan;
     if (!isContractV4Scan(scan)) {
       return scanProblem(
         request,
         409,
         "report_contract_v3",
-        `The latest scan of ${domain} has report contract 3.2. GET /api/v1/scan/${domain} serves it.`,
+        `The latest completed scan of ${domain} has report contract 3.2. GET /api/v1/scan/${domain} serves it when no newer scan exists.`,
       );
     }
     const { builder, catalog, texts } = yield* pageBuilder(true);
@@ -292,7 +298,7 @@ const cancel = (scanId: string) =>
         return scanProblem(request, 409, "not_cancelable", "The scan is not pending or running.");
       default:
         yield* Effect.logError("Scan cancel failed").pipe(
-          Effect.annotateLogs({ error: result.failure }),
+          Effect.annotateLogs(defectLogFields(result.failure)),
         );
         return scanProblem(request, 503, "unavailable", "The scan could not be canceled.");
     }

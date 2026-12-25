@@ -1,6 +1,6 @@
 # Methodology proposal: the first version of the TypeScript stack
 
-Status: approved by the owner on 2026-12-02, with option A for each of the decisions D1 to D5. Implementation follows the merge of the baseline checkers. The evidence is in methodology-review.md. The simulation is in `tools/methodology-review/`. Labels: **M** measured, **S** source (numbers refer to the sources of the review), **J** judgment.
+Status: approved by the owner on 2026-12-02, with option A for each of the decisions D1 to D5. Implementation follows the merge of the baseline checkers. The evidence (`methodology-review.md`) and the simulation (`tools/methodology-review/`) are private records. They are not in this repository. Labels: **M** measured, **S** source (numbers refer to the sources of the review), **J** judgment.
 
 Working version id: `2027-01` (the release date replaces it). The cutover already changes the scan origin and the HTML parser (cloudflare-migration-plan.md, "The cutover is a methodology event"), so this version carries the redesign at the same moment.
 

@@ -15,13 +15,12 @@ import { headlineCategoryLabels, version202701 } from "@isagentready/scanner/met
 import { pageImpact, scorePage } from "@isagentready/scanner/page-scoring";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
-import * as Order from "effect/Order";
 import * as Rec from "effect/Record";
 import { gateReasonOf } from "../access-gate.ts";
 import type { ReportDependencies } from "../build.ts";
 import { storedCheckpoints, storedEvidence } from "../generation.ts";
+import { byExactImpact } from "../next/fix-order.ts";
 import {
-  byGain,
   checkpointsOf,
   type CheckpointV4,
   type Context,
@@ -133,15 +132,6 @@ const pageCheckpoints = (checkpoints: ReadonlyArray<CheckpointV4>): ReadonlyArra
     (checkpoint) => pageCheckpoint(checkpoint),
   );
 
-/** The issues by their effect on the page score, then by potential gain, then by stable id. */
-const byImpact: Order.Order<IssueV4> = Order.combine(
-  Order.mapInput(
-    Order.flip(Order.Number),
-    (issue: IssueV4) => issue.score_impact?.exact_score_delta ?? 0,
-  ),
-  byGain,
-);
-
 /**
  * The effect of one checkpoint on the shown page score. `null` without a page
  * score, and for evidence that does not give the stored page score. Also
@@ -174,7 +164,7 @@ const issuesOf = (
         issueOf(category.id, checkpoint, impactOn(score, scan, checkpoint.checkpoint_id)),
       ),
     ),
-    byImpact,
+    byExactImpact,
   );
 
 const categoriesOf = (

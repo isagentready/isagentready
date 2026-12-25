@@ -6,6 +6,7 @@
  * methodology `2027-01`, and a contract-3.2 refusal for older scans.
  */
 import { describe, expect, it } from "@effect/vitest";
+import { ScanDocumentError } from "@isagentready/db/Errors";
 import { ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
 import { Scanning } from "@isagentready/db/Scanning";
 import { ReportV4 } from "@isagentready/report/next/report-v4";
@@ -494,6 +495,75 @@ describe("GET /api/v2/scans/{domain}/report", () => {
           },
         });
         expect((yield* call("GET", "/api/v1/scan/old.example.com")).status).toBe(200);
+      }),
+    ),
+  );
+
+  it.live("serves the last completed scan while a rescan runs and after it fails", () =>
+    run(
+      Effect.gen(function* () {
+        const path = "/api/v2/scans/site.example.com/report";
+        const scanId = yield* completedScan("site.example.com", completeResult(["1.2"]));
+        const before = yield* call("GET", path);
+        expect(before.status).toBe(200);
+
+        // The completed scan leaves the cooldown, so the next request starts a new scan.
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`UPDATE scans SET inserted_at = inserted_at - 172800000,
+          completed_at = completed_at - 172800000 WHERE id = ${scanId}`;
+        const aged = yield* call("GET", path);
+        const rescan = yield* initiateScans(
+          ["site.example.com"],
+          { kind: "ip", ip: "192.0.2.51" },
+          { limits: defaultScanLimits, startGraceMs: 60_000 },
+        );
+        const rescanId = rescan.scans[0]?.scan.id ?? "";
+        expect(rescanId).not.toBe(scanId);
+        expect(rescan.scans[0]?.scan.status).toBe("pending");
+
+        expect(yield* call("GET", path)).toEqual(aged);
+        const scanning = yield* Scanning;
+        yield* scanning.markRunning(rescanId);
+        expect(yield* call("GET", path)).toEqual(aged);
+        yield* scanning.failScan(rescanId, "The site did not answer.");
+        expect(yield* call("GET", path)).toEqual(aged);
+      }),
+    ),
+  );
+
+  it.live("names the stored domain for each spelling of the domain", () =>
+    run(
+      Effect.gen(function* () {
+        yield* completedScan("site.example.com", completeResult(["1.2"]));
+        const canonical = yield* call("GET", "/api/v2/scans/site.example.com/report");
+        expect(canonical.body).toMatchObject({ domain: "site.example.com" });
+        const spelling = encodeURIComponent("site\u3002example\u3002com");
+        expect(yield* call("GET", `/api/v2/scans/${spelling}/report`)).toEqual(canonical);
+
+        yield* completedLegacyScan("old.example.com");
+        const link = encodeURIComponent("https://WWW.Old.Example.COM/foo");
+        const older = yield* call("GET", `/api/v2/scans/${link}/report`);
+        expect(older.status).toBe(409);
+        expect(older.body["detail"]).toContain("GET /api/v1/scan/old.example.com ");
+      }),
+    ),
+  );
+
+  it.live("answers 404 when the document of the completed scan is missing", () =>
+    run(
+      Effect.gen(function* () {
+        const scanId = yield* completedScan("site.example.com", completeResult(["1.2"]));
+        const store = yield* ScanDocumentStore;
+        const answer = yield* call("GET", "/api/v2/scans/site.example.com/report").pipe(
+          Effect.provideService(ScanDocumentStore, {
+            ...store,
+            get: () =>
+              Effect.fail(
+                new ScanDocumentError({ scanId, reason: "missing", message: "No document" }),
+              ),
+          }),
+        );
+        expect(answer).toMatchObject({ status: 404, body: { error: "not_found" } });
       }),
     ),
   );

@@ -7,12 +7,13 @@ import * as Order from "effect/Order";
 import * as Arr from "effect/Array";
 import type { ReportV4 } from "./next/report-v4.ts";
 import { requirementsHold } from "@isagentready/scanner/headline-scoring";
-import { methodology202701, version202701 } from "@isagentready/scanner/methodology-2027-01";
+import { version202701 } from "@isagentready/scanner/methodology-2027-01";
+import { isHeadlineVersion } from "@isagentready/scanner/version-generation";
 import type { StoredCheckpoint, StoredScan } from "./stored-scan.ts";
 
 /** True for a stored scan whose methodology has contract 4.0. */
 export const isContractV4Scan = (scan: Pick<StoredScan, "methodology_version">): boolean =>
-  scan.methodology_version === methodology202701;
+  isHeadlineVersion(scan.methodology_version);
 
 /** The detected surfaces of a stored scan. */
 export const storedSurfaces = (scan: StoredScan): ReadonlyArray<string> => {

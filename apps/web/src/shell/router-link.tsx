@@ -6,8 +6,9 @@
  */
 import { localeFromPath } from "@isagentready/i18n";
 import type { LinkProps, RenderLink } from "@isagentready/ui/link";
-import { useNavigate, useRouter } from "@tanstack/react-router";
+import { type AnyRouter, useNavigate, useRouter } from "@tanstack/react-router";
 import type { MouseEvent, ReactElement } from "react";
+import { matchRoute } from "./route-match.ts";
 
 const serverOnlyPrefixes: ReadonlyArray<string> = [
   "/api/",
@@ -32,8 +33,6 @@ const serverOnlyPaths: ReadonlySet<string> = new Set([
   "/health",
 ]);
 
-const localeServerOnly = /^\/(en|nl)\/(reports\/|feed\.xml$)/;
-
 const routerOrigin = "https://router.invalid";
 
 /**
@@ -55,8 +54,14 @@ const serverOnlyParams: ReadonlyArray<string> = ["export"];
 const isServerOnly = (url: URL): boolean =>
   serverOnlyParams.some((name) => url.searchParams.has(name)) ||
   serverOnlyPaths.has(url.pathname) ||
-  serverOnlyPrefixes.some((prefix) => url.pathname.startsWith(prefix)) ||
-  localeServerOnly.test(url.pathname);
+  serverOnlyPrefixes.some((prefix) => url.pathname.startsWith(prefix));
+
+/**
+ * The routes of the browser hold the pages only. A route with server handlers alone, for example
+ * a download, is not in the browser bundle: the router would show its 404 page for the path.
+ */
+const isPage = (router: AnyRouter, url: URL): boolean =>
+  matchRoute(router, url.pathname).kind !== "none";
 
 /**
  * Each page route of the router is below a locale. A path in another locale, or without a
@@ -71,13 +76,13 @@ const isPlainClick = (event: MouseEvent<HTMLAnchorElement>): boolean =>
   event.button === 0 && ![event.metaKey, event.ctrlKey, event.shiftKey, event.altKey].some(Boolean);
 
 /**
- * The router handles a plain click on an internal link that opens in the same tab and stays in
- * the locale of the page.
+ * The router handles a plain click on an internal link to a page that opens in the same tab and
+ * stays in the locale of the page.
  */
 const routerHandles = (
   event: MouseEvent<HTMLAnchorElement>,
   props: LinkProps,
-  currentPath: string,
+  router: AnyRouter,
 ): boolean => {
   if (
     event.defaultPrevented ||
@@ -88,7 +93,12 @@ const routerHandles = (
     return false;
   }
   const url = internalUrl(props.href);
-  return url !== null && !isServerOnly(url) && keepsLocale(url, currentPath);
+  return (
+    url !== null &&
+    !isServerOnly(url) &&
+    keepsLocale(url, router.history.location.pathname) &&
+    isPage(router, url)
+  );
 };
 
 const RouterAnchor = (props: LinkProps): ReactElement => {
@@ -99,7 +109,7 @@ const RouterAnchor = (props: LinkProps): ReactElement => {
       {...props}
       onClick={(event) => {
         props.onClick?.(event);
-        if (routerHandles(event, props, router.history.location.pathname)) {
+        if (routerHandles(event, props, router)) {
           event.preventDefault();
           void navigate({ href: props.href });
         }

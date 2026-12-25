@@ -27,6 +27,7 @@ import {
   type MethodologyScore,
   type ScoringCategoryInput,
 } from "./scoring.ts";
+import { headlineSpecOf } from "./version-generation.ts";
 
 export interface ScoreScanOptions {
   readonly methodologyVersion: string;
@@ -90,9 +91,6 @@ export const scoreScanWithMethodology = (
 ): Result.Result<MethodologyScore, UnsupportedMethodologyVersion> =>
   methodologyRegistry.scoreScan(categories, options);
 
-/** The versions with a page score: the versions whose checkpoints have a scope. */
-const pageVersions: ReadonlyArray<HeadlineVersion> = [version202701];
-
 /** A methodology version that has no page score. */
 export class PageScoreUnsupported extends Schema.TaggedError<PageScoreUnsupported>()(
   "@isagentready/scanner/PageScoreUnsupported",
@@ -100,11 +98,12 @@ export class PageScoreUnsupported extends Schema.TaggedError<PageScoreUnsupporte
 ) {}
 
 /** The version when it has a page score. */
-const pageVersion = (version: string): Result.Result<HeadlineVersion, PageScoreUnsupported> =>
-  Result.fromOption(
-    Arr.findFirst(pageVersions, (spec) => spec.version === version),
-    () => new PageScoreUnsupported({ version }),
-  );
+const pageVersion = (version: string): Result.Result<HeadlineVersion, PageScoreUnsupported> => {
+  const spec = headlineSpecOf(version);
+  return spec === undefined
+    ? Result.fail(new PageScoreUnsupported({ version }))
+    : Result.succeed(spec);
+};
 
 /** The version id, when the version has a page score. */
 export const validatePageVersion = (version: string): Result.Result<string, PageScoreUnsupported> =>

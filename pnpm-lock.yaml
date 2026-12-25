@@ -550,6 +550,9 @@ importers:
       '@isagentready/report':
         specifier: workspace:*
         version: link:../report
+      '@isagentready/scanner':
+        specifier: workspace:*
+        version: link:../scanner
       '@isagentready/ui':
         specifier: workspace:*
         version: link:../ui

@@ -763,6 +763,34 @@ describe("review findings", () => {
       expect(after).toEqual({ _tag: "Completed", result: robotsResult });
     }),
   );
+
+  it.effect("logs only defectLogFields without raw crash reason when tool runner crashes", () =>
+    Effect.gen(function* () {
+      const { calls, services } = yield* setup;
+      const secretReason = "container stderr: https://internal.example/?token=secret-crash-token";
+      const lines: Array<string> = [];
+      const capture = Logger.layer([
+        Logger.map(Logger.formatJson, (line) => {
+          lines.push(line);
+        }),
+      ]);
+      const outcome = yield* robotsFetch(caller, { url: "example.com", path: null }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            services,
+            gateway(calls, Effect.fail(new ToolRunnerCrashed({ reason: secretReason }))),
+            capture,
+          ),
+        ),
+      );
+      expect(outcome).toEqual({ _tag: "Failed", failure: { _tag: "RunFailed" } });
+      const joined = Arr.join(lines, "\n");
+      expect(joined).toContain("Tool run crashed");
+      expect(joined).toContain("@isagentready/api/ToolRunnerCrashed");
+      expect(joined).not.toContain(secretReason);
+      expect(joined).not.toContain("secret-crash-token");
+    }),
+  );
 });
 
 describe("releaseWhenGone", () => {

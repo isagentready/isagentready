@@ -20,6 +20,7 @@ import {
   stableId,
 } from "@isagentready/scanner/checkpoint-catalog";
 import { compareCodePoints } from "@isagentready/scanner/elixir";
+import { isHeadlineVersion } from "@isagentready/scanner/version-generation";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
@@ -166,7 +167,7 @@ const stageOf = (stage: string): BenchmarkStageId =>
   stage === "find" || stage === "read" || stage === "act" ? stage : "other";
 
 const lookupDefinition = (id: string, methodologyVersion: string) =>
-  methodologyVersion === "2027-01"
+  isHeadlineVersion(methodologyVersion)
     ? (byId202701.get(id) ?? catalog.definition(id))
     : (catalog.definition(id) ?? byId202701.get(id) ?? null);
 

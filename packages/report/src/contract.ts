@@ -16,7 +16,7 @@ import {
 import { withOwnTexts } from "@isagentready/scanner/checkpoint-catalog-2027-01";
 import type { CheckpointResult as CatalogResult } from "@isagentready/scanner/checkpoint-catalog/result";
 import { methodologyVersion } from "@isagentready/scanner/methodology";
-import { methodology202701, version202701 } from "@isagentready/scanner/methodology-2027-01";
+import { headlineSpecOf, isHeadlineVersion } from "@isagentready/scanner/version-generation";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -184,22 +184,24 @@ const sourceCheckpoints = (scan: StoredScan): ReadonlyMap<string, Fields> =>
 
 const sourceKey = (category: string, id: string): string => `${category}\u0000${id}`;
 
-const rules202701 = new Map(Arr.map(version202701.checkpoints, (rule) => [rule.id, rule] as const));
-
 /**
  * The definitions of contract 3.2 come from an older methodology. A scan
- * under `2027-01` gets the fix and verify texts of its own rules.
+ * under a headline methodology gets the fix and verify texts of its own rules.
  */
-const ownTexts = (result: CatalogResult, version: unknown): CatalogResult => {
-  const rule = version === methodology202701 ? rules202701.get(result.legacy_id) : undefined;
-  return rule === undefined ? result : withOwnTexts(result, rule);
+const ownTexts = (result: CatalogResult, version: string): CatalogResult => {
+  const spec = headlineSpecOf(version);
+  if (spec === undefined) {
+    return result;
+  }
+  const rule = Arr.findFirst(spec.checkpoints, (item) => item.id === result.legacy_id);
+  return rule._tag === "Some" ? withOwnTexts(result, rule.value) : result;
 };
 
 interface EnrichContext {
   readonly catalog: CheckpointCatalog;
   readonly version: string;
   /** The methodology of the scan. */
-  readonly scanVersion: unknown;
+  readonly scanVersion: string;
   readonly domain: string | null;
   readonly sources: ReadonlyMap<string, Fields>;
   readonly full: boolean;
@@ -233,7 +235,7 @@ const enrichCheckpoint = (
   const filled: CatalogResult = {
     ...result,
     // The catalog does not know the detected surfaces. The report does.
-    ...(context.scanVersion === methodology202701 ? { applicable: checkpoint.applicable } : {}),
+    ...(isHeadlineVersion(context.scanVersion) ? { applicable: checkpoint.applicable } : {}),
     verify: fillVerify(result.verify, context.domain),
   };
   return { ...checkpoint, ...contractFields(filled, context.full) };

@@ -15,13 +15,22 @@ import {
   scan2027 as notMeasurableReportScan,
 } from "../../report/test/support/scan-2027.ts";
 import { catalogTexts } from "../../report/test/support/texts.ts";
+import { categoryComposition } from "@isagentready/report/next/composition";
 import type { ReportV4 } from "@isagentready/report/next/report-v4";
+import { stepOfHeadlineCategory } from "@isagentready/scanner/methodology-2027-01";
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 import { reportFonts } from "../src/fonts.ts";
 import { PRINT_CSP } from "../src/report-html.ts";
 import { reportHtmlV4 } from "../src/report-v4.ts";
-import { composition, lostSeverity, reportV4Model, toneOf } from "../src/report-v4-model.ts";
+import {
+  composition,
+  journeySteps,
+  lostSeverity,
+  reportV4Model,
+  stepOf,
+  toneOf,
+} from "../src/report-v4-model.ts";
 import { cssOf, hasHiddenCharacters, markupShape, outside, strayAngles } from "./support/markup.ts";
 import {
   gradeCV4,
@@ -446,6 +455,50 @@ describe("reportHtmlV4", () => {
     const model = reportV4Model(gradeCV4());
     const points = Arr.map(composition(model), (part) => Math.round(part.points * 10) / 10);
     expect(points).toEqual([41.2, 41.2, 17.6]);
+  });
+
+  it("matches categoryComposition for share and rounded points lost across scored reports", () => {
+    for (const report of [scoredV4(), gradeCV4(), unavailableInterfacesV4(), perfectV4()]) {
+      const model = reportV4Model(report);
+      const parts = composition(model);
+      const expected = Arr.flatMap(model.categories, (category) => {
+        if (category.state !== "scored") {
+          return [];
+        }
+        const shared = categoryComposition(
+          { outcome: { status: "scored", reason: null }, categories: model.categories },
+          category,
+        );
+        return [
+          {
+            id: category.id,
+            step: stepOfHeadlineCategory[category.id],
+            points: shared.share ?? 0,
+            lost: shared.points_lost,
+          },
+        ];
+      });
+      expect(
+        Arr.map(parts, (part) => ({
+          id: part.category.id,
+          step: part.step,
+          points: part.points,
+          lost: part.lost,
+        })),
+      ).toEqual(expected);
+    }
+  });
+
+  it("maps every headline category step through stepOfHeadlineCategory", () => {
+    const model = reportV4Model(scoredV4());
+    for (const category of model.categories) {
+      expect(stepOf(category.id)).toBe(stepOfHeadlineCategory[category.id]);
+    }
+    for (const step of journeySteps(model)) {
+      for (const category of step.categories) {
+        expect(stepOfHeadlineCategory[category.id]).toBe(step.id);
+      }
+    }
   });
 
   it("explains a category that does not apply, and marks its cover card as not applicable", () => {

@@ -1,6 +1,6 @@
 # Rankings and compare pages
 
-Status: phase 7 of the migration plan. Date: 2026-12-02. Branch `feat/pages-rankings`.
+Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/isagentready/...` and `*.exs`) are not in this repository.
 
 This document describes the public rankings pages and the compare page on the TypeScript stack: the states, the data path, the queries and their measured cost, the limits, the cache rules, the deliberate differences from Phoenix, and what these pages need at the switch to the next methodology.
 
@@ -12,6 +12,7 @@ Labels: "measured" is a number from a script run. "Inferred" follows from measur
 | --- | --- | --- |
 | `/:locale/rankings` | `RankingsLive` | `apps/web/src/routes/$locale/rankings/index.tsx` |
 | `/:locale/rankings/:industry` | `RankingsLive` | `apps/web/src/routes/$locale/rankings/$industry.tsx` |
+| `/:locale/rankings/not-measurable`, `/incomplete`, `/historical` | none (new): the websites without a rank, one list per group | `apps/web/src/routes/$locale/rankings/$industry.tsx` |
 | `/:locale/compare` | `CompareLive` | `apps/web/src/routes/$locale/compare/index.tsx` |
 | `/:locale/compare/:a` | `CompareLive` | `apps/web/src/routes/$locale/compare/$domainA/index.tsx` |
 | `/:locale/compare/:a/:b` (GET and POST) | `CompareLive` | `apps/web/src/routes/$locale/compare/$domainA/$domainB.tsx` |
@@ -78,7 +79,7 @@ browser ──GET──▶ web Worker (TanStack Start)
 | POST from this site | 303 | Back to the GET page |
 | webmcpaudit.com, GET and POST | 302 | To the compare page of isagentready.com, as Phoenix; a POST starts no scan |
 
-The maximum number of sites is two, as in Phoenix. A comparison of more sites is a new route, which needs a decision of the owner of the migration plan.
+The maximum number of sites is two, as in Phoenix. A comparison of more sites is a new route, which needs a decision of the owner.
 
 ## Queries and measured cost
 
@@ -91,7 +92,7 @@ D1 bills rows read. A `count(*)` or a sort without an index reads every ranked w
 | `website_trigrams`, `trigram_counts` | The distinct three-character pieces of each domain, and the websites per piece | Search of three or more characters |
 | Six indexes on `websites` | `score_asc`, `domain`, and each sort with the industry | Every sort with and without the industry filter |
 
-`packages/db/conversion/verify.sql` computes each projection again (checks `ranking_score_counts`, `ranked_category_scores`, `ranked_scans_have_every_category`, `domain_trigrams`). `packages/db/conversion/rebuild_projections.sql` computes them after a load without triggers; the replay seed runs it. The data conversion runs `rebuild_projections.sql` after the rows and the triggers, because the fill statements of 0011 run with the schema, before the rows (see d1-data-conversion.md).
+`packages/db/conversion/verify.sql` computes each projection again (checks `ranking_score_counts`, `ranked_category_scores`, `ranked_scans_have_every_category`, `domain_trigrams`). `packages/db/conversion/rebuild_projections.sql` computes them after a load without triggers; the replay seed runs it. The data conversion runs `rebuild_projections.sql` after the rows and the triggers, because the fill statements of 0011 run with the schema, before the rows.
 
 One rankings view is one D1 batch (`Rankings.pageView` in `packages/db/src/Rankings.ts`, statements in `RankingsPageSql.ts`):
 
@@ -217,7 +218,9 @@ The client bundle holds no Effect code (no `effect/Schema`, `TaggedError` or `Fi
 
 ## Proof of equal pages
 
-Method: `apps/web/scripts/rankings-seed.exs` gives Phoenix the same rows as the seed migration of the stack lane (`test/stack/support/rankingsSeed.ts`): equal ids, times, scores, industries, categories and checkpoints. `node apps/web/scripts/compare-phoenix.ts <phoenix> <worker> <out> --rankings --screenshots` compares 50 states (25 per locale). The `tools/etl` export failed on this base (`site_audit_runs.crawl_state: D1 column without a source or a rule`), so the seeds give both sides the data instead.
+This section is the record of the comparison of 2026-12-02. The statuses changed later: a page after the last page and an unknown industry now answer 200 with `noindex, follow` (see "States"). The Elixir seed script and the `tools/etl` export are not in this repository.
+
+Method: `rankings-seed.exs` gives Phoenix the same rows as the seed migration of the stack lane (`test/stack/support/rankingsSeed.ts`): equal ids, times, scores, industries, categories and checkpoints. `node apps/web/scripts/compare-phoenix.ts <phoenix> <worker> <out> --rankings --screenshots` compares 50 states (25 per locale). The `tools/etl` export failed on this base (`site_audit_runs.crawl_state: D1 column without a source or a rule`), so the seeds give both sides the data instead.
 
 Results (measured, load average 30 to 35):
 

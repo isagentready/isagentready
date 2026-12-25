@@ -1,6 +1,6 @@
 # Monitoring domain
 
-Status: port of the monitoring context, 2026-12-02. Branch `feat/monitoring-domain`. Parent plan: cloudflare-migration-plan.md. Data layer: [d1-data-model.md](d1-data-model.md).
+Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/isagentready/...` and `*.exs`) are not in this repository. Data layer: [d1-data-model.md](d1-data-model.md).
 
 The package `packages/monitoring` holds the rules of monitoring between the data layer (`packages/db`) and the Worker. The Worker endpoints, the pages, the queue consumers, the Cron Triggers and the site Durable Object call its functions. They do not decide a rule themselves.
 
@@ -28,7 +28,7 @@ The package `packages/monitoring` holds the rules of monitoring between the data
 | `Throttle` | `Services.ts` | a Durable Object that admits one key per window | not used |
 | `ScanQuota` | `Services.ts` | the site Durable Object and the global scan quota | not used |
 | `WebsiteDirectory` | `Services.ts` | the URL rules and the website row of the scan pipeline | not used |
-| `SecurityReporter` | `Services.ts` | Sentry, ids only | not used |
+| `SecurityReporter` | `Services.ts` | a log line with ids only | not used |
 
 ### Secrets
 
@@ -223,11 +223,7 @@ All in `packages/db`, each with a test:
 
 ## Comparison with Elixir
 
-`scripts/elixir-reference.exs` runs the Elixir evaluator on 400 generated policies and scan pairs, and the e-mail mask, the opaque event keys and the webhook response classes on fixed inputs. `test/elixir-reference.test.ts` runs the same inputs through the port. The reference file holds synthetic data only.
-
-## Elixir tests
-
-monitoring-domain-tests.md lists each Elixir test case of the scope with its port or the reason that it has none.
+A script of the former application ran the Elixir evaluator on 400 generated policies and scan pairs, and the e-mail mask, the opaque event keys and the webhook response classes on fixed inputs. `test/elixir-reference.test.ts` runs the same inputs through the port. The reference file holds synthetic data only.
 
 ## Sends after a committed batch
 
@@ -277,7 +273,7 @@ The e-mail of an expired ownership is not sent after a new proof. `deliverEmail`
 
 ## Conversion requirements
 
-The conversion of the production data (`tools/etl`, see d1-data-conversion.md) must apply these rules to `monitored_sites`:
+The conversion of the production data is complete. This section is its record. Its tool is not in this repository. It applied these rules to `monitored_sites`:
 
 1. **Stored challenge of an API claim.** Select each row where `ownership_challenge` is `NULL` or the empty string. Elixir derives the challenge of such a site from `SECRET_KEY_BASE`, and the port derives it from `OWNERSHIP_CHALLENGE_KEY`, so the value changes at the cutover. For each selected row, write:
    - `ownership_challenge` = `isagentready-domain-verification=` followed by the base64url text without padding of HMAC-SHA256 with the key `SECRET_KEY_BASE` of the Elixir endpoint over the UTF-8 text `<id>:<ownership_token_version>`. `<id>` is the UUID of the row in lowercase text, and `<ownership_token_version>` is the decimal integer of the row. This is `Ownership.challenge/2` of Elixir.

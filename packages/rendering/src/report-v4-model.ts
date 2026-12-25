@@ -4,7 +4,10 @@
  * per field, so the templates hold no raw value. Each color comes from a
  * fixed table: a value of the report only selects a table entry.
  */
+import { categoryComposition } from "@isagentready/report/next/composition";
+import { byExactImpact } from "@isagentready/report/next/fix-order";
 import type { ReportV4 } from "@isagentready/report/next/report-v4";
+import { stepOfHeadlineCategory } from "@isagentready/scanner/methodology-2027-01";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
@@ -258,18 +261,6 @@ const robotsLines = (
 const robotsValue = (value: unknown): RobotsValue =>
   value === "pass" || value === "partial" || value === "fail" ? value : "unknown";
 
-const byGainDesc: Order.Order<ReportV4["issues"][number]> = Order.combine(
-  Order.flip(
-    Order.mapInput(
-      Order.Number,
-      (issue: ReportV4["issues"][number]) => issue.score_impact?.exact_score_delta ?? 0,
-    ),
-  ),
-  Order.flip(
-    Order.mapInput(Order.Number, (issue: ReportV4["issues"][number]) => issue.potential_gain),
-  ),
-);
-
 const byStepOrder = Order.mapInput(
   Order.Number,
   (step: ReportV4["issues"][number]["fix"]["steps"][number]) => step.order,
@@ -419,7 +410,7 @@ export const reportV4Model = (
       outcome._tag === "NotMeasurable"
         ? []
         : Arr.map(
-            Arr.take(Arr.sort(report.issues, byGainDesc), ACTION_LIMIT),
+            Arr.take(Arr.sort(report.issues, byExactImpact), ACTION_LIMIT),
             (issue): ActionV4 => ({
               name: plainText(issue.name, TEXT_BOUNDS.checkpointName),
               category: issue.category,
@@ -467,16 +458,6 @@ export const applicableCategories = (model: ReportV4Model): ReadonlyArray<Catego
 export const STEP_IDS = ["find", "read", "act"] as const;
 export type StepId = (typeof STEP_IDS)[number];
 
-/**
- * The categories of each step. The result view groups the categories the same
- * way: the step of the agent that most of their checkpoints test.
- */
-const STEP_CATEGORIES: Readonly<Record<StepId, ReadonlyArray<HeadlineCategoryId>>> = {
-  find: ["access_discovery"],
-  read: ["readable_content"],
-  act: ["interaction", "agent_interfaces"],
-};
-
 const TONE_RANK: Readonly<Record<Tone, number>> = { low: 0, mid: 1, high: 2, none: 3 };
 
 /** The lowest tone of a set: a step shows the colour of its weakest category. */
@@ -495,8 +476,9 @@ export interface JourneyStep {
 /** The three scored steps of the journey, after the access gate ("Get in"). */
 export const journeySteps = (model: ReportV4Model): ReadonlyArray<JourneyStep> =>
   Arr.map(STEP_IDS, (id) => {
-    const categories = Arr.filter(applicableCategories(model), (category) =>
-      Arr.contains(STEP_CATEGORIES[id], category.id),
+    const categories = Arr.filter(
+      applicableCategories(model),
+      (category) => stepOfHeadlineCategory[category.id] === id,
     );
     return { id, categories, tone: lowestTone(Arr.map(categories, (category) => category.tone)) };
   });
@@ -516,8 +498,7 @@ export const stepValue = (step: JourneyStep, notAvailable: string): string =>
       );
 
 /** The step of a category. */
-export const stepOf = (id: HeadlineCategoryId): StepId =>
-  id === "access_discovery" ? "find" : id === "readable_content" ? "read" : "act";
+export const stepOf = (id: HeadlineCategoryId): StepId => stepOfHeadlineCategory[id];
 
 export interface CompositionPart {
   readonly category: CategoryV4;
@@ -528,6 +509,8 @@ export interface CompositionPart {
   readonly lost: number | null;
 }
 
+const SCORED_OUTCOME: ReportV4["outcome"] = { status: "scored", reason: null };
+
 /**
  * How the headline score is built: each scored category holds its share of
  * 100 points, and loses the part that its percentage misses. A category
@@ -535,16 +518,20 @@ export interface CompositionPart {
  * weight out of the sum.
  */
 export const composition = (model: ReportV4Model): ReadonlyArray<CompositionPart> => {
-  const categories = Arr.filter(model.categories, (category) => category.state === "scored");
-  const total = Arr.reduce(categories, 0, (sum, category) => sum + category.weight);
-  return Arr.map(categories, (category) => {
-    const points = total === 0 ? 0 : (100 * category.weight) / total;
-    return {
-      category,
-      step: stepOf(category.id),
-      points,
-      lost: category.percentage === null ? null : (points * (100 - category.percentage)) / 100,
-    };
+  const report = { outcome: SCORED_OUTCOME, categories: model.categories };
+  return Arr.flatMap(model.categories, (category) => {
+    if (category.state !== "scored") {
+      return [];
+    }
+    const { share, points_lost } = categoryComposition(report, category);
+    return [
+      {
+        category,
+        step: stepOf(category.id),
+        points: share ?? 0,
+        lost: points_lost,
+      },
+    ];
   });
 };
 
