@@ -13,7 +13,6 @@ import * as Path from "effect/Path";
 import { ChildProcess } from "effect/process";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
 import * as Stream from "effect/Stream";
 import config from "../../../vite.config.ts";
 
@@ -89,43 +88,33 @@ describe("isagentready/no-version-equality", () => {
 
   it.effect("flags === and !== against methodology202701", () =>
     Effect.gen(function* () {
-      const expressions = [
+      for (const expr of [
         "version === methodology202701",
         "version !== methodology202701",
         "methodology202701 === version",
-      ];
-      const lines = Arr.map(
-        expressions,
-        (expr, i) => `export const c${i} = (): boolean => ${expr};`,
-      );
-      const result = yield* lintSnippet(
-        `declare const version: string;\ndeclare const methodology202701: string;\n${Arr.join(lines, "\n")}\n`,
-      );
-      expect(result.exitCode).not.toBe(0);
-      expect(Str.split("isagentready(no-version-equality)")(result.output).length - 1).toBe(
-        expressions.length,
-      );
+      ]) {
+        const result = yield* lintSnippet(
+          `declare const version: string;\ndeclare const methodology202701: string;\nexport const check = (): boolean => ${expr};\n`,
+        );
+        expect(result.exitCode).not.toBe(0);
+        expect(result.output).toContain("no-version-equality");
+      }
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect('flags === and !== against "2027-01"', () =>
     Effect.gen(function* () {
-      const expressions = [
+      for (const expr of [
         'version === "2027-01"',
         'version !== "2027-01"',
         '"2027-01" === version',
-      ];
-      const lines = Arr.map(
-        expressions,
-        (expr, i) => `export const c${i} = (): boolean => ${expr};`,
-      );
-      const result = yield* lintSnippet(
-        `declare const version: string;\n${Arr.join(lines, "\n")}\n`,
-      );
-      expect(result.exitCode).not.toBe(0);
-      expect(Str.split("isagentready(no-version-equality)")(result.output).length - 1).toBe(
-        expressions.length,
-      );
+      ]) {
+        const result = yield* lintSnippet(
+          `declare const version: string;\nexport const check = (): boolean => ${expr};\n`,
+        );
+        expect(result.exitCode).not.toBe(0);
+        expect(result.output).toContain("no-version-equality");
+      }
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
@@ -133,23 +122,18 @@ describe("isagentready/no-version-equality", () => {
     "flags future version identifiers and literals such as methodology202707 and 2027-07",
     () =>
       Effect.gen(function* () {
-        const expressions = [
+        for (const expr of [
           "version === methodology202707",
           "version !== methodology202707",
           'version === "2027-07"',
           'version !== "2027-07"',
-        ];
-        const lines = Arr.map(
-          expressions,
-          (expr, i) => `export const c${i} = (): boolean => ${expr};`,
-        );
-        const result = yield* lintSnippet(
-          `declare const version: string;\ndeclare const methodology202707: string;\n${Arr.join(lines, "\n")}\n`,
-        );
-        expect(result.exitCode).not.toBe(0);
-        expect(Str.split("isagentready(no-version-equality)")(result.output).length - 1).toBe(
-          expressions.length,
-        );
+        ]) {
+          const result = yield* lintSnippet(
+            `declare const version: string;\ndeclare const methodology202707: string;\nexport const check = (): boolean => ${expr};\n`,
+          );
+          expect(result.exitCode).not.toBe(0);
+          expect(result.output).toContain("no-version-equality");
+        }
       }).pipe(Effect.provide(NodeServices.layer)),
   );
 

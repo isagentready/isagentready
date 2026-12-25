@@ -218,87 +218,56 @@ describe.each(["deploy", "destroy"] as const)("the %s entry", (entry) => {
   );
 });
 
-const checkEntryOutput = (entry: "deploy" | "destroy", args: ReadonlyArray<string>) =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const site = yield* website([OK]);
-      const { bin, calls } = yield* alchemyStandIn(site.url);
-      const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "deploy-echo-" });
-      const searchPath = yield* Config.String("PATH").pipe(Config.withDefault(""));
-      const result = yield* runCommand(process.execPath, [ENTRIES[entry]], {
-        cwd,
-        env: {
-          ...(yield* argumentsFile(args)),
-          PATH: `${bin}:${searchPath}`,
-          ISAGENTREADY_ENV: "preview",
-        },
-      });
-      const allowed = AFTER_THE_GUARDS;
-      if (!(yield* fs.exists(calls))) {
-        // A refusal before Alchemy: one fixed line on stderr and exit code 1.
-        const [refusal, ...rest] = Str.split("\n")(result.stderr);
-        expect(result.exitCode).toBe(1);
-        expect(result.stdout).toBe("");
-        expect(rest).toEqual([""]);
-        expect(isFixedRefusal(refusal, args.length) || allowed.has(refusal), refusal).toBe(true);
-        return;
-      }
-      // Alchemy started: each line is a fixed text of the entry after the guards.
-      expect(result.exitCode).toBe(0);
-      const lines = Str.split("\n")(`${result.stdout}${result.stderr}`);
-      for (const line of Arr.filter(lines, Str.isNonEmpty)) {
-        expect(allowed.has(line), line).toBe(true);
-      }
-    }),
-  ).pipe(Effect.provide(NodeServices.layer));
-
 describe("the entries", () => {
-  it.effect.each([
-    { entry: "deploy" as const, kind: "dry-run", args: ["--stage", "pr-12", "--dry-run"] },
-    {
-      entry: "deploy" as const,
-      kind: "flag=value",
-      args: ["--stage", "pr-12", `--profile=${SECRET}`],
-    },
-    {
-      entry: "deploy" as const,
-      kind: "unknown flag",
-      args: ["--stage", "pr-12", "--unknown", SECRET],
-    },
-    { entry: "deploy" as const, kind: "positional", args: ["--stage", "pr-12", SECRET] },
-    { entry: "destroy" as const, kind: "dry-run", args: ["--stage", "pr-12", "--dry-run"] },
-    {
-      entry: "destroy" as const,
-      kind: "flag=value",
-      args: ["--stage", "pr-12", `--profile=${SECRET}`],
-    },
-    {
-      entry: "destroy" as const,
-      kind: "unknown flag",
-      args: ["--stage", "pr-12", "--unknown", SECRET],
-    },
-    { entry: "destroy" as const, kind: "positional", args: ["--stage", "pr-12", SECRET] },
-  ])("print only fixed text for $entry with $kind", ({ entry, args }) =>
-    checkEntryOutput(entry, args),
-  );
-
   it.effect.prop(
     "print only fixed text for generated arguments",
     { input: Case },
-    ({ input }) => {
-      // An argument of a process cannot hold a NUL character, so the test removes it.
-      const generated = Arr.map(input.parts, (part) =>
-        Str.replaceAll("\u0000", "")(argumentOf(part)),
-      );
-      const stage = ["--stage", "pr-12"];
-      const args = [
-        ...(input.stage === "before" ? stage : []),
-        ...generated,
-        ...(input.stage === "after" ? stage : []),
-      ];
-      return checkEntryOutput(input.entry, args);
-    },
-    { timeout: 120_000, arbitrary: { runs: 8, size: 6 } },
+    ({ input }) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const site = yield* website([OK]);
+          const { bin, calls } = yield* alchemyStandIn(site.url);
+          const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "deploy-echo-" });
+          const searchPath = yield* Config.String("PATH").pipe(Config.withDefault(""));
+          // An argument of a process cannot hold a NUL character, so the test removes it.
+          const generated = Arr.map(input.parts, (part) =>
+            Str.replaceAll("\u0000", "")(argumentOf(part)),
+          );
+          const stage = ["--stage", "pr-12"];
+          const args = [
+            ...(input.stage === "before" ? stage : []),
+            ...generated,
+            ...(input.stage === "after" ? stage : []),
+          ];
+          const result = yield* runCommand(process.execPath, [ENTRIES[input.entry]], {
+            cwd,
+            env: {
+              ...(yield* argumentsFile(args)),
+              PATH: `${bin}:${searchPath}`,
+              ISAGENTREADY_ENV: "preview",
+            },
+          });
+          const allowed = AFTER_THE_GUARDS;
+          if (!(yield* fs.exists(calls))) {
+            // A refusal before Alchemy: one fixed line on stderr and exit code 1.
+            const [refusal, ...rest] = Str.split("\n")(result.stderr);
+            expect(result.exitCode).toBe(1);
+            expect(result.stdout).toBe("");
+            expect(rest).toEqual([""]);
+            expect(isFixedRefusal(refusal, args.length) || allowed.has(refusal), refusal).toBe(
+              true,
+            );
+            return;
+          }
+          // Alchemy started: each line is a fixed text of the entry after the guards.
+          expect(result.exitCode).toBe(0);
+          const lines = Str.split("\n")(`${result.stdout}${result.stderr}`);
+          for (const line of Arr.filter(lines, Str.isNonEmpty)) {
+            expect(allowed.has(line), line).toBe(true);
+          }
+        }),
+      ).pipe(Effect.provide(NodeServices.layer)),
+    { timeout: 120_000, arbitrary: { runs: 40, size: 6 } },
   );
 });

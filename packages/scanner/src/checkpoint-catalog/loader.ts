@@ -17,6 +17,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { elixirMapEntries } from "../elixir.ts";
+import { isFields, type Fields } from "../fields.ts";
 import { emptyRecord, setOwn } from "../record.ts";
 import { asciiSpace } from "../regex.ts";
 
@@ -165,8 +166,6 @@ export interface VersionNote {
   readonly i18n: { readonly nl: { readonly summary: string } };
 }
 
-type Fields = Readonly<Record<string, unknown>>;
-
 /** A validation step: the value, or the first error of the file. */
 type Check<A> = Result.Result<A, CatalogFileInvalid>;
 
@@ -175,9 +174,6 @@ const fail = (path: string, message: string): Check<never> =>
 
 const check = (condition: boolean, path: string, message: string): Check<void> =>
   condition ? Result.void : fail(path, message);
-
-const isFields = (value: unknown): value is Fields =>
-  typeof value === "object" && value !== null && !Arr.isArray(value);
 
 const get = (fields: Fields, key: string): unknown =>
   Object.getOwnPropertyDescriptor(fields, key)?.value;

@@ -42,3 +42,12 @@ export const trimTrailingSlashes = (value: string): string => trimTrailing(value
 /** A host without the brackets of an IPv6 literal. */
 export const withoutBrackets = (host: string): string =>
   trimTrailing(Str.replace(host, /^\[+/, ""), "]");
+
+/** True when `character` is one of the six ASCII whitespace characters (`\s` without Unicode). */
+export const isAsciiSpace = (character: string | undefined): boolean =>
+  character === " " ||
+  character === "\t" ||
+  character === "\n" ||
+  character === "\v" ||
+  character === "\f" ||
+  character === "\r";

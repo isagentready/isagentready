@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect";
 import * as Rec from "effect/Record";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import { isFields } from "../fields.ts";
 
 export const ttlMillis = 10 * 60 * 1000;
 export const lockTimeoutMillis = 30 * 1000;
@@ -40,11 +41,8 @@ export interface Aggregate {
 
 export type AggregateRows = ReadonlyMap<string, Aggregate>;
 
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value !== null && !Arr.isArray(value);
-
 const get = (value: unknown, key: string): unknown =>
-  isRecord(value) ? Object.getOwnPropertyDescriptor(value, key)?.value : undefined;
+  isFields(value) ? Object.getOwnPropertyDescriptor(value, key)?.value : undefined;
 
 const numberOr = (value: unknown, fallback: number): number =>
   typeof value === "number" ? value : fallback;
@@ -103,7 +101,7 @@ export const toAggregate = (host: string, version: string, row: unknown): Aggreg
 export const aggregateRows = (host: string, version: string, snapshot: unknown): AggregateRows => {
   const stable = get(snapshot, "stable_checkpoints");
   return new Map(
-    isRecord(stable)
+    isFields(stable)
       ? Arr.map(
           Rec.toEntries(stable),
           ([id, row]) => [id, toAggregate(host, version, row)] as const,
