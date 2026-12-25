@@ -90,7 +90,8 @@ describe("scanner identity page", () => {
   it.each(locales)("names the ownership check and the favicon request in /%s", (locale) => {
     const other = text(section(render(locale), "other-requests"));
     expect(other).toContain("/.well-known/isagentready-verification.txt");
-    expect(other).toContain("mint/1.11.0");
+    expect(other).not.toContain("mint/1.11.0");
+    expect(other).toContain(locale === "en" ? "audit user agent" : "user agent van audits");
     expect(other).toContain("/favicon.ico");
   });
 

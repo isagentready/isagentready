@@ -1,9 +1,10 @@
 /**
  * Deploy-time Vite configuration for browser runtime coverage (docs/operations/fallow-cloud.md).
  *
- * Instrumentation and hidden source maps turn on only when the build environment sets a
- * publishable key (`fallow_pub_k1_`) and a 40-hex commit SHA (`FALLOW_COMMIT_SHA`). Local
- * development, unit tests and preview deploys stay uninstrumented.
+ * Instrumentation and hidden source maps turn on only when the build environment opts in with
+ * `FALLOW_BROWSER_COVERAGE` (`true` or `1`) and sets a publishable key (`fallow_pub_k1_`) and a
+ * 40-hex commit SHA (`FALLOW_COMMIT_SHA`). Local development, unit tests, preview deploys, and
+ * normal production deploys outside a timed measurement window stay uninstrumented.
  *
  * The plugin applies only to the Vite `client` environment during `build`, so the SSR Website
  * Worker bundle stays untouched, and emits `.assetsignore` with `*.map` so Cloudflare Workers
@@ -36,8 +37,14 @@ const BROWSER_COVERAGE_SCOPE = {
   ],
 };
 
+const isBrowserCoverageOptedIn = (variables: NodeJS.ProcessEnv): boolean => {
+  const flag = variables["FALLOW_BROWSER_COVERAGE"];
+  return flag === "1" || flag === "true";
+};
+
 /** Whether the current build environment enables browser coverage instrumentation. */
 export const isBrowserCoverageBuild = (variables: NodeJS.ProcessEnv): boolean =>
+  isBrowserCoverageOptedIn(variables) &&
   (variables["FALLOW_BROWSER_INGEST_KEY"] ?? "").startsWith(PUBLISHABLE_KEY_PREFIX) &&
   COMMIT_SHA.test(variables["FALLOW_COMMIT_SHA"] ?? "");
 

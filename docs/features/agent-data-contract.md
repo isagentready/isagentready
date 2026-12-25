@@ -85,6 +85,19 @@ A check that is new in `2027-01`, for example `ia.agent-auth-metadata`, has no `
 
 The `status` of the check does not change. `checkpoints=failing` selects on `status`, so it still returns a check that failed and does not apply. Read `applicable` to leave it out. The score and the grade of the site do not change. A stored scan gives the new values too.
 
+## Markdown and prompt exports of 2027-01 scans
+
+The Markdown export (`Accept: text/markdown` and `?export=markdown`) and the prompt export (`?export=prompt`) of a `2027-01` scan now read report contract 4.0. Clients that parse the Markdown headings of a `2027-01` scan must update to the new headings:
+
+| Section | Before (contract 3.2) | Now (contract 4.0) |
+|---|---|---|
+| Summary | `## General stable-core summary` | `## Summary` |
+| Categories | `## Category results` (five evidence categories) | `## Headline categories` (four headline categories with weights and points) and `## Panels` |
+| Failed access gate | `## Access blockers` and empty `## Prioritized issues` | `## Access gate` with blocker, remedy, gate checkpoint fix, and robots policy |
+| Issue headings and prompt IDs | Numeric legacy IDs (for example `### 2.2:` and `Checkpoint 2.2`) | Stable `ia.*` IDs (for example `### ia.site-identity-schema:` and `Checkpoint ia.site-identity-schema`) |
+
+Checks introduced in `2027-01` (`ia.semantic-structure`, `ia.site-identity-schema`, `ia.agent-auth-metadata`) now include their catalog fix steps and verify commands in both exports. Scans of older methodologies keep the contract 3.2 Markdown and prompt text.
+
 ## Surfaces
 
 ### REST
@@ -149,14 +162,14 @@ curl --fail-with-body --header "Content-Type: application/json" \
 
 ### Markdown and prompt
 
-- `PublicReport.Markdown`: each checkpoint line adds the stable id, the stage, the strength and the AR ids. A failing checkpoint adds its fix steps, its verify command and its rescan command. Each issue adds the same labels.
-- The Markdown of a scan under `2027-01` agrees with API v1:
-  - The grade of a purpose profile uses the bands of `2027-01`. A profile that does not apply shows "Not applicable".
-  - A failed check with `applicable: false` shows "not applicable" and has no fix steps and no verify command.
-  - An evidence category shows "Not scored under this methodology", because the headline comes from four other categories.
-  - After a failed access gate, the checks that remain keep their fix steps.
+- Pre-`2027-01` scans use contract 3.2 (`renderMarkdown` and `buildPrompt`): each checkpoint line adds the stable id, the stage, the strength and the AR ids. A failing checkpoint adds its fix steps, its verify command and its rescan command. Each issue adds the same labels.
+- `2027-01` scans use contract 4.0 (`renderMarkdownV4` and `buildPromptV4`):
+  - The Markdown uses `## Summary`, `## Purpose profiles` (with the five grade bands of `2027-01`), `## Headline categories` (four headline categories with weights and points), and `## Panels` (non-headline panels).
+  - Issue headings and prompt checkpoint IDs use stable `ia.*` IDs.
+  - A failed check whose surface requirements are not met shows "not applicable" without fix steps or verify commands.
+  - A failed access gate renders `## Access gate` with the blocker, the one remedy, the gate checkpoint fix, and the robots.txt policy (including truncation notes when truncated). The prompt holds one entry for `ia.bot-accessibility`.
 - The compact MCP text of a report has `applicable` for each check.
-- `PublicReport.Prompt`: each issue adds the stable id, the stage, the strength, the AR ids and the fix steps. The verification line uses the per-checkpoint verify data and tells the reader to run the command only with consent. A report without contract data keeps the generic verification sentence.
+- Prompt exports (`buildPrompt` and `buildPromptV4`) add the stable id, the stage, the strength, the AR ids and the fix steps. The verification line uses the per-checkpoint verify data and tells the reader to run the command only with consent. A report without contract data keeps the generic verification sentence.
 - The prompt budget stays at 24000 bytes. When the full block of an issue (with fix steps and code examples) does not fit, the prompt uses the short block of that issue (without fix steps). Thus the fix steps never remove an issue that fits in its short form.
 
 ### llms.txt and llms-full.txt

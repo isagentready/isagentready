@@ -45,13 +45,13 @@ import { sameOrigin } from "../../origin.ts";
 import { asciiSpace } from "../../regex.ts";
 import { indexFrom } from "../../text-scan.ts";
 import { parseUri } from "../../uri.ts";
-import { registrations } from "../../webmcp-registrations.ts";
+import { type WebMcpInterface, registrations } from "../../webmcp-registrations.ts";
 import type { Probe } from "./module.ts";
 import { skipCheckpoint } from "./support.ts";
 
 const maxExternalScripts = 5;
 const maxJsCheckBytes = 500_000;
-const priorityScriptPattern = /webmcp|modelcontext/i;
+const priorityScriptPattern = /webmcp|modelcontext|toolmanager/i;
 
 // Slashes may be JSON-escaped (`\/`) inside the inline loader.
 const knownAdapters: ReadonlyArray<readonly [RegExp, string]> = [
@@ -78,28 +78,32 @@ const webmcpExample =
 // ── Source patterns ─────────────────────────────────────────────────────────
 
 const s = asciiSpace;
+const windowToolManagerSource = `(?<![A-Za-z0-9_$.])window${s}*\\??\\.${s}*toolManager`;
 const canonicalImperative = new RegExp(
-  `document${s}*\\.${s}*modelContext${s}*\\??\\.${s}*registerTool${s}*\\(`,
+  `(?:document${s}*\\.${s}*modelContext|${windowToolManagerSource})${s}*\\??\\.${s}*registerTool${s}*\\(`,
 );
-const modelContextPattern = /modelContext/g;
+const imperativeContextPattern = new RegExp(`modelContext|${windowToolManagerSource}`, "g");
 
 /**
- * `~r/modelContext.{0,200}?registerTool/s`: at most 200 bytes between the
- * two names. The Elixir pattern has no `u` flag, so it counts bytes, not
- * characters. `registerTool` is ASCII, so it fits in the first 212 bytes
- * after `modelContext` exactly when its gap is at most 200 bytes. Each
- * occurrence reads at most 212 bytes, so the scan is linear.
+ * `~r/(?:modelContext|(?<![A-Za-z0-9_$.])window\s*\??\.\s*toolManager).{0,200}?registerTool/s`:
+ * at most 200 bytes between the context reference and `registerTool`. The
+ * Elixir pattern has no `u` flag, so it counts bytes, not characters.
+ * `registerTool` is ASCII, so it fits in the first 212 bytes after the match
+ * exactly when its gap is at most 200 bytes. Each occurrence reads at most 212
+ * bytes, so the scan is linear.
  */
 const hasNearbyRegistration = (html: string): boolean => {
-  for (const match of Str.matchAll(html, modelContextPattern)) {
-    const after = (match.index ?? 0) + 12;
+  for (const match of Str.matchAll(html, imperativeContextPattern)) {
+    const after = (match.index ?? 0) + match[0].length;
     if (Str.includes(takeBytes(Str.slice(html, after, after + 212), 212), "registerTool")) {
       return true;
     }
   }
   return false;
 };
-const documentModelContext = new RegExp(`document${s}*\\.${s}*modelContext`);
+const currentImperativeContext = new RegExp(
+  `(?:document${s}*\\.${s}*modelContext|${windowToolManagerSource})`,
+);
 const navigatorModelContext = /navigator\.modelContext/;
 const provideContext = new RegExp(`\\.modelContext\\.provideContext${s}*\\(`);
 const toolcallListener = new RegExp(`addEventListener${s}*\\(${s}*['"]toolcall['"]`);
@@ -110,17 +114,20 @@ const knownAdapter = (html: string): string | undefined =>
 /**
  * `has_current_webmcp_imperative_api?/1`: the canonical call, or a
  * feature-detected registration. A bare `navigator.modelContext` without a
- * document fallback stays legacy.
+ * `document.modelContext` or `window.toolManager` fallback stays legacy.
  */
 const hasCurrentImperativeApi = (html: string): boolean =>
   canonicalImperative.test(html) ||
   (hasNearbyRegistration(html) &&
-    (documentModelContext.test(html) || !navigatorModelContext.test(html)));
+    (currentImperativeContext.test(html) || !navigatorModelContext.test(html)));
 
 const hasLegacyImperativeApi = (html: string): boolean =>
   navigatorModelContext.test(html) || provideContext.test(html) || toolcallListener.test(html);
 
-type ImperativeStatus = "valid" | "invalid" | "none";
+type ImperativeStatus =
+  | { readonly kind: "valid"; readonly interface: WebMcpInterface | "adapter" }
+  | { readonly kind: "invalid" }
+  | { readonly kind: "none" };
 
 /** `imperative_status/1`. */
 const imperativeStatus = (
@@ -128,16 +135,26 @@ const imperativeStatus = (
   executeRule: CheckerRules["webMcpExecute"],
 ): ImperativeStatus => {
   if (knownAdapter(html) !== undefined) {
-    return "valid";
+    return { kind: "valid", interface: "adapter" };
   }
   const found = registrations(html, executeRule);
   const valid = Arr.filter(found, (registration) => registration.valid);
-  const names = Arr.map(valid, (registration) => registration.name);
-  const uniqueNames = new Set(names).size === names.length;
+  const keys = Arr.map(
+    valid,
+    (registration) => `${registration.receiver_interface}:${registration.name ?? ""}`,
+  );
+  const uniqueNames = new Set(keys).size === keys.length;
   if (found.length > 0 && valid.length === found.length && uniqueNames) {
-    return "valid";
+    const hasModelContext = Arr.some(
+      valid,
+      (registration) => registration.receiver_interface === "document.modelContext",
+    );
+    return {
+      kind: "valid",
+      interface: hasModelContext ? "document.modelContext" : "window.toolManager",
+    };
   }
-  return found.length > 0 || hasCurrentImperativeApi(html) ? "invalid" : "none";
+  return found.length > 0 || hasCurrentImperativeApi(html) ? { kind: "invalid" } : { kind: "none" };
 };
 
 // ── Declarative attributes ──────────────────────────────────────────────────
@@ -195,8 +212,16 @@ const declarativeForm = (doc: HtmlDocument | undefined, explainer: boolean): Che
   references: webmcpReferences,
 });
 
-const imperativeTool = (html: string, explainer: boolean): Checkpoint => {
+const imperativeTool = (
+  html: string,
+  explainer: boolean,
+  receiverIface: WebMcpInterface | "adapter",
+): Checkpoint => {
   const adapter = knownAdapter(html);
+  const inlineCall =
+    receiverIface === "window.toolManager"
+      ? "window.toolManager.registerTool"
+      : "document.modelContext.registerTool";
   return {
     id: "4.1",
     name: "WebMCP API",
@@ -205,7 +230,7 @@ const imperativeTool = (html: string, explainer: boolean): Checkpoint => {
     max_score: 25,
     details:
       adapter === undefined
-        ? "Found current WebMCP Imperative API usage in inline scripts (document.modelContext.registerTool)."
+        ? `Found current WebMCP Imperative API usage in inline scripts (${inlineCall}).`
         : explainer
           ? adapterDetails
           : `Found a source signature for ${adapter}. Runtime tool registration and task execution were not verified.`,
@@ -246,10 +271,10 @@ const inspectSource = (
     return declarativeForm(doc, explainer);
   }
   const status = imperativeStatus(html, executeRule);
-  if (status === "valid") {
-    return imperativeTool(html, explainer);
+  if (status.kind === "valid") {
+    return imperativeTool(html, explainer, status.interface);
   }
-  if (status === "invalid") {
+  if (status.kind === "invalid") {
     return {
       id: "4.1",
       name: "WebMCP API",
@@ -318,21 +343,42 @@ export const webMcpDeclarative = (
 });
 
 /** The result of the external script scan (`external_js/2`). */
-export type ExternalJs = "adapter" | "current" | "invalid" | "legacy" | "none";
+export type ExternalJs =
+  | "adapter"
+  | "current"
+  | "current_tool_manager"
+  | "invalid"
+  | "legacy"
+  | "none";
+
+const externalPassDetails = (external: "adapter" | "current" | "current_tool_manager"): string => {
+  switch (external) {
+    case "adapter":
+      return adapterDetails;
+    case "current":
+      return "Found current WebMCP Imperative API usage in external JavaScript (document.modelContext.registerTool).";
+    case "current_tool_manager":
+      return "Found current WebMCP Imperative API usage in external JavaScript (window.toolManager.registerTool).";
+    default: {
+      const exhaustive: never = external;
+      return exhaustive;
+    }
+  }
+};
 
 /** `merge_external_js/2`: 4.1 with the evidence of the same-origin scripts. */
 export const mergeExternalJs = (checkpoint: Checkpoint, external: ExternalJs): Checkpoint => {
-  if ((external === "current" || external === "adapter") && checkpoint.status !== "pass") {
+  if (
+    (external === "current" || external === "current_tool_manager" || external === "adapter") &&
+    checkpoint.status !== "pass"
+  ) {
     return {
       ...checkpoint,
       status: "pass",
       score: 25,
       reason_code: null,
       observed: {},
-      details:
-        external === "adapter"
-          ? adapterDetails
-          : "Found current WebMCP Imperative API usage in external JavaScript (document.modelContext.registerTool).",
+      details: externalPassDetails(external),
       recommendation: null,
     };
   }
@@ -600,7 +646,7 @@ export const documentScriptUrls = (doc: HtmlDocument, pageUrl: string): Readonly
   return firstScripts(urls);
 };
 
-/** The classification after one more script: `current` ends the scan. */
+/** The classification after one more script: a current result ends the scan. */
 const classifyScript = (
   content: string,
   previous: ExternalJs,
@@ -608,10 +654,13 @@ const classifyScript = (
   executeRule: CheckerRules["webMcpExecute"],
 ): ExternalJs => {
   const imperative = imperativeStatus(content, executeRule);
-  if (imperative === "valid") {
-    return explainer && knownAdapter(content) !== undefined ? "adapter" : "current";
+  if (imperative.kind === "valid") {
+    if (explainer && knownAdapter(content) !== undefined) {
+      return "adapter";
+    }
+    return imperative.interface === "window.toolManager" ? "current_tool_manager" : "current";
   }
-  if (imperative === "invalid") {
+  if (imperative.kind === "invalid") {
     return previous === "legacy" ? "legacy" : "invalid";
   }
   return hasLegacyImperativeApi(content) ? "legacy" : previous;
@@ -649,7 +698,7 @@ export const externalJs = (
       const content = yield* scriptContent(url);
       result =
         content === undefined ? result : classifyScript(content, result, explainer, executeRule);
-      if (result === "current" || result === "adapter") {
+      if (result === "current" || result === "current_tool_manager" || result === "adapter") {
         return result;
       }
     }

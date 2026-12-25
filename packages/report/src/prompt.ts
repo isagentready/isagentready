@@ -12,12 +12,12 @@
  * data. See docs/architecture/public-report.md for what this protects and
  * what it does not.
  */
+import { rawDefinitions } from "@isagentready/scanner/checkpoint-catalog";
 import { truncateBytes } from "@isagentready/scanner/text";
 import * as Arr from "effect/Array";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 import type { ReportV4 } from "./next/report-v4.ts";
-import { fillVerify } from "./routes.ts";
 import { collapseWhitespace, jsonText, longestBacktickRun, neutralizeControls } from "./text.ts";
 import { type Fields, isFields } from "./values.ts";
 
@@ -259,11 +259,33 @@ interface PromptSubject {
   readonly intro: string;
   /** More fields of the report data. The caller bounds them. */
   readonly data: Fields;
+  /** Text used when no issues are selected. */
+  readonly emptyMessage?: string;
 }
 
 const siteSubject: PromptSubject = {
   intro: "Improve the AI agent readiness findings of the scanned site in the report data below.",
   data: {},
+};
+
+const arPracticeIdsByCheckpoint: ReadonlyMap<string, ReadonlyArray<string>> = new Map(
+  Arr.flatMap(rawDefinitions(), (definition) => [
+    [definition.id, definition.ar_practice_ids] as const,
+    [definition.legacy_id, definition.ar_practice_ids] as const,
+  ]),
+);
+
+const arPracticeIdsOf = (
+  checkpointId: string,
+  legacyIds: ReadonlyArray<string>,
+): ReadonlyArray<string> => {
+  const direct = arPracticeIdsByCheckpoint.get(checkpointId);
+  if (direct !== undefined) {
+    return direct;
+  }
+  return Arr.dedupe(
+    Arr.flatMap(legacyIds, (legacyId) => arPracticeIdsByCheckpoint.get(legacyId) ?? []),
+  );
 };
 
 /** `Prompt.build/2`: the implementation brief for the selected issues. */
@@ -300,7 +322,7 @@ export const buildPrompt = (
   const bodyBytes = Math.max(maxContentBytes - byteSize(header) - byteSize(suffix), 0);
   const blocks: ReadonlyArray<readonly [string, string]> =
     issues.length === 0
-      ? [["No actionable issues were selected.", ""]]
+      ? [[subject.emptyMessage ?? "No actionable issues were selected.", ""]]
       : Arr.map(
           issues,
           (issue) => [issueBlock(issue, markers, true), issueBlock(issue, markers, false)] as const,
@@ -309,28 +331,70 @@ export const buildPrompt = (
   return `${truncateBytes(content, maxContentBytes)}${safetyFooter}`;
 };
 
-/**
- * The prompt of a scan whose access gate failed. It holds one entry: the
- * gate checkpoint, with the blocker as its evidence and the one remedy as
- * its recommendation. No checkpoint behind the gate reaches the prompt.
- */
-export const buildGatePrompt = (report: Fields, gate: ReportV4["access_gate"]): string => {
-  const checkpoint = gate.checkpoint;
-  if (checkpoint === null || gate.blocker === null || gate.remedy === null) {
-    return buildPrompt({ ...report, issues: [] }, "all");
+const matchesSelectionV4 = (
+  issue: ReportV4["issues"][number],
+  selection: PromptSelection,
+): boolean => {
+  if (selection === "recommended" || selection === "all") {
+    return true;
   }
-  const domain = value(report, "domain");
-  const issue: Fields = {
-    id: checkpoint.legacy_ids[0] ?? checkpoint.checkpoint_id,
-    checkpoint_id: checkpoint.checkpoint_id,
-    name: checkpoint.name,
-    priority: "high",
-    score_role: "core",
-    evidence: gate.blocker.message.text,
-    recommendation: gate.remedy.message.text,
-    references: checkpoint.references,
-    fix: checkpoint.fix,
-    verify: fillVerify(checkpoint.verify, typeof domain === "string" ? domain : null),
+  return (
+    Arr.contains(selection, issue.checkpoint_id) ||
+    Arr.some(issue.legacy_ids, (legacyId) => Arr.contains(selection, legacyId))
+  );
+};
+
+/**
+ * The prompt of a contract 4.0 site report. A failed access gate gives one
+ * entry with the blocker and the one remedy. Otherwise each selected headline
+ * issue goes into the brief with its catalog fix steps and verify command.
+ */
+export const buildPromptV4 = (
+  report: ReportV4,
+  selection: PromptSelection = "recommended",
+): string => {
+  const base: Fields = {
+    domain: report.domain,
+    report_url: report.report_url,
+    methodology_version: report.methodology_version,
   };
-  return buildPrompt({ ...report, issues: [issue] }, "all");
+  if (report.access_gate.passed === false) {
+    const { blocker, checkpoint, remedy } = report.access_gate;
+    if (checkpoint === null || blocker === null || remedy === null) {
+      return buildPrompt({ ...base, issues: [] }, "all");
+    }
+    const issue: Fields = {
+      id: checkpoint.checkpoint_id,
+      checkpoint_id: checkpoint.checkpoint_id,
+      ar_practice_ids: arPracticeIdsOf(checkpoint.checkpoint_id, checkpoint.legacy_ids),
+      name: checkpoint.name,
+      priority: "high",
+      score_role: "core",
+      stage: checkpoint.stage,
+      strength: checkpoint.strength,
+      evidence: blocker.message.text,
+      recommendation: remedy.message.text,
+      references: checkpoint.references,
+      fix: checkpoint.fix,
+      verify: checkpoint.verify,
+    };
+    return buildPrompt({ ...base, issues: [issue] }, "all");
+  }
+  const issues: ReadonlyArray<Fields> = Arr.map(
+    Arr.filter(report.issues, (issue) => matchesSelectionV4(issue, selection)),
+    (issue) => ({
+      ...issue,
+      id: issue.checkpoint_id,
+      ar_practice_ids: arPracticeIdsOf(issue.checkpoint_id, issue.legacy_ids),
+      score_role: "core",
+    }),
+  );
+  const subject: PromptSubject =
+    report.outcome.status === "incomplete"
+      ? {
+          ...siteSubject,
+          emptyMessage: "The scan is incomplete, so actionable issues are unavailable.",
+        }
+      : siteSubject;
+  return buildPrompt({ ...base, issues }, "all", subject);
 };

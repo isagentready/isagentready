@@ -20,8 +20,9 @@ Labels in this document: "measured" is a value from a run of a command on this b
 | `contract.ts` | `PublicReport.Contract`, `PublicReport.PracticeEvidence` | `enrich`, `onlyFailing`, `definitionVersion`, `specAlignment`, `isFailing` |
 | `routes.ts` | `PublicScanRoutes`, the domain rules of `Contract` | `normalizeDomain`, `latestPath`, `snapshotPath`, `validateDomain`, `domainPattern`, `fillVerify`, `verifyDomain`, `Locale` |
 | `markdown.ts` | `PublicReport.Markdown` | `renderMarkdown` |
+| `markdown-v4.ts` | none (new) | `renderMarkdownV4` |
 | `profiles-2027-01.ts` | none | `profileOf202701`: the 3.2 fields of a purpose profile of a scan under `2027-01` |
-| `prompt.ts` | `PublicReport.Prompt` | `buildPrompt`, `isRecommended` |
+| `prompt.ts` | `PublicReport.Prompt` | `buildPrompt`, `buildPromptV4`, `isRecommended` |
 | `diff.ts` | `PublicReport.Diff`, `Comparison.build/2` | `compareScans`, `buildComparison` |
 | `presenter.ts` | `ResultPresenter` | `present` |
 | `checkpoint-query.ts` | `PublicReport.CheckpointQuery` | `listCheckpoints`, `getCheckpoint`, `methodologyDocument`, `checkpointStats`, `CheckpointQueryFailed` |
@@ -48,8 +49,8 @@ const builder = makeReportBuilder({
 | `GET /api/v1/scan/{domain}`, MCP `get_scan_results`, A2A scan artifact | `builder.buildV3(scan, domain, { locale, checkpoints, includeContract })` | `build_v3/3` |
 | Immutable snapshot pages and their API | `builder.buildV3`, `builder.buildV2`. Elixir left the browser evidence out of a snapshot; without the browser probe the two builds are the same. | `build_snapshot_v3/3`, `build_snapshot_v2/3` |
 | Interactive scan page | `builder.buildV2`, then `present(report, { sourceCategories })` | `build_v2/3`, `ResultPresenter.present/2` |
-| `Accept: text/markdown` on the scan page | `renderMarkdown(report)` | `Markdown.render/1` |
-| "Copy prompt" on the scan page | `buildPrompt(report, selection)` | `Prompt.build/2` |
+| `Accept: text/markdown` and `?export=markdown` on the scan page | `renderMarkdownV4(report)` (`2027-01`), `renderMarkdown(report)` (older) | `Markdown.render/1` |
+| "Copy prompt" and `?export=prompt` on the scan page | `buildPromptV4(report, selection)` (`2027-01`), `buildPrompt(report, selection)` (older) | `Prompt.build/2` |
 | Scan completion (ranking projection), compare, monitoring | `builder.canonicalScanProjection(scan, domain)` | `canonical_scan_projection/3` |
 | Compare page | `buildComparison(builder, left, right)` | `Comparison.build/2` |
 | Monitoring evaluation and history | `compareScans(builder, left, right)` | `Diff.compare/2` |
@@ -171,8 +172,9 @@ When the access gate checkpoint (1.8) fails, the scanner read a challenge, block
 | Output | What it holds |
 | --- | --- |
 | Contract 4.0 | `access_gate` with the gate checkpoint, `blocker`, `remedy` and `robots_policy`. Each category is `unavailable` for the gate reason, keeps its weight and has no checkpoint. Each profile is `unavailable`. `surfaces.detected` is `null`. No panel, no issue. A stored 4.0 report gets the same rule. |
-| Contract 3.2, API v1, Markdown | The gate checkpoint and the robots.txt checkpoints (1.1 and 1.2), which the scanner fetches on their own. No issue, so no potential gain. `access_blockers` holds an entry of kind `access_gate` with the blocker sentence in the report locale. Each category has `available: false` and `completeness: "incomplete"`. Each profile has `applicable: null` (API v1: `false`, because its contract has no `null`) and `completeness: "incomplete"`. The detected surfaces are `null`. |
-| Prompt export | One entry: the gate checkpoint with the blocker as evidence, the remedy as recommendation, and its fix and verify steps (`buildGatePrompt`). |
+| Contract 3.2, API v1 | The gate checkpoint and the robots.txt checkpoints (1.1 and 1.2), which the scanner fetches on their own. No issue, so no potential gain. `access_blockers` holds an entry of kind `access_gate` with the blocker sentence in the report locale. Each category has `available: false` and `completeness: "incomplete"`. Each profile has `applicable: null` (API v1: `false`, because its contract has no `null`) and `completeness: "incomplete"`. The detected surfaces are `null`. |
+| Markdown export (`2027-01`) | `## Access gate` with the blocker, the one remedy, the gate checkpoint fix, and the robots.txt policy (`renderMarkdownV4`). No `## Prioritized issues`, no `## Panels`, and no checkpoint behind the gate. |
+| Prompt export (`2027-01`) | One entry: the gate checkpoint (`ia.bot-accessibility`) with the blocker as evidence, the remedy as recommendation, and its fix and verify steps (`buildPromptV4`). |
 | Ranking projection | No score, no grade and no highlight, so the scan never ranks. |
 | PDF and OG image | The 4.0 report above. The PDF shows the blocker, the remedy and the robots.txt groups as robots.txt lines. |
 

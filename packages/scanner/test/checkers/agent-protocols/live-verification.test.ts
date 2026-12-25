@@ -12,7 +12,7 @@ import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 import type { Checkpoint } from "../../../src/checkpoint.ts";
 import { TransportError } from "../../../src/fetch-errors.ts";
-import type { PageResult } from "../../../src/fetcher.ts";
+import type { JsonResponse, PageResult } from "../../../src/fetcher.ts";
 import { isJsonObject, type JsonValue } from "../../../src/json.ts";
 import type { JsonObject } from "../../../src/checkers/agent-protocols/module.ts";
 import { jsonField } from "../../../src/checkers/agent-protocols/support.ts";
@@ -211,6 +211,26 @@ describe("4.20 Live MCP verification", () => {
         expect(media.status).toBe("fail");
         expect(evidence(media, "skip_reason")).toBe(":unexpected_media_type");
       }),
+  );
+
+  it.effect("a legacy server can start each stream with an event without data", () =>
+    Effect.gen(function* () {
+      const live = makeLiveFetcher();
+      const primed = (answer: JsonResponse): JsonResponse => ({
+        ...answer,
+        headers: { "content-type": "text/event-stream" },
+        body: `id: 1\ndata: \n\nid: 2\ndata: ${encodeJson(answer.body)}\n\n`,
+      });
+      live.post(
+        "initialize",
+        primed(result(1, { protocolVersion: "2025-11-25", capabilities: { tools: {} } })),
+      );
+      live.post("tools/list", primed(result(2, { tools: [tool] })));
+      live.post("isagentready/invalid-fixed", primed(rpcError(4, -32_601)));
+      const checkpoint = yield* mcp(live, streamable);
+      expect(checkpoint).toMatchObject({ status: "pass", score: 10 });
+      expect(observed(checkpoint, "tools_count")).toBe(1);
+    }),
   );
 
   it.effect("SSE ignores exactly one initial UTF-8 byte order mark", () =>
@@ -1122,6 +1142,86 @@ describe("4.19 Live OpenAPI verification", () => {
         response_headers: { ratelimit: '"default";r=10;t=60' },
       });
       expect(live.gets).toEqual([url]);
+    }),
+  );
+
+  it.effect.each<readonly [string, string, string]>([
+    ["*/*", "application/json", "pass"],
+    ["application/*", "application/json; charset=utf-8", "pass"],
+    ["application/json; charset=utf-8", "application/json", "pass"],
+    ["Application/JSON", "application/json", "pass"],
+    ["text/*", "application/json", "partial"],
+    ["application/xml", "application/json", "partial"],
+    ["app/*", "application/json", "partial"],
+    ["application/*", "", "partial"],
+    ["*/*", "", "partial"],
+    ["*/*", "garbage", "partial"],
+    ["application/*", "application/", "partial"],
+    ["text/plain;format=flowed", "text/plain; format=fixed", "partial"],
+    ['text/plain; charset="UTF-8"', "text/plain;charset=utf-8", "pass"],
+    ["text/plain;charset=utf-8", 'text/plain;charset="UTF\\-8"', "pass"],
+    ["multipart/mixed;boundary=ABC", "multipart/mixed;boundary=abc", "partial"],
+    ['multipart/mixed;boundary="abc=1"', 'multipart/mixed;boundary="abc=2"', "partial"],
+    ["*/*", "text/(plain)", "partial"],
+  ])("compares the documented media type %s with %s", ([documented, actual, status]) =>
+    Effect.gen(function* () {
+      const live = makeLiveFetcher();
+      const url = `${base}/health`;
+      live.page(url, page(url, { headers: { "content-type": actual } }));
+      const checkpoint = yield* openapi(live, {
+        openapi: "3.0.4",
+        paths: { "/health": { get: { responses: { "200": { content: { [documented]: {} } } } } } },
+      });
+      expect(checkpoint.status).toBe(status);
+    }),
+  );
+
+  it.effect.each<readonly [string, JsonObject, string | null]>([
+    ["a base path", { basePath: "/v1" }, `${base}/v1/health`],
+    ["the root as base path", { basePath: "/" }, `${base}/health`],
+    ["no server fields", {}, `${base}/health`],
+    ["its own host", { host: "EXAMPLE.com", basePath: "/v1" }, "https://EXAMPLE.com/v1/health"],
+    [
+      "the scheme of the site",
+      { host: "example.com", schemes: ["http", "https"] },
+      `${base}/health`,
+    ],
+    ["another scheme only", { host: "example.com", schemes: ["http"] }, null],
+    ["another host", { host: "api.example.com", basePath: "/v1" }, null],
+    ["a base path with two slashes", { basePath: "//v1" }, `${base}//v1/health`],
+    ["another scheme without a host", { schemes: ["http"] }, null],
+    ["a base path without a slash", { basePath: "v1" }, `${base}/v1/health`],
+    ["empty server fields", { host: "", basePath: "", schemes: [] }, `${base}/health`],
+    ["a host that is no string", { host: 1 }, null],
+  ])("reads a Swagger 2.0 document with %s", ([_name, fields, url]) =>
+    Effect.gen(function* () {
+      const live = makeLiveFetcher();
+      if (url !== null) {
+        live.page(url, page(url));
+      }
+      const checkpoint = yield* openapi(live, {
+        swagger: "2.0",
+        ...fields,
+        paths: { "/health": { get: { responses: { "200": { description: "Healthy" } } } } },
+      });
+      expect(live.gets).toEqual(url === null ? [] : [url]);
+      expect(checkpoint.status).toBe(url === null ? "skip" : "pass");
+    }),
+  );
+
+  it.effect("a Swagger 2.0 operation replaces the schemes of the document", () =>
+    Effect.gen(function* () {
+      const live = makeLiveFetcher();
+      const url = `${base}/health`;
+      live.page(url, page(url));
+      const checkOf = (root: string, own: string): Effect.Effect<Checkpoint> =>
+        openapi(live, {
+          swagger: "2.0",
+          schemes: [root],
+          paths: { "/health": { get: { schemes: [own], responses: { "200": {} } } } },
+        });
+      expect((yield* checkOf("http", "https")).status).toBe("pass");
+      expect((yield* checkOf("https", "http")).status).toBe("skip");
     }),
   );
 

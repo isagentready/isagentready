@@ -7,6 +7,7 @@
  * fails if any advertised tool lacks end-to-end `tools/call` coverage.
  */
 import { describe, expect, it } from "@effect/vitest";
+import { Scanning } from "@isagentready/db/Scanning";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -501,6 +502,60 @@ describe("MCP design and safety audit", () => {
           Arr.some(checkpoints, (cp) => Arr.isArray(cp["ar_practice_ids"]) && "ar_mapping" in cp),
         ).toBe(true);
         expect(Arr.some(checkpoints, (cp) => typeof cp["retired"] === "string")).toBe(true);
+      }),
+    ),
+  );
+
+  it.effect("filters get_rankings grade_range with currentColourBands (75/60)", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const seedRankedWebsite = (domain: string, score: number, at: number) =>
+          Effect.gen(function* () {
+            const scanning = yield* Scanning;
+            const site = yield* scanning.findOrCreateWebsite({ url: `https://${domain}`, domain });
+            yield* TestClock.setTime(at);
+            const [scan] = yield* scanning.createScans([{ kind: "fresh", websiteId: site.id }], {
+              methodologyVersion: "2027-01",
+              cooldownMs: 0,
+            });
+            const created = yield* Effect.fromOption(Option.fromNullishOr(scan)).pipe(Effect.orDie);
+            yield* scanning.markRunning(created.id);
+            const letterGrade = score >= 75 ? "B" : score >= 60 ? "C" : "D";
+            yield* scanning.completeScan({
+              scanId: created.id,
+              overallScore: score,
+              letterGrade,
+              stableCoreScore: score,
+              categories: [],
+              ranking: {
+                overallScore: score,
+                letterGrade,
+                profileResults: null,
+                v1ProfileResults: null,
+                projectionVersion: 3,
+                headline: { status: "scored", reason: null, categories: [] },
+              },
+              documentSha256: new Uint8Array(32).fill(7),
+            });
+          });
+
+        yield* seedRankedWebsite("score-75.example", 75, NOW - 4_000);
+        yield* seedRankedWebsite("score-74.example", 74, NOW - 3_000);
+        yield* seedRankedWebsite("score-60.example", 60, NOW - 2_000);
+        yield* seedRankedWebsite("score-59.example", 59, NOW - 1_000);
+
+        const domainsFor = (gradeRange: "high" | "mid" | "low") =>
+          Effect.map(callTool("get_rankings", { grade_range: gradeRange }), (result) => {
+            expect(result["isError"]).toBeUndefined();
+            const structured = fieldsOf(result["structuredContent"]);
+            return Arr.map(arrayOf(structured["rankings"]), (entry) =>
+              String(fieldsOf(entry)["domain"]),
+            );
+          });
+
+        expect(yield* domainsFor("high")).toEqual(["score-75.example"]);
+        expect(yield* domainsFor("mid")).toEqual(["score-74.example", "score-60.example"]);
+        expect(yield* domainsFor("low")).toEqual(["score-59.example"]);
       }),
     ),
   );

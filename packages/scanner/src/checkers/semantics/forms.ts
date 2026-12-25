@@ -29,25 +29,39 @@ const isLabelableControl = (info: ElementInfo): boolean =>
   formControlTags.has(info.tag) &&
   !unlabelableTypes.has(downcase(attributeText(info.element, "type")));
 
-/** `valid_wrapping_label?/2` for a visible label. */
+/** `valid_wrapping_label?/2`. */
 const isWrappingLabel = (page: SemanticsPage, info: ElementInfo): boolean =>
-  !info.hidden &&
   getAttribute(info.element, "for") === undefined &&
   info.labelableCount === 1 &&
   page.text.hasDescendantContent(info);
 
-const formInputs = (page: SemanticsPage): ReadonlyArray<FormInput> => {
-  const wrapping = new Map<ElementInfo, boolean>();
-  const inputs: Array<FormInput> = [];
+/**
+ * The elements whose nearest `label` ancestor, or the element itself, is a
+ * valid wrapping label that is not hidden.
+ */
+export const elementsInWrappingLabel = (
+  page: SemanticsPage,
+  isHidden: (info: ElementInfo) => boolean = (info) => info.hidden,
+): ReadonlySet<ElementInfo> => {
+  const wrapped = new Set<ElementInfo>();
   for (const info of page.tree.elements) {
-    const inherited = info.parent === undefined ? false : (wrapping.get(info.parent) ?? false);
-    const state = info.tag === "label" ? isWrappingLabel(page, info) : inherited;
-    wrapping.set(info, state);
-    if (isLabelableControl(info)) {
-      inputs.push({ info, wrappingLabel: state });
+    if (
+      info.tag === "label"
+        ? !isHidden(info) && isWrappingLabel(page, info)
+        : info.parent !== undefined && wrapped.has(info.parent)
+    ) {
+      wrapped.add(info);
     }
   }
-  return inputs;
+  return wrapped;
+};
+
+const formInputs = (page: SemanticsPage): ReadonlyArray<FormInput> => {
+  const wrapped = elementsInWrappingLabel(page);
+  return Arr.map(Arr.filter(page.tree.elements, isLabelableControl), (info) => ({
+    info,
+    wrappingLabel: wrapped.has(info),
+  }));
 };
 
 /** The `for` values of the visible labels with accessible content (`explicit_label?/2`). */

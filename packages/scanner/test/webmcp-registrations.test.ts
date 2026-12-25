@@ -95,6 +95,179 @@ context.registerTool(tool, {signal});`);
   it("ignores unrelated registerTool methods", () => {
     expect(registrations("registry.registerTool({name: 'other'});")).toEqual([]);
   });
+
+  it("extracts a valid window.toolManager.registerTool registration with naturalLanguageProperties", () => {
+    const registration = only(`const registration = window.toolManager.registerTool({
+  name: "search-products.v2",
+  naturalLanguageProperties: {
+    description: "Search products by keyword",
+    inputSchema: {type: "object"},
+    outputSchema: {type: "object"},
+    annotations: {effectHint: "none", outputTrustHint: "trusted"}
+  },
+  execute: async ({query}, {signal}) => fetch(\`/search?q=\${query}\`, {signal})
+}, {exposedToOrigins: ["https://app.example"], signal: controller.signal});
+`);
+    expect(registration.valid).toBe(true);
+    expect(registration.receiver_interface).toBe("window.toolManager");
+    expect(registration.name).toBe("search-products.v2");
+    expect(registration.description).toBe("Search products by keyword");
+    expect(registration.input_schema).toBe("valid");
+    expect(registration.output_schema).toBe("valid");
+    expect(registration.effect_hint).toBe("none");
+    expect(registration.output_trust_hint).toBe("trusted");
+    expect(registration.exposed_to).toEqual(["https://app.example"]);
+    expect(registration.registration_signal).toBe(true);
+  });
+
+  it("extracts the WebMCP README add-todo example under property_or_method", () => {
+    const found = registrations(
+      `await window.toolManager.registerTool({
+  name: "add-todo",
+  naturalLanguageProperties: {
+    description: "Add a new item to the user's active todo list.",
+    inputSchema: {
+      type: "object",
+      properties: { text: { type: "string" } },
+      required: ["text"],
+    },
+    outputSchema: {
+      type: "object",
+      properties: { id: { type: "string" }, text: { type: "string" } },
+    },
+  },
+  async execute({ text }) {
+    return await addTodoItem(text);
+  }
+});`,
+      "property_or_method",
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]?.valid).toBe(true);
+    expect(found[0]?.name).toBe("add-todo");
+    expect(found[0]?.description).toBe("Add a new item to the user's active todo list.");
+    expect(found[0]?.input_schema).toBe("valid");
+    expect(found[0]?.output_schema).toBe("valid");
+  });
+
+  it("rejects a flat window.toolManager registration without naturalLanguageProperties", () => {
+    const registration = only(
+      `window.toolManager.registerTool({ name: "search", description: "Search products", execute: f });`,
+    );
+    expect(registration.valid).toBe(false);
+    expect(registration.issues).toEqual(["description", "input_schema", "output_schema"]);
+  });
+
+  it("requires both inputSchema and outputSchema inside naturalLanguageProperties", () => {
+    const missingInput = only(`window.toolManager.registerTool({
+  name: "search",
+  naturalLanguageProperties: {
+    description: "Search products",
+    outputSchema: {type: "object"}
+  },
+  execute: f
+});`);
+    expect(missingInput.valid).toBe(false);
+    expect(missingInput.issues).toEqual(["input_schema"]);
+
+    const missingOutput = only(`window.toolManager.registerTool({
+  name: "search",
+  naturalLanguageProperties: {
+    description: "Search products",
+    inputSchema: {type: "object"}
+  },
+  execute: f
+});`);
+    expect(missingOutput.valid).toBe(false);
+    expect(missingOutput.issues).toEqual(["output_schema"]);
+  });
+
+  it("strips leading comments inside naturalLanguageProperties and annotations", () => {
+    const found = registrations(
+      `window.toolManager.registerTool({
+  name: "search",
+  naturalLanguageProperties: {
+    // agent-facing description
+    description: "Search products",
+    inputSchema: {type: "object"},
+    outputSchema: {type: "object"},
+    annotations: {
+      // side-effect hint
+      effectHint: "none",
+      // output trust hint
+      outputTrustHint: "trusted"
+    }
+  },
+  execute: f
+});`,
+      "property_or_method",
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]?.valid).toBe(true);
+    expect(found[0]?.description).toBe("Search products");
+    expect(found[0]?.effect_hint).toBe("none");
+    expect(found[0]?.output_trust_hint).toBe("trusted");
+  });
+
+  it("does not treat outputTrustHint unknown as an explicit trust annotation", () => {
+    const registration = only(`window.toolManager.registerTool({
+  name: "search",
+  naturalLanguageProperties: {
+    description: "Search products",
+    inputSchema: {type: "object"},
+    outputSchema: {type: "object"},
+    annotations: {effectHint: "none", outputTrustHint: "unknown"}
+  },
+  execute: f
+});`);
+    expect(registration.valid).toBe(true);
+    expect(registration.effect_hint).toBe("none");
+    expect(registration.output_trust_hint).toBeNull();
+  });
+
+  it("rejects an invalid outputSchema inside naturalLanguageProperties", () => {
+    const registration = only(`window.toolManager.registerTool({
+  name: "search",
+  naturalLanguageProperties: {
+    description: "Search products",
+    inputSchema: {type: "object"},
+    outputSchema: "not-an-object"
+  },
+  execute: f
+});`);
+    expect(registration.valid).toBe(false);
+    expect(registration.output_schema).toBe("invalid");
+    expect(registration.issues).toContain("output_schema");
+  });
+
+  it("accepts window.toolManager optional chaining, whitespace, and aliases", () => {
+    const validNl =
+      "naturalLanguageProperties: {description: 'b', inputSchema: {type: 'object'}, outputSchema: {type: 'object'}}";
+    expect(
+      registrations(`window ?. toolManager ?. registerTool ({name: 'a', ${validNl}, execute: f})`),
+    ).toHaveLength(1);
+    const aliased = only(
+      `const tm = window.toolManager; tm.registerTool({name: 'a', ${validNl}, execute: f});`,
+    );
+    expect(aliased.valid).toBe(true);
+    const fallback = only(
+      `const api = window.toolManager ?? document.modelContext; api?.registerTool({name: 'a', ${validNl}, execute: f});`,
+    );
+    expect(fallback.valid).toBe(true);
+  });
+
+  it("ignores an identifier prefix or member prefix before window.toolManager", () => {
+    expect(
+      registrations(
+        "mywindow.toolManager.registerTool({name: 'a', naturalLanguageProperties: {description: 'b'}, execute: f});",
+      ),
+    ).toEqual([]);
+    expect(
+      registrations(
+        "this.window.toolManager.registerTool({name: 'a', naturalLanguageProperties: {description: 'b'}, execute: f});",
+      ),
+    ).toEqual([]);
+  });
 });
 
 describe("registrations: the call pattern", () => {

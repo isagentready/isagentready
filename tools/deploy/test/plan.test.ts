@@ -54,16 +54,33 @@ describe("deployPlan", () => {
         expect(Redacted.isRedacted(plan.apiKey)).toBe(true);
       }
     }
-    const withBrowser = Effect.runSync(
-      deployPlan({
-        FALLOW_API_KEY: FULL,
-        FALLOW_INGEST_KEY: SERVER_INGEST,
-        FALLOW_BROWSER_INGEST_KEY: INGEST,
-      }),
-    );
-    expect(withBrowser._tag).toBe("WithCoverage");
-    if (withBrowser._tag === "WithCoverage") {
-      expect(withBrowser.browserCoverage).toBe(true);
+    for (const flag of [undefined, "", "false", "0", "yes"]) {
+      const withoutOptIn = Effect.runSync(
+        deployPlan({
+          FALLOW_API_KEY: FULL,
+          FALLOW_INGEST_KEY: SERVER_INGEST,
+          FALLOW_BROWSER_INGEST_KEY: INGEST,
+          ...(flag === undefined ? {} : { FALLOW_BROWSER_COVERAGE: flag }),
+        }),
+      );
+      expect(withoutOptIn._tag).toBe("WithCoverage");
+      if (withoutOptIn._tag === "WithCoverage") {
+        expect(withoutOptIn.browserCoverage).toBe(false);
+      }
+    }
+    for (const flag of ["true", "1"]) {
+      const withBrowser = Effect.runSync(
+        deployPlan({
+          FALLOW_API_KEY: FULL,
+          FALLOW_INGEST_KEY: SERVER_INGEST,
+          FALLOW_BROWSER_INGEST_KEY: INGEST,
+          FALLOW_BROWSER_COVERAGE: flag,
+        }),
+      );
+      expect(withBrowser._tag).toBe("WithCoverage");
+      if (withBrowser._tag === "WithCoverage") {
+        expect(withBrowser.browserCoverage).toBe(true);
+      }
     }
   });
 
@@ -73,6 +90,10 @@ describe("deployPlan", () => {
       { FALLOW_INGEST_KEY: INGEST },
       { FALLOW_INGEST_KEY: SERVER_INGEST },
       { FALLOW_BROWSER_INGEST_KEY: INGEST },
+      { FALLOW_BROWSER_COVERAGE: "true" },
+      { FALLOW_BROWSER_COVERAGE: "1" },
+      { FALLOW_API_KEY: FULL, FALLOW_INGEST_KEY: SERVER_INGEST, FALLOW_BROWSER_COVERAGE: "true" },
+      { FALLOW_API_KEY: FULL, FALLOW_INGEST_KEY: SERVER_INGEST, FALLOW_BROWSER_COVERAGE: "1" },
       { FALLOW_API_KEY: INGEST, FALLOW_INGEST_KEY: INGEST },
       { FALLOW_API_KEY: SERVER_INGEST, FALLOW_INGEST_KEY: SERVER_INGEST },
       { FALLOW_API_KEY: FULL, FALLOW_INGEST_KEY: FULL },
