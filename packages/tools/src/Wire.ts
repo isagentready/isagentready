@@ -112,7 +112,6 @@ const BlockReport = Schema.Struct({
       reason: Schema.Literals(["unexpected_character", "unexpected_end"]),
     }),
   ),
-  duplicateTypes: Schema.Array(Schema.String),
   entities: Schema.Array(EntityReport),
 });
 

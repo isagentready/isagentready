@@ -120,7 +120,7 @@ Manual mode makes no request and spends no rate limit.
 
 - The validator reports the scanner rules only. It adds no new rules.
 - `HtmlMetadata.json_ld_scripts/1` finds the blocks. `HtmlMetadata.flatten_schema_entities/1` finds the Schema.org entities, with `@graph` expanded.
-- `StructuredDataChecker.missing_required_properties/1`, `empty_required_properties/1` and `duplicate_types/1` give the issues. Checkpoint 2.6 uses the same functions.
+- `StructuredDataChecker.missing_required_properties/1` and `empty_required_properties/1` give the issues. Checkpoint 2.6 uses the same functions. Two nodes of one type in a block are valid and give no issue.
 - A block that does not parse shows the line, the column and the parser message. The other blocks still show their results.
 - A block without a Schema.org `@context` shows a warning, because the scanner skips it.
 - Validation runs in a separate task with a 5 second budget.

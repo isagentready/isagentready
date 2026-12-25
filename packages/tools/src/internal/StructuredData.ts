@@ -8,7 +8,6 @@
  * a parse error.
  */
 import {
-  duplicateTypes,
   emptyRequiredProperties,
   missingRequiredProperties,
   type TypeFailure,
@@ -68,7 +67,6 @@ export interface BlockReport {
   readonly index: number;
   readonly status: BlockStatus;
   readonly error: ParseError | null;
-  readonly duplicateTypes: ReadonlyArray<string>;
   readonly entities: ReadonlyArray<EntityReport>;
 }
 
@@ -117,7 +115,7 @@ const entityReport = (entity: Readonly<Record<string, JsonValue>>): EntityReport
 };
 
 const blockReport = (raw: string, index: number): BlockReport => {
-  const report = { index, error: null, duplicateTypes: [], entities: [] };
+  const report = { index, error: null, entities: [] };
   const decoded = decodeJson(raw);
   if (Result.isFailure(decoded)) {
     return {
@@ -133,7 +131,6 @@ const blockReport = (raw: string, index: number): BlockReport => {
   return {
     ...report,
     status: "ok",
-    duplicateTypes: duplicateTypes(decoded.success),
     entities: Arr.map(entities, entityReport),
   };
 };

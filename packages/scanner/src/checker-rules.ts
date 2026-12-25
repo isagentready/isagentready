@@ -76,8 +76,8 @@ export interface CheckerRules {
    */
   readonly faqAnswers: "anywhere" | "own_question";
   /**
-   * How 1.5, 2.6, 2.8 and the site identity read the robots directives and the
-   * JSON-LD of the page: `patterns` on the source text as the Elixir checker,
+   * How 1.5, 2.3, 2.4, 2.6, 2.7, 2.8 and the site identity read the robots
+   * directives and the JSON-LD of the page: `patterns` on the source text as the Elixir checker,
    * or `document`: the elements of the parsed page, with the rules of the
    * robots specification of Google and of JSON-LD 1.1.
    */

@@ -184,7 +184,8 @@ describe("the page kind of 2.3", () => {
           const tree = buildTextTree(parseDocument(article));
           return { entities, tree, page: pageSurface(tree, entities, home, "schema_first") };
         },
-        ({ entities, tree, page }) => authorCheckpoint(entities, page, tree, "example.com"),
+        ({ entities, tree, page }) =>
+          authorCheckpoint(entities, page, tree, "example.com", home, "document"),
       );
     },
     heavyTestTimeout,

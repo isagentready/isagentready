@@ -203,13 +203,6 @@ const BlockCard = ({ block }: { readonly block: Block }): ReactElement => {
           {m.default_this_block_does_not_set_context_2098352a()}
         </p>
       )}
-      {block.duplicateTypes.length > 0 && (
-        <p className="text-sm leading-5 break-words text-base-content">
-          {m.default_duplicate_type_in_this_block_types_05d876aa({
-            types: displayText(block.duplicateTypes.join(", ")),
-          })}
-        </p>
-      )}
       {entities.shown.length > 0 && (
         <ul className="flex flex-col gap-2.5 sm:gap-3.5">
           {entities.shown.map((entity, index) => (

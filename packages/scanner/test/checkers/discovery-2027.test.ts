@@ -497,6 +497,17 @@ describe("1.8 as the gate", () => {
   );
 });
 
+describe("1.5 of the parsed page", () => {
+  it.effect.each(["site", "page"] as const)("applies to the target %s", (target) =>
+    Effect.gen(function* () {
+      const html = "<!doctype html><html><head><meta name=robots content=noindex></head></html>";
+      const [next, old] = yield* both(html, {}, { target });
+      expect(checkpoint(next, "1.5").status).toBe("fail");
+      expect(checkpoint(old, "1.5").status).toBe("pass");
+    }),
+  );
+});
+
 describe("the probe deadline", () => {
   it("gives not measured under 2027-01 and a full fail under 2026-10-30", () => {
     expect(probeTimeoutCheckpoint(checkerRules202701, "1.3", 15)).toMatchObject({

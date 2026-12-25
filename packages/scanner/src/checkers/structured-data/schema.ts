@@ -573,7 +573,7 @@ export const entityLinkingCheckpoint = (
  * the result when it occurs a second time, in the order of the second
  * occurrences.
  */
-export const duplicateTypes = (block: JsonValue): ReadonlyArray<string> => {
+const duplicateTypes = (block: JsonValue): ReadonlyArray<string> => {
   const seen = new Map<string, number>();
   const duplicates: Array<string> = [];
   for (const type of Arr.flatMap(flattenEntities([block]), getTypes)) {

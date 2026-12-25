@@ -5,7 +5,7 @@ import * as Str from "effect/String";
 import type { CheckerRules } from "../../checker-rules.ts";
 import type { Checkpoint, CheckpointReference } from "../../checkpoint.ts";
 import { downcase, trim } from "../../elixir.ts";
-import { isSchemaContext } from "../../html-metadata.ts";
+import { isSchemaContext, keepsSchemaTerms } from "../../html-metadata.ts";
 import type { HtmlElement } from "../../html/parser.ts";
 import { attribute } from "../../html/query.ts";
 import { isJsonArray, isJsonObject, type JsonValue } from "../../json.ts";
@@ -21,6 +21,7 @@ import {
   usableText,
 } from "./json-ld.ts";
 import { authorAttribution } from "./definitions.ts";
+import { isOrganizationType } from "./organization-types.ts";
 import { type PageSurface, typesOf } from "./page-surface.ts";
 import type { TextTree } from "./text-tree.ts";
 
@@ -54,27 +55,46 @@ const makeResolver = (
   };
 };
 
-const isAuthorType = (type: string): boolean => type === "Person" || type === "Organization";
+const isAuthorType = (type: string): boolean => type === "Person" || isOrganizationType(type);
 
 /** An `@id` as an absolute URL. A blank node or a broken URL stays as it is. */
-const absoluteId = (id: string, pageUrl: string): string => URL.parse(id, pageUrl)?.href ?? id;
+const absoluteId = (id: string, pageUrl: string): string =>
+  Str.startsWith(id, "_:") ? id : (URL.parse(id, pageUrl)?.href ?? id);
 
 const idOf = (node: JsonObject, pageUrl: string): string | undefined => {
   const id = prop(node, "@id");
   return typeof id === "string" && trim(id) !== "" ? absoluteId(trim(id), pageUrl) : undefined;
 };
 
-/** Whether a node has an author type, and whether it has a name. */
-interface AuthorFacts {
+/** The own context of a node keeps the meaning of its author type, `name` and `author`. */
+const keepsAuthorTerms = (node: JsonObject): boolean => {
+  const context = prop(node, "@context");
+  return (
+    context === undefined ||
+    keepsSchemaTerms(context, ["name", "author", ...Arr.filter(getTypes(node), isAuthorType)])
+  );
+};
+
+const valuesOf = (value: JsonValue | undefined): ReadonlyArray<JsonValue> => {
+  if (value === undefined) {
+    return [];
+  }
+  return isJsonArray(value) ? value : [value];
+};
+
+/** What the nodes with one `@id` say together: an author type, a name, and the authors. */
+interface NodeFacts {
   readonly typed: boolean;
   readonly named: boolean;
+  readonly authors: ReadonlyArray<JsonValue>;
 }
 
-const noFacts: AuthorFacts = { typed: false, named: false };
+const noFacts: NodeFacts = { typed: false, named: false, authors: [] };
 
-const withFactsOf = (known: AuthorFacts, node: JsonObject): AuthorFacts => ({
-  typed: known.typed || Arr.some(getTypes(node), isAuthorType),
-  named: known.named || usableText(prop(node, "name")),
+const factsOf = (node: JsonObject): NodeFacts => ({
+  typed: Arr.some(getTypes(node), isAuthorType),
+  named: usableText(prop(node, "name")),
+  authors: valuesOf(prop(node, "author")),
 });
 
 /** The values directly inside a list or a node, without the context definitions. */
@@ -82,53 +102,74 @@ const innerValues = (value: JsonValue): ReadonlyArray<JsonValue> => {
   if (isJsonArray(value)) {
     return value;
   }
-  return isJsonObject(value) && validLocalContext(value)
+  return isJsonObject(value) && keepsAuthorTerms(value)
     ? Arr.flatMap(Rec.toEntries(value), ([key, item]) => (key === "@context" ? [] : [item]))
     : [];
 };
 
-/**
- * The facts of each `@id` of the page. JSON-LD 1.1 merges the nodes with one
- * `@id`, also a node inside another one: one node can give the type and
- * another one the name.
- */
-const mergedAuthors = (
+/** The nodes with an `@id`, also a node inside another one, grouped by `@id`. */
+const nodesById = (
   entities: ReadonlyArray<JsonObject>,
   pageUrl: string,
-): ReadonlyMap<string, AuthorFacts> => {
-  const merged = new Map<string, AuthorFacts>();
+): ReadonlyMap<string, ReadonlyArray<JsonObject>> => {
+  const groups = new Map<string, Array<JsonObject>>();
   const stack: Array<JsonValue> = [...entities];
   for (let value = stack.pop(); value !== undefined; value = stack.pop()) {
-    const id = isJsonObject(value) && validLocalContext(value) ? idOf(value, pageUrl) : undefined;
-    if (id !== undefined && isJsonObject(value)) {
-      merged.set(id, withFactsOf(merged.get(id) ?? noFacts, value));
+    const node = isJsonObject(value) && keepsAuthorTerms(value) ? value : undefined;
+    const id = node === undefined ? undefined : idOf(node, pageUrl);
+    if (node !== undefined && id !== undefined) {
+      const group = groups.get(id);
+      if (group === undefined) {
+        groups.set(id, [node]);
+      } else {
+        group.push(node);
+      }
     }
     pushReversed(stack, innerValues(value));
   }
-  return merged;
+  return groups;
 };
 
-/** 2.8 under `document`: an editorial node has an author with a type and a name. */
+/** The facts of the nodes with one `@id`: JSON-LD 1.1 merges them into one node. */
+const mergedFacts = (nodes: ReadonlyArray<JsonObject>): NodeFacts => {
+  const facts = Arr.map(nodes, factsOf);
+  return {
+    typed: Arr.some(facts, (fact) => fact.typed),
+    named: Arr.some(facts, (fact) => fact.named),
+    authors: Arr.flatMap(facts, (fact) => fact.authors),
+  };
+};
+
+/**
+ * 2.8 under `document`: an editorial node has an author with a type and a
+ * name. One node can give the type of the author and another one the name.
+ */
 const hasMergedAuthor = (
   pageEntities: ReadonlyArray<JsonObject>,
   entities: ReadonlyArray<JsonObject>,
   pageUrl: string,
 ): boolean => {
-  const merged = mergedAuthors(entities, pageUrl);
+  const merged = new Map(
+    Arr.map([...nodesById(entities, pageUrl)], ([id, nodes]) => [id, mergedFacts(nodes)] as const),
+  );
+  const factsById = (id: string | undefined): NodeFacts => merged.get(id ?? "") ?? noFacts;
   const isAuthor = (value: JsonValue): boolean => {
-    if (!isJsonObject(value) || !validLocalContext(value)) {
+    if (!isJsonObject(value) || !keepsAuthorTerms(value)) {
       return false;
     }
-    const facts = withFactsOf(merged.get(idOf(value, pageUrl) ?? "") ?? noFacts, value);
-    return facts.typed && facts.named;
+    const own = factsOf(value);
+    const known = factsById(idOf(value, pageUrl));
+    return (own.typed || known.typed) && (own.named || known.named);
   };
-  return Arr.some(pageEntities, (entity) => {
-    const author = prop(entity, "author") ?? null;
-    return (
-      Arr.some(getTypes(entity), (type) => Arr.contains(editorialTypes, type)) &&
-      Arr.some(isJsonArray(author) ? author : [author], isAuthor)
-    );
-  });
+  const editorial = Arr.filter(pageEntities, (entity) =>
+    Arr.some(getTypes(entity), (type) => Arr.contains(editorialTypes, type)),
+  );
+  // Many nodes can have one `@id`, so the check reads the authors of each `@id` one time.
+  const ids = new Set(Arr.map(editorial, (entity) => idOf(entity, pageUrl)));
+  return (
+    Arr.some(editorial, (entity) => Arr.some(valuesOf(prop(entity, "author")), isAuthor)) ||
+    Arr.some([...ids], (id) => Arr.some(factsById(id).authors, isAuthor))
+  );
 };
 
 /** `valid_local_context?/1`. */

@@ -105,17 +105,14 @@ const applyContext = (context: JsonValue | undefined, inherited: boolean): boole
 export const isSchemaContext = (context: JsonValue | undefined): boolean =>
   applyContext(context, false);
 
-/** Whether a context defines a term of its own, such as `{"Hotel": "https://other.example/Hotel"}`. */
-const definesTerms = (context: JsonValue): boolean => {
+/** Whether a context defines a matching term, such as `{"Hotel": "https://other.example/Hotel"}`. */
+const definesTerm = (context: JsonValue, matches: (term: string) => boolean): boolean => {
   const stack: Array<JsonValue> = [context];
   while (stack.length > 0) {
     const current = stack.pop();
     if (isJsonArray(current)) {
       pushReversed(stack, current);
-    } else if (
-      isJsonObject(current) &&
-      Arr.some(Rec.keys<string, JsonValue>(current), (key) => key[0] !== "@")
-    ) {
+    } else if (isJsonObject(current) && Arr.some(Rec.keys<string, JsonValue>(current), matches)) {
       return true;
     }
   }
@@ -128,7 +125,14 @@ const definesTerms = (context: JsonValue): boolean => {
  * type or a property, so it does not count.
  */
 export const keepsSchemaContext = (context: JsonValue): boolean =>
-  applyContext(context, true) && !definesTerms(context);
+  applyContext(context, true) && !definesTerm(context, (term) => term[0] !== "@");
+
+/**
+ * Whether the terms keep their Schema.org meaning in a node inside a
+ * Schema.org node. The context can define other terms.
+ */
+export const keepsSchemaTerms = (context: JsonValue, terms: ReadonlyArray<string>): boolean =>
+  applyContext(context, true) && !definesTerm(context, (term) => Arr.contains(terms, term));
 
 interface ScopedValue {
   readonly value: JsonValue;

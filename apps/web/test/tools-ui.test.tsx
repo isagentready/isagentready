@@ -761,7 +761,6 @@ describe("free tools interactive UX upgrades", () => {
                 index: 1,
                 status: "ok",
                 error: null,
-                duplicateTypes: [],
                 entities: [
                   {
                     types: ["Organization"],

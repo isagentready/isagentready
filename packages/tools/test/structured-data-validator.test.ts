@@ -104,7 +104,7 @@ describe("validate with pasted JSON-LD", () => {
     expect(report.blocks[0]).toMatchObject({ status: "no_schema_context", entities: [] });
   });
 
-  it("expands @graph and reports duplicate and empty properties", () => {
+  it("expands @graph and reports empty properties", () => {
     const report = validate(`{"@context": "https://schema.org", "@graph": [
   {"@type": "WebSite", "name": "", "url": "https://example.com"},
   {"@type": "WebSite", "name": "Acme", "url": "https://example.com"}
@@ -112,7 +112,6 @@ describe("validate with pasted JSON-LD", () => {
     expect(report.types).toEqual(["WebSite"]);
     // Two nodes of one type are valid JSON-LD, so only the empty name is an issue.
     expect(report.issueCount).toBe(1);
-    expect(report.blocks[0]?.duplicateTypes).toEqual(["WebSite"]);
     expect(Arr.map(report.blocks[0]?.entities ?? [], (entity) => entity.empty)).toEqual([
       [["WebSite", ["name"]]],
       [],

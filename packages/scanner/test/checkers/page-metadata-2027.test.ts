@@ -10,6 +10,7 @@ import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/s
 import { elixirCheckerRules } from "../../src/checker-rules.ts";
 import { checkMetaRobots } from "../../src/checkers/discovery/page-signals.ts";
 import { checkStructuredData } from "../../src/checkers/structured-data.ts";
+import { normalizeHeaders } from "../../src/fetcher.ts";
 import type { JsonValue } from "../../src/json.ts";
 import { checkerRules202701 } from "../../src/methodology-2027-01.ts";
 import { generalRobotsDirectives, jsonLdTexts, pageJsonLd } from "../../src/page-metadata.ts";
@@ -49,8 +50,19 @@ describe("1.5 of the parsed page", () => {
     ["*: noindex", "fail", "pass"],
     ["max-snippet: 20, noindex", "fail", "fail"],
     ["unavailable_after: 25 Jun 2030 15:00:00 PST, noindex", "fail", "fail"],
+    ["unavailable_after: Jun 25 2030, 15:00:00, nofollow", "partial", "partial"],
+    ["360Spider: noindex, nofollow", "pass", "partial"],
+    ["bot+v2: noindex, nofollow", "pass", "partial"],
   ])("reads the X-Robots-Tag %s", (header, next, old) => {
     expect(robotsOf("", header)).toEqual([next, old]);
+  });
+
+  it("does not hide a noindex header behind the header of one crawler", () => {
+    const headers = normalizeHeaders([
+      ["X-Robots-Tag", "otherbot: nofollow"],
+      ["X-Robots-Tag", "noindex"],
+    ]);
+    expect(robotsOf("", headers["x-robots-tag"])).toEqual(["fail", "fail"]);
   });
 
   it("keeps the value of a rule with a colon", () => {
@@ -91,6 +103,8 @@ describe("the JSON-LD scripts of the parsed page", () => {
     `<template><script type="application/ld+json">${json(site)}</script></template>`,
     `<script data-type="application/ld+json">${json(site)}</script>`,
     `<script type="application/json">${json(site)}</script>`,
+    `<svg><script type="application/ld+json">${json(site)}</script></svg>`,
+    '<script type="application/ld+json">  </script>',
   ])("does not read %s", (html) => {
     expect(jsonLdTexts(html)).toEqual([]);
   });
@@ -99,7 +113,7 @@ describe("the JSON-LD scripts of the parsed page", () => {
     const script = (body: string): string => `<script type="application/ld+json">${body}</script>`;
     expect(pageJsonLd(Str.concat(script(" "), script("{,}")) + script("{}"), "document")).toEqual({
       blocks: [{}],
-      broken: [2],
+      broken: [1],
     });
   });
 });
@@ -136,6 +150,25 @@ describe("2.6", () => {
     expect(next?.status).toBe("partial");
     expect(old?.status).toBe("skip");
   });
+
+  it("fails a page with three broken blocks", () => {
+    const broken = Str.repeat('<script type="application/ld+json">{,}</script>', 3);
+    expect(both("2.6", broken).next).toMatchObject({
+      status: "fail",
+      reason_code: "schema_validation_issues",
+    });
+  });
+
+  it("skips a page with only an empty script", () => {
+    expect(both("2.6", '<script type="application/ld+json"> </script>').next?.status).toBe("skip");
+  });
+});
+
+it("reads a script without quotes for 2.4", () => {
+  const script = `<script type=application/ld+json>${json(site)}</script>`;
+  const { next, old } = both("2.4", script);
+  expect(next?.status).toBe("fail");
+  expect(old?.status).toBe("skip");
 });
 
 const articleBody = "<article><h1>A</h1><p>Text of the article.</p></article>";
@@ -158,6 +191,42 @@ describe("2.8", () => {
     ["a list with a relative reference", [{ "@id": "#ann" }]],
   ])("merges the nodes with one @id: %s", (_name, author) => {
     expect(status(article(author), person)).toEqual(["pass", "fail"]);
+  });
+
+  it("takes the type from one node and the name from another one", () => {
+    const named = { "@id": `${url}#bob`, name: "Bob" };
+    expect(status(article({ "@id": "#bob", "@type": "Person" }), named)).toEqual(["pass", "fail"]);
+  });
+
+  it("merges the nodes of two scripts", () => {
+    const html = pageHtml(
+      [
+        schema("Article", { headline: "A", author: { "@id": "#ann" } }),
+        { "@context": "https://schema.org", ...person },
+      ],
+      articleBody,
+    );
+    expect(both("2.8", html).next?.status).toBe("pass");
+  });
+
+  it("finds the author on another node of the article", () => {
+    const node = { "@type": "Article", "@id": `${url}#article`, headline: "A", url };
+    expect(status(node, { "@id": "#article", author: person })).toEqual(["pass", "fail"]);
+  });
+
+  it("accepts a subtype of Organization", () => {
+    const publisher = { "@type": "NewsMediaOrganization", name: "Daily News" };
+    expect(status(article(publisher))).toEqual(["pass", "fail"]);
+  });
+
+  it.each<readonly [string, JsonValue, string]>([
+    ["sets only the language", { "@language": "en" }, "pass"],
+    ["defines another term", ["https://schema.org", { ex: "https://other.example/" }], "pass"],
+    ["defines Person", ["https://schema.org", { Person: "https://other.example/Person" }], "fail"],
+    ["selects another vocabulary", "https://other.example", "fail"],
+  ])("reads an author whose context %s", (_name, context, expected) => {
+    const [next] = status(article({ "@id": "#ann" }), { "@context": context, ...person });
+    expect(next).toBe(expected);
   });
 
   it("finds the author inside another node", () => {
@@ -196,9 +265,12 @@ describe("the time to read hostile metadata", () => {
     heavyTestTimeout,
   );
 
-  it(
-    "is linear for many nodes with one @id",
-    () => {
+  it.each<readonly [string, Readonly<Record<string, JsonValue>>]>([
+    ["many articles with one author", {}],
+    ["many articles with one @id", { "@id": "#article", url }],
+  ])(
+    "is linear for %s",
+    (_name, fields) => {
       expectLinearTime(
         1_000,
         (size) =>
@@ -209,6 +281,7 @@ describe("the time to read hostile metadata", () => {
                 "@graph": Arr.makeBy(size, () => ({
                   "@type": "Article",
                   author: { "@id": "#ann" },
+                  ...fields,
                 })),
               },
             ],

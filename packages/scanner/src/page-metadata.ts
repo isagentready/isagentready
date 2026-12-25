@@ -14,7 +14,10 @@ import { getAttribute, isElement } from "./html/query.ts";
 import { decodeJson, type JsonValue } from "./json.ts";
 import { pushReversed } from "./stack.ts";
 
-/** The elements with the tag, in document order, without the content of a `template`. */
+// Their content is no HTML of the page.
+const closedTags: ReadonlySet<string> = new Set(["template", "svg", "math"]);
+
+/** The elements with the tag, in document order, without the content of a closed element. */
 const liveElements = (html: string, tag: string): ReadonlyArray<HtmlElement> => {
   const found: Array<HtmlElement> = [];
   const stack: Array<HtmlNode> = [];
@@ -24,7 +27,7 @@ const liveElements = (html: string, tag: string): ReadonlyArray<HtmlElement> => 
       if (node.tag === tag) {
         found.push(node);
       }
-      if (node.tag !== "template") {
+      if (!closedTags.has(node.tag)) {
         pushReversed(stack, node.children);
       }
     }
@@ -48,7 +51,8 @@ const valueRules: ReadonlySet<string> = new Set([
   "max-video-preview",
   "unavailable_after",
 ]);
-const namedPart = /^([A-Za-z*][\w.*-]*)[\t ]*:(.*)$/s;
+// A name is a token of RFC 9110 with a letter or `*`: `360Spider`, but not the hour of a time.
+const namedPart = /^(?=[^:]*[A-Za-z*])([\w!#$%&'*+.^`|~-]+)[\t ]*:(.*)$/s;
 
 /** One part of an `X-Robots-Tag` value: a directive, after the name of a crawler or without it. */
 interface HeaderPart {
@@ -69,12 +73,17 @@ const headerPart = (part: string): HeaderPart => {
  * The directives of an `X-Robots-Tag` value that apply to every crawler.
  * `otherbot: noindex, nofollow` names a crawler: its directives apply to that
  * crawler only, up to the next name.
+ *
+ * The HTTP client joins repeated headers with a comma. A `noindex` without a
+ * name can thus be a header of its own, for every crawler. It always counts,
+ * so another header cannot hide it.
  */
 export const generalRobotsDirectives = (value: string): ReadonlyArray<string> => {
   let current = "*";
   return Arr.flatMap(Arr.map(Str.split(value, ","), headerPart), ({ crawler, directive }) => {
     current = crawler ?? current;
-    return current === "*" && directive !== "" ? [directive] : [];
+    const general = current === "*" || (crawler === undefined && downcase(directive) === "noindex");
+    return general && directive !== "" ? [directive] : [];
   });
 };
 
@@ -82,24 +91,29 @@ export const generalRobotsDirectives = (value: string): ReadonlyArray<string> =>
 const isJsonLdType = (type: string): boolean =>
   downcase(trim(Str.split(type, ";")[0])) === "application/ld+json";
 
-/** The text of each JSON-LD script of the page, in page order. */
+const scriptText = (script: HtmlElement): string =>
+  Arr.join(
+    Arr.filter(script.children, (child) => typeof child === "string"),
+    "",
+  );
+
+/** The text of each JSON-LD script of the page, in page order. A script without text is no block. */
 export const jsonLdTexts = (html: string): ReadonlyArray<string> =>
-  Arr.flatMap(liveElements(html, "script"), (script) =>
-    isJsonLdType(getAttribute(script, "type") ?? "")
-      ? [
-          Arr.join(
-            Arr.filter(script.children, (child) => typeof child === "string"),
-            "",
-          ),
-        ]
-      : [],
+  Arr.filter(
+    Arr.map(
+      Arr.filter(liveElements(html, "script"), (script) =>
+        isJsonLdType(getAttribute(script, "type") ?? ""),
+      ),
+      scriptText,
+    ),
+    (text) => trim(text) !== "",
   );
 
 /** The JSON-LD of a page. */
 export interface PageJsonLd {
   /** The blocks that decode as JSON. */
   readonly blocks: ReadonlyArray<JsonValue>;
-  /** The positions, from 1, of the blocks that have text but are not JSON. */
+  /** The positions, from 1, of the blocks that are not JSON. */
   readonly broken: ReadonlyArray<number>;
 }
 
@@ -124,7 +138,7 @@ export const pageJsonLd = (html: string, rule: CheckerRules["pageMetadata"]): Pa
     const decoded = decodeJson(script);
     if (Result.isSuccess(decoded)) {
       blocks.push(decoded.success);
-    } else if (trim(script) !== "") {
+    } else {
       broken.push(index + 1);
     }
   });
