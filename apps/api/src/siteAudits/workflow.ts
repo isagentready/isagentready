@@ -159,9 +159,9 @@ const isActive = (runId: string) =>
       (found.value.run.status === "queued" || found.value.run.status === "running"),
   );
 
-const admitStep = (run: AuditAttempt, tick: number) =>
+const admitStep = (run: AuditAttempt, name: string) =>
   Activity.make({
-    name: `admit/${tick}`,
+    name,
     success: AdmitOutcome,
     error: InfraError,
     execute: Effect.gen(function* () {
@@ -175,12 +175,13 @@ const admitStep = (run: AuditAttempt, tick: number) =>
   });
 
 /** Waits in the audit queue until the run has a slot. `Busy`: the longest wait ended or the queue is full. */
-const waitForSlot = (run: AuditAttempt) =>
+const waitForSlot = (run: AuditAttempt, label: string) =>
   Effect.gen(function* () {
     const settings = yield* AuditPipelineConfig;
     return yield* waitInQueue({
-      ask: (tick) => withInfraRetry(admitStep(run, tick), `admit/${tick}/retry`),
-      label: "",
+      ask: (tick) =>
+        withInfraRetry(admitStep(run, `admit/${label}${tick}`), `admit/${label}${tick}/retry`),
+      label,
       pollMs: settings.queuePollMs,
       maxWaitMs: settings.maxQueueWaitMs,
     });
@@ -454,12 +455,15 @@ const moves: Readonly<
       ),
     ),
   requeue: (context) =>
-    Effect.map(waitForSlot(attemptOf(context.payload)), (slot): TryEnd => {
-      if (slot === "Granted") {
-        return "retry";
-      }
-      return end(slot === "Inactive" ? null : "queue_timeout");
-    }),
+    Effect.map(
+      waitForSlot(attemptOf(context.payload), `requeue/${context.index}/${context.attempt}/`),
+      (slot): TryEnd => {
+        if (slot === "Granted") {
+          return "retry";
+        }
+        return end(slot === "Inactive" ? null : "queue_timeout");
+      },
+    ),
   skip: (context) =>
     Effect.map(
       withInfraRetry(
@@ -526,7 +530,7 @@ export const auditPipeline = (
   StepServices | WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
 > =>
   Effect.gen(function* () {
-    const slot = yield* waitForSlot(attemptOf(payload));
+    const slot = yield* waitForSlot(attemptOf(payload), "");
     if (slot === "Inactive") {
       return;
     }
