@@ -85,7 +85,9 @@ jobs:
 
       # Bombadil starts the full Chromium of the pinned Playwright.
       - name: Install Chromium
-        run: pnpm exec playwright install --with-deps chromium
+        uses: ./.github/actions/setup-playwright
+        with:
+          browser: chromium
 
       # Docker adds and removes a network interface for each scan. When the IP addresses of the
       # host change, Chromium stops each request that waits for a connection. Without IPv6, these

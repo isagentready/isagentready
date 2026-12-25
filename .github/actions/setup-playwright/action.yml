@@ -1,0 +1,62 @@
+name: Setup Playwright browser
+description: Restores cached Playwright browser binaries and installs OS dependencies.
+
+inputs:
+  browser:
+    description: Playwright browser target (for example chromium-headless-shell or chromium).
+    required: true
+  filter:
+    description: Optional pnpm workspace filter for running playwright.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Read Playwright version
+      id: version
+      shell: bash
+      env:
+        PNPM_FILTER: ${{ inputs.filter }}
+      run: |
+        set -euo pipefail
+        if [ -n "${PNPM_FILTER}" ]; then
+          ver="$(pnpm --filter "${PNPM_FILTER}" exec playwright --version | awk '{print $2}')"
+        else
+          ver="$(pnpm exec playwright --version | awk '{print $2}')"
+        fi
+        printf 'version=%s\n' "${ver}" >> "${GITHUB_OUTPUT}"
+
+    - name: Restore Playwright browser cache
+      id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ inputs.browser }}-${{ steps.version.outputs.version }}
+
+    - name: Install Playwright browser and OS dependencies
+      shell: bash
+      env:
+        BROWSER: ${{ inputs.browser }}
+        CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+        PNPM_FILTER: ${{ inputs.filter }}
+      run: |
+        set -euo pipefail
+        if [ -n "${PNPM_FILTER}" ]; then
+          cmd=(pnpm --filter "${PNPM_FILTER}" exec playwright)
+        else
+          cmd=(pnpm exec playwright)
+        fi
+        if [ "${CACHE_HIT}" = "true" ]; then
+          "${cmd[@]}" install-deps "${BROWSER}"
+        else
+          "${cmd[@]}" install --with-deps "${BROWSER}"
+        fi
+
+    # Only main saves the cache so PR branches do not evict shared caches.
+    - name: Save Playwright browser cache
+      if: github.event_name == 'push' && steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: ${{ steps.cache.outputs.cache-primary-key }}
