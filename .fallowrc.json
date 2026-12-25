@@ -168,19 +168,7 @@
         "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
       },
       {
-        "files": ["apps/web/scripts/compare-phoenix.ts"],
-        "functions": ["main"],
-        "maxCrap": 31,
-        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
-      },
-      {
         "files": ["apps/web/src/routes/$locale/audits/$id/index.tsx"],
-        "functions": ["<arrow>"],
-        "maxCrap": 31,
-        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
-      },
-      {
-        "files": ["packages/ui/scripts/compare-screenshots.ts"],
         "functions": ["<arrow>"],
         "maxCrap": 31,
         "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."

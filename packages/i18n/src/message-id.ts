@@ -10,7 +10,7 @@
  * A change of the English source text gives a new identifier, the same as a new msgid in Gettext.
  */
 
-/** The domains that `scripts/convert-po.ts` converts from the Gettext catalogs of the Elixir application. */
+/** The domains that originate from the Gettext message catalogs. */
 export const gettextDomains = ["default", "errors", "methodology", "scanner"] as const;
 
 /**
@@ -23,7 +23,6 @@ export const gettextDomains = ["default", "errors", "methodology", "scanner"] as
  */
 export const domains = [...gettextDomains, "web", "rendering", "monitoring"] as const;
 
-export type GettextDomain = (typeof gettextDomains)[number];
 export type Domain = (typeof domains)[number];
 
 const fnvOffset = 0x811c9dc5;

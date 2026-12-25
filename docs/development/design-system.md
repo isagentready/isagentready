@@ -40,15 +40,7 @@ Import a component by its path, for example `@isagentready/ui/atoms/badge`. The 
 ```bash
 pnpm --filter @isagentready/ui storybook            # Storybook on localhost:6006
 pnpm --filter @isagentready/ui build-storybook      # Static Storybook in storybook-static
-pnpm --filter @isagentready/ui capture-phoenix      # Phoenix story HTML to test/fixtures/phoenix
-pnpm --filter @isagentready/ui compare-screenshots  # Screenshot comparison, see below
 pnpm --filter @isagentready/ui bundle-size          # Bundle of a page with the atoms and a chart
-```
-
-The capture and the comparison need the Phoenix Storybook. Start the Phoenix application with Docker. In a worktree, set `POSTGRES_PORT=0`:
-
-```bash
-docker compose run --rm -p 4417:4000 web    # Phoenix Storybook on localhost:4417/storybook
 ```
 
 ## Storybook
@@ -65,7 +57,7 @@ The package uses Storybook 11.0.0 with `@storybook/react-vite`. Storybook builds
 
 Two tests compare the HTML of React with the HTML of Phoenix after normalization:
 
-- `test/parity.test.tsx` renders each story group and compares it with the Phoenix story in `test/fixtures/phoenix`. `capture-phoenix` writes these fixtures from the visual test pages of Phoenix Storybook.
+- `test/parity.test.tsx` renders each story group and compares it with the captured Phoenix story fixtures in `test/fixtures/phoenix`.
 - `test/components.test.tsx` covers the components without a Phoenix story. `scripts/render-phoenix.exs` renders each case in the Elixir application and writes `test/fixtures/phoenix-components.json`. Run it again after a change to a Phoenix component:
 
   ```bash
@@ -96,12 +88,7 @@ The Phoenix story `charts/radar_chart` has no `aria_label`, which the component 
 
 ### Screenshots
 
-`scripts/compare-screenshots.ts` takes a screenshot of each variation sandbox in Phoenix Storybook and in the static React Storybook. It compares the two with pixelmatch (threshold 0.1) in the `light` and `dark` themes and at 1440 × 1000 and 390 × 844 pixels.
-
-```bash
-pnpm --filter @isagentready/ui build-storybook
-pnpm --filter @isagentready/ui compare-screenshots http://127.0.0.1:4417 storybook-static screenshot-report [story-prefix]
-```
+During the migration, `scripts/compare-screenshots.ts` compared screenshots of each variation sandbox in Phoenix Storybook and in the static React Storybook with pixelmatch (threshold 0.1) in the `light` and `dark` themes and at 1440 × 1000 and 390 × 844 pixels. That script was removed after Phoenix was retired.
 
 The script makes both sides equal before it takes a screenshot:
 

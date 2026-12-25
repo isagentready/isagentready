@@ -45,6 +45,5 @@ coverage/
 /packages/rendering/src/font-data.ts
 /packages/mcp-app/src/views.json
 
-# Local test and comparison output
-.scan-compare/
+# Local test output
 packages/rendering/test/parity/out/

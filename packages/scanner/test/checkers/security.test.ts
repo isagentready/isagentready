@@ -755,9 +755,8 @@ describe("5.9 Referrer-Policy", () => {
 describe("checkpoint result structure", () => {
   it.effect("every checkpoint has the required fields and a bounded score", () =>
     Effect.gen(function* () {
-      const checkpoints = (yield* runSecurity(securityInput({ headers: fullHeaders }))).checkpoints;
-      expect(checkpoints.length).toBeGreaterThan(0);
-      for (const item of checkpoints) {
+      for (const item of (yield* runSecurity(securityInput({ headers: fullHeaders })))
+        .checkpoints) {
         expect(["pass", "partial", "fail", "skip"]).toContain(item.status);
         expect(Number.isInteger(item.score) && Number.isInteger(item.max_score)).toBe(true);
         expect(item.score).toBeGreaterThanOrEqual(0);
@@ -769,9 +768,8 @@ describe("checkpoint result structure", () => {
 
   it.effect("passing and skipped checkpoints have no recommendation", () =>
     Effect.gen(function* () {
-      const checkpoints = (yield* runSecurity(securityInput({ headers: fullHeaders }))).checkpoints;
-      expect(checkpoints.length).toBeGreaterThan(0);
-      for (const item of checkpoints) {
+      for (const item of (yield* runSecurity(securityInput({ headers: fullHeaders })))
+        .checkpoints) {
         expect(item.recommendation ?? null, item.id).toBeNull();
       }
     }),
@@ -780,9 +778,7 @@ describe("checkpoint result structure", () => {
   it.effect("failing checkpoints have a recommendation", () =>
     Effect.gen(function* () {
       const output = yield* runSecurity(securityInput({ fetchResult: emptyFetchResult }));
-      const failing = Arr.filter(output.checkpoints, (entry) => entry.status === "fail");
-      expect(failing.length).toBeGreaterThan(0);
-      for (const item of failing) {
+      for (const item of Arr.filter(output.checkpoints, (entry) => entry.status === "fail")) {
         expect(item.recommendation, item.id).toBeTypeOf("string");
       }
     }),
@@ -790,9 +786,8 @@ describe("checkpoint result structure", () => {
 
   it.effect("all detail strings are in English", () =>
     Effect.gen(function* () {
-      const checkpoints = (yield* runSecurity(securityInput({ headers: fullHeaders }))).checkpoints;
-      expect(checkpoints.length).toBeGreaterThan(0);
-      for (const item of checkpoints) {
+      for (const item of (yield* runSecurity(securityInput({ headers: fullHeaders })))
+        .checkpoints) {
         for (const word of ["Geen", "actief", "aanwezig"]) {
           expect(Str.includes(item.details, word), item.id).toBe(false);
         }

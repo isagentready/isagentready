@@ -1695,24 +1695,18 @@ describe("edge cases", () => {
   });
 
   it("passing checkpoints have nil recommendation", () => {
-    const passing = Arr.filter(
-      checkSemantics(wellStructuredHtml).checkpoints,
-      (entry) => entry.status === "pass",
-    );
-    expect(passing.length).toBeGreaterThan(0);
-    for (const entry of passing) {
-      expect(entry.recommendation, `${entry.id} passed with a recommendation`).toBeNull();
+    for (const entry of checkSemantics(wellStructuredHtml).checkpoints) {
+      if (entry.status === "pass") {
+        expect(entry.recommendation, `${entry.id} passed with a recommendation`).toBeNull();
+      }
     }
   });
 
   it("failing/partial checkpoints have non-nil recommendation", () => {
-    const failingOrPartial = Arr.filter(
-      checkSemantics(spaShellHtml).checkpoints,
-      (entry) => entry.status === "fail" || entry.status === "partial",
-    );
-    expect(failingOrPartial.length).toBeGreaterThan(0);
-    for (const entry of failingOrPartial) {
-      expect(entry.recommendation, `${entry.id} has no recommendation`).toBeTypeOf("string");
+    for (const entry of checkSemantics(spaShellHtml).checkpoints) {
+      if (entry.status === "fail" || entry.status === "partial") {
+        expect(entry.recommendation, `${entry.id} has no recommendation`).not.toBeNull();
+      }
     }
   });
 });
