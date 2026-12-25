@@ -61,7 +61,7 @@ const isServerOnly = (url: URL): boolean =>
  * a download, is not in the browser bundle: the router would show its 404 page for the path.
  */
 const isPage = (router: AnyRouter, url: URL): boolean =>
-  matchRoute(router, url.pathname).kind === "locale";
+  matchRoute(router, url.pathname).kind !== "none";
 
 /**
  * Each page route of the router is below a locale. A path in another locale, or without a
