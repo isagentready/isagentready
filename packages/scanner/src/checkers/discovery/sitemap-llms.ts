@@ -247,8 +247,9 @@ const sitemapCandidate = (
  * answer keeps the previous result. The rule `elixir` keeps the last invalid
  * sitemap. The rule `protocol` keeps the first of the best ones, and a web
  * page at a path that robots.txt does not name is no sitemap. Under that rule
- * a sitemap above the size limit of the scanner is not read. When every
- * candidate fails with a probe fault, the first faulted candidate decides.
+ * a sitemap above the size limit of the scanner is not read. When the final
+ * result is `not_found` and at least one candidate had a probe fault, the
+ * first faulted candidate decides.
  */
 const searchSitemaps = (
   baseUrl: string,
@@ -258,7 +259,6 @@ const searchSitemaps = (
 ): Effect.Effect<SitemapSearch, never, Fetcher> =>
   Effect.gen(function* () {
     let result: SitemapSearch = { kind: "not_found" };
-    let allFaulted = urls.length > 0;
     let firstFault: { readonly url: string; readonly fault: ProbeFault } | undefined = undefined;
     for (const url of urls) {
       const candidate = yield* sitemapCandidate(baseUrl, url, declared, rule);
@@ -271,14 +271,13 @@ const searchSitemaps = (
         }
         continue;
       }
-      allFaulted = false;
       const replaces: boolean =
         rule === "elixir"
           ? candidate.kind !== "not_found"
           : searchRank(candidate) > searchRank(result);
       result = replaces ? candidate : result;
     }
-    return allFaulted && firstFault !== undefined
+    return result.kind === "not_found" && firstFault !== undefined
       ? { kind: "fault", url: firstFault.url, fault: firstFault.fault }
       : result;
   });

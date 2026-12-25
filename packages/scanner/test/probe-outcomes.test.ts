@@ -6,7 +6,7 @@ import { checkAiCrawlerDirectives } from "../src/checkers/discovery/robots.ts";
 import { checkSitemap } from "../src/checkers/discovery/sitemap-llms.ts";
 import { soft404Checkpoint } from "../src/checkers/discovery/soft-404.ts";
 import { checkCors } from "../src/checkers/security/cors.ts";
-import { TransportError } from "../src/fetch-errors.ts";
+import { TransportError, UnexpectedStatus } from "../src/fetch-errors.ts";
 import { makeStubFetcher, textResult } from "./support/stub-fetcher.ts";
 
 const baseUrl = "https://example.com";
@@ -32,7 +32,7 @@ describe("Group A: 1.2 AI crawler directives probe faults", () => {
     expect(checkpoint.reason_code).toBe(notMeasuredTimeout);
   });
 
-  it("marks 503 and connection reset as not_measured_unstable_response under not_measured", () => {
+  it("marks 503 as not_measured_unstable_response under not_measured", () => {
     const serverError = checkAiCrawlerDirectives(
       { ok: true, value: textResult("Service Unavailable", { status: 503 }) },
       null,
@@ -43,20 +43,9 @@ describe("Group A: 1.2 AI crawler directives probe faults", () => {
     );
     expect(serverError.status).toBe("skip");
     expect(serverError.reason_code).toBe(notMeasuredUnstable);
-
-    const reset = checkAiCrawlerDirectives(
-      { ok: false, error: new TransportError({ reason: "econnreset" }) },
-      null,
-      "rfc9309",
-      "policy_groups",
-      null,
-      "not_measured",
-    );
-    expect(reset.status).toBe("skip");
-    expect(reset.reason_code).toBe(notMeasuredUnstable);
   });
 
-  it("keeps HTML robots.txt and refused connections without a fault reason code", () => {
+  it("keeps HTML robots.txt, refused connections, and non-timeout transport errors without a fault reason code", () => {
     const htmlRobots = checkAiCrawlerDirectives(
       {
         ok: true,
@@ -74,16 +63,18 @@ describe("Group A: 1.2 AI crawler directives probe faults", () => {
     expect(htmlRobots.status).toBe("skip");
     expect(htmlRobots.reason_code).toBeUndefined();
 
-    const refused = checkAiCrawlerDirectives(
-      { ok: false, error: new TransportError({ reason: "econnrefused" }) },
-      null,
-      "rfc9309",
-      "policy_groups",
-      null,
-      "not_measured",
-    );
-    expect(refused.status).toBe("skip");
-    expect(refused.reason_code).toBeUndefined();
+    for (const reason of ["econnrefused", "econnreset"] as const) {
+      const checkpoint = checkAiCrawlerDirectives(
+        { ok: false, error: new TransportError({ reason }) },
+        null,
+        "rfc9309",
+        "policy_groups",
+        null,
+        "not_measured",
+      );
+      expect(checkpoint.status, reason).toBe("skip");
+      expect(checkpoint.reason_code, reason).toBeUndefined();
+    }
   });
 
   it("keeps old behavior without reason_code under probeTimeout: fail", () => {
@@ -115,7 +106,7 @@ describe("Group A: 1.13 Soft-404 probe faults", () => {
 
   it("marks unstable RequestFailed as not_measured_unstable_response under not_measured", () => {
     const checkpoint = soft404Checkpoint(
-      { _tag: "RequestFailed", reason: new TransportError({ reason: "econnreset" }) },
+      { _tag: "RequestFailed", reason: new UnexpectedStatus({ status: 503 }) },
       "plain",
       "not_measured",
     );
@@ -123,14 +114,16 @@ describe("Group A: 1.13 Soft-404 probe faults", () => {
     expect(checkpoint.reason_code).toBe(notMeasuredUnstable);
   });
 
-  it("keeps refused connections and fail mode without a fault reason code", () => {
-    const refused = soft404Checkpoint(
-      { _tag: "RequestFailed", reason: new TransportError({ reason: "econnrefused" }) },
-      "plain",
-      "not_measured",
-    );
-    expect(refused.status).toBe("skip");
-    expect(refused.reason_code).toBeUndefined();
+  it("keeps refused connections, non-timeout transport errors, and fail mode without a fault reason code", () => {
+    for (const reason of ["econnrefused", "econnreset"] as const) {
+      const checkpoint = soft404Checkpoint(
+        { _tag: "RequestFailed", reason: new TransportError({ reason }) },
+        "plain",
+        "not_measured",
+      );
+      expect(checkpoint.status, reason).toBe("skip");
+      expect(checkpoint.reason_code, reason).toBeUndefined();
+    }
 
     const oldMode = soft404Checkpoint(
       { _tag: "RequestFailed", reason: new TransportError({ reason: "timeout" }) },
@@ -168,6 +161,37 @@ describe("Group A: 5.7 CORS transient preflight responses", () => {
         expect(checkpoint.max_score, `status ${status}`).toBe(0);
         expect(checkpoint.reason_code, `status ${status}`).toBe(notMeasuredUnstable);
       }
+    }),
+  );
+
+  it.effect("marks a CORS transport timeout as not_measured_timeout under not_measured", () =>
+    Effect.gen(function* () {
+      const stub = makeStubFetcher({
+        corsProbe: {
+          [endpoint]: new TransportError({ reason: "timeout" }),
+        },
+      });
+      const checkpoint = yield* checkCors(
+        `${baseUrl}/`,
+        domain,
+        ["website", "api"],
+        endpoint,
+        "not_measured",
+      ).pipe(Effect.provide(stub.layer));
+      expect(checkpoint.status).toBe("skip");
+      expect(checkpoint.score).toBe(0);
+      expect(checkpoint.max_score).toBe(0);
+      expect(checkpoint.reason_code).toBe(notMeasuredTimeout);
+
+      const oldMode = yield* checkCors(
+        `${baseUrl}/`,
+        domain,
+        ["website", "api"],
+        endpoint,
+        "fail",
+      ).pipe(Effect.provide(stub.layer));
+      expect(oldMode.status).toBe("skip");
+      expect(oldMode.reason_code).toBeUndefined();
     }),
   );
 
@@ -295,11 +319,39 @@ describe("Group B: 1.3 XML Sitemap probe faults", () => {
     }),
   );
 
-  it.effect("fails with sitemap_missing when a candidate returns 404 or econnrefused", () =>
+  it.effect(
+    "skips with not_measured_unstable_response when a declared sitemap returns 503 and guessed paths return 404",
+    () =>
+      Effect.gen(function* () {
+        const declared = `${baseUrl}/declared.xml`;
+        const stub = makeStubFetcher({
+          textSameOrigin: {
+            [declared]: textResult("Service Unavailable", { status: 503, final_url: declared }),
+            [sitemap1]: textResult("Not Found", { status: 404, final_url: sitemap1 }),
+            [sitemap2]: textResult("Not Found", { status: 404, final_url: sitemap2 }),
+          },
+        });
+        const checkpoint = yield* checkSitemap(
+          baseUrl,
+          baseUrl,
+          `Sitemap: ${declared}`,
+          domain,
+          "plain",
+          "protocol",
+          "not_measured",
+        ).pipe(Effect.provide(stub.layer));
+        expect(checkpoint.status).toBe("skip");
+        expect(checkpoint.score).toBe(0);
+        expect(checkpoint.max_score).toBe(0);
+        expect(checkpoint.reason_code).toBe(notMeasuredUnstable);
+      }),
+  );
+
+  it.effect("fails with sitemap_missing when all candidates return 404 or econnrefused", () =>
     Effect.gen(function* () {
       const stub404 = makeStubFetcher({
         textSameOrigin: {
-          [sitemap1]: new TransportError({ reason: "timeout" }),
+          [sitemap1]: textResult("Not Found", { status: 404, final_url: sitemap1 }),
           [sitemap2]: textResult("Not Found", { status: 404, final_url: sitemap2 }),
         },
       });

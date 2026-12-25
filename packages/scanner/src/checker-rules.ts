@@ -198,25 +198,9 @@ export type ProbeOutcome =
   | { readonly ok: true; readonly value: { readonly status: number } }
   | { readonly ok: false; readonly error: FetchError };
 
-const unstableTransportReasons: ReadonlySet<string> = new Set([
-  "closed",
-  "econnreset",
-  "econnaborted",
-  "epipe",
-  "enotconn",
-  "transport_error",
-]);
-
-const transportFault = (reason: string): ProbeFault | undefined =>
-  reason === "timeout" || reason === "etimedout"
-    ? "timeout"
-    : unstableTransportReasons.has(reason)
-      ? "unstable"
-      : undefined;
-
 const fetchErrorFault = (error: FetchError): ProbeFault | undefined => {
   if (error._tag === "@isagentready/scanner/TransportError") {
-    return transportFault(error.reason);
+    return error.reason === "timeout" || error.reason === "etimedout" ? "timeout" : undefined;
   }
   if (error._tag === "@isagentready/scanner/UnexpectedStatus") {
     return isTransient(error.status) ? "unstable" : undefined;

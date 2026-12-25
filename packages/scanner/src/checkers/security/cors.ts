@@ -11,7 +11,12 @@ import * as Effect from "effect/Effect";
 import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
 import type { Surfaces } from "../../checker.ts";
-import { type CheckerRules, isTransient, notMeasuredCheckpoint } from "../../checker-rules.ts";
+import {
+  type CheckerRules,
+  isTransient,
+  notMeasuredCheckpoint,
+  probeFaultOf,
+} from "../../checker-rules.ts";
 import { type Checkpoint, type CheckpointStatus, reasonCode } from "../../checkpoint.ts";
 import { downcase, elixirMapEntries } from "../../elixir.ts";
 import { type FetchError, inspectReason } from "../../fetch-errors.ts";
@@ -294,7 +299,9 @@ const gradeProbe = (
   probeTimeout: CheckerRules["probeTimeout"],
 ): Checkpoint => {
   if (Result.isFailure(outcome)) {
-    return corsSkip(`probe_failed:${inspectReason(outcome.failure)}`);
+    const skip = corsSkip(`probe_failed:${inspectReason(outcome.failure)}`);
+    const fault = probeFaultOf({ ok: false, error: outcome.failure });
+    return fault === undefined ? skip : notMeasuredCheckpoint({ probeTimeout }, skip, fault);
   }
   const { response, preflight } = outcome.success;
   if (response === null) {
