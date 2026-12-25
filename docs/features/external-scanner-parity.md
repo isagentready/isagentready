@@ -1,5 +1,7 @@
 # External scanner parity
 
+> **Historical note:** This document describes parity work in the superseded Phoenix application. For the current TypeScript routes and `2027-01` methodology, see [docs/architecture/web-routes.md](../architecture/web-routes.md) and [docs/architecture/methodology-2027-01.md](../architecture/methodology-2027-01.md).
+
 Purpose: isagentready.com scores well on the two public competitors (Cloudflare's isitagentready.com and Vercel's is-agentic.com) and our own scanner surfaces the same findings. Added 2026-08-25; the finding-by-finding table lives in `plans/external-scanner-parity-2026-08-25.md` (local).
 
 ## User-facing surfaces

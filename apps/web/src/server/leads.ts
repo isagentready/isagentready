@@ -6,7 +6,7 @@
 import type { UnsubscribeOutcome, VerifyOutcome } from "../pages/leads/route-data.ts";
 import { leadHeaders } from "../shell/leads-private.ts";
 import type { ApiFetcher } from "./internal-api.ts";
-import { isSameSitePost } from "./site-audits.ts";
+import { isSameSitePost } from "./site-audit-cookies.ts";
 
 const API_BASE = "https://api.internal/internal/web/leads";
 const RETRY_AFTER_DIGITS = /^\d+$/;

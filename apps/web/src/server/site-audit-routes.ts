@@ -15,17 +15,14 @@ import { siteBaseUrl, sites } from "../shell/site.ts";
 import type { ApiFetcher } from "./internal-api.ts";
 import {
   accessGrants,
-  exportResponse,
   grantsCookie,
   isSameSitePost,
-  orderAction,
   ownerToken,
   parseCookies,
-  redeemAccess,
-  startCheckout,
   tokenFor,
   withGrant,
-} from "./site-audits.ts";
+} from "./site-audit-cookies.ts";
+import { exportResponse, orderAction, redeemAccess, startCheckout } from "./site-audits.ts";
 
 type Locale = "en" | "nl";
 
@@ -42,6 +39,14 @@ const text = (status: number, body: string, headers: Record<string, string> = {}
 
 /** `send_resp(conn, 404, gettext("Report not found"))`. */
 const reportNotFound = (): Response => text(404, m.default_report_not_found_08a52d9c());
+
+/** The API Worker gave no usable answer. The order and its link can exist, so this is no `404`. */
+const temporaryFailure = (): Response =>
+  text(503, m.default_something_went_wrong_on_our_end_e14302d9());
+
+/** The answer to a call without a result: only a `404` of the API Worker says that nothing exists. */
+const noResult = (status: number): Response =>
+  status === 404 ? reportNotFound() : temporaryFailure();
 
 const redirect = (location: string, status: 302 | 303 = 302): Response =>
   new Response(null, { status, headers: { location } });
@@ -129,13 +134,19 @@ const actionAnswer = (
   action: "recheck" | "retry" | "resume",
   orderPath: string,
 ): Response => {
-  if (!result.ok) {
-    const notice = action === "resume" ? "checkout_unavailable" : "run_refused";
-    return result.status === 404
-      ? redirect(orderPath, 303)
-      : redirect(`${orderPath}?notice=${notice}`);
+  if (result.ok) {
+    return redirect(result.data ?? orderPath);
   }
-  return redirect(result.data ?? orderPath);
+  switch (result.status) {
+    case 404:
+      return redirect(orderPath, 303);
+    case 409:
+      return redirect(
+        `${orderPath}?notice=${action === "resume" ? "checkout_unavailable" : "run_refused"}`,
+      );
+    default:
+      return redirect(`${orderPath}?notice=action_failed`);
+  }
 };
 
 /** `access/2`: a valid private access link opens its order in this browser. */
@@ -151,7 +162,7 @@ export const access = async (
   }
   const redeemed = await redeemAccess(api, token, clientIp(request));
   if (!redeemed.ok) {
-    return refused(redeemed.status, locale, "access_limited", reportNotFound);
+    return refused(redeemed.status, locale, "access_limited", () => noResult(redeemed.status));
   }
   // The cookie keeps the grant of the exchange; the link token in the URL is spent.
   const { orderId, grant } = redeemed.data;
@@ -170,8 +181,11 @@ export const accessLink = async (
 ): Promise<Response> => {
   const locale = localeOf(rawLocale);
   const result = await orderAction(api, id, tokenFor(cookiesOf(request), id), "access-link");
-  if (!result.ok || result.data === null) {
-    return reportNotFound();
+  if (!result.ok) {
+    return noResult(result.status);
+  }
+  if (result.data === null) {
+    return temporaryFailure();
   }
   const url = `${siteBaseUrl(sites.isagentready)}/${locale}/audits/access?token=${encodeURIComponent(result.data)}`;
   return text(200, `${m.default_keep_this_private_link_safe_anyone_0e8298dd()}\n\n${url}\n`, {
@@ -182,13 +196,10 @@ export const accessLink = async (
 /** The headers of an export that the browser gets. */
 const exportHeaders = ["content-type", "content-disposition", "x-content-type-options"];
 
-/** The answer of the API Worker for a failed export. */
-const exportFailure = (response: Response | null): Response => {
-  if (response === null || response.status === 404) {
-    return reportNotFound();
-  }
-  if (response.status !== 503) {
-    return text(503, "Service Unavailable");
+/** The answer to a failed export. */
+const exportFailure = (response: Response | null, format: string): Response => {
+  if (response?.status !== 503 || format !== "pdf") {
+    return noResult(response?.status ?? 503);
   }
   // A full render gate gives the wait time; a failed print gives none.
   const retryAfter = response.headers.get("retry-after");
@@ -215,8 +226,12 @@ export const exportFile = async (
   id: string,
   format: string,
 ): Promise<Response> => {
-  const response = await exportResponse(api, id, tokenFor(cookiesOf(request), id), format);
+  const token = tokenFor(cookiesOf(request), id);
+  if (token === null) {
+    return reportNotFound();
+  }
+  const response = await exportResponse(api, id, token, format);
   return response?.ok === true
     ? new Response(response.body, { status: 200, headers: keptHeaders(response.headers) })
-    : exportFailure(response);
+    : exportFailure(response, format);
 };

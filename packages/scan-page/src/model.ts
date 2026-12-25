@@ -322,3 +322,18 @@ export const ReportRequestOutcome = Schema.Union([
   Schema.Struct({ status: Schema.Literal("delivery_failed") }),
 ]);
 export type ReportRequestOutcome = typeof ReportRequestOutcome.Type;
+
+/** An export of a completed report and the canonical path of the report. */
+export const ScanExport = Schema.Struct({ text: Schema.String, path: Schema.String });
+export type ScanExport = typeof ScanExport.Type;
+
+/** One scanned domain entry for the XML sitemap. */
+export const ScannedDomain = Schema.Struct({
+  domain: Schema.String,
+  /** The ISO date and time of the completed scan, or null. */
+  completedAt: NullableString,
+});
+export type ScannedDomain = typeof ScannedDomain.Type;
+
+/** The domains with a completed public scan, for the XML sitemap. */
+export const ScannedDomains = Schema.Array(ScannedDomain);

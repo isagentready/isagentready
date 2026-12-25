@@ -299,11 +299,18 @@ const databaseLayer = (bindings: RenderBindings) =>
     Layer.provideMerge(SQL.D1Layer(bindings.storage.database)),
   );
 
-/** The fonts of the OG card, after resvg is ready. Only the OG route builds this layer. */
-export const ogFontsLayer: Layer.Layer<OgFonts> = Layer.effect(
-  OgFonts,
-  Effect.as(resvgReady, ogFontBytes()),
+let cachedOgFonts: ReadonlyArray<Uint8Array> | undefined;
+const loadOgFonts: Effect.Effect<ReadonlyArray<Uint8Array>> = Effect.flatMap(resvgReady, () =>
+  Effect.sync(() => {
+    cachedOgFonts ??= ogFontBytes();
+    return cachedOgFonts;
+  }),
 );
+
+/** The fonts of the OG card, decoded and initialized once on first render. */
+export const ogFontsLayer: Layer.Layer<OgFonts> = Layer.succeed(OgFonts, {
+  load: loadOgFonts,
+});
 
 /** The services of the report steps and of the rendering routes. */
 export const renderServicesLayer = (

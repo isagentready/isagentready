@@ -22,31 +22,19 @@ const effectApiRulesOff = {
 const testFiles = ["**/*.test.ts", "**/*.test.tsx", "**/test/**"];
 
 /**
- * The Elixir application and its assets stay in this repository until the
- * cutover. The TypeScript tools do not check them.
+ * Generated methodology data and outbound transport test fixtures. The formatter and linter do not
+ * rewrite these files.
  */
-const elixirPaths = [
-  "assets/**",
-  "config/**",
-  "deps/**",
+const generatedOrFixturePaths = [
   "priv/**",
-  "rel/**",
-  "storybook/**",
-  "test/support/**",
-  // Recorded scan data. A formatter must not rewrite a recording.
-  "test/fixtures/**",
-  // Reference answers of the Elixir code and synthetic recordings of the outbound transport.
+  // Reference answers and synthetic recordings of the outbound transport.
   "lib/outbound-transport/test/reference/*.json",
   "lib/outbound-transport/test/recordings/**",
-  "lib/isagentready/**",
-  "lib/isagentready_web/**",
-  "lib/mix/**",
-  "/fly.toml",
 ];
 
 /**
- * Copies of `priv/static` (apps/web/scripts/sync-static.ts). The source stays the Phoenix file.
- * The contract keeps the text format of the Phoenix application, so a diff shows only real changes.
+ * Static public assets and the generated OpenAPI contract. The formatter and linter do not rewrite
+ * them, so a diff shows only real changes.
  */
 const copiedPaths = ["apps/web/public/**", "apps/api/contract/openapi.json"];
 
@@ -57,6 +45,8 @@ const prosePaths = ["**/*.md"];
 const writtenPaths = [
   "packages/i18n/catalog/**",
   "packages/*/test/fixtures/**/*.json",
+  // Vitest file snapshots written by packages/scanner/test/golden-2027-01.test.ts.
+  "packages/scanner/test/golden/**/*.json",
   // scripts/convert-blog.exs writes the posts. The formatter must not reflow their text into paragraphs.
   "apps/web/content/**",
   // scripts/export-web-mcp-tools.exs writes the tool definitions.
@@ -68,7 +58,7 @@ const writtenPaths = [
 export default defineConfig({
   fmt: {
     ignorePatterns: [
-      ...elixirPaths,
+      ...generatedOrFixturePaths,
       ...prosePaths,
       ...writtenPaths,
       ...copiedPaths,
@@ -90,6 +80,7 @@ export default defineConfig({
       "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
       "isagentready/no-throw": "error",
       "isagentready/no-try-catch": "error",
+      "isagentready/no-raw-cause-log": "error",
       "effecttsgo/prefer-schema-tagged-error": "error",
       "func-style": ["error", "expression"],
       "import/no-default-export": "error",
@@ -98,7 +89,7 @@ export default defineConfig({
       // Schema classes differ by their fields and their `_tag`. A brand on each class adds no safety.
       "effecttsgo/schema-class-missing-brand": "off",
     },
-    ignorePatterns: [...elixirPaths, ...copiedPaths, "apps/web/src/routeTree.gen.ts"],
+    ignorePatterns: [...generatedOrFixturePaths, ...copiedPaths, "apps/web/src/routeTree.gen.ts"],
     overrides: [
       {
         // Alchemy loads a Worker or a container program from its default export.
@@ -299,6 +290,7 @@ export default defineConfig({
       "tooling/fonts/vite.config.ts",
       "tooling/config/vite.config.ts",
       "tooling/content-check/vite.config.ts",
+      "tooling/oxlint/vite.config.ts",
       "tooling/patches/vite.config.ts",
       "test/stack/support/vite.config.ts",
     ],

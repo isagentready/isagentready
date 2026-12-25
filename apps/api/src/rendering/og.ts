@@ -54,10 +54,11 @@ export class OgLocks extends Context.Service<
   }
 >()("@isagentready/api/OgLocks") {}
 
-/** The TrueType bytes of the card fonts. The Worker decodes them one time. */
-export class OgFonts extends Context.Service<OgFonts, ReadonlyArray<Uint8Array>>()(
-  "@isagentready/api/OgFonts",
-) {}
+/** The TrueType bytes of the card fonts, loaded on demand when a card renders. */
+export class OgFonts extends Context.Service<
+  OgFonts,
+  { readonly load: Effect.Effect<ReadonlyArray<Uint8Array>> }
+>()("@isagentready/api/OgFonts") {}
 
 type OgImage =
   | {
@@ -123,7 +124,8 @@ const render = (
     if (Option.isNone(loaded)) {
       return Option.none();
     }
-    const png = yield* ogPng(ogCard(loaded.value.scan, loaded.value.report, site), yield* OgFonts);
+    const fonts = yield* (yield* OgFonts).load;
+    const png = yield* ogPng(ogCard(loaded.value.scan, loaded.value.report, site), fonts);
     const bucket = yield* RenderBucket;
     // The store only saves the next render: a failed store must not lose this image.
     yield* bucket

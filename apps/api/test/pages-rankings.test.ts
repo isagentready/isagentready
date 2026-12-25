@@ -3,6 +3,10 @@
  * pages for the web app.
  */
 import { describe, expect, it } from "@effect/vitest";
+import { Rankings } from "@isagentready/db/Rankings";
+import { ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
+import { Scanning } from "@isagentready/db/Scanning";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
@@ -11,6 +15,7 @@ import { TestClock } from "effect/testing";
 import { rankedWebsite } from "../../../packages/db/test/support/fixtures.ts";
 import { burstLimit, faviconDoubles, memoryRequestQuota, serve } from "./support/app.ts";
 import { makeRecorder, testServices } from "./support/harness.ts";
+import { completedWorkflowScan as completedScan, completeResult } from "./support/results.ts";
 
 const BASE = "https://api.internal";
 const NOW = 1_800_000_000_000;
@@ -338,5 +343,61 @@ describe("the compare view model", () => {
         });
       }),
     ),
+  );
+
+  it.live("runs latest scan lookups and post-row reads concurrently", () =>
+    Effect.gen(function* () {
+      const recorder = yield* makeRecorder;
+      const open = yield* Ref.make(true);
+      return yield* Effect.gen(function* () {
+        yield* completedScan("alpha.example", completeResult(["1.2"]));
+        yield* completedScan("beta.example", completeResult(["1.2"]));
+
+        const makeBarrier = (expected: number) =>
+          Effect.gen(function* () {
+            const active = yield* Ref.make(0);
+            const maxActive = yield* Ref.make(0);
+            const ready = yield* Deferred.make<void>();
+            const gate = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+              Effect.gen(function* () {
+                const current = yield* Ref.updateAndGet(active, (count) => count + 1);
+                yield* Ref.update(maxActive, (peak) => Math.max(peak, current));
+                if (current >= expected) {
+                  yield* Deferred.succeed(ready, undefined);
+                } else {
+                  yield* Deferred.await(ready).pipe(Effect.timeoutOption("250 millis"));
+                }
+                return yield* effect;
+              }).pipe(Effect.ensuring(Ref.update(active, (count) => count - 1)));
+            return { gate, maxActive };
+          });
+
+        const latestBarrier = yield* makeBarrier(2);
+        const postRowBarrier = yield* makeBarrier(4);
+
+        const scanning = yield* Scanning;
+        const documents = yield* ScanDocumentStore;
+        const rankings = yield* Rankings;
+
+        const body = yield* view("/pages/en/compare?a=alpha.example&b=beta.example").pipe(
+          Effect.provideService(Scanning, {
+            ...scanning,
+            latestScanByDomain: (domain) => latestBarrier.gate(scanning.latestScanByDomain(domain)),
+          }),
+          Effect.provideService(ScanDocumentStore, {
+            ...documents,
+            get: (scanId, sha256) => postRowBarrier.gate(documents.get(scanId, sha256)),
+          }),
+          Effect.provideService(Rankings, {
+            ...rankings,
+            rankOf: (scanId) => postRowBarrier.gate(rankings.rankOf(scanId)),
+          }),
+        );
+
+        expect(body).toMatchObject({ state: "compare" });
+        expect(yield* Ref.get(latestBarrier.maxActive)).toBe(2);
+        expect(yield* Ref.get(postRowBarrier.maxActive)).toBe(4);
+      }).pipe(Effect.provide(services(recorder, open)));
+    }),
   );
 });

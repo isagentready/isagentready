@@ -18,6 +18,7 @@ import { chromium, type Request } from "playwright";
 import Stack from "../../alchemy.run.ts";
 import { visibleDomain } from "../../packages/rankings-page/src/params.ts";
 import { startGate } from "./support/gate.ts";
+import { navigate } from "./support/navigate.ts";
 import { loadThroughNode } from "./support/nodeNetwork.ts";
 import { pageProblems } from "./support/pageProblems.ts";
 import { ordinaryIndustry, ordinaryScore } from "./support/rankingsSeed.ts";
@@ -254,15 +255,13 @@ test(
           .locator("#home-stats [data-home-stat]")
           .evaluateAll((spans) => Array.from(spans, (span) => span.textContent ?? "")),
       );
-    yield* Effect.promise(() => tab.goto(`${websiteUrl}/en/`, { waitUntil: "networkidle" }));
+    yield* navigate(tab, `${websiteUrl}/en/`, { waitUntil: "networkidle" });
     // A card in view keeps the value of the server: it does not drop to 0 and count up again.
     for (const delay of [50, 400, 1200]) {
       yield* Effect.promise(() => tab.waitForTimeout(delay));
       expect(Arr.take(yield* counts(), 1)).toEqual([String(SCANNED_SITES)]);
     }
-    yield* Effect.promise(() =>
-      tab.goto(`${websiteUrl}/en/rankings`, { waitUntil: "networkidle" }),
-    );
+    yield* navigate(tab, `${websiteUrl}/en/rankings`, { waitUntil: "networkidle" });
     yield* Effect.promise(() => tab.locator('nav a[href="/en/"]').first().click());
     yield* Effect.promise(() =>
       tab.locator("#home-top-rankings ol > li").first().waitFor({ timeout: 20_000 }),
@@ -483,10 +482,7 @@ const rankingsTab = (viewport: { readonly width: number; readonly height: number
       });
     /** Opens a rankings view and waits for the hydration of the filter form. */
     const open = (url: string) =>
-      Effect.andThen(
-        Effect.promise(() => tab.goto(url, { waitUntil: "networkidle" })),
-        hydrated("#rankings-sort"),
-      );
+      Effect.andThen(navigate(tab, url, { waitUntil: "networkidle" }), hydrated("#rankings-sort"));
     /**
      * On a phone, a button shows the category links below the selects. The click moves
      * the focus to the button, so a test checks the focus of the first render before this step.
@@ -631,7 +627,7 @@ test(
       browser.newPage({ viewport: PHONE, javaScriptEnabled: false }),
     );
     yield* loadThroughNode(tab);
-    yield* Effect.promise(() => tab.goto(`${websiteUrl}/en/rankings`));
+    yield* navigate(tab, `${websiteUrl}/en/rankings`);
     expect(yield* Effect.promise(() => tab.locator("#rankings-filters-toggle").isVisible())).toBe(
       false,
     );
@@ -673,9 +669,7 @@ test(
     // chosen view waits too, so the test sees the form while the navigation runs.
     const scripts = yield* hold((request) => request.resourceType() === "script");
     const loads = yield* hold((request) => Str.includes("/_serverFn/")(request.url()));
-    yield* Effect.promise(() =>
-      tab.goto(`${websiteUrl}/en/rankings`, { waitUntil: "domcontentloaded" }),
-    );
+    yield* navigate(tab, `${websiteUrl}/en/rankings`, { waitUntil: "domcontentloaded" });
     const entries = Effect.promise(() => tab.evaluate(() => history.length));
     const before = yield* entries;
     yield* Effect.promise(() => tab.selectOption("#grade-filter", "high"));
@@ -860,7 +854,7 @@ test(
         }
       }),
     );
-    yield* Effect.promise(() => tab.goto(`${websiteUrl}${pair}`, { waitUntil: "networkidle" }));
+    yield* navigate(tab, `${websiteUrl}${pair}`, { waitUntil: "networkidle" });
     // The first category is open. A click on the second one opens it too.
     const open = tab.locator("#compare-results details[open]");
     expect(yield* Effect.promise(() => open.count())).toBe(1);

@@ -726,6 +726,7 @@ describe("the monitoring pages", () => {
     const recovered = renderToString(
       <LinkResult
         answer={{ _tag: "Recovered", managementToken: "iar_mon_<b>x</b>" }}
+        kind="recovery"
         locale="en"
       />,
     );
@@ -1240,15 +1241,27 @@ describe("the monitoring pages", () => {
     expect(confirmHtml).toContain("min-h-[calc(100svh-6rem)]");
     expect(confirmHtml).not.toContain("text-base-content/60");
 
-    const verifiedHtml = renderToString(<LinkResult answer={{ _tag: "Verified" }} locale="en" />);
+    const verifiedHtml = renderToString(
+      <LinkResult answer={{ _tag: "Verified" }} kind="email" locale="en" />,
+    );
     expect(verifiedHtml).toContain('href="/en/monitoring"');
 
-    const limitedHtml = renderToString(<LinkResult answer="rate_limited" locale="nl" />);
+    const limitedHtml = renderToString(
+      <LinkResult answer="rate_limited" kind="access" locale="nl" />,
+    );
     expect(limitedHtml).toContain('href="/nl/monitoring"');
+
+    // The link still works, so the page leads back to its confirmation and not to a new request.
+    const unavailableHtml = renderToString(
+      <LinkResult answer="unavailable" kind="access" locale="nl" />,
+    );
+    expect(unavailableHtml).toContain("Monitoring is tijdelijk niet beschikbaar");
+    expect(unavailableHtml).toContain('href="/nl/monitoring/access"');
 
     const recoveredHtml = renderToString(
       <LinkResult
         answer={{ _tag: "Recovered", managementToken: "iar_mon_token_123" }}
+        kind="recovery"
         locale="en"
       />,
     );

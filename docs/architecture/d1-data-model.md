@@ -20,6 +20,8 @@ Artefacts:
 | `packages/db/queries/fill.sql` | Synthetic data at production row counts |
 | `packages/db/queries/prove.sh` | Query plans and timings in SQLite and in local D1 |
 | `packages/db/tests/schema_rules.sh` | Checks of the projection, immutability, conditional writes and batch assertions |
+| `packages/db/test/schema-rules.test.ts` | Automated `pnpm test` suite for all live `RAISE(ABORT, '...')` triggers, ranking projections, batch assertions and schema constraints |
+| `packages/db/test/migrations.test.ts` | Automated `pnpm test` suite for migration numbering, ordering, upgrade paths and pinned SHA-256 content digests |
 | `test/stack/d1-batch.test.ts` | Checks of the batch rules through the real `env.DB.batch()` binding, in the stack lane |
 | `packages/db/conversion/verify.sql` | Checks after the data load |
 | `packages/db/conversion/rehearse_load.sh` | Rehearsal of the load step |
@@ -1293,6 +1295,8 @@ Other proof:
 | Check | Result |
 | --- | --- |
 | `tests/schema_rules.sh` on SQLite 3.47 and on local D1 | All cases pass on both engines: projection after insert, update, move and delete; unique active scan; completion batch; immutability of documents, checkpoints, events, policies and benchmarks; cascade through the event trigger; batch assertions; the NULLS NOT DISTINCT replacement; the budget upsert, also for the first request of a day; a scheduled run that reuses an active user scan; two setup requests that share one pending setup; a payment event after a refund; the page scan tables (one target per origin and path, one active page scan per target, the completion batch, the immutable page document, the score and origin checks, no change of `scans` and `websites`) |
+| `packages/db/test/schema-rules.test.ts` (`pnpm test`) | Applies all migrations in `node:sqlite`, verifies that every live `RAISE(ABORT, '...')` trigger in `sqlite_master` has a failing-operation test, and runs the ranking projection, batch assertion, cascade, unique active scan, NULLS NOT DISTINCT and page scan constraint checks |
+| `packages/db/test/migrations.test.ts` (`pnpm test`) | Verifies migration sequence numbers without gaps, file order, pinned SHA-256 content digests for every applied migration (`0001` through `0021`) and key upgrade migrations |
 | `test/stack/d1-batch.test.ts` (real `env.DB.batch()` in a local Worker, `pnpm test:stack`) | `changes()` reads the previous statement; a trigger abort and a failed assertion roll back the batch; 300 rows in one JSON parameter; 100 bound parameters pass and 101 fail; a blob parameter keeps its bytes; one batch writes an outcome import of 50 000 metrics |
 | `conversion/rehearse_load.sh` | 107 MiB of SQL in 1 266 statements. Load into local D1: 41.7 s, 46.7 s and 58.5 s in three runs. Triggers: under 1 s. All checks of `verify.sql` return 0 problems. |
 | `verify.sql` with one changed projection value | `ranking_projection` returns 1 (the check finds the change) |

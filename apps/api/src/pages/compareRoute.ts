@@ -130,7 +130,9 @@ const scanFacts = (scan: LatestScan) =>
 /** The view of two valid domains: the status of the scans, or the comparison. */
 const pairView = (locale: Locale, pair: { readonly a: string; readonly b: string }) =>
   Effect.gen(function* () {
-    const [scanA, scanB] = yield* Effect.all([latest(pair.a), latest(pair.b)]);
+    const [scanA, scanB] = yield* Effect.all([latest(pair.a), latest(pair.b)], {
+      concurrency: "unbounded",
+    });
     const rowA = completed(scanA);
     const rowB = completed(scanB);
     if (rowA === null || rowB === null) {
@@ -141,11 +143,13 @@ const pairView = (locale: Locale, pair: { readonly a: string; readonly b: string
       };
       return pending;
     }
-    const [a, b] = yield* Effect.all([storedScan(rowA), storedScan(rowB)]);
-    const [factsA, factsB] = yield* Effect.all([scanFacts(rowA), scanFacts(rowB)]);
+    const [a, b, factsA, factsB, dependencies] = yield* Effect.all(
+      [storedScan(rowA), storedScan(rowB), scanFacts(rowA), scanFacts(rowB), pageBuilder(true)],
+      { concurrency: "unbounded" },
+    );
     const result = buildCompare({
       locale,
-      ...(yield* pageBuilder(true)),
+      ...dependencies,
       a: { domain: pair.a, scan: a },
       b: { domain: pair.b, scan: b },
     });

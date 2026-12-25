@@ -39,6 +39,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Activity, DurableClock, Workflow, type WorkflowEngine } from "effect/workflow";
+import { causeLogFields } from "../http/frame/defect.ts";
 import type { AdmissionPolicy, Admission } from "../scans/admission.ts";
 import { AdmitOutcome, waitInQueue, withInfraRetry } from "../workflow/steps.ts";
 import {
@@ -350,7 +351,7 @@ export const endAttempt = (
       [Effect.suspend(() => admission.release(run)), Effect.suspend(() => gateway.stop(run))],
       Effect.catchCause((cause) =>
         Effect.logWarning("Audit end failed").pipe(
-          Effect.annotateLogs({ runId: run.runId, cause }),
+          Effect.annotateLogs({ runId: run.runId, ...causeLogFields(cause) }),
         ),
       ),
       { discard: true },

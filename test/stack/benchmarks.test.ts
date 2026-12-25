@@ -14,6 +14,7 @@ import { chromium } from "playwright";
 import Stack from "../../alchemy.run.ts";
 import { startGate } from "./support/gate.ts";
 import { internalHeaders } from "./support/internal.ts";
+import { navigate } from "./support/navigate.ts";
 import { loadThroughNode } from "./support/nodeNetwork.ts";
 import { pageProblems } from "./support/pageProblems.ts";
 
@@ -208,9 +209,7 @@ test(
     const tab = yield* Effect.promise(() => browser.newPage());
     yield* loadThroughNode(tab);
     const problems = pageProblems(tab);
-    yield* Effect.promise(() =>
-      tab.goto(`${websiteUrl}/en/research/state-of-agent-ready-web/2026-h2-public-v1`),
-    );
+    yield* navigate(tab, `${websiteUrl}/en/research/state-of-agent-ready-web/2026-h2-public-v1`);
     yield* Effect.promise(() => tab.locator("#benchmark-profile-distribution svg").waitFor());
     yield* Effect.promise(() => tab.locator('#research-stage-tabs [data-value="act"]').click());
     yield* Effect.promise(() =>

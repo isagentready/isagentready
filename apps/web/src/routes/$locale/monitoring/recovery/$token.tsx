@@ -5,7 +5,11 @@ import { postedLink } from "../../../../pages/monitoring/route-data.ts";
 import { exchangePathLink, postConfirmation } from "../../../../server/monitoring-link-handlers.ts";
 
 const RecoveryTokenPage = (): ReactElement => (
-  <LinkResult answer={Route.useLoaderData()} locale={Route.useRouteContext().locale} />
+  <LinkResult
+    answer={Route.useLoaderData()}
+    kind="recovery"
+    locale={Route.useRouteContext().locale}
+  />
 );
 
 /** Legacy path-token route for `MonitoringEmailController.confirm_recovery/2`. */

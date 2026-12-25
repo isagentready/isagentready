@@ -15,6 +15,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
+import { causeLogFields } from "../http/frame/defect.ts";
 import { RequestQuota } from "../http/frame/rateLimit.ts";
 import { sha256Base64Url } from "../monitoring/limits.ts";
 import { ScanQuota } from "../scans/quota.ts";
@@ -96,9 +97,14 @@ const takeMailboxUnit = (key: string, attemptId: string) =>
     Effect.catchCauseIf(
       (cause) => !Cause.hasInterruptsOnly(cause),
       (cause) =>
-        Effect.as(Effect.logWarning("Mailbox quota failed").pipe(Effect.annotateLogs({ cause })), {
-          _tag: "Allowed" as const,
-        }),
+        Effect.as(
+          Effect.logWarning("Mailbox quota failed").pipe(
+            Effect.annotateLogs({ ...causeLogFields(cause) }),
+          ),
+          {
+            _tag: "Allowed" as const,
+          },
+        ),
     ),
     Effect.onInterrupt(() => returnMailboxUnit(key, attemptId)),
   );
@@ -113,7 +119,9 @@ const returnMailboxUnit = (key: string, attemptId: string) =>
     Effect.sandbox,
     Effect.retry({ times: 2 }),
     Effect.catch((cause) =>
-      Effect.logWarning("Mailbox quota refund failed").pipe(Effect.annotateLogs({ cause })),
+      Effect.logWarning("Mailbox quota refund failed").pipe(
+        Effect.annotateLogs({ ...causeLogFields(cause) }),
+      ),
     ),
     Effect.uninterruptible,
   );

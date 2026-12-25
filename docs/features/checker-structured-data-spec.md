@@ -1,5 +1,7 @@
 # Structured Data Checker Specification
 
+> **Historical note:** This document describes the superseded Elixir structured data checker. For the current `2027-01` TypeScript scanner specification, see [docs/architecture/methodology-2027-01.md](../architecture/methodology-2027-01.md).
+
 > Categorie 2: Structured Data (20%). Meet machineleesbare context in JSON-LD en gerelateerde auteur- en trustsignalen. Dit is structureel bewijs, geen voorspelling van citaties of agentsucces.
 
 ## Module

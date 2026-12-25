@@ -14,6 +14,7 @@ import * as Str from "effect/String";
 import { chromium, type Page, type Request } from "playwright";
 import Stack from "../../alchemy.run.ts";
 import { startGate } from "./support/gate.ts";
+import { navigate as navigatePage } from "./support/navigate.ts";
 import { loadThroughNode } from "./support/nodeNetwork.ts";
 
 const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
@@ -96,7 +97,7 @@ const headings = (tab: Page) => Effect.promise(() => tab.locator("h1").allInnerT
 /** The heading of a page after a plain load and the hydration. */
 const headingOf = (tab: Page, url: string) =>
   Effect.gen(function* () {
-    yield* Effect.promise(() => tab.goto(url, { waitUntil: "networkidle" }));
+    yield* navigatePage(tab, url, { waitUntil: "networkidle" });
     const [heading] = yield* headings(tab);
     return heading ?? "";
   });
@@ -157,9 +158,7 @@ const backDuringHydration = (options: {
     if (init !== undefined) {
       yield* Effect.promise(() => tab.addInitScript(init));
     }
-    yield* Effect.promise(() =>
-      tab.goto(`${websiteUrl}${options.from}`, { waitUntil: "networkidle" }),
-    );
+    yield* navigatePage(tab, `${websiteUrl}${options.from}`, { waitUntil: "networkidle" });
     yield* navigate(tab, options.to);
     yield* Effect.promise(() => tab.waitForURL(`${websiteUrl}${options.to}`));
     yield* Effect.promise(() => tab.waitForLoadState("networkidle"));
@@ -278,7 +277,7 @@ const actDuringHydration = (path: string, act: (tab: Page) => Effect.Effect<void
     const { websiteUrl } = yield* context;
     const { tab, errors, hold } = yield* hydrationTab;
     const { release } = yield* hold(routeChunk("about"));
-    yield* Effect.promise(() => tab.goto(`${websiteUrl}${path}`, { waitUntil: "commit" }));
+    yield* navigatePage(tab, `${websiteUrl}${path}`, { waitUntil: "commit" });
     yield* Effect.promise(() => tab.waitForFunction(() => Reflect.has(window, "__TSR_ROUTER__")));
     yield* act(tab);
     yield* release;

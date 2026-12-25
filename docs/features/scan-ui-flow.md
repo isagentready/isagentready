@@ -1,5 +1,7 @@
 # Scan UI Flow
 
+> **Historical note:** This document describes the superseded Phoenix LiveView scan UI flow. For the current TypeScript scan page and `2027-01` methodology, see [docs/architecture/scan-page.md](../architecture/scan-page.md) and [docs/architecture/methodology-2027-01.md](../architecture/methodology-2027-01.md).
+
 > Actuele gebruikers- en datastroom van een publieke scan, van live voortgang tot een deelbaar resultaat.
 
 ## Publieke routes

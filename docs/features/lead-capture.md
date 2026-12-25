@@ -1,5 +1,7 @@
 # Lead Capture en rapportverificatie
 
+> **Historical note:** This document describes the superseded Elixir lead capture implementation. For the current TypeScript architecture and `2027-01` methodology, see [docs/architecture/methodology-2027-01.md](../architecture/methodology-2027-01.md) and [docs/architecture/rendering.md](../architecture/rendering.md).
+
 > E-mailcapture voor een persoonlijk PDF-rapport. Elk rapportverzoek vereist bewijs voor precies de huidige aanvraag, ook als het e-mailadres al eerder is geverifieerd.
 
 ## Modules

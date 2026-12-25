@@ -24,11 +24,11 @@ import {
   accessGrants,
   isSameSitePost,
   OWNER_COOKIE,
-  type OrderView,
   parseCookies,
   tokenFor,
   withGrant,
-} from "../src/server/site-audits.ts";
+} from "../src/server/site-audit-cookies.ts";
+import type { OrderView } from "../src/server/site-audits.ts";
 import { handleRequest, type PipelineDependencies, type RouteInfo } from "../src/shell/pipeline.ts";
 
 const pageMethods = new Set(["GET", "HEAD"]);
@@ -202,6 +202,7 @@ const view: OrderView = {
   id: orderId,
   url: `https://example.com/${hostile}`,
   state: "completed",
+  orderStatus: "paid",
   maxPages: 100,
   progress: null,
   queuePlace: null,

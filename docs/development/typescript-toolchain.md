@@ -89,17 +89,16 @@ A test that needs a DOM sets `// @vitest-environment happy-dom` at the top of th
 
 ### Boundary rules
 
-`.fallowrc.json` defines the zones. `tooling/fallow/architecture.jsonc` defines the import bans. Each zone covers all the files of its folder, not only `src/`. A file in `packages/scanner/internal/` is therefore in the zone `scanner`. A file belongs to the first zone that matches it. The three tool zones and the zone `test-lanes` come first, so they also hold the `vite.config.ts` files in their folders: `tools` (`tools/etl`, `tools/benchmarks`), `deploy-tool` (`tools/deploy`), `other-tools` (the rest of `tools/`) and `test-lanes` (`test/replay`, `test/selfscan`). The next zone, `config`, holds the other `vite.config.ts` files and has no rule.
+`.fallowrc.json` defines the zones. `tooling/fallow/architecture.jsonc` defines the import bans. Each zone covers all the files of its folder, not only `src/`. A file in `packages/scanner/internal/` is therefore in the zone `scanner`. A file belongs to the first zone that matches it. The three tool zones come first, so they also hold the `vite.config.ts` files in their folders: `tools` (`tools/benchmarks`), `deploy-tool` (`tools/deploy`) and `other-tools` (the rest of `tools/`). The next zone, `config`, holds the other `vite.config.ts` files and has no rule.
 
 | Rule | Mechanism |
 | --- | --- |
 | `packages/scanner` imports only `effect` and `parse5` | Zone `scanner` may import no other zone. The rule `scanner-imports-only-effect-and-parse5` bans the packages that the root installs. `unlisted-dependency` catches each other package, because the scanner lists only `effect` and `parse5`. |
 | The scanner uses no Node built-in | The lint rules `import/no-nodejs-modules` and `no-restricted-globals` (`Buffer`, `process`, `global`) apply to `packages/scanner/src` (root `vite.config.ts`). The fallow rules do not catch an import such as `node:util`. |
 | The scanner does no I/O | The rule `scanner-has-no-io` bans the effect classes `read`, `write`, `network`, `storage`, `process`, `shell` and `database`. |
-| Alchemy only in `alchemy.run.ts` and in the entry modules of `apps/` | The rule `alchemy-only-in-entry-modules` bans `alchemy` and `@alchemy.run/*` in each zone of `packages/`, in `lib`, `app-code`, `tools`, `deploy-tool`, `other-tools` and `test-lanes`. An entry module is a file directly in `apps/*/src`. The stack tests in `test/stack` also import Alchemy. The replay lane deploys the stack through `test/stack/support/deployedApi.ts`. |
+| Alchemy only in `alchemy.run.ts` and in the entry modules of `apps/` | The rule `alchemy-only-in-entry-modules` bans `alchemy` and `@alchemy.run/*` in each zone of `packages/`, in `lib`, `app-code`, `tools`, `deploy-tool` and `other-tools`. An entry module is a file directly in `apps/*/src`. The stack tests in `test/stack` also import Alchemy. |
 | `lib/` imports no product package | Zone `lib` may import no other zone. |
 | `tools/` imports only packages and libraries | Zone `tools` may import `packages` and `lib`. Zone `deploy-tool` may import `lib`, and `alchemy.run.ts` may import it. Zone `other-tools` has no import rule. The Alchemy rule covers all three tool zones. The runtime API rule also covers `tools`. |
-| Test lanes outside `test/stack` use the stack only through `test/stack` | Zone `test-lanes` (`test/replay`, `test/selfscan`) may import `stack-tests`, `app-code`, `scanner` and `lib`. It may not import `alchemy.run.ts` directly. |
 | Packages do not use the Workers runtime API | The rule `no-runtime-api-in-packages` bans `cloudflare:workers`, `cloudflare:sockets` and `@cloudflare/workers-types` in each zone of `packages/`, in `lib` and `tools`. |
 
 A package with its own zone (`scanner`, `monitoring`, `report`, `scan-page`, `rendering`) is not in the zone `packages`. Each import ban therefore lists each package zone.

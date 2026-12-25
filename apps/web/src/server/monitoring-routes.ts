@@ -14,13 +14,9 @@
  *   for a confirmation; only the post of that page uses the link, so a link
  *   scanner that opens the URL does not use it.
  */
-import {
-  ActionName,
-  type ActionAnswer,
-  type LinkAnswer,
-} from "@isagentready/monitoring-page/model";
+import { ActionName, type ActionAnswer } from "@isagentready/monitoring-page/model";
 import * as Schema from "effect/Schema";
-import { isSameSitePost } from "./site-audits.ts";
+import { isSameSitePost } from "./site-audit-cookies.ts";
 import type { ApiFetcher } from "./internal-api.ts";
 import {
   clearLinkCookie,
@@ -38,6 +34,7 @@ import {
 } from "./monitoring.ts";
 
 import { type Locale, type LinkKind, linkPath } from "../pages/monitoring/paths.ts";
+import type { LinkOutcome } from "../pages/monitoring/route-data.ts";
 
 export { localeOf } from "../pages/monitoring/paths.ts";
 
@@ -158,24 +155,29 @@ type LinkResult =
   | { readonly kind: "response"; readonly response: Response }
   | {
       readonly kind: "render";
-      readonly answer: LinkAnswer | "rate_limited";
+      readonly answer: LinkOutcome;
       readonly cookies: ReadonlyArray<string>;
     };
 
+/** True when the link was not used, so it can work at the next try. */
+const canTryAgain = (answer: LinkOutcome): boolean =>
+  answer === "rate_limited" || answer === "unavailable";
+
 /**
  * The link cookie after a rendered answer. A used, invalid or confirmed link
- * clears it. A limited post keeps a link for the next try: a fresh token of
- * the form replaces the cookie, and a token of the cookie stays.
+ * clears it. A link that can work at the next try stays: a token of the path
+ * or of the form replaces the cookie, and a token of the cookie stays.
  */
 const linkCookiesAfter = (
-  answer: LinkAnswer | "rate_limited",
+  answer: LinkOutcome,
   kind: LinkKind,
-  formToken: string | null,
+  token: string,
+  cookieToken: string | null,
 ): ReadonlyArray<string> => {
-  if (answer !== "rate_limited") {
+  if (!canTryAgain(answer)) {
     return [clearLinkCookie()];
   }
-  return formToken === null ? [] : [linkCookie(kind, formToken)];
+  return token === cookieToken ? [] : [linkCookie(kind, token)];
 };
 
 /**
@@ -197,13 +199,13 @@ export const confirmLink = async (
   const form = await readForm(request);
   const posted = form?.get("access_token") ?? form?.get("confirmation_token") ?? null;
   const formToken = isLinkToken(posted) ? posted : null;
-  const token =
-    (isLinkToken(pathToken) ? pathToken : null) ?? formToken ?? linkToken(request, kind);
+  const cookieToken = linkToken(request, kind);
+  const token = (isLinkToken(pathToken) ? pathToken : null) ?? formToken ?? cookieToken;
   if (token === null) {
     return { kind: "render", answer: { _tag: "Invalid" }, cookies: [clearLinkCookie()] };
   }
-  const answer = (await useLink(api, request, { kind, token, locale })) ?? { _tag: "Invalid" };
-  if (answer !== "rate_limited" && answer._tag === "Opened") {
+  const answer = (await useLink(api, request, { kind, token, locale })) ?? "unavailable";
+  if (typeof answer === "object" && answer._tag === "Opened") {
     return {
       kind: "response",
       response: seeOther(safeRedirect(answer.redirect, locale), [
@@ -215,7 +217,7 @@ export const confirmLink = async (
   return {
     kind: "render",
     answer,
-    cookies: linkCookiesAfter(answer, kind, token === formToken ? formToken : null),
+    cookies: linkCookiesAfter(answer, kind, token, cookieToken),
   };
 };
 
@@ -255,10 +257,13 @@ export const legacyPost = async (
   };
 };
 
-/** The HTTP status of a link confirmation render: 404 for an invalid link, 429 when limited. */
-export const linkResultStatus = (answer: LinkAnswer | "rate_limited"): number => {
+/** The HTTP status of a link confirmation render. */
+export const linkResultStatus = (answer: LinkOutcome): number => {
   if (answer === "rate_limited") {
     return 429;
+  }
+  if (answer === "unavailable") {
+    return 503;
   }
   return answer._tag === "Invalid" ? 404 : 200;
 };

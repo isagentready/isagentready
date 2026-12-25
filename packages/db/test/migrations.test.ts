@@ -3,6 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 import { migrations } from "./support/migrations.ts";
 
 describe("migrations", () => {
@@ -40,6 +41,116 @@ describe("migrations", () => {
       "0021_report_request_attempts.sql",
     ]);
   });
+
+  // Applied migrations are append-only in D1. Pinning every file's content hash
+  // catches any accidental edit to an existing migration in CI.
+  it.effect("keep the pinned SHA-256 digest for every applied migration", () =>
+    Effect.gen(function* () {
+      const expectedMigrationDigests: ReadonlyArray<readonly [string, string]> = [
+        [
+          "0001_initial.sql",
+          "sha256:c93a61691ae7bfaacd69c05f0bd9fddaa9252a53adfabb6734be83057eb5d7e2",
+        ],
+        [
+          "0002_triggers.sql",
+          "sha256:ea3102540176d4a23e006f336b1e88fdd26058163858afb9739b820f8854d50b",
+        ],
+        [
+          "0003_probe_runs.sql",
+          "sha256:31f8851497c76f71bc133ac9ae5eb65953e901420b0bebcb0972a2d8ad712a83",
+        ],
+        [
+          "0004_report_email_sent_at.sql",
+          "sha256:1dae1e8dedf9367b391b376455c1def69d477ca58e7a3a625774c9a6dca637dc",
+        ],
+        [
+          "0005_email_keys.sql",
+          "sha256:d0de1f11f8d8cf27059f5e0a61a1b45ef250507dfd6eff4224ef1fd51d2e5946",
+        ],
+        [
+          "0006_access_digest_keys.sql",
+          "sha256:f018ae1b7910abfee0f45c394d803d1c5ce6886a1ee5b68a333a07aef7b905c7",
+        ],
+        [
+          "0007_drop_probe_runs.sql",
+          "sha256:6c50a5236ba1363ee6bcd6f997edb9342d22a38f168facb0de3ea324bbbefd5b",
+        ],
+        [
+          "0008_site_audit_crawl.sql",
+          "sha256:32f72f066960f6471b97850127c1a530f528433858defcb0f3247b211c902f4b",
+        ],
+        [
+          "0009_monitoring_outbox.sql",
+          "sha256:57fd6b651b32ce171c66232f5f729b41fd9f4d941cb21780587d0cf8ba83c463",
+        ],
+        [
+          "0010_benchmark_document_missing.sql",
+          "sha256:416604834de1f8d29ccc68003fdd9ef02f71ab806fb58fb08a3597c2855fb0c3",
+        ],
+        [
+          "0011_rankings_read_model.sql",
+          "sha256:e64ae772a1dda55d1ae5818334b9590dbe6f552cf02746130796911ffd2a982c",
+        ],
+        [
+          "0012_site_audit_access_links.sql",
+          "sha256:c2be294256992eebf5d14b4ced7bbd8b1037c0e12f03e5a6239a80d1ce8e35e5",
+        ],
+        [
+          "0013_ranking_restart.sql",
+          "sha256:41e9bb28bc94adc59208081b7c2660506aa5bb5935c70437c54dc2a5b52f8615",
+        ],
+        [
+          "0014_outcome_crawler_identity.sql",
+          "sha256:02a4712d7e8aa2e3eacadf045e93052c9f251420d48dc9c04e7255ff11ed07b3",
+        ],
+        [
+          "0015_ranking_headlines.sql",
+          "sha256:b50535706888b607a5a9a34a2e964b86b5081378fea2466a16c4a99bbcfdc701",
+        ],
+        [
+          "0016_drop_browser_probe.sql",
+          "sha256:3794ab2e4a049c5415cf4e9e33d3b9af347d58d4333aad66c8d567d3929ca346",
+        ],
+        [
+          "0017_report_request_site.sql",
+          "sha256:a43e2689849a8d73604ed1aea05e574d0a18bab0a1afe78f468e2809fdf31f9d",
+        ],
+        [
+          "0018_page_scans.sql",
+          "sha256:02f1c7111a53a386ad62e8d016e1a064b1d450e5933a15624943df1e093c4955",
+        ],
+        [
+          "0019_ownership_failed_at.sql",
+          "sha256:8473011de9dbe10c98efda32b5aff39ce0aab8231981f69660188d20d15412e0",
+        ],
+        [
+          "0020_drop_scans_updated_at_index.sql",
+          "sha256:bf21e35fcb88b70b275a345a628d99b9198d8c2821bb4a2a4634b2cc9cf07d39",
+        ],
+        [
+          "0021_report_request_attempts.sql",
+          "sha256:c0a8b27279c3e3f8ceba15e6ecad3b54d71716b3de99a4ceea3ce19d4efc673a",
+        ],
+      ];
+
+      const encoder = new TextEncoder();
+      const entries = yield* Effect.forEach(migrations, (migration) =>
+        Effect.map(
+          Effect.promise(() => crypto.subtle.digest("SHA-256", encoder.encode(migration.sql))),
+          (digest): readonly [string, string] => [
+            migration.name,
+            `sha256:${Arr.join(
+              Arr.map(Array.from(new Uint8Array(digest)), (byte) =>
+                Str.padStart(byte.toString(16), 2, "0"),
+              ),
+              "",
+            )}`,
+          ],
+        ),
+      );
+      expect(entries).toEqual(expectedMigrationDigests);
+    }),
+  );
 });
 
 describe("migration 0021", () => {

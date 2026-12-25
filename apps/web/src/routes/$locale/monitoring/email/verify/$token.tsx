@@ -8,7 +8,7 @@ import {
 } from "../../../../../server/monitoring-link-handlers.ts";
 
 const VerifyTokenPage = (): ReactElement => (
-  <LinkResult answer={Route.useLoaderData()} locale={Route.useRouteContext().locale} />
+  <LinkResult answer={Route.useLoaderData()} kind="email" locale={Route.useRouteContext().locale} />
 );
 
 /** Legacy path-token route for `MonitoringEmailController.verify_email/2`. */

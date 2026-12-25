@@ -13,7 +13,7 @@ import {
   OWNER_COOKIE,
   ownerToken,
   parseCookies,
-} from "../server/site-audits.ts";
+} from "../server/site-audit-cookies.ts";
 import type { Notice } from "../pages/site-audit.tsx";
 import { siteBaseUrl, sites, type Site } from "./site.ts";
 

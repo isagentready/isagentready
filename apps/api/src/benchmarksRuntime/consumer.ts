@@ -33,6 +33,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
+import { causeLogFields } from "../http/frame/defect.ts";
 import {
   type InitiationError,
   type InitiationSettings,
@@ -253,7 +254,7 @@ const finalizeOneWave = (
     Effect.catchCause((cause) =>
       Effect.as(
         Effect.logError("Benchmark wave finalize failed").pipe(
-          Effect.annotateLogs({ version, cause }),
+          Effect.annotateLogs({ version, ...causeLogFields(cause) }),
         ),
         "failed" as const,
       ),

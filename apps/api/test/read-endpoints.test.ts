@@ -4,6 +4,7 @@
  * Phoenix; these tests pin the rules that the controllers state.
  */
 import { describe, expect, it } from "@effect/vitest";
+import { Benchmarks } from "@isagentready/db/Benchmarks";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
@@ -13,6 +14,7 @@ import { parsePositiveInt, queryParams } from "../src/http/frame/params.ts";
 import { rankingOptions } from "../src/http/handlers/rankingsHandlers.ts";
 import { burstLimit, faviconDoubles, memoryRequestQuota, serve } from "./support/app.ts";
 import { makeRecorder, testServices } from "./support/harness.ts";
+import { completedWorkflowScan as completedScan, completeResult } from "./support/results.ts";
 
 const BASE = "https://api.example";
 const NOW = 1_800_000_000_000;
@@ -207,6 +209,29 @@ describe("methodology and checkpoints", () => {
         expect(response.status).toBe(404);
       }),
     ),
+  );
+
+  it.live("reads the latest published benchmark once for a contract 4.0 scan report", () =>
+    Effect.gen(function* () {
+      const recorder = yield* makeRecorder;
+      const open = yield* Ref.make(true);
+      return yield* Effect.gen(function* () {
+        yield* completedScan("site.example.com", completeResult(["1.2"]));
+        const benchmarks = yield* Benchmarks;
+        const reads = yield* Ref.make(0);
+        const response = yield* get("/api/v2/scans/site.example.com/report").pipe(
+          Effect.provideService(Benchmarks, {
+            ...benchmarks,
+            latestPublishedReport: Effect.andThen(
+              Ref.update(reads, (count) => count + 1),
+              benchmarks.latestPublishedReport,
+            ),
+          }),
+        );
+        expect(response.status).toBe(200);
+        expect(yield* Ref.get(reads)).toBe(1);
+      }).pipe(Effect.provide(services(recorder, open)));
+    }),
   );
 });
 

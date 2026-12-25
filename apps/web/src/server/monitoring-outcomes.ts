@@ -27,7 +27,7 @@ import * as Schema from "effect/Schema";
 import type { ApiFetcher } from "./internal-api.ts";
 import { noticeCookie, safeRedirect, sessionCookie, sessionToken } from "./monitoring.ts";
 import { seeOther } from "./monitoring-routes.ts";
-import { isSameSitePost } from "./site-audits.ts";
+import { isSameSitePost } from "./site-audit-cookies.ts";
 import type { Locale } from "../pages/monitoring/paths.ts";
 
 const MIB = 1024 * 1024;
