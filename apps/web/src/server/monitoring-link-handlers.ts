@@ -1,6 +1,6 @@
-import type { LinkAnswer } from "@isagentready/monitoring-page/model";
 import { setResponseHeader, setResponseStatus } from "@tanstack/react-start/server";
 import { type LinkKind, linkPath, localeOf } from "../pages/monitoring/paths.ts";
+import type { LinkOutcome } from "../pages/monitoring/route-data.ts";
 import { internalApi } from "./internal-api.ts";
 import { workerEnv } from "./env.ts";
 import {
@@ -29,7 +29,7 @@ export const postConfirmation = async <A>(
   request: Request,
   kind: LinkKind,
   locale: string,
-  next: (options: { context: { monitoringLink: LinkAnswer | "rate_limited" } }) => A | Promise<A>,
+  next: (options: { context: { monitoringLink: LinkOutcome } }) => A | Promise<A>,
   pathToken: string | null = null,
 ): Promise<Response | A> => {
   const result = await confirmLink(

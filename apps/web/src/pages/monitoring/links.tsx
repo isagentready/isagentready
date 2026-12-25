@@ -8,7 +8,6 @@
  * then the script of the page (`LinkFragment`) copies it to the form.
  */
 import { m } from "@isagentready/i18n";
-import type { LinkAnswer } from "@isagentready/monitoring-page/model";
 import { CopyButton } from "@isagentready/ui/atoms/copy-button";
 import { type ReactElement, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { linkText, text } from "./copy.ts";
@@ -22,7 +21,8 @@ import {
   sectionTitle,
 } from "./parts.tsx";
 import { pageHead, type Head } from "../../shell/head.ts";
-import { decodeAsciiToken, type LinkKind, type Locale } from "./paths.ts";
+import { decodeAsciiToken, type LinkKind, linkPath, type Locale } from "./paths.ts";
+import type { LinkOutcome } from "./route-data.ts";
 
 const titles = (kind: LinkKind, locale: Locale): string =>
   kind === "access"
@@ -219,9 +219,11 @@ const RecoveredToken = ({
 /** The result of a link post that is not a session. */
 export const LinkResult = ({
   answer,
+  kind,
   locale,
 }: {
-  readonly answer: LinkAnswer | "rate_limited" | null;
+  readonly answer: LinkOutcome | null;
+  readonly kind: LinkKind;
   readonly locale: Locale;
 }): ReactElement => {
   const home = `/${locale}/monitoring`;
@@ -230,6 +232,24 @@ export const LinkResult = ({
       <ResultPage title={text("rate_limited_request", locale)} alert>
         <CardActions>
           <ActionLink href={home}>{m.web_back_to_monitoring_bf25a442({}, { locale })}</ActionLink>
+        </CardActions>
+      </ResultPage>
+    );
+  }
+  if (answer === "unavailable") {
+    return (
+      <ResultPage
+        title={m.web_monitoring_is_temporarily_unavailable_aad978b1({}, { locale })}
+        alert
+      >
+        <p className={cardText}>
+          {m.default_something_went_wrong_please_try_again_d3709005({}, { locale })}
+        </p>
+        <CardActions>
+          {/* The cookie still holds the link, so its page can ask for the confirmation again. */}
+          <ActionLink href={linkPath(kind, locale)}>
+            {m.web_try_again_79dded10({}, { locale })}
+          </ActionLink>
         </CardActions>
       </ResultPage>
     );

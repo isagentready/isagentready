@@ -71,9 +71,14 @@ export const reportDownload = async (
   request: Request,
   token: string,
 ): Promise<ReportDownload> => {
-  const response = await api.fetch(
-    internalRequest("/internal/reports/download", request, { [DOWNLOAD_TOKEN_HEADER]: token }),
-  );
+  const response = await api
+    .fetch(
+      internalRequest("/internal/reports/download", request, { [DOWNLOAD_TOKEN_HEADER]: token }),
+    )
+    .catch((): null => null);
+  if (response === null) {
+    return { kind: "failed", status: 503 };
+  }
   if (response.status === 200 && response.headers.get("content-type") === "application/pdf") {
     return { kind: "pdf", response };
   }

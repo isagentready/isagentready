@@ -29,7 +29,7 @@ const Page = (): ReactElement => {
       ready={ready}
     />
   ) : (
-    <LinkResult answer={posted} locale={context.locale} />
+    <LinkResult answer={posted} kind="recovery" locale={context.locale} />
   );
 };
 
