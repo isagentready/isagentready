@@ -28,6 +28,7 @@ import { isContractV4Scan } from "@isagentready/report/generation";
 import type { ReportV4 } from "@isagentready/report/next/report-v4";
 import type { Locale } from "@isagentready/report/routes";
 import { buildV4 } from "@isagentready/report/v4";
+import { currentColourBands } from "@isagentready/scanner/score-colours";
 import { industrySlugToName } from "@isagentready/scanner/taxonomy";
 import * as Arr from "effect/Array";
 import type * as SecureRandom from "effect/crypto/SecureRandom";
@@ -281,6 +282,7 @@ const rankingArguments = (args: Fields) =>
   Result.flatMap(rankingLimit(args["limit"]), (limit) =>
     Result.flatMap(rankingGradeRange(args["grade_range"]), (gradeRange) =>
       Result.map(rankingIndustry(args["industry"]), (industry) => ({
+        colours: currentColourBands,
         perPage: limit,
         ...(gradeRange === undefined ? {} : { gradeRange }),
         ...(industry === undefined ? {} : { industry }),
