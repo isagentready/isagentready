@@ -6,6 +6,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
+import { ProtocolReason } from "../src/HttpClient.ts";
 import { makeHttp1Decoder } from "../src/node/Http1Decoder.ts";
 import { formatUri, mergeUri, parseUri } from "../src/Uri.ts";
 import { expectLinearTimeAt, heavyTestTimeout } from "@isagentready/test-support/scaling";
@@ -32,6 +33,24 @@ describe("the HTTP/1 decoder", () => {
     );
     expect(result.error).toBeUndefined();
     expect(result.events.at(-1)).toEqual({ type: "done" });
+  });
+
+  it("refuses a header block above 256 KiB", () => {
+    const decoder = makeHttp1Decoder("GET");
+    const headers = Str.repeat(`x-pad: ${Str.repeat("a", 1_000)}\r\n`, 270);
+    const result = decoder.handleData(encode(`HTTP/1.1 200 OK\r\n${headers}\r\n`));
+    expect(result.error).toEqual(new ProtocolReason({ name: "max_header_list_size_exceeded" }));
+  });
+
+  it("refuses a chunk size line above 256 KiB", () => {
+    const decoder = makeHttp1Decoder("GET");
+    const extension = `;ext=${Str.repeat("a", 256 * 1024 + 1)}`;
+    const result = decoder.handleData(
+      encode(
+        `HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n1${extension}\r\nx\r\n0\r\n\r\n`,
+      ),
+    );
+    expect(result.error).toEqual(new ProtocolReason({ name: "response_line_too_long" }));
   });
 });
 
