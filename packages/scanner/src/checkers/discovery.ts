@@ -270,6 +270,7 @@ const checkPage = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
         rules.robotsTxt,
         rules.robotsEvidence,
         Arr.dedupe([robotMatchTarget(url), robotMatchTarget(own.url)]),
+        rules.probeTimeout,
       ),
       probedCheckpoint(rules, "1.7", okValue(negotiation)),
       checkMetaRobots(html, headers, rules.pageMetadata),
@@ -306,6 +307,8 @@ const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
       crawlerPathsOf(input),
       input.rules.robotsTxt,
       input.rules.robotsEvidence,
+      null,
+      input.rules.probeTimeout,
     );
     const metaRobotsCheckpoint = checkMetaRobots(html, headers, input.rules.pageMetadata);
     const freshnessCheckpoint = checkContentFreshness(html);
@@ -332,6 +335,7 @@ const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
             sitemapDomain,
             input.rules.evidenceTexts,
             input.rules.sitemap,
+            input.rules.probeTimeout,
           ),
           "1.3",
         ],
@@ -343,7 +347,7 @@ const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
         // catch-all that answers 404 under /.well-known/ can still soft-404 at the root.
         [
           Effect.map(soft404Probe(baseUrl, html, input.rules.soft404), (result) =>
-            soft404Checkpoint(result, input.rules.evidenceTexts),
+            soft404Checkpoint(result, input.rules.evidenceTexts, input.rules.probeTimeout),
           ),
           "1.13",
         ],

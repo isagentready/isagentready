@@ -133,6 +133,8 @@ const fixedMessages: Readonly<Record<string, string>> = {
   nlweb_results_not_schema_org: "The NLWeb results are not schema.org objects.",
   no_pricing_signal: "No pricing page was found.",
   not_measured_timeout: "Our probe ran out of time, so this was not measured.",
+  not_measured_unstable_response:
+    "The site did not give a stable answer, so this was not measured.",
   not_measured_unsupported: "Our probe does not support this setup, so this was not measured.",
   oauth_discovery_incomplete: "The OAuth metadata is incomplete.",
   oauth_discovery_missing: "No OAuth metadata was found.",

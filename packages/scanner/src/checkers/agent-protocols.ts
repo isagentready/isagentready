@@ -546,11 +546,15 @@ const stageOne = (context: Context, budget: number) => {
         json: null,
       })),
       documents: protocolDocuments(context, budget),
-      openapi: withBudget(openApiCheck(baseUrl, rules.openApiDiscovery), budget, () => ({
-        checkpoint: probeTimeoutCheckpoint(rules, "4.5", timeoutMaxScores.openapi),
-        json: null,
-        endpoint: null,
-      })),
+      openapi: withBudget(
+        openApiCheck(baseUrl, rules.openApiDiscovery, rules.probeTimeout),
+        budget,
+        () => ({
+          checkpoint: probeTimeoutCheckpoint(rules, "4.5", timeoutMaxScores.openapi),
+          json: null,
+          endpoint: null,
+        }),
+      ),
       agentsJson: probe(agentsJson(baseUrl, domain), "4.6", timeoutMaxScores.agentsJson),
       apiCatalog: probe(
         apiCatalog(baseUrl, rules.surfaces === "advertised"),

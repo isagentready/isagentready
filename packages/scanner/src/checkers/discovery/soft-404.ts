@@ -12,7 +12,7 @@ import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import type { Checkpoint } from "../../checkpoint.ts";
-import type { CheckerRules } from "../../checker-rules.ts";
+import { type CheckerRules, notMeasuredCheckpoint, probeFaultOf } from "../../checker-rules.ts";
 import { slice, trim } from "../../elixir.ts";
 import type { FetchError } from "../../fetch-errors.ts";
 import { Fetcher, type FetcherShape, type PageResult } from "../../fetcher.ts";
@@ -347,6 +347,7 @@ const unverified: Checkpoint = {
 export const soft404Checkpoint = (
   result: Soft404Result,
   texts: CheckerRules["evidenceTexts"] = "elixir",
+  probeTimeout: CheckerRules["probeTimeout"] = "fail",
 ): Checkpoint => {
   switch (result._tag) {
     case "ValidRedirect":
@@ -389,8 +390,12 @@ export const soft404Checkpoint = (
       return unexpectedStatus(result.status);
     case "CrossOriginRedirect":
       return crossOriginRedirect;
-    case "RequestFailed":
-      return unverified;
+    case "RequestFailed": {
+      const fault = probeFaultOf({ ok: false, error: result.reason });
+      return fault === undefined
+        ? unverified
+        : notMeasuredCheckpoint({ probeTimeout }, unverified, fault);
+    }
     default: {
       const exhaustive: never = result;
       return exhaustive;

@@ -14,6 +14,7 @@
  * `CheckerInput.rules`.
  */
 import { type Checkpoint, timeoutCheckpoint } from "./checkpoint.ts";
+import type { FetchError } from "./fetch-errors.ts";
 import type { SitemapReading } from "./sitemap-reading.ts";
 
 /** The checker rules of one methodology version. */
@@ -181,6 +182,95 @@ export const elixirCheckerRules = (version: string): CheckerRules => ({
 
 /** The reason code of a probe that ran past its deadline under `probeTimeout: "not_measured"`. */
 export const notMeasuredTimeout = "not_measured_timeout";
+
+/** The reason code of a probe that got a transient or unstable answer under `probeTimeout: "not_measured"`. */
+export const notMeasuredUnstable = "not_measured_unstable_response";
+
+/** True for an HTTP status that indicates a transient failure (408, 429, or 5xx). */
+export const isTransient = (status: number): boolean =>
+  status === 408 || status === 429 || (Number.isInteger(status) && status >= 500 && status <= 599);
+
+/** A probe fault that makes a checkpoint not measured instead of a site judgment. */
+export type ProbeFault = "timeout" | "unstable";
+
+/** A probe result with either an HTTP status or a fetch error. */
+export type ProbeOutcome =
+  | { readonly ok: true; readonly value: { readonly status: number } }
+  | { readonly ok: false; readonly error: FetchError };
+
+const unstableTransportReasons: ReadonlySet<string> = new Set([
+  "closed",
+  "econnreset",
+  "econnaborted",
+  "epipe",
+  "enotconn",
+  "transport_error",
+]);
+
+const transportFault = (reason: string): ProbeFault | undefined =>
+  reason === "timeout" || reason === "etimedout"
+    ? "timeout"
+    : unstableTransportReasons.has(reason)
+      ? "unstable"
+      : undefined;
+
+const fetchErrorFault = (error: FetchError): ProbeFault | undefined => {
+  if (error._tag === "@isagentready/scanner/TransportError") {
+    return transportFault(error.reason);
+  }
+  if (error._tag === "@isagentready/scanner/UnexpectedStatus") {
+    return isTransient(error.status) ? "unstable" : undefined;
+  }
+  return undefined;
+};
+
+/** Classifies a probe outcome as a timeout fault, an unstable fault, or `undefined`. */
+export const probeFaultOf = (result: ProbeOutcome): ProbeFault | undefined =>
+  result.ok
+    ? isTransient(result.value.status)
+      ? "unstable"
+      : undefined
+    : fetchErrorFault(result.error);
+
+const faultReasonCode = (fault: ProbeFault): string => {
+  switch (fault) {
+    case "timeout":
+      return notMeasuredTimeout;
+    case "unstable":
+      return notMeasuredUnstable;
+    default: {
+      const exhaustive: never = fault;
+      return exhaustive;
+    }
+  }
+};
+
+/**
+ * Marks a checkpoint as a not-measured skip (0/0) with the fault reason code
+ * under `probeTimeout: "not_measured"`. Under `"fail"`, returns it unchanged.
+ */
+export const notMeasuredCheckpoint = (
+  rules: Pick<CheckerRules, "probeTimeout">,
+  checkpoint: Checkpoint,
+  fault: ProbeFault,
+): Checkpoint => {
+  switch (rules.probeTimeout) {
+    case "fail":
+      return checkpoint;
+    case "not_measured":
+      return {
+        ...checkpoint,
+        status: "skip",
+        score: 0,
+        max_score: 0,
+        reason_code: faultReasonCode(fault),
+      };
+    default: {
+      const exhaustive: never = rules.probeTimeout;
+      return exhaustive;
+    }
+  }
+};
 
 /** The result of a probe that ran past its deadline, under the rules of a version. */
 export const probeTimeoutCheckpoint = (

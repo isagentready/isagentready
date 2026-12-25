@@ -6,7 +6,7 @@
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
-import type { CheckerRules } from "../../checker-rules.ts";
+import { type CheckerRules, notMeasuredCheckpoint, probeFaultOf } from "../../checker-rules.ts";
 import type { Checkpoint } from "../../checkpoint.ts";
 import { type FetchError, inspectReason, pageFailure } from "../../fetch-errors.ts";
 import { robotsFailureTexts } from "./plain-texts.ts";
@@ -1187,6 +1187,7 @@ export const checkAiCrawlerDirectives = (
   rule: CheckerRules["robotsTxt"] = "elixir",
   evidence: CheckerRules["robotsEvidence"] = "agent_classes",
   pagePaths: ReadonlyArray<string> | null = null,
+  probeTimeout: CheckerRules["probeTimeout"] = "fail",
 ): Checkpoint => {
   if (result.ok && isClientError(result.value.status)) {
     return crawlerCheckpoint(
@@ -1197,9 +1198,13 @@ export const checkAiCrawlerDirectives = (
     );
   }
   const body = robotsBodyUnder(result, rule);
-  return body === null
+  if (body !== null) {
+    return evaluateDirectives(body, linkedPaths, evidence, pagePaths, rule);
+  }
+  const fault = probeFaultOf(result);
+  return fault === undefined
     ? unavailablePolicy
-    : evaluateDirectives(body, linkedPaths, evidence, pagePaths, rule);
+    : notMeasuredCheckpoint({ probeTimeout }, unavailablePolicy, fault);
 };
 
 // ── Sitemap directives ────────────────────────────────────────────────────

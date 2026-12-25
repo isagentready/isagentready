@@ -4426,6 +4426,20 @@
       }
     },
     {
+      "id": "scanner_the_site_did_not_give_a_aca612f2",
+      "context": null,
+      "msgid": "The site did not give a stable answer, so this was not measured.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De site gaf geen stabiel antwoord, dus dit is niet gemeten."
+        ]
+      }
+    },
+    {
       "id": "scanner_the_site_does_not_serve_markdown_5a38cd9f",
       "context": null,
       "msgid": "The site does not serve Markdown on request.",

@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect";
 import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
 import type { Surfaces } from "../../checker.ts";
+import { type CheckerRules, isTransient, notMeasuredCheckpoint } from "../../checker-rules.ts";
 import { type Checkpoint, type CheckpointStatus, reasonCode } from "../../checkpoint.ts";
 import { downcase, elixirMapEntries } from "../../elixir.ts";
 import { type FetchError, inspectReason } from "../../fetch-errors.ts";
@@ -81,9 +82,6 @@ const headerTokens = corsHeaderTokens;
 
 const isSuccess = (status: number): boolean =>
   Number.isInteger(status) && status >= 200 && status <= 299;
-
-const isTransient = (status: number): boolean =>
-  status === 408 || status === 429 || (Number.isInteger(status) && status >= 500 && status <= 599);
 
 /** `valid_cors_origin?/2`: the wildcard without credentials, or the exact probe origin. */
 const permitsOrigin = (headers: Headers, expected: string): boolean => {
@@ -234,12 +232,13 @@ const gradeRefusedPreflight = (
   preflight: CorsMetadata,
   endpoint: string,
   domain: string,
+  probeTimeout: CheckerRules["probeTimeout"],
 ): Checkpoint => {
   if (!sameOrigin(endpoint, preflight.final_url)) {
     return corsSkip("invalid_probe_response");
   }
   return isTransient(preflight.status)
-    ? corsSkip("api_response_unavailable")
+    ? notMeasuredCheckpoint({ probeTimeout }, corsSkip("api_response_unavailable"), "unstable")
     : corsCheckpoint(
         "fail",
         "preflight_constraints_not_permitted",
@@ -292,18 +291,22 @@ const gradeProbe = (
   comparison: ProbeOutcome | "not_needed",
   endpoint: string,
   domain: string,
+  probeTimeout: CheckerRules["probeTimeout"],
 ): Checkpoint => {
   if (Result.isFailure(outcome)) {
     return corsSkip(`probe_failed:${inspectReason(outcome.failure)}`);
   }
   const { response, preflight } = outcome.success;
   if (response === null) {
-    return gradeRefusedPreflight(preflight, endpoint, domain);
+    return gradeRefusedPreflight(preflight, endpoint, domain, probeTimeout);
   }
   const headers = normalizeHeaderMap(response.headers);
   const unusable = unusableResponse(response, headers, endpoint);
   if (unusable !== undefined) {
-    return corsSkip(unusable);
+    const skip = corsSkip(unusable);
+    return unusable === "api_response_unavailable" && isTransient(response.status)
+      ? notMeasuredCheckpoint({ probeTimeout }, skip, "unstable")
+      : skip;
   }
   const behavior = originBehavior(comparison, endpoint);
   const failure = corsFailure(headers, preflight, behavior, endpoint);
@@ -343,6 +346,7 @@ export const checkCors = (
   domain: string,
   surfaces: Surfaces,
   apiEndpoint: string | null,
+  probeTimeout: CheckerRules["probeTimeout"] = "fail",
 ): Effect.Effect<Checkpoint, never, Fetcher> =>
   Effect.gen(function* () {
     if (!includesApi(surfaces)) {
@@ -362,5 +366,5 @@ export const checkCors = (
       fetcher.fetchCorsProbe(apiEndpoint, probeOptions(probeOrigin)),
     );
     const comparison = yield* comparisonProbe(fetcher, outcome, apiEndpoint);
-    return gradeProbe(outcome, comparison, apiEndpoint, domain);
+    return gradeProbe(outcome, comparison, apiEndpoint, domain, probeTimeout);
   });

@@ -1,0 +1,353 @@
+{
+  "outcome": {
+    "status": "scored",
+    "reason": null
+  },
+  "checkpoints": [
+    {
+      "id": "1.8",
+      "status": "pass",
+      "reason_code": null
+    },
+    {
+      "id": "1.2",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "1.5",
+      "status": "pass",
+      "reason_code": null
+    },
+    {
+      "id": "1.1",
+      "status": "partial",
+      "reason_code": "robots_txt_inconclusive"
+    },
+    {
+      "id": "1.3",
+      "status": "fail",
+      "reason_code": "sitemap_missing"
+    },
+    {
+      "id": "1.13",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "3.1",
+      "status": "partial",
+      "reason_code": "ssr_text_limited"
+    },
+    {
+      "id": "3.2",
+      "status": "pass",
+      "reason_code": null
+    },
+    {
+      "id": "3.12",
+      "status": "pass",
+      "reason_code": null
+    },
+    {
+      "id": "3.6",
+      "status": "pass",
+      "reason_code": null
+    },
+    {
+      "id": "ia.semantic-structure",
+      "status": "pass",
+      "reason_code": null
+    },
+    {
+      "id": "3.5",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "3.7",
+      "status": "pass",
+      "reason_code": null
+    },
+    {
+      "id": "ia.site-identity-schema",
+      "status": "pass",
+      "reason_code": null
+    },
+    {
+      "id": "2.3",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "2.4",
+      "status": "pass",
+      "reason_code": null
+    },
+    {
+      "id": "2.6",
+      "status": "pass",
+      "reason_code": null
+    },
+    {
+      "id": "2.7",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "2.8",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "2.9",
+      "status": "fail",
+      "reason_code": "trust_pages_missing"
+    },
+    {
+      "id": "3.13",
+      "status": "pass",
+      "reason_code": null
+    },
+    {
+      "id": "3.14",
+      "status": "pass",
+      "reason_code": null
+    },
+    {
+      "id": "3.9",
+      "status": "pass",
+      "reason_code": null
+    },
+    {
+      "id": "3.10",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "3.11",
+      "status": "pass",
+      "reason_code": null
+    },
+    {
+      "id": "3.15",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "4.5",
+      "status": "fail",
+      "reason_code": "openapi_missing"
+    },
+    {
+      "id": "4.17",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "4.19",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "4.22",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "4.20",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "ia.agent-auth-metadata",
+      "status": "fail",
+      "reason_code": "agent_auth_metadata_missing"
+    },
+    {
+      "id": "1.4",
+      "status": "fail",
+      "reason_code": "llms_txt_missing"
+    },
+    {
+      "id": "1.7",
+      "status": "fail",
+      "reason_code": "markdown_negotiation_fetch_failed"
+    },
+    {
+      "id": "1.9",
+      "status": "fail",
+      "reason_code": "discovery_resource_links_unverified"
+    },
+    {
+      "id": "1.6",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "1.15",
+      "status": "fail",
+      "reason_code": "pricing_page_unreachable"
+    },
+    {
+      "id": "4.3",
+      "status": "fail",
+      "reason_code": "agent_card_missing"
+    },
+    {
+      "id": "4.4",
+      "status": "fail",
+      "reason_code": "mcp_discovery_missing"
+    },
+    {
+      "id": "4.18",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "4.10",
+      "status": "fail",
+      "reason_code": "api_catalog_missing"
+    },
+    {
+      "id": "4.11",
+      "status": "fail",
+      "reason_code": "skills_index_missing"
+    },
+    {
+      "id": "4.21",
+      "status": "fail",
+      "reason_code": "ai_catalog_req_transporterror_reason_econnrefused"
+    },
+    {
+      "id": "4.23",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "4.24",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "4.25",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "4.28",
+      "status": "fail",
+      "reason_code": "sdk_cli_missing"
+    },
+    {
+      "id": "4.29",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "4.30",
+      "status": "fail",
+      "reason_code": "docs_pages_not_answering"
+    },
+    {
+      "id": "5.7",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "4.1",
+      "status": "fail",
+      "reason_code": "webmcp_missing"
+    },
+    {
+      "id": "4.7",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "4.9",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "4.12",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "4.13",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "4.14",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "4.15",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "4.16",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "4.26",
+      "status": "fail",
+      "reason_code": "nlweb_ask_missing"
+    },
+    {
+      "id": "4.27",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "1.14",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "5.10",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "5.11",
+      "status": "skip",
+      "reason_code": null
+    },
+    {
+      "id": "5.1",
+      "status": "pass",
+      "reason_code": null
+    },
+    {
+      "id": "5.3",
+      "status": "pass",
+      "reason_code": null
+    },
+    {
+      "id": "5.4",
+      "status": "pass",
+      "reason_code": null
+    },
+    {
+      "id": "5.5",
+      "status": "pass",
+      "reason_code": null
+    },
+    {
+      "id": "5.6",
+      "status": "pass",
+      "reason_code": null
+    },
+    {
+      "id": "5.9",
+      "status": "pass",
+      "reason_code": null
+    }
+  ]
+}

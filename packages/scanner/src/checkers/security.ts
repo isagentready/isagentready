@@ -174,7 +174,13 @@ const originCheckpoints = (
     runParallel<SecurityProbeOutput, Fetcher>(
       [
         Effect.map(
-          checkCors(pageUrl, extractDomain(input.url), input.surfaces, input.apiEndpoint),
+          checkCors(
+            pageUrl,
+            extractDomain(input.url),
+            input.surfaces,
+            input.apiEndpoint,
+            input.rules.probeTimeout,
+          ),
           (checkpoint): SecurityProbeOutput => ({ kind: "cors", checkpoint }),
         ),
         Effect.map(
