@@ -874,7 +874,7 @@ const training = {
 };
 
 describe("the scanner with the security checker (scanner_test.exs)", () => {
-  it.effect("contains a crash in a security fetch as a category error (SecurityCrashFetcher)", () =>
+  it.effect("contains a crash in an auth fetch to the auth checkpoints", () =>
     Effect.gen(function* () {
       const stub = makeStubFetcher({
         page: { "https://example.com": page("<html><body>Hello</body></html>") },
@@ -897,7 +897,20 @@ describe("the scanner with the security checker (scanner_test.exs)", () => {
         security._tag === "Some"
           ? Arr.map(security.value.checkpoints, (item) => [item.id, item.status])
           : [],
-      ).toEqual([["5.error", "fail"]]);
+      ).toEqual([
+        ["5.1", "pass"],
+        ["5.3", "fail"],
+        ["5.4", "fail"],
+        ["5.5", "fail"],
+        ["5.6", "fail"],
+        ["5.7", "skip"],
+        ["5.9", "fail"],
+        ["5.10", "skip"],
+        ["5.11", "skip"],
+        ["5.12", "fail"],
+        ["5.13", "fail"],
+        ["5.14", "fail"],
+      ]);
     }),
   );
 

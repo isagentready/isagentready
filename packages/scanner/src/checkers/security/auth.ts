@@ -571,6 +571,27 @@ export const withAuthMetadataEvidence = (checkpoint: Checkpoint): Checkpoint => 
   },
 });
 
+/** The two OAuth metadata documents of the site, fetched at the same time. */
+export const fetchOauthDocuments = (
+  baseUrl: string,
+  rule: AuthDocumentRule = anyAuthDocument,
+): Effect.Effect<
+  {
+    readonly oauth: OauthDocument | undefined;
+    readonly resource: JsonObject | undefined;
+  },
+  never,
+  Fetcher
+> =>
+  Effect.gen(function* () {
+    const fetcher = yield* Fetcher;
+    const [oauth, resource] = yield* Effect.all(
+      [fetchFirstOauthJson(fetcher, baseUrl, rule), fetchProtectedResource(fetcher, baseUrl, rule)],
+      { concurrency: "unbounded" },
+    );
+    return { oauth, resource };
+  });
+
 /** The three auth documents of the site, fetched at the same time. */
 export const fetchAuthDocuments = (
   baseUrl: string,
@@ -586,10 +607,9 @@ export const fetchAuthDocuments = (
 > =>
   Effect.gen(function* () {
     const fetcher = yield* Fetcher;
-    const [oauth, resource, authMd] = yield* Effect.all(
+    const [{ oauth, resource }, authMd] = yield* Effect.all(
       [
-        fetchFirstOauthJson(fetcher, baseUrl, rule),
-        fetchProtectedResource(fetcher, baseUrl, rule),
+        fetchOauthDocuments(baseUrl, rule),
         Effect.map(Effect.result(fetcher.fetchText(`${baseUrl}/auth.md`)), Result.getOrUndefined),
       ],
       { concurrency: "unbounded" },
