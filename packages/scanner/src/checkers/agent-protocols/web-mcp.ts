@@ -78,17 +78,19 @@ const webmcpExample =
 // ── Source patterns ─────────────────────────────────────────────────────────
 
 const s = asciiSpace;
+const windowToolManagerSource = `(?<![A-Za-z0-9_$.])window${s}*\\??\\.${s}*toolManager`;
 const canonicalImperative = new RegExp(
-  `(?:document${s}*\\.${s}*modelContext|window${s}*\\.${s}*toolManager)${s}*\\??\\.${s}*registerTool${s}*\\(`,
+  `(?:document${s}*\\.${s}*modelContext|${windowToolManagerSource})${s}*\\??\\.${s}*registerTool${s}*\\(`,
 );
-const imperativeContextPattern = /modelContext|toolManager/g;
+const imperativeContextPattern = new RegExp(`modelContext|${windowToolManagerSource}`, "g");
 
 /**
- * `~r/(?:modelContext|toolManager).{0,200}?registerTool/s`: at most 200 bytes
- * between the two names. The Elixir pattern has no `u` flag, so it counts
- * bytes, not characters. `registerTool` is ASCII, so it fits in the first 212
- * bytes after the context name exactly when its gap is at most 200 bytes. Each
- * occurrence reads at most 212 bytes, so the scan is linear.
+ * `~r/(?:modelContext|(?<![A-Za-z0-9_$.])window\s*\??\.\s*toolManager).{0,200}?registerTool/s`:
+ * at most 200 bytes between the context reference and `registerTool`. The
+ * Elixir pattern has no `u` flag, so it counts bytes, not characters.
+ * `registerTool` is ASCII, so it fits in the first 212 bytes after the match
+ * exactly when its gap is at most 200 bytes. Each occurrence reads at most 212
+ * bytes, so the scan is linear.
  */
 const hasNearbyRegistration = (html: string): boolean => {
   for (const match of Str.matchAll(html, imperativeContextPattern)) {
@@ -100,7 +102,7 @@ const hasNearbyRegistration = (html: string): boolean => {
   return false;
 };
 const currentImperativeContext = new RegExp(
-  `(?:document${s}*\\.${s}*modelContext|window${s}*\\.${s}*toolManager)`,
+  `(?:document${s}*\\.${s}*modelContext|${windowToolManagerSource})`,
 );
 const navigatorModelContext = /navigator\.modelContext/;
 const provideContext = new RegExp(`\\.modelContext\\.provideContext${s}*\\(`);

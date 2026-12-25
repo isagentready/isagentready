@@ -533,7 +533,7 @@ describe("4.1 WebMCP real-world adapter shapes", () => {
     Effect.gen(function* () {
       const checkpoint = yield* declarativeOf(
         page(
-          '<script>window.toolManager.registerTool({ name: "search", description: "Search products", execute: async (input) => ({ results: [] }) });</script>',
+          '<script>window.toolManager.registerTool({ name: "search", naturalLanguageProperties: { description: "Search products", inputSchema: { type: "object" } }, execute: async (input) => ({ results: [] }) });</script>',
         ),
       );
       expectPass(checkpoint);
@@ -543,12 +543,46 @@ describe("4.1 WebMCP real-world adapter shapes", () => {
     }),
   );
 
-  it.effect("pass when window.toolManager?.registerTool uses optional chaining", () =>
+  it("pass for the WebMCP README add-todo example under property_or_method", () => {
+    const html = page(`<script>
+await window.toolManager.registerTool({
+  name: "add-todo",
+  naturalLanguageProperties: {
+    description: "Add a new item to the user's active todo list.",
+    inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
+    outputSchema: { type: "object", properties: { id: { type: "string" }, text: { type: "string" } } },
+  },
+  async execute({ text }) {
+    return await addTodoItem(text);
+  }
+});
+</script>`);
+    const checkpoint = webMcpDeclarative(html, parseHtml(html), true, "property_or_method");
+    expectPass(checkpoint);
+    expect(checkpoint.details).toContain("window.toolManager.registerTool");
+  });
+
+  it.effect("flat window.toolManager tool without naturalLanguageProperties is partial", () =>
+    Effect.gen(function* () {
+      const checkpoint = yield* declarativeOf(
+        page(
+          '<script>window.toolManager.registerTool({ name: "search", description: "Search products", execute: async () => ({ results: [] }) });</script>',
+        ),
+      );
+      expectPartial(checkpoint);
+      expect(checkpoint).toMatchObject({
+        score: 10,
+        reason_code: "webmcp_tool_definition_invalid",
+      });
+    }),
+  );
+
+  it.effect("pass when window?.toolManager?.registerTool uses optional chaining", () =>
     Effect.gen(function* () {
       expectPass(
         yield* declarativeOf(
           page(
-            '<script type="module">await window.toolManager?.registerTool({ name: "search_docs", description: "Search documentation", execute: async () => ({ results: [] }) });</script>',
+            '<script type="module">await window?.toolManager?.registerTool({ name: "search_docs", naturalLanguageProperties: { description: "Search documentation" }, execute: async () => ({ results: [] }) });</script>',
           ),
         ),
       );
@@ -561,7 +595,7 @@ describe("4.1 WebMCP real-world adapter shapes", () => {
         '<html><head><script src="/assets/tools.js"></script></head><body><p>Hello</p></body></html>',
         {
           "https://example.com/assets/tools.js": js(
-            'window.toolManager.registerTool({ name: "get_pricing", description: "Get pricing information", execute: async () => ({ prices: [] }) });',
+            'window.toolManager.registerTool({ name: "get_pricing", naturalLanguageProperties: { description: "Get pricing information" }, execute: async () => ({ prices: [] }) });',
           ),
         },
       );
@@ -591,7 +625,7 @@ describe("4.1 WebMCP real-world adapter shapes", () => {
       expectPartial(
         yield* declarativeOf(
           page(
-            '<script>window.toolManager.registerTool({ name: "search", description: "Search products", execute: searchProducts }); window.toolManager.registerTool({ name: "search", description: "Search docs", execute: searchDocs });</script>',
+            '<script>window.toolManager.registerTool({ name: "search", naturalLanguageProperties: { description: "Search products" }, execute: searchProducts }); window.toolManager.registerTool({ name: "search", naturalLanguageProperties: { description: "Search docs" }, execute: searchDocs });</script>',
           ),
         ),
       );
@@ -603,10 +637,40 @@ describe("4.1 WebMCP real-world adapter shapes", () => {
       expectPass(
         yield* declarativeOf(
           page(
-            '<script>if (window.toolManager) { window.toolManager.registerTool({ name: "search", description: "Search products", execute: searchProducts }); } else if (document.modelContext) { document.modelContext.registerTool({ name: "search", description: "Search products", execute: searchProducts }); }</script>',
+            '<script>if (window.toolManager) { window.toolManager.registerTool({ name: "search", naturalLanguageProperties: { description: "Search products" }, execute: searchProducts }); } else if (document.modelContext) { document.modelContext.registerTool({ name: "search", description: "Search products", execute: searchProducts }); }</script>',
           ),
         ),
       );
+    }),
+  );
+
+  it.effect("dual registration with a reused alias name passes in either branch order", () =>
+    Effect.gen(function* () {
+      const tmFirst = page(
+        '<script>if (window.toolManager) { const c = window.toolManager; c.registerTool({ name: "search", naturalLanguageProperties: { description: "Search products" }, execute: searchProducts }); } else if (document.modelContext) { const c = document.modelContext; c.registerTool({ name: "search", description: "Search products", execute: searchProducts }); }</script>',
+      );
+      const mcFirst = page(
+        '<script>if (document.modelContext) { const c = document.modelContext; c.registerTool({ name: "search", description: "Search products", execute: searchProducts }); } else if (window.toolManager) { const c = window.toolManager; c.registerTool({ name: "search", naturalLanguageProperties: { description: "Search products" }, execute: searchProducts }); }</script>',
+      );
+      expectPass(yield* declarativeOf(tmFirst));
+      expectPass(yield* declarativeOf(mcFirst));
+    }),
+  );
+
+  it.effect.each<readonly [string]>([
+    ["<script>this.toolManager.registerTool(new PencilTool());</script>"],
+    ["<script>const toolManager = new ToolManager(); toolManager.registerTool(brush);</script>"],
+    [
+      '<script>mywindow.toolManager.registerTool({ name: "search", naturalLanguageProperties: { description: "Search" }, execute: f });</script>',
+    ],
+    [
+      '<script>this.window.toolManager.registerTool({ name: "search", naturalLanguageProperties: { description: "Search" }, execute: f });</script>',
+    ],
+  ])("does not treat unrelated toolManager or prefixed window as WebMCP %#", ([body]) =>
+    Effect.gen(function* () {
+      const checkpoint = yield* declarativeOf(page(body));
+      expectFail(checkpoint);
+      expect(checkpoint.reason_code).toBe("webmcp_missing");
     }),
   );
 
@@ -614,7 +678,7 @@ describe("4.1 WebMCP real-world adapter shapes", () => {
     Effect.gen(function* () {
       const checkpoint = yield* declarativeOf(
         page(
-          '<script>const ctx = window.toolManager ?? navigator.modelContext; if (typeof ctx?.registerTool === "function") { ctx.registerTool(tool); }</script>',
+          '<script>const ctx = window?.toolManager ?? navigator.modelContext; if (typeof ctx?.registerTool === "function") { ctx.registerTool(tool); }</script>',
         ),
       );
       expectPartial(checkpoint);
@@ -633,7 +697,7 @@ describe("4.1 WebMCP real-world adapter shapes", () => {
       );
       const text: Record<string, TextResult> = {
         "https://example.com/js/toolmanager.js": js(
-          "window.toolManager.registerTool({name: 'lookup_page', description: 'Look up a page', execute: async () => ({})})",
+          "window.toolManager.registerTool({name: 'lookup_page', naturalLanguageProperties: {description: 'Look up a page'}, execute: async () => ({})})",
         ),
       };
       for (let index = 1; index <= 6; index += 1) {

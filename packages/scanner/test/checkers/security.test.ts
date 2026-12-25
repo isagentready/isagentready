@@ -896,23 +896,49 @@ describe("5.10 tool definition security", () => {
     }),
   );
 
-  it.effect("evaluates window.toolManager.registerTool definitions for 5.10", () =>
+  it.effect(
+    "evaluates window.toolManager.registerTool definitions with naturalLanguageProperties for 5.10",
+    () =>
+      Effect.gen(function* () {
+        const item = yield* pageCheckpoint(
+          `<html><body>
+  <script>
+    window.toolManager.registerTool({
+      name: "search",
+      naturalLanguageProperties: {
+        description: "Search products",
+        annotations: {effectHint: "none", outputTrustHint: "trusted"}
+      },
+      execute: async () => ({results: []})
+    }, {exposedToOrigins: ["https://app.example"], signal: controller.signal});
+  </script>
+</body></html>`,
+          "5.10",
+        );
+        expect(item.status).toBe("pass");
+        expect(item.score).toBe(item.max_score);
+      }),
+  );
+
+  it.effect("flags insecure exposedToOrigins on window.toolManager registrations for 5.10", () =>
     Effect.gen(function* () {
       const item = yield* pageCheckpoint(
         `<html><body>
   <script>
     window.toolManager.registerTool({
       name: "search",
-      description: "Search products",
-      annotations: {readOnlyHint: true, untrustedContentHint: true},
+      naturalLanguageProperties: {
+        description: "Search products",
+        annotations: {effectHint: "none", outputTrustHint: "trusted"}
+      },
       execute: async () => ({results: []})
-    }, {signal: controller.signal});
+    }, {exposedToOrigins: ["http://insecure.example"], signal: controller.signal});
   </script>
 </body></html>`,
         "5.10",
       );
-      expect(item.status).toBe("pass");
-      expect(item.score).toBe(item.max_score);
+      expect(item.status).toBe("partial");
+      expect(resolvedDetails(item)).toMatch(/insecure exposedTo origins/);
     }),
   );
 

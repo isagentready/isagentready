@@ -37,7 +37,8 @@ export type RegistrationIssue =
   | "name_format"
   | "description"
   | "execute"
-  | "input_schema";
+  | "input_schema"
+  | "output_schema";
 
 /** One registration. `null` stands for `nil`. */
 export interface Registration {
@@ -47,8 +48,11 @@ export interface Registration {
   readonly name: string | null;
   readonly description: string | null;
   readonly input_schema: InputSchemaStatus;
+  readonly output_schema: InputSchemaStatus;
   readonly read_only_hint: boolean | null;
   readonly untrusted_content_hint: boolean | null;
+  readonly effect_hint: string | null;
+  readonly output_trust_hint: string | null;
   readonly exposed_to: ReadonlyArray<string>;
   readonly registration_signal: boolean;
 }
@@ -99,11 +103,11 @@ const endsWithToken = (source: string, end: number, token: string): boolean =>
   end >= token.length && Str.slice(source, end - token.length, end) === token;
 
 const hasLeadingBoundary = (source: string, start: number): boolean =>
-  start === 0 || !isIdentifierPart(source[start - 1]);
+  start === 0 || (!isIdentifierPart(source[start - 1]) && source[start - 1] !== ".");
 
 /**
- * The start of `objectName\s*\.\s*propertyName` when it ends at `end`
- * (exclusive), or -1.
+ * The start of `objectName\s*\.\s*propertyName` (or `objectName\s*\?\.\s*propertyName`
+ * when `requireBoundary` is true) when it ends at `end` (exclusive), or -1.
  */
 const memberReceiverStart = (
   source: string,
@@ -119,7 +123,8 @@ const memberReceiverStart = (
   if (dot < 0 || source[dot] !== ".") {
     return -1;
   }
-  const objectEnd = skipSpacesBackward(source, dot - 1) + 1;
+  const beforeDot = requireBoundary && source[dot - 1] === "?" ? dot - 2 : dot - 1;
+  const objectEnd = skipSpacesBackward(source, beforeDot) + 1;
   if (!endsWithToken(source, objectEnd, objectName)) {
     return -1;
   }
@@ -211,10 +216,12 @@ const callSites = (source: string): ReadonlyArray<CallSite> => {
 };
 
 const documentReceiver = new RegExp(`^document${asciiSpace}*\\.${asciiSpace}*modelContext$`);
-const windowToolManagerReceiver = new RegExp(`^window${asciiSpace}*\\.${asciiSpace}*toolManager$`);
+const windowToolManagerReceiver = new RegExp(
+  `^window${asciiSpace}*\\??\\.${asciiSpace}*toolManager$`,
+);
 // Each match needs its own `=`, and the window is at most 800 bytes.
 const aliasAssignment = new RegExp(
-  `=${asciiSpace}*(?:document${asciiSpace}*\\.${asciiSpace}*modelContext|window${asciiSpace}*\\.${asciiSpace}*toolManager)`,
+  `=${asciiSpace}*(?:document${asciiSpace}*\\.${asciiSpace}*modelContext|window${asciiSpace}*\\??\\.${asciiSpace}*toolManager)`,
   "g",
 );
 
@@ -281,8 +288,9 @@ const receiverInterface = (
   if (trimmed === "") {
     return undefined;
   }
-  // The pattern `RECEIVER\s*=\s*(?:document\s*\.\s*modelContext|window\s*\.\s*toolManager)`
-  // inside the window: find each assignment, then test that the receiver ends before its whitespace.
+  // The pattern `RECEIVER\s*=\s*(?:document\s*\.\s*modelContext|window\s*\??\.\s*toolManager)`
+  // inside the window: find the last matching assignment before the call.
+  let matched: WebMcpInterface | undefined;
   const prefix = Str.slice(source, byteWindowStart(source, start, 800), start);
   for (
     let index = indexFrom(aliasAssignment, prefix, 0);
@@ -291,10 +299,10 @@ const receiverInterface = (
   ) {
     const end = skipSpacesBackward(prefix, index - 1) + 1;
     if (end >= trimmed.length && Str.slice(prefix, end - trimmed.length, end) === trimmed) {
-      return aliasInterface(prefix, index);
+      matched = aliasInterface(prefix, index);
     }
   }
-  return undefined;
+  return matched;
 };
 
 type ScanState = "code" | "line_comment" | "block_comment" | '"' | "'" | "`";
@@ -624,6 +632,14 @@ const nestedProperties = (value: PropertyValue, budget: Budget): ReadonlyArray<s
   return body === undefined ? [] : splitTopLevel(body, budget);
 };
 
+const effectHints = new Set(["none", "modifies", "consequential"]);
+const outputTrustHints = new Set(["trusted", "unknown", "untrusted"]);
+
+const enumStringValue = (value: PropertyValue, allowed: ReadonlySet<string>): string | null => {
+  const parsed = stringValue(value);
+  return parsed !== null && allowed.has(parsed) ? parsed : null;
+};
+
 const invalidRegistration = (receiverIface: WebMcpInterface): Registration => ({
   valid: false,
   issues: ["static_definition"],
@@ -631,8 +647,11 @@ const invalidRegistration = (receiverIface: WebMcpInterface): Registration => ({
   name: null,
   description: null,
   input_schema: "absent",
+  output_schema: "absent",
   read_only_hint: null,
   untrusted_content_hint: null,
+  effect_hint: null,
+  output_trust_hint: null,
   exposed_to: [],
   registration_signal: false,
 });
@@ -672,6 +691,32 @@ const hasExecute = (
     : isExecutable(property);
 };
 
+const optionExposedOrigins = (
+  optionProperties: ReadonlyArray<string>,
+  receiverIface: WebMcpInterface,
+): ReadonlyArray<string> =>
+  receiverIface === "window.toolManager"
+    ? [
+        ...exposedOrigins(propertyValue(optionProperties, "exposedToOrigins")),
+        ...exposedOrigins(propertyValue(optionProperties, "exposedTo")),
+      ]
+    : exposedOrigins(propertyValue(optionProperties, "exposedTo"));
+
+const definitionIssues = (
+  name: string | null,
+  description: string | null,
+  executable: boolean,
+  inputSchema: InputSchemaStatus,
+  outputSchema: InputSchemaStatus,
+): ReadonlyArray<RegistrationIssue> => [
+  ...(name === null ? ["name" as const] : []),
+  ...(name !== null && !isValidToolName(name) ? ["name_format" as const] : []),
+  ...(description === null ? ["description" as const] : []),
+  ...(executable ? [] : ["execute" as const]),
+  ...(inputSchema === "invalid" ? ["input_schema" as const] : []),
+  ...(outputSchema === "invalid" ? ["output_schema" as const] : []),
+];
+
 const analyzeDefinition = (
   body: string,
   options: string | undefined,
@@ -682,19 +727,20 @@ const analyzeDefinition = (
   const parts = splitTopLevel(body, budget);
   const entries =
     executeRule === "property_or_method" ? Arr.map(parts, withoutLeadingComments) : parts;
+  const isToolManager = receiverIface === "window.toolManager";
+  const metadataEntries = isToolManager
+    ? nestedProperties(propertyValue(entries, "naturalLanguageProperties"), budget)
+    : entries;
   const name = stringValue(propertyValue(entries, "name"));
-  const description = stringValue(propertyValue(entries, "description"));
+  const description = stringValue(propertyValue(metadataEntries, "description"));
   const executable = hasExecute(entries, executeRule);
-  const inputSchema = inputSchemaStatus(propertyValue(entries, "inputSchema"));
-  const annotations = nestedProperties(propertyValue(entries, "annotations"), budget);
+  const inputSchema = inputSchemaStatus(propertyValue(metadataEntries, "inputSchema"));
+  const outputSchema = isToolManager
+    ? inputSchemaStatus(propertyValue(metadataEntries, "outputSchema"))
+    : "absent";
+  const annotations = nestedProperties(propertyValue(metadataEntries, "annotations"), budget);
   const optionProperties = nestedProperties(options, budget);
-  const issues: ReadonlyArray<RegistrationIssue> = [
-    ...(name === null ? ["name" as const] : []),
-    ...(name !== null && !isValidToolName(name) ? ["name_format" as const] : []),
-    ...(description === null ? ["description" as const] : []),
-    ...(executable ? [] : ["execute" as const]),
-    ...(inputSchema === "invalid" ? ["input_schema" as const] : []),
-  ];
+  const issues = definitionIssues(name, description, executable, inputSchema, outputSchema);
   return {
     valid: issues.length === 0,
     issues,
@@ -702,9 +748,18 @@ const analyzeDefinition = (
     name,
     description,
     input_schema: inputSchema,
-    read_only_hint: booleanValue(propertyValue(annotations, "readOnlyHint")),
-    untrusted_content_hint: booleanValue(propertyValue(annotations, "untrustedContentHint")),
-    exposed_to: exposedOrigins(propertyValue(optionProperties, "exposedTo")),
+    output_schema: outputSchema,
+    read_only_hint: isToolManager ? null : booleanValue(propertyValue(annotations, "readOnlyHint")),
+    untrusted_content_hint: isToolManager
+      ? null
+      : booleanValue(propertyValue(annotations, "untrustedContentHint")),
+    effect_hint: isToolManager
+      ? enumStringValue(propertyValue(annotations, "effectHint"), effectHints)
+      : null,
+    output_trust_hint: isToolManager
+      ? enumStringValue(propertyValue(annotations, "outputTrustHint"), outputTrustHints)
+      : null,
+    exposed_to: optionExposedOrigins(optionProperties, receiverIface),
     registration_signal: propertyValue(optionProperties, "signal") !== undefined,
   };
 };
