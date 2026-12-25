@@ -8,7 +8,6 @@
  * a parse error.
  */
 import {
-  duplicateTypes,
   emptyRequiredProperties,
   missingRequiredProperties,
   type TypeFailure,
@@ -16,8 +15,9 @@ import {
 import { getTypes } from "@isagentready/scanner/checkers/structured-data/json-ld";
 import { downcase, length, trimLeading } from "@isagentready/scanner/elixir";
 import type { Fetcher } from "@isagentready/scanner/fetcher";
-import { flattenSchemaEntities, jsonLdScripts } from "@isagentready/scanner/html-metadata";
+import { flattenSchemaEntities } from "@isagentready/scanner/html-metadata";
 import { decodeJson, type JsonValue } from "@isagentready/scanner/json";
+import { jsonLdTexts } from "@isagentready/scanner/page-metadata";
 import * as Arr from "effect/Array";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -67,6 +67,7 @@ export interface BlockReport {
   readonly index: number;
   readonly status: BlockStatus;
   readonly error: ParseError | null;
+  /** Kept empty during rollout for Website Worker compatibility. */
   readonly duplicateTypes: ReadonlyArray<string>;
   readonly entities: ReadonlyArray<EntityReport>;
 }
@@ -80,8 +81,7 @@ export interface ValidationReport {
 /** `block_issue_count/1`: a broken block is one issue. */
 export const blockIssueCount = (block: BlockReport): number =>
   block.status === "ok"
-    ? block.duplicateTypes.length +
-      Arr.reduce(
+    ? Arr.reduce(
         block.entities,
         0,
         (total, entity) => total + entity.missing.length + entity.empty.length,
@@ -93,7 +93,7 @@ const rawBlocks = (input: string): ReadonlyArray<string> => {
   const leading = trimLeading(input);
   return Str.startsWith(leading, "{") || Str.startsWith(leading, "[")
     ? [input]
-    : jsonLdScripts(input);
+    : jsonLdTexts(input);
 };
 
 /** `parse_error/2`: the line and the column (in characters) of the error position. */
@@ -133,7 +133,6 @@ const blockReport = (raw: string, index: number): BlockReport => {
   return {
     ...report,
     status: "ok",
-    duplicateTypes: duplicateTypes(decoded.success),
     entities: Arr.map(entities, entityReport),
   };
 };

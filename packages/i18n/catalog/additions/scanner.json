@@ -8904,6 +8904,90 @@
           "Een vraag of antwoord in het FAQPage-schema begint of eindigt midden in een woord of getal op de pagina."
         ]
       }
+    },
+    {
+      "id": "scanner_the_sitemap_at_url_or_each_ddad43fb",
+      "context": null,
+      "msgid": "The sitemap at %{url}, or each sitemap that the scanner read from it, is larger than 2,000,000 bytes. The scanner does not read a larger file, so this is not measured. The sitemap protocol allows 50 MB.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De sitemap op %{url}, of elke sitemap die de scanner daaruit las, is groter dan 2.000.000 bytes. De scanner leest geen groter bestand, dus dit is niet gemeten. Het sitemapprotocol staat 50 MB toe."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_names_a_sitemap_on_3fbb9e9f",
+      "context": null,
+      "msgid": "robots.txt names a sitemap on another origin: %{url}. The scanner reads only sitemaps on the scanned origin, so this is not measured.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt noemt een sitemap op een andere origin: %{url}. De scanner leest alleen sitemaps op de gescande origin, dus dit is niet gemeten."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_response_at_url_has_more_54203385",
+      "context": null,
+      "msgid": "The response at %{url} has more than 50,000 url or sitemap elements, comments included. That is the limit of the sitemap protocol.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het antwoord op %{url} heeft meer dan 50.000 url- of sitemap-elementen, inclusief commentaar. Dat is de limiet van het sitemapprotocol."
+        ]
+      }
+    },
+    {
+      "id": "scanner_divide_the_sitemap_into_files_of_d755a299",
+      "context": null,
+      "msgid": "Divide the sitemap into files of at most 50,000 URLs, and list the files in a sitemap index.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Verdeel de sitemap over bestanden van maximaal 50.000 URL's en zet de bestanden in een sitemapindex."
+        ]
+      }
+    },
+    {
+      "id": "scanner_use_a_sitemap_index_with_smaller_22d7429c",
+      "context": null,
+      "msgid": "Use a sitemap index with smaller sitemaps.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Gebruik een sitemapindex met kleinere sitemaps."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_the_first_two_sitemaps_of_1d76917c",
+      "context": null,
+      "msgid": "Check the first two sitemaps of this origin in the index: at most 50,000 entries, valid XML, URLs on this origin, valid lastmod values, and pages that answer with HTTP 2xx.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer de eerste twee sitemaps van deze origin in de index: maximaal 50.000 items, geldige XML, URL's op deze origin, geldige lastmod-waarden en pagina's die met HTTP 2xx antwoorden."
+        ]
+      }
     }
   ]
 }

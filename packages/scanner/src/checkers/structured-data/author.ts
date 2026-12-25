@@ -2,13 +2,15 @@
 import * as Arr from "effect/Array";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
+import type { CheckerRules } from "../../checker-rules.ts";
 import type { Checkpoint, CheckpointReference } from "../../checkpoint.ts";
 import { downcase, trim } from "../../elixir.ts";
-import { isSchemaContext } from "../../html-metadata.ts";
+import { isSchemaContext, keepsSchemaTerms } from "../../html-metadata.ts";
 import type { HtmlElement } from "../../html/parser.ts";
 import { attribute } from "../../html/query.ts";
 import { isJsonArray, isJsonObject, type JsonValue } from "../../json.ts";
 import { asciiSpace } from "../../regex.ts";
+import { pushReversed } from "../../stack.ts";
 import { parseUri } from "../../uri.ts";
 import {
   canonicalKey,
@@ -19,6 +21,7 @@ import {
   usableText,
 } from "./json-ld.ts";
 import { authorAttribution } from "./definitions.ts";
+import { isOrganizationType } from "./organization-types.ts";
 import { type PageSurface, typesOf } from "./page-surface.ts";
 import type { TextTree } from "./text-tree.ts";
 
@@ -50,6 +53,129 @@ const makeResolver = (
     }
     return index.get(canonicalKey(id)) ?? reference;
   };
+};
+
+const isAuthorType = (type: string): boolean => type === "Person" || isOrganizationType(type);
+
+/** An `@id` as an absolute URL. A blank node or a broken URL stays as it is. */
+const absoluteId = (id: string, pageUrl: string): string =>
+  Str.startsWith(id, "_:") ? id : (URL.parse(id, pageUrl)?.href ?? id);
+
+const idOf = (node: JsonObject, pageUrl: string): string | undefined => {
+  const id = prop(node, "@id");
+  return typeof id === "string" && trim(id) !== "" ? absoluteId(trim(id), pageUrl) : undefined;
+};
+
+const isAuthorTerm = (term: string): boolean =>
+  term === "name" || term === "author" || isAuthorType(term);
+
+/**
+ * The own context of a node keeps the meaning of the author types, `name` and
+ * `author`. The nodes inside it take over its context.
+ */
+const keepsAuthorTerms = (node: JsonObject): boolean => {
+  const context = prop(node, "@context");
+  return context === undefined || keepsSchemaTerms(context, isAuthorTerm);
+};
+
+const valuesOf = (value: JsonValue | undefined): ReadonlyArray<JsonValue> => {
+  if (value === undefined) {
+    return [];
+  }
+  return isJsonArray(value) ? value : [value];
+};
+
+/** What the nodes with one `@id` say together: an author type, a name, and the authors. */
+interface NodeFacts {
+  readonly typed: boolean;
+  readonly named: boolean;
+  readonly authors: ReadonlyArray<JsonValue>;
+}
+
+const noFacts: NodeFacts = { typed: false, named: false, authors: [] };
+
+const factsOf = (node: JsonObject): NodeFacts => ({
+  typed: Arr.some(getTypes(node), isAuthorType),
+  named: usableText(prop(node, "name")),
+  authors: valuesOf(prop(node, "author")),
+});
+
+/** The values directly inside a list or a node, without the context definitions. */
+const innerValues = (value: JsonValue): ReadonlyArray<JsonValue> => {
+  if (isJsonArray(value)) {
+    return value;
+  }
+  return isJsonObject(value) && keepsAuthorTerms(value)
+    ? Arr.flatMap(Rec.toEntries(value), ([key, item]) => (key === "@context" ? [] : [item]))
+    : [];
+};
+
+/** The nodes with an `@id`, also a node inside another one, grouped by `@id`. */
+const nodesById = (
+  entities: ReadonlyArray<JsonObject>,
+  pageUrl: string,
+): ReadonlyMap<string, ReadonlyArray<JsonObject>> => {
+  const groups = new Map<string, Array<JsonObject>>();
+  const stack: Array<JsonValue> = [...entities];
+  for (let value = stack.pop(); value !== undefined; value = stack.pop()) {
+    const node = isJsonObject(value) && keepsAuthorTerms(value) ? value : undefined;
+    const id = node === undefined ? undefined : idOf(node, pageUrl);
+    if (node !== undefined && id !== undefined) {
+      const group = groups.get(id);
+      if (group === undefined) {
+        groups.set(id, [node]);
+      } else {
+        group.push(node);
+      }
+    }
+    pushReversed(stack, innerValues(value));
+  }
+  return groups;
+};
+
+/** The facts of the nodes with one `@id`: JSON-LD 1.1 merges them into one node. */
+const mergedFacts = (nodes: ReadonlyArray<JsonObject>): NodeFacts => {
+  const facts = Arr.map(nodes, factsOf);
+  return {
+    typed: Arr.some(facts, (fact) => fact.typed),
+    named: Arr.some(facts, (fact) => fact.named),
+    authors: Arr.flatMap(facts, (fact) => fact.authors),
+  };
+};
+
+/**
+ * 2.8 under `document`: an editorial node has an author with a type and a
+ * name. One node can give the type of the author and another one the name.
+ */
+const hasMergedAuthor = (
+  pageEntities: ReadonlyArray<JsonObject>,
+  entities: ReadonlyArray<JsonObject>,
+  pageUrl: string,
+): boolean => {
+  const merged = new Map(
+    Arr.map([...nodesById(entities, pageUrl)], ([id, nodes]) => [id, mergedFacts(nodes)] as const),
+  );
+  const factsById = (id: string | undefined): NodeFacts => merged.get(id ?? "") ?? noFacts;
+  const isAuthor = (value: JsonValue): boolean => {
+    if (!isJsonObject(value) || !keepsAuthorTerms(value)) {
+      return false;
+    }
+    const own = factsOf(value);
+    const known = factsById(idOf(value, pageUrl));
+    return (own.typed || known.typed) && (own.named || known.named);
+  };
+  const editorial = Arr.filter(
+    pageEntities,
+    (entity) =>
+      keepsAuthorTerms(entity) &&
+      Arr.some(getTypes(entity), (type) => Arr.contains(editorialTypes, type)),
+  );
+  // Many nodes can have one `@id`, so the check reads the authors of each `@id` one time.
+  const ids = new Set(Arr.map(editorial, (entity) => idOf(entity, pageUrl)));
+  return (
+    Arr.some(editorial, (entity) => Arr.some(valuesOf(prop(entity, "author")), isAuthor)) ||
+    Arr.some([...ids], (id) => Arr.some(factsById(id).authors, isAuthor))
+  );
 };
 
 /** `valid_local_context?/1`. */
@@ -94,6 +220,24 @@ const hasAuthorInSchema = (
     }
     return isJsonArray(author) && Arr.some(author, validAuthor);
   });
+};
+
+const authorInSchema = (
+  pageEntities: ReadonlyArray<JsonObject>,
+  entities: ReadonlyArray<JsonObject>,
+  pageUrl: string,
+  rule: CheckerRules["pageMetadata"],
+): boolean => {
+  switch (rule) {
+    case "patterns":
+      return hasAuthorInSchema(pageEntities, entities);
+    case "document":
+      return hasMergedAuthor(pageEntities, entities, pageUrl);
+    default: {
+      const exhaustive: never = rule;
+      return exhaustive;
+    }
+  }
 };
 
 /** The private `attribute/2` of the checker: the first value, trimmed, or `""`. */
@@ -156,6 +300,8 @@ export const authorCheckpoint = (
   page: PageSurface,
   tree: TextTree,
   domain: string,
+  pageUrl = "",
+  rule: CheckerRules["pageMetadata"] = "patterns",
 ): Checkpoint => {
   const base = { id: authorAttribution.id, name: authorAttribution.name, why, references };
   const codeExample = `<!-- Option 1: JSON-LD author in Article (preferred) -->
@@ -188,7 +334,7 @@ export const authorCheckpoint = (
       code_example: null,
     };
   }
-  if (hasAuthorInSchema(page.pageEntities, entities)) {
+  if (authorInSchema(page.pageEntities, entities, pageUrl, rule)) {
     return {
       ...base,
       status: "pass",

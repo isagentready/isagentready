@@ -15,6 +15,7 @@ import { parseDocument } from "../../html/parser.ts";
 import { attributeOf, find } from "../../html/query.ts";
 import { isIsoDate, isIsoDateTime, isIsoNaiveDateTime } from "../../iso8601.ts";
 import { type JsonValue, isJsonArray } from "../../json.ts";
+import { generalRobotsDirectives, metaRobotsContents } from "../../page-metadata.ts";
 import { indexFrom } from "../../text-scan.ts";
 import { detectWaf } from "../../waf.ts";
 import { retryAfterEvidence } from "./http-status.ts";
@@ -184,13 +185,34 @@ const metaRobots = (html: string): ReadonlyArray<string> =>
     ),
   );
 
+/** The robots directives of the page and its headers, under the rule of the version. */
+const pageDirectives = (
+  html: string,
+  header: string,
+  rule: CheckerRules["pageMetadata"],
+): ReadonlyArray<string> => {
+  switch (rule) {
+    case "patterns":
+      return Arr.dedupe([...metaRobots(html), ...directives(header)]);
+    case "document":
+      return Arr.dedupe([
+        ...Arr.flatMap(metaRobotsContents(html), directives),
+        ...generalRobotsDirectives(header),
+      ]);
+    default: {
+      const exhaustive: never = rule;
+      return exhaustive;
+    }
+  }
+};
+
 /** `check_meta_robots/2`: checkpoint 1.5. */
-export const checkMetaRobots = (html: string, headers: Headers): Checkpoint => {
-  const header = headers["x-robots-tag"];
-  const all = Arr.dedupe([
-    ...metaRobots(html),
-    ...(header === undefined ? [] : directives(header)),
-  ]);
+export const checkMetaRobots = (
+  html: string,
+  headers: Headers,
+  rule: CheckerRules["pageMetadata"] = "patterns",
+): Checkpoint => {
+  const all = pageDirectives(html, headers["x-robots-tag"] ?? "", rule);
   const restrictive = Arr.filter(all, (directive) =>
     Arr.contains(restrictiveDirectives, downcase(directive)),
   );

@@ -104,18 +104,26 @@ describe("validate with pasted JSON-LD", () => {
     expect(report.blocks[0]).toMatchObject({ status: "no_schema_context", entities: [] });
   });
 
-  it("expands @graph and reports duplicate and empty properties", () => {
+  it("expands @graph and reports empty properties", () => {
     const report = validate(`{"@context": "https://schema.org", "@graph": [
   {"@type": "WebSite", "name": "", "url": "https://example.com"},
   {"@type": "WebSite", "name": "Acme", "url": "https://example.com"}
 ]}`);
     expect(report.types).toEqual(["WebSite"]);
-    expect(report.issueCount).toBe(2);
-    expect(report.blocks[0]?.duplicateTypes).toEqual(["WebSite"]);
+    // Two nodes of one type are valid JSON-LD, so only the empty name is an issue.
+    expect(report.issueCount).toBe(1);
     expect(Arr.map(report.blocks[0]?.entities ?? [], (entity) => entity.empty)).toEqual([
       [["WebSite", ["name"]]],
       [],
     ]);
+  });
+
+  it("reads the JSON-LD scripts of the parsed page", () => {
+    const block = '{"@context": "https://schema.org", "@type": "Thing"}';
+    const report = validate(
+      `<script type=application/ld+json>${block}</script><!-- <script type="application/ld+json">{</script> -->`,
+    );
+    expect(Arr.map(report.blocks, (item) => item.status)).toEqual(["ok"]);
   });
 
   it("keeps a string @id and drops another value", () => {

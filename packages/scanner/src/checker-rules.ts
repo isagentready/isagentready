@@ -75,6 +75,13 @@ export interface CheckerRules {
    * or each answer must stand below its own question, in complete words.
    */
   readonly faqAnswers: "anywhere" | "own_question";
+  /**
+   * How 1.5, 2.3, 2.4, 2.6, 2.7, 2.8 and the site identity read the robots
+   * directives and the JSON-LD of the page: `patterns` on the source text as the Elixir checker,
+   * or `document`: the elements of the parsed page, with the rules of the
+   * robots specification of Google and of JSON-LD 1.1.
+   */
+  readonly pageMetadata: "patterns" | "document";
   /** 2.1 and 2.2, or the merged site identity checkpoint. */
   readonly siteIdentity: "split" | "merged";
   /** 2.9: the deadline of the category, or a deadline of its own for each page fetch. */
@@ -149,6 +156,7 @@ export const elixirCheckerRules = (version: string): CheckerRules => ({
   pageSurface: "html_first",
   faqMatch: "exact",
   faqAnswers: "anywhere",
+  pageMetadata: "patterns",
   siteIdentity: "split",
   trustPages: "shared_deadline",
   semanticsReading: "patterns",

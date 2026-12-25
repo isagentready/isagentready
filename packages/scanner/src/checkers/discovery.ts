@@ -250,7 +250,7 @@ const checkPage = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
         Arr.dedupe([robotMatchTarget(url), robotMatchTarget(own.url)]),
       ),
       probedCheckpoint(rules, "1.7", okValue(negotiation)),
-      checkMetaRobots(html, headers),
+      checkMetaRobots(html, headers, rules.pageMetadata),
       checkContentFreshness(html),
       probedCheckpoint(rules, "1.9", okValue(links)),
     ]);
@@ -284,9 +284,9 @@ const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
       input.rules.robotsTxt,
       input.rules.robotsEvidence,
     );
-    const metaRobotsCheckpoint = checkMetaRobots(html, headers);
+    const metaRobotsCheckpoint = checkMetaRobots(html, headers, input.rules.pageMetadata);
     const freshnessCheckpoint = checkContentFreshness(html);
-    const usageCheckpoint = checkContentUsage(url, headers, body);
+    const usageCheckpoint = checkContentUsage(url, headers, body, "site", input.rules.robotsTxt);
 
     const { checkpoints: probed, authenticity } = yield* runProbes(
       [

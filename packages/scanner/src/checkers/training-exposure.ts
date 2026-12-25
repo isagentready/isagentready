@@ -26,6 +26,7 @@ import {
   extractBaseUrl,
   isHtmlDocument,
   parseRobotsBlocks,
+  type RobotsReading,
   runParallel,
 } from "../helpers.ts";
 import { decodeJson, isJsonArray, isJsonObject, type JsonValue } from "../json.ts";
@@ -245,8 +246,8 @@ const hasRule = (rules: ReadonlyArray<RobotRule>, directive: RobotRule[0]): bool
   Arr.some(rules, ([kind, path]) => kind === directive && path === "/");
 
 /** `analyze_training_crawler_rules/1`. */
-const analyzeTrainingCrawlers = (body: string): TrainingExposureCheck => {
-  const blocks = parseRobotsBlocks(body);
+const analyzeTrainingCrawlers = (body: string, reading: RobotsReading): TrainingExposureCheck => {
+  const blocks = parseRobotsBlocks(body, reading);
   const wildcardBlocksAll = hasRule(blocks.get("*") ?? [], "disallow");
   const isBlocked = (agent: string): boolean => {
     const rules = agentRules(blocks, agent);
@@ -307,6 +308,7 @@ const robotsResponse = (baseUrl: string) =>
 
 const checkTrainingCrawlers = (
   baseUrl: string,
+  reading: RobotsReading,
 ): Effect.Effect<TrainingExposureCheck, never, Fetcher> =>
   Effect.gen(function* () {
     const result = yield* robotsResponse(baseUrl);
@@ -314,7 +316,7 @@ const checkTrainingCrawlers = (
       result.success.status === 200 &&
       textPlain(result.success.content_type) &&
       !isHtmlDocument(result.success.body)
-      ? analyzeTrainingCrawlers(result.success.body)
+      ? analyzeTrainingCrawlers(result.success.body, reading)
       : noRobots;
   });
 
@@ -668,15 +670,25 @@ const checkUsagePreference = (
   input: TrainingExposureInput,
   robots: string | null,
 ): TrainingExposureCheck => {
-  const usage = checkContentUsage(input.url, input.headers, robots, input.target);
+  const usage = checkContentUsage(
+    input.url,
+    input.headers,
+    robots,
+    input.target,
+    input.rules.robotsTxt,
+  );
   const status: TrainingExposureCheck["status"] =
     usage.status === "pass" ? "found" : usage.status === "partial" ? "partial" : "not_found";
   return check("te.6", usageName, status, usage.details, usage.observed ?? null, null);
 };
 
 /** te.7: a robots.txt group for the shared AI training token and its rules. */
-const checkTrainingToken = (robots: string | null): TrainingExposureCheck => {
-  const rules = robots === null ? undefined : parseRobotsBlocks(robots).get(trainingToken);
+const checkTrainingToken = (
+  robots: string | null,
+  reading: RobotsReading,
+): TrainingExposureCheck => {
+  const rules =
+    robots === null ? undefined : agentRules(parseRobotsBlocks(robots, reading), trainingToken);
   return rules === undefined
     ? check(
         "te.7",
@@ -712,7 +724,11 @@ const usagePreferenceProbes = (
       const robots = robotsBodyOf(baseUrl);
       return [
         [Effect.map(robots, (body) => checkUsagePreference(input, body)), "te.6", usageName],
-        [Effect.map(robots, checkTrainingToken), "te.7", tokenName],
+        [
+          Effect.map(robots, (body) => checkTrainingToken(body, input.rules.robotsTxt)),
+          "te.7",
+          tokenName,
+        ],
       ];
     }
     default: {
@@ -770,7 +786,7 @@ const runSite = (input: TrainingExposureInput): Effect.Effect<TrainingExposure, 
         "te.1",
         ccName,
       ],
-      [checkTrainingCrawlers(baseUrl), "te.2", crawlersName],
+      [checkTrainingCrawlers(baseUrl, input.rules.robotsTxt), "te.2", crawlersName],
       [checkTdmrep(baseUrl), "te.3", tdmrepName],
       [checkAiTxt(baseUrl), "te.4", aiTxtName],
       [checkWebBotAuth(baseUrl), "te.5", webBotAuthName],

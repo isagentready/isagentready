@@ -265,7 +265,7 @@ export const nextUrl = (
   }
   const allowed =
     state.robotsState !== "unavailable" &&
-    effectiveRobotAccess(state.rules, parseUri(url).path ?? "/") !== "disallow";
+    effectiveRobotAccess(state.rules, parseUri(url).path ?? "/", "rfc9309") !== "disallow";
   return { url, allowed, state: { ...state, queue: rest } };
 };
 
@@ -393,7 +393,7 @@ const readRobots = (origin: string, fetchText: TextFetch): Effect.Effect<Robots>
     if (isHtmlDocument(body)) {
       return { rules: [], state: "unavailable", reasons: ["robots_invalid"], sitemaps: [] };
     }
-    const [, rules] = robotGroupForAgent(parseRobotsBlocks(body), auditAgent);
+    const [, rules] = robotGroupForAgent(parseRobotsBlocks(body, "rfc9309"), auditAgent);
     const sitemaps = robotsSitemaps(body, maxSitemaps);
     return { rules, state: "available", reasons: [], sitemaps };
   });

@@ -250,6 +250,14 @@ describe("robotsRefusal", () => {
     expect(robotsRefusal({ state: "missing", rules: [] }, `${origin}/`)).toBeUndefined();
     const closed: AuditRobots = { state: "available", rules: [["disallow", "/"]] };
     expect(robotsRefusal(closed, origin)?.reason).toBe("robots_excluded");
+    const longest: AuditRobots = {
+      state: "available",
+      rules: [
+        ["allow", "/page"],
+        ["disallow", "/*.htm"],
+      ],
+    };
+    expect(robotsRefusal(longest, `${origin}/page.htm`)?.reason).toBe("robots_excluded");
   });
 });
 
