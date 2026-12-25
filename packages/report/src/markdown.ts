@@ -8,7 +8,7 @@
  * value from a scanned site cannot start a new line, a heading or a list item
  * (see "Deliberate differences" in docs/architecture/public-report.md).
  */
-import { methodology202701 } from "@isagentready/scanner/methodology-2027-01";
+import { isHeadlineVersion } from "@isagentready/scanner/version-generation";
 import { profileLabel, profiles as profileNames } from "@isagentready/scanner/methodology";
 import { trim } from "@isagentready/scanner/elixir";
 import { truncateBytes } from "@isagentready/scanner/text";
@@ -55,8 +55,10 @@ const value = (map: unknown, key: string, fallback: unknown = null): unknown =>
 const boundedText = (input: unknown, maxBytes: number): string =>
   typeof input === "string" ? truncateBytes(trim(input), maxBytes) : "";
 
-const is202701 = (report: Fields): boolean =>
-  value(report, "methodology_version") === methodology202701;
+const isHeadlineReport = (report: Fields): boolean => {
+  const version = value(report, "methodology_version");
+  return typeof version === "string" && isHeadlineVersion(version);
+};
 
 const isInteger = (input: unknown): input is number =>
   typeof input === "number" && Number.isInteger(input);
@@ -292,7 +294,7 @@ type IsOutside = (checkpoint: unknown) => boolean;
  * text of a report of an older methodology does not change.
  */
 const outsideOf = (report: Fields, available: boolean): IsOutside => {
-  if (!is202701(report)) {
+  if (!isHeadlineReport(report)) {
     return () => false;
   }
   if (available) {
@@ -329,7 +331,7 @@ const categoryScore = (report: Fields, category: unknown, available: boolean): s
     return `${score}/${textOf(value(category, "max_score", 0))} (${percentage}%)`;
   }
   // The headline of 2027-01 comes from other categories.
-  return available && is202701(report)
+  return available && isHeadlineReport(report)
     ? "Not scored under this methodology"
     : "Unavailable (incomplete evidence)";
 };

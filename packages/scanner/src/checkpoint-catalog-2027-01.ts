@@ -27,6 +27,7 @@ import { type ScoringDocument, specDocument } from "./checkpoint-catalog/methodo
 import { type OwnTexts, texts202701 } from "./checkpoint-catalog/texts-2027-01.ts";
 import type { CheckpointRole, VersionCheckpoint } from "./headline-scoring.ts";
 import { methodology202701, retired202701, version202701 } from "./methodology-2027-01.ts";
+import { isHeadlineVersion } from "./version-generation.ts";
 
 /** The version note of `2027-01`. */
 export const changelog202701: ChangelogEntry = {
@@ -292,7 +293,7 @@ export interface PublishedCatalog extends Pick<
  */
 export const publishedCatalog = (base: CheckpointCatalog): PublishedCatalog => {
   const isCurrent = (version: string | null | undefined): boolean =>
-    (version ?? methodology202701) === methodology202701;
+    version === null || version === undefined || isHeadlineVersion(version);
   return {
     list: (options = {}) =>
       isCurrent(options.version)

@@ -81,6 +81,7 @@ export default defineConfig({
       "isagentready/no-throw": "error",
       "isagentready/no-try-catch": "error",
       "isagentready/no-raw-cause-log": "error",
+      "isagentready/no-version-equality": "error",
       "effecttsgo/prefer-schema-tagged-error": "error",
       "func-style": ["error", "expression"],
       "import/no-default-export": "error",
@@ -275,9 +276,18 @@ export default defineConfig({
         rules: effectApiRulesOff,
       },
       {
+        // Single owner of methodology version generation lookups.
+        files: ["packages/scanner/src/version-generation.ts"],
+        rules: { "isagentready/no-version-equality": "off" },
+      },
+      {
         // The Alchemy test harness types the errors of its HTTP helpers as `unknown`.
+        // Tests may assert on or compare specific methodology versions directly.
         files: testFiles,
-        rules: { "effecttsgo/any-unknown-in-error-context": "off" },
+        rules: {
+          "effecttsgo/any-unknown-in-error-context": "off",
+          "isagentready/no-version-equality": "off",
+        },
       },
     ],
   },

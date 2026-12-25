@@ -17,7 +17,8 @@ import {
   storedProfile,
 } from "@isagentready/scanner/methodology";
 import type { CheckpointRole } from "@isagentready/scanner/headline-scoring";
-import { methodology202701, version202701 } from "@isagentready/scanner/methodology-2027-01";
+import { version202701 } from "@isagentready/scanner/methodology-2027-01";
+import { isHeadlineVersion } from "@isagentready/scanner/version-generation";
 import { fieldOf, isInteger } from "./Values.ts";
 
 export const STABLE_CORE = "stable_core";
@@ -98,7 +99,7 @@ export const isStablePolicyCheckpoint = (
   name: string,
   methodologyVersion: string | null,
 ): boolean => {
-  if (methodologyVersion === methodology202701) {
+  if (isHeadlineVersion(methodologyVersion)) {
     return typeof id === "string" && members202701.get(name)?.has(id) === true;
   }
   if (name !== STABLE_CORE) {
@@ -117,7 +118,7 @@ export const isStablePolicyCheckpoint = (
 
 /** True when a new policy selects the check by default. A hygiene check of `2027-01` does not change the score. */
 export const isDefaultPolicyCheckpoint = (id: string, methodologyVersion: string | null): boolean =>
-  methodologyVersion !== methodology202701 || !hygiene202701.has(id);
+  !isHeadlineVersion(methodologyVersion) || !hygiene202701.has(id);
 
 /**
  * True when the profile applies to the scan. Port of `applicable?/2`. A scan

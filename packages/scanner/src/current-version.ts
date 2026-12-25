@@ -5,6 +5,7 @@
  */
 import { methodology202701, version202701 } from "./methodology-2027-01.ts";
 import { currentColourBands, legacyColourBands } from "./score-colours.ts";
+import { isHeadlineVersion } from "./version-generation.ts";
 
 export const currentMethodologyVersion: string = methodology202701;
 
@@ -25,7 +26,7 @@ export const currentGradeBands: ReadonlyArray<readonly [number, string]> = versi
  * completed scan without a headline is not measurable or incomplete, and
  * its checkpoints do not describe the site.
  */
-export const hasScanOutcome = (version: string | null): boolean => version === methodology202701;
+export const hasScanOutcome = (version: string | null): boolean => isHeadlineVersion(version);
 
 /** The score colours of a methodology version. A scan without a version is an Elixir scan. */
 export const colourBandsOf = (

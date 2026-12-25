@@ -130,11 +130,55 @@ const noRawCauseLog = defineRule({
   }),
 });
 
+const EQUALITY_OPERATORS = new Set(["===", "!==", "==", "!="]);
+const VERSION_EQUALITY_IDENTIFIER = /^methodology\d{6}$/u;
+const VERSION_EQUALITY_LITERAL = /^20\d{2}-\d{2}$/u;
+
+const isVersionOperand = (node: {
+  readonly type: string;
+  readonly name?: unknown;
+  readonly value?: unknown;
+}): boolean => {
+  const name = identifierName(node);
+  if (name !== undefined && VERSION_EQUALITY_IDENTIFIER.test(name)) {
+    return true;
+  }
+  return (
+    node.type === "Literal" &&
+    typeof node.value === "string" &&
+    VERSION_EQUALITY_LITERAL.test(node.value)
+  );
+};
+
+const VERSION_EQUALITY_MESSAGE =
+  "Do not compare against a methodology version with equality. Use @isagentready/scanner/version-generation instead.";
+
+const noVersionEquality = defineRule({
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Disallow equality comparisons against methodology version identifiers or literals. Use `@isagentready/scanner/version-generation` instead.",
+    },
+  },
+  create: (context) => ({
+    BinaryExpression: (node) => {
+      if (!EQUALITY_OPERATORS.has(node.operator)) {
+        return;
+      }
+      if (isVersionOperand(node.left) || isVersionOperand(node.right)) {
+        context.report({ node, message: VERSION_EQUALITY_MESSAGE });
+      }
+    },
+  }),
+});
+
 export default definePlugin({
   meta: { name: "isagentready" },
   rules: {
     "no-throw": noThrow,
     "no-try-catch": noTryCatch,
     "no-raw-cause-log": noRawCauseLog,
+    "no-version-equality": noVersionEquality,
   },
 });

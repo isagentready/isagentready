@@ -29,7 +29,8 @@ import {
   profiles,
   scannerCheckpointIds,
 } from "@isagentready/scanner/methodology";
-import { methodology202701, version202701 } from "@isagentready/scanner/methodology-2027-01";
+import { version202701 } from "@isagentready/scanner/methodology-2027-01";
+import { headlineSpecOf, versionGeneration } from "@isagentready/scanner/version-generation";
 import * as Result from "effect/Result";
 
 const catalog = makeCheckpointCatalog({ host: "isagentready.com" });
@@ -153,9 +154,10 @@ const legacyProfileMapping = (): ReadonlyArray<ProfileRow> => {
 const weightsOf = (
   version: string,
   categoryWeights: Readonly<Record<string, number>>,
-): ReadonlyArray<{ readonly category: string; readonly weight: number }> =>
-  version === methodology202701
-    ? version202701.categories.map((category) => ({
+): ReadonlyArray<{ readonly category: string; readonly weight: number }> => {
+  const spec = headlineSpecOf(version);
+  return spec !== undefined
+    ? spec.categories.map((category) => ({
         category: category.id,
         weight: categoryWeights[category.id] ?? 0,
       }))
@@ -164,27 +166,32 @@ const weightsOf = (
         // Elixir sorts a map with atom keys by key, then `Enum.sort_by/2` keeps that order for equal weights.
         .toSorted((left, right) => (left.category < right.category ? -1 : 1))
         .toSorted((left, right) => right.weight - left.weight);
+};
 
 /** The data of the methodology page for a locale. */
 export const methodologyPage = (
   locale: string,
   version: string = currentMethodologyVersion,
 ): MethodologyPageData | null => {
-  const is202701 = version === methodology202701;
-  const scoringDoc = is202701 ? scoring202701(catalog) : Result.getOrNull(catalog.scoring(version));
+  const generation = versionGeneration(version);
+  const isHeadline = generation._tag === "headline";
+  const scoringDoc = isHeadline
+    ? scoring202701(catalog)
+    : Result.getOrNull(catalog.scoring(version));
   if (scoringDoc === null) {
     return null;
   }
-  const rawDefinitions = is202701 ? definitions202701(catalog) : catalog.list({ version });
+  const rawDefinitions = isHeadline ? definitions202701(catalog) : catalog.list({ version });
   const definitions = rawDefinitions.map((definition) => localizeDefinition(definition, locale));
   const byId = names(locale);
   const byStage: Record<string, Array<CheckpointRow>> = { find: [], read: [], act: [] };
   for (const definition of definitions) {
     byStage[definition.stage]?.push(row(definition));
   }
-  const gateDefinition = is202701
-    ? definitions.find((definition) => definition.legacy_id === version202701.gate.id)
-    : undefined;
+  const gateDefinition =
+    generation._tag === "headline"
+      ? definitions.find((definition) => definition.legacy_id === generation.spec.gate.id)
+      : undefined;
   return {
     version,
     currentVersion: currentMethodologyVersion,
@@ -193,7 +200,7 @@ export const methodologyPage = (
     byStage,
     practices: arPractices().map((practice) => {
       const localized = localize(practice, locale);
-      const checkpointIds = is202701
+      const checkpointIds = isHeadline
         ? definitions
             .filter((definition) => definition.ar_practice_ids.includes(practice.id))
             .map((definition) => definition.id)
@@ -233,7 +240,7 @@ export const methodologyPage = (
         minScore: band.min_score,
       })),
     },
-    profileMapping: is202701 ? profileMapping202701() : legacyProfileMapping(),
+    profileMapping: isHeadline ? profileMapping202701() : legacyProfileMapping(),
   };
 };
 

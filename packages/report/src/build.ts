@@ -20,7 +20,7 @@
 import type { CheckpointCatalog } from "@isagentready/scanner/checkpoint-catalog";
 import { round, trim } from "@isagentready/scanner/elixir";
 import type { MessageDomain } from "@isagentready/scanner/messages";
-import { methodology202701 } from "@isagentready/scanner/methodology-2027-01";
+import { isHeadlineVersion } from "@isagentready/scanner/version-generation";
 import { translate } from "@isagentready/scanner/messages";
 import { blockerAccessTitle, failedGate, isVisibleBehindFailedGate } from "./access-gate.ts";
 import {
@@ -850,7 +850,7 @@ export const makeReportBuilder = (dependencies: ReportDependencies): ReportBuild
         const result = profileResult(own, version);
         return [
           profile,
-          version === methodology202701 ? profileOf202701(profile, own, result) : result,
+          isHeadlineVersion(version) ? profileOf202701(profile, own, result) : result,
         ];
       }),
     );
@@ -863,7 +863,7 @@ export const makeReportBuilder = (dependencies: ReportDependencies): ReportBuild
     version: string,
   ): Record<string, ProfileResult> => {
     // The state of a profile under 2027-01 already follows its missing evidence.
-    if (unavailable.size === 0 || version === methodology202701) {
+    if (unavailable.size === 0 || isHeadlineVersion(version)) {
       return { ...profiles };
     }
     const out: Record<string, ProfileResult> = {};
