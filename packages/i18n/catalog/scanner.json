@@ -5722,6 +5722,34 @@
       }
     },
     {
+      "id": "scanner_found_current_webmcp_imperative_api_usage_7aacd4e6",
+      "context": null,
+      "msgid": "Found current WebMCP Imperative API usage in inline scripts (window.toolManager.registerTool).",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Actueel gebruik van de imperatieve WebMCP-API gevonden in inline scripts (window.toolManager.registerTool)."
+        ]
+      }
+    },
+    {
+      "id": "scanner_found_current_webmcp_imperative_api_usage_d5adb36b",
+      "context": null,
+      "msgid": "Found current WebMCP Imperative API usage in external JavaScript (window.toolManager.registerTool).",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Actueel gebruik van de imperatieve WebMCP-API gevonden in extern JavaScript (window.toolManager.registerTool)."
+        ]
+      }
+    },
+    {
       "id": "scanner_found_current_webmcp_registertool_usage_but_107931c3",
       "context": null,
       "msgid": "Found current WebMCP registerTool usage, but missing required or statically verifiable name, description, execute, or inputSchema fields.",

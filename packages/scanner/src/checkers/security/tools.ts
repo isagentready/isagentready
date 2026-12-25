@@ -99,6 +99,10 @@ const toolText = (tool: Registration): string => `${tool.name ?? ""} ${tool.desc
 
 const isBoolean = (value: boolean | null): boolean => typeof value === "boolean";
 
+const hasExplicitTrustAnnotations = (tool: Registration): boolean =>
+  (isBoolean(tool.read_only_hint) && isBoolean(tool.untrusted_content_hint)) ||
+  (tool.effect_hint !== null && tool.output_trust_hint !== null);
+
 /** The counts that 5.10 scores. */
 interface ToolFacts {
   readonly total: number;
@@ -125,10 +129,7 @@ const toolFacts = (
     total: definitions.length,
     consistent: Arr.filter(definitions, isConsistent).length,
     imperative: tools.length,
-    annotated: Arr.filter(
-      tools,
-      (tool) => isBoolean(tool.read_only_hint) && isBoolean(tool.untrusted_content_hint),
-    ).length,
+    annotated: Arr.filter(tools, hasExplicitTrustAnnotations).length,
     signalled: Arr.filter(tools, (tool) => tool.registration_signal).length,
     insecureOrigins: Arr.filter(
       Arr.flatMap(tools, (tool) => tool.exposed_to),
