@@ -64,6 +64,9 @@ export const nextPollDelay = (
 /** The socket gets this time to deliver its first state before the hook polls. */
 const SOCKET_GRACE_MS = 8_000;
 
+/** An open socket that sends no update for this long falls back to polling. */
+export const SOCKET_SILENCE_MS = 30_000;
+
 const terminal = (phase: ScanPhase): boolean =>
   phase === "completed" || phase === "failed" || phase === "canceled";
 
@@ -121,7 +124,7 @@ export const useLiveProgress = (
   });
   useEffect(() => {
     let stopped = false;
-    let received = false;
+    let silenceTimer: ReturnType<typeof setTimeout> | undefined;
     let pollTimer: ReturnType<typeof setTimeout> | undefined;
     let polls = 0;
     // The chain of polls that runs now, or `null` while the socket works.
@@ -131,6 +134,8 @@ export const useLiveProgress = (
     const finish = (phase: ScanPhase): void => {
       if (!stopped) {
         stopped = true;
+        activeChain = null;
+        clearTimeout(silenceTimer);
         clearTimeout(pollTimer);
         close.current();
         terminalHandler.current(phase);
@@ -172,15 +177,21 @@ export const useLiveProgress = (
     };
     const startPolling = (): void => {
       if (activeChain === null && !stopped) {
+        clearTimeout(silenceTimer);
+        silenceTimer = undefined;
         const chain = Symbol("polls");
         activeChain = chain;
         pollTimer = setTimeout(() => void poll(chain), 0);
       }
     };
+    const armSilence = (ms: number): void => {
+      clearTimeout(silenceTimer);
+      silenceTimer = setTimeout(startPolling, ms);
+    };
     const subscription = subscribeToScanProgress({
       url: scanProgressUrl(window.location.origin, scanId),
       onState: (state) => {
-        received = true;
+        clearTimeout(silenceTimer);
         stopPolling();
         setProgress((current) => ({
           ...current,
@@ -195,6 +206,8 @@ export const useLiveProgress = (
         }));
         if (terminal(state.phase)) {
           finish(state.phase);
+        } else {
+          armSilence(SOCKET_SILENCE_MS);
         }
       },
       onConnectionChange: (status) => {
@@ -204,14 +217,10 @@ export const useLiveProgress = (
       },
     });
     close.current = subscription.close;
-    const grace = setTimeout(() => {
-      if (!received) {
-        startPolling();
-      }
-    }, SOCKET_GRACE_MS);
+    armSilence(SOCKET_GRACE_MS);
     return () => {
       stopped = true;
-      clearTimeout(grace);
+      clearTimeout(silenceTimer);
       clearTimeout(pollTimer);
       subscription.close();
     };

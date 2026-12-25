@@ -1,6 +1,6 @@
 /** The scan workflow for a page scan, on the in-memory workflow engine and the real migrations. */
 import { describe, expect, it } from "@effect/vitest";
-import { ScanDocumentError } from "@isagentready/db/Errors";
+import { DatabaseError, ScanDocumentError } from "@isagentready/db/Errors";
 import { PageScanning } from "@isagentready/db/PageScanning";
 import { PageScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
 import { Scanning } from "@isagentready/db/Scanning";
@@ -537,6 +537,43 @@ describe("a page scan and the site data", () => {
           status: "completed",
           overall_score: completeResult().scores.overall_score,
         });
+      }),
+    ),
+  );
+
+  it.live("a page fail step that runs again after a lost D1 answer still publishes Failed", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const failures = yield* Ref.make(1);
+        const flaky = Layer.effect(
+          PageScanning,
+          Effect.map(Effect.service(PageScanning), (scanning) => ({
+            ...scanning,
+            failScan: (scanId: string, errorMessage: string) =>
+              Effect.flatMap(
+                Ref.getAndUpdate(failures, (n) => n - 1),
+                (left) =>
+                  left > 0
+                    ? Effect.andThen(
+                        scanning.failScan(scanId, errorMessage),
+                        Effect.fail(
+                          new DatabaseError({
+                            operation: "test",
+                            message: "network lost after commit",
+                          }),
+                        ),
+                      )
+                    : scanning.failScan(scanId, errorMessage),
+              ),
+          })),
+        );
+        const { scanId, row } = yield* runPage(() =>
+          Effect.succeed({ _tag: "Failed", reason: "nxdomain", target: "page" }),
+        ).pipe(Effect.provide(flaky));
+        expect(row.status).toBe("failed");
+        expect(
+          Arr.filter(yield* updatesOf(recorder, scanId), (update) => update._tag === "Failed"),
+        ).toHaveLength(1);
       }),
     ),
   );

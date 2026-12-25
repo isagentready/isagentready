@@ -661,6 +661,64 @@ describe("retried workflow steps", () => {
       }),
     ),
   );
+
+  it.live("a fail step that runs again after a lost D1 answer still publishes Failed", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const failures = yield* Ref.make(1);
+        const flaky = Layer.effect(
+          Scanning,
+          Effect.map(Effect.service(Scanning), (scanning) => ({
+            ...scanning,
+            failScan: (scanId: string, errorMessage: string) =>
+              Effect.flatMap(
+                Ref.getAndUpdate(failures, (n) => n - 1),
+                (left) =>
+                  left > 0
+                    ? Effect.andThen(
+                        scanning.failScan(scanId, errorMessage),
+                        Effect.fail(
+                          new DatabaseError({
+                            operation: "test",
+                            message: "network lost after commit",
+                          }),
+                        ),
+                      )
+                    : scanning.failScan(scanId, errorMessage),
+              ),
+          })),
+        );
+        const { scanId, scan } = yield* runScan(recorder, [
+          Effect.succeed({ _tag: "Failed", reason: "nxdomain" }),
+        ]).pipe(Effect.provide(flaky));
+        expect(scan?.status).toBe("failed");
+        expect(
+          Arr.filter(yield* updatesOf(recorder, scanId), (tag) => tag === "Failed"),
+        ).toHaveLength(1);
+      }),
+    ),
+  );
+
+  it.live("a fail step does not publish Failed for a scan that was already canceled", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const { scanId, scan } = yield* runScan(recorder, [
+          Effect.gen(function* () {
+            const scanning = yield* Scanning;
+            const sql = yield* SqlClient.SqlClient;
+            const rows = yield* sql<{ readonly id: string }>`SELECT id FROM scans`;
+            const id = rows[0]?.id ?? "";
+            yield* scanning.cancelScan(id);
+            return { _tag: "Failed" as const, reason: "nxdomain" as const };
+          }).pipe(Effect.orDie),
+        ]);
+        expect(scan?.status).toBe("canceled");
+        expect(
+          Arr.filter(yield* updatesOf(recorder, scanId), (tag) => tag === "Failed"),
+        ).toHaveLength(0);
+      }),
+    ),
+  );
 });
 
 describe("scan workflow with the methodology scoring", () => {
