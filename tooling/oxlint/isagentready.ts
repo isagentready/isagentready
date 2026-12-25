@@ -131,8 +131,8 @@ const noRawCauseLog = defineRule({
 });
 
 const EQUALITY_OPERATORS = new Set(["===", "!==", "==", "!="]);
-const VERSION_EQUALITY_IDENTIFIERS = new Set(["methodology202701"]);
-const VERSION_EQUALITY_LITERALS = new Set(["2027-01"]);
+const VERSION_EQUALITY_IDENTIFIER = /^methodology\d{6}$/u;
+const VERSION_EQUALITY_LITERAL = /^20\d{2}-\d{2}$/u;
 
 const isVersionOperand = (node: {
   readonly type: string;
@@ -140,13 +140,13 @@ const isVersionOperand = (node: {
   readonly value?: unknown;
 }): boolean => {
   const name = identifierName(node);
-  if (name !== undefined && VERSION_EQUALITY_IDENTIFIERS.has(name)) {
+  if (name !== undefined && VERSION_EQUALITY_IDENTIFIER.test(name)) {
     return true;
   }
   return (
     node.type === "Literal" &&
     typeof node.value === "string" &&
-    VERSION_EQUALITY_LITERALS.has(node.value)
+    VERSION_EQUALITY_LITERAL.test(node.value)
   );
 };
 

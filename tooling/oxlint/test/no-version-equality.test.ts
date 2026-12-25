@@ -118,6 +118,25 @@ describe("isagentready/no-version-equality", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+  it.effect(
+    "flags future version identifiers and literals such as methodology202707 and 2027-07",
+    () =>
+      Effect.gen(function* () {
+        for (const expr of [
+          "version === methodology202707",
+          "version !== methodology202707",
+          'version === "2027-07"',
+          'version !== "2027-07"',
+        ]) {
+          const result = yield* lintSnippet(
+            `declare const version: string;\ndeclare const methodology202707: string;\nexport const check = (): boolean => ${expr};\n`,
+          );
+          expect(result.exitCode).not.toBe(0);
+          expect(result.output).toContain("no-version-equality");
+        }
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("allows version-generation lookups and non-equality references", () =>
     Effect.gen(function* () {
       const result = yield* lintSnippet(

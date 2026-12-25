@@ -238,9 +238,12 @@ Rules of the seam:
 To add a new methodology version in the headline generation:
 
 1. Define the new `HeadlineVersion` and `CheckerRules` in a new module (for example `packages/scanner/src/methodology-2027-07.ts`).
-2. Add the new `HeadlineVersion` to `headlineVersions` in `packages/scanner/src/version-generation.ts` (newest first). This automatically registers the version for page scoring, report contract 4.0 generation, monitoring policy profiles, and methodology pages.
+2. Add the new `HeadlineVersion` to `headlineVersions` in `packages/scanner/src/version-generation.ts` (newest first). This exposes the new version through `versionGeneration`, `headlineSpecOf`, `isHeadlineVersion`, and page scoring.
 3. Register `defineHeadlineMethodology(newSpec, newCheckerRules)` in `methodologyRegistry` in `packages/scanner/src/methodology-registry.ts`.
-4. Update `packages/scanner/src/current-version.ts` when new scans should use the new version by default.
+4. Update per-version tables and literals that still name each version explicitly: `versionsWith202701` in `packages/scanner/src/checkpoint-catalog-2027-01.ts`, `packages/report/src/v4.ts`, `packages/report/src/page/stored-page-scan.ts`, and the SQL version literals in `packages/db`.
+5. Update `packages/scanner/src/current-version.ts` when new scans should use the new version by default.
+
+A rule change inside a released version does not add a new methodology version; add an entry to `packages/scanner/src/rule-revisions.ts` instead (see "Corrections inside the version" below).
 
 ### Corrections inside the version
 
