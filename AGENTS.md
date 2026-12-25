@@ -20,5 +20,5 @@ Short summary:
 - Write conventional commit messages. `commitlint.config.mjs` holds the rules.
 - Sign and sign off each commit with `git commit -S -s` (signature and Developer Certificate of Origin). See `CONTRIBUTING.md`.
 - Fill in `.github/PULL_REQUEST_TEMPLATE.md`. Link an issue for each item under "Not in this change".
-- A merge to `main` deploys to production within about an hour. See "Deploys" in `CONTRIBUTING.md`.
+- The maintainer deploys `main` to production in batches. See "Deploys" in `CONTRIBUTING.md`.
 - A pushed branch is public at once. Never put a secret, an account ID, a 1Password reference or private scan data in a commit, a pull request or an issue.

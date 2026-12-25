@@ -106,7 +106,7 @@ IsAgentReady.com is a website, not a package. It has no versioned releases.
 - After the deploy, two health checks run:
   - `tools/deploy/bin/stack-deploy` requests `/health/detailed` of the deployed Website Worker. The check passes on status 200 with `{"status":"ok"}`. The route also calls the API Worker.
   - The deploy check requests pages on `https://isagentready.com` in English and Dutch, for example `/en/` and `/en/rankings`. Each page must give status 200.
-- A failed check stops the deploy, and the maintainer acts on it.
+- A failed health check fails the deploy run. The new version is already live, and the maintainer acts on it.
 - The maintainer checks each new D1 migration in `packages/db/migrations` before the deploy.
 - A change to a score, a weight or a checkpoint needs a decision of the maintainer before the merge. See "Pull requests" above.
 - Treat each merge as a production change. Write the pull request so that the maintainer can see the effect on the live site.

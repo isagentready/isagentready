@@ -13,7 +13,7 @@ page change, add a screenshot before and after. -->
 
 ## Deploy impact
 
-<!-- A merge to main goes to production within about an hour. What changes on
+<!-- The maintainer deploys main to production in batches. What changes on
 the live site, the API or the MCP server? Write "None" when nothing changes. -->
 
 ## Checklist

@@ -27,7 +27,7 @@ Include:
 IsAgentReady.com has no versioned releases. The maintainer supports two things:
 
 - The live site at <https://isagentready.com>, with its API and MCP server.
-- The `main` branch of this repository. A merge to `main` deploys to production within about an hour.
+- The `main` branch of this repository. The maintainer deploys `main` to production in batches.
 
 A fix goes to `main` and reaches the live site with the next deploy. No older version gets a fix.
 
