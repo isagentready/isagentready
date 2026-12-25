@@ -789,7 +789,9 @@ const runSite = (input: TrainingExposureInput): Effect.Effect<TrainingExposure, 
       [checkTrainingCrawlers(baseUrl, input.rules.robotsTxt), "te.2", crawlersName],
       [checkTdmrep(baseUrl), "te.3", tdmrepName],
       [checkAiTxt(baseUrl), "te.4", aiTxtName],
-      [checkWebBotAuth(baseUrl), "te.5", webBotAuthName],
+      ...(Arr.contains(input.rules.retired, "te.5")
+        ? []
+        : [[checkWebBotAuth(baseUrl), "te.5", webBotAuthName] as const]),
       ...usagePreferenceProbes(input, baseUrl),
     ]);
     return { checks, summary: summary(checks) };
