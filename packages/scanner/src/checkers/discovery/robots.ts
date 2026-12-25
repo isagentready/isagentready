@@ -19,6 +19,7 @@ import {
   effectiveDisallowTest,
   maxRobotMatchOctets,
   parseRobotsBlocks,
+  parseRobotsRecord,
   robotGroupForAgent,
 } from "../../helpers.ts";
 import { sameOrigin } from "../../origin.ts";
@@ -1179,14 +1180,35 @@ export const checkAiCrawlerDirectives = (
 
 const sitemapDirective = new RegExp(`^sitemap:${asciiSpace}*`, "i");
 
+const elixirSitemapValues = (body: string): ReadonlyArray<string> =>
+  Arr.map(
+    Arr.filter(Arr.map(Str.split(body, "\n"), trim), (line) => sitemapDirective.test(line)),
+    (line) => trim(Str.replace(line, sitemapDirective, "")),
+  );
+
+/** The `Sitemap` records, as crawlers read each line: a comment ends it, and a CR ends a line too. */
+const sitemapRecords = (body: string): ReadonlyArray<string> =>
+  Arr.flatMap(Str.split(body, /[\r\n]/), (line) => {
+    const record = parseRobotsRecord(Str.split(line, "#")[0]);
+    return record.kind === "record" && record.label === "sitemap" ? [record.value] : [];
+  });
+
 /** The values of the `Sitemap:` lines, in file order. */
-const sitemapValues = (body: string | null): ReadonlyArray<string> =>
-  body === null
-    ? []
-    : Arr.map(
-        Arr.filter(Arr.map(Str.split(body, "\n"), trim), (line) => sitemapDirective.test(line)),
-        (line) => trim(Str.replace(line, sitemapDirective, "")),
-      );
+const sitemapValues = (
+  body: string | null,
+  rule: CheckerRules["sitemap"],
+): ReadonlyArray<string> => {
+  switch (rule) {
+    case "elixir":
+      return elixirSitemapValues(body ?? "");
+    case "protocol":
+      return sitemapRecords(body ?? "");
+    default: {
+      const exhaustive: never = rule;
+      return exhaustive;
+    }
+  }
+};
 
 /** The sitemap protocol limits a URL to less than 2,048 characters. */
 const maxSitemapUrlLength = 2_047;
@@ -1203,20 +1225,31 @@ const isSitemapUrl = (url: string): boolean => {
 };
 
 /** `robots_sitemap_urls/2`: the same-origin `Sitemap:` URLs of robots.txt, in order. */
-export const robotsSitemapUrls = (baseUrl: string, body: string | null): ReadonlyArray<string> =>
-  Arr.filter(sitemapValues(body), (url) => url !== "" && sameOrigin(baseUrl, url));
+export const robotsSitemapUrls = (
+  baseUrl: string,
+  body: string | null,
+  rule: CheckerRules["sitemap"] = "elixir",
+): ReadonlyArray<string> =>
+  Arr.filter(sitemapValues(body, rule), (url) => url !== "" && sameOrigin(baseUrl, url));
 
 /**
  * The `Sitemap:` URLs on another origin. The sitemap protocol permits them
  * (cross submits), but the scanner reads only the scanned origin.
  */
 export const foreignSitemapUrls = (baseUrl: string, body: string | null): ReadonlyArray<string> =>
-  Arr.filter(sitemapValues(body), (url) => isSitemapUrl(url) && !sameOrigin(baseUrl, url));
+  Arr.filter(
+    sitemapValues(body, "protocol"),
+    (url) => isSitemapUrl(url) && !sameOrigin(baseUrl, url),
+  );
 
 /** `sitemap_urls/2`: the robots.txt sitemaps, then `/sitemap.xml` and `/sitemap_index.xml`. */
-export const sitemapUrls = (baseUrl: string, body: string | null): ReadonlyArray<string> =>
+export const sitemapUrls = (
+  baseUrl: string,
+  body: string | null,
+  rule: CheckerRules["sitemap"] = "elixir",
+): ReadonlyArray<string> =>
   Arr.dedupe([
-    ...robotsSitemapUrls(baseUrl, body),
+    ...robotsSitemapUrls(baseUrl, body, rule),
     `${baseUrl}/sitemap.xml`,
     `${baseUrl}/sitemap_index.xml`,
   ]);

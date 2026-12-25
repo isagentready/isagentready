@@ -274,8 +274,8 @@ export const checkSitemap = (
     const body = sameOrigin(baseUrl, requestedBaseUrl)
       ? requestedRobotsBody
       : (robotsBody(yield* guardedText(`${baseUrl}/robots.txt`)) ?? requestedRobotsBody);
-    const urls = sitemapUrls(baseUrl, body);
-    const declared = robotsSitemapUrls(baseUrl, body);
+    const urls = sitemapUrls(baseUrl, body, rule);
+    const declared = robotsSitemapUrls(baseUrl, body, rule);
     const result = yield* searchSitemaps(baseUrl, urls, declared, rule);
     switch (result.kind) {
       case "found":

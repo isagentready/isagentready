@@ -236,6 +236,31 @@ describe("1.3: the sitemap candidates", () => {
     }),
   );
 
+  it.effect.each([
+    `User-agent: *\nAllow: /\nSitemap : ${site}/custom.xml`,
+    `User-agent: *\nAllow: /\nSitemap: ${site}/custom.xml # the main sitemap`,
+    `User-agent: *\rAllow: /\rSitemap: ${site}/custom.xml\r`,
+  ])("reads the Sitemap record of the robots.txt %j", (body) =>
+    Effect.gen(function* () {
+      const { next, old } = yield* both({
+        [`${site}/robots.txt`]: text(body),
+        [`${site}/custom.xml`]: xml(urlset(`${site}/`)),
+      });
+      expect(checkpoint(next.result, "1.3").status).toBe("pass");
+      expect(checkpoint(old.result, "1.3").reason_code).toBe("sitemap_missing");
+    }),
+  );
+
+  it.effect("ignores a Sitemap record in a comment", () =>
+    Effect.gen(function* () {
+      const { next } = yield* both({
+        [`${site}/robots.txt`]: text(`User-agent: *\nAllow: /\n# Sitemap: ${site}/custom.xml`),
+        [`${site}/custom.xml`]: xml(urlset(`${site}/`)),
+      });
+      expect(checkpoint(next.result, "1.3").reason_code).toBe("sitemap_missing");
+    }),
+  );
+
   it.effect("reads a guessed sitemap after much white space", () =>
     Effect.gen(function* () {
       const body = `${Str.repeat(" ", 5_000)}${urlset("https://other.example/")}`;
