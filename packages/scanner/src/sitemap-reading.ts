@@ -41,7 +41,7 @@ const isElixirDate = (value: string): boolean => isIsoDate(value) || isIsoDateTi
 
 /**
  * The value with the parts that W3C Datetime lets a writer leave out: the
- * month and the day, the day, or the seconds.
+ * month and the day, the day, or the seconds. The offset `-00:00` is UTC too.
  * https://www.w3.org/TR/NOTE-datetime
  */
 const completedDate = (value: string): string =>
@@ -57,7 +57,7 @@ export const isLastmod = (value: string, reading: SitemapReading): boolean => {
     case "elixir":
       return isElixirDate(value);
     case "protocol":
-      return isElixirDate(completedDate(value));
+      return isElixirDate(completedDate(Str.replace(value, /-00:00$/, "Z")));
     default: {
       const exhaustive: never = reading;
       return exhaustive;

@@ -1186,9 +1186,12 @@ const elixirSitemapValues = (body: string): ReadonlyArray<string> =>
     (line) => trim(Str.replace(line, sitemapDirective, "")),
   );
 
-/** The `Sitemap` records, as crawlers read each line: a comment ends it, and a CR ends a line too. */
+/**
+ * The `Sitemap` records, as crawlers read each line: a comment ends it, and a
+ * CR ends a line too. A byte order mark before the first line does not count.
+ */
 const sitemapRecords = (body: string): ReadonlyArray<string> =>
-  Arr.flatMap(Str.split(body, /[\r\n]/), (line) => {
+  Arr.flatMap(Str.split(Str.replace(body, /^\uFEFF/, ""), /[\r\n]/), (line) => {
     const record = parseRobotsRecord(Str.split(line, "#")[0]);
     return record.kind === "record" && record.label === "sitemap" ? [record.value] : [];
   });
@@ -1218,6 +1221,7 @@ const isSitemapUrl = (url: string): boolean => {
   const parsed = url.length > maxSitemapUrlLength ? undefined : newUri(url);
   return (
     parsed?.ok === true &&
+    URL.canParse(url) &&
     (parsed.uri.scheme === "http" || parsed.uri.scheme === "https") &&
     (parsed.uri.host ?? "") !== "" &&
     parsed.uri.userinfo === undefined

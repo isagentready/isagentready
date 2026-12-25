@@ -200,11 +200,11 @@ const failedCandidate = (
   isDeclared: boolean,
   rule: CheckerRules["sitemap"],
 ): SitemapSearch => {
-  if (isUnreadSitemap(reasons, rule)) {
-    return { kind: "unread", url, cause: "too_large" };
+  if (rule === "protocol" && !isDeclared && isWebPage(response)) {
+    return { kind: "not_found" };
   }
-  return rule === "protocol" && !isDeclared && isWebPage(response)
-    ? { kind: "not_found" }
+  return isUnreadSitemap(reasons, rule)
+    ? { kind: "unread", url, cause: "too_large" }
     : { kind: "invalid", url, reasons };
 };
 
@@ -212,7 +212,7 @@ const failedCandidate = (
 const sitemapCandidate = (
   baseUrl: string,
   url: string,
-  declared: ReadonlyArray<string>,
+  declared: ReadonlySet<string>,
   rule: CheckerRules["sitemap"],
 ): Effect.Effect<SitemapSearch, never, Fetcher> =>
   Effect.gen(function* () {
@@ -228,7 +228,7 @@ const sitemapCandidate = (
     const verified = yield* verifySitemapResponse(baseUrl, url, response.value, rule);
     return verified.ok
       ? { kind: "found", url, evidence: verified.evidence }
-      : failedCandidate(url, response.value, verified.reasons, Arr.contains(declared, url), rule);
+      : failedCandidate(url, response.value, verified.reasons, declared.has(url), rule);
   });
 
 /**
@@ -242,7 +242,7 @@ const sitemapCandidate = (
 const searchSitemaps = (
   baseUrl: string,
   urls: ReadonlyArray<string>,
-  declared: ReadonlyArray<string>,
+  declared: ReadonlySet<string>,
   rule: CheckerRules["sitemap"],
 ): Effect.Effect<SitemapSearch, never, Fetcher> =>
   Effect.gen(function* () {
@@ -261,6 +261,18 @@ const searchSitemaps = (
     return result;
   });
 
+/**
+ * The result when robots.txt names a sitemap on another origin, which the
+ * scanner does not read. That sitemap can be valid, so a missing file or a file
+ * that is no sitemap on this origin is no fault. A sitemap of this origin with
+ * a problem in its entries keeps its result.
+ */
+const withForeign = (result: SitemapSearch, url: string): SitemapSearch => {
+  const noSitemap =
+    result.kind === "not_found" || (result.kind === "invalid" && isStructural(result.reasons));
+  return noSitemap ? { kind: "unread", url, cause: "other_origin" } : result;
+};
+
 /** `check_sitemap/5`: checkpoint 1.3 on the origin of the final home page URL. */
 export const checkSitemap = (
   baseUrl: string,
@@ -275,21 +287,19 @@ export const checkSitemap = (
       ? requestedRobotsBody
       : (robotsBody(yield* guardedText(`${baseUrl}/robots.txt`)) ?? requestedRobotsBody);
     const urls = sitemapUrls(baseUrl, body, rule);
-    const declared = robotsSitemapUrls(baseUrl, body, rule);
-    const result = yield* searchSitemaps(baseUrl, urls, declared, rule);
+    const declared = new Set(robotsSitemapUrls(baseUrl, body, rule));
+    const found = yield* searchSitemaps(baseUrl, urls, declared, rule);
+    const [foreign] = rule === "protocol" ? foreignSitemapUrls(baseUrl, body) : [];
+    const result = foreign === undefined ? found : withForeign(found, foreign);
     switch (result.kind) {
       case "found":
-        return foundSitemap(result.url, result.evidence, Arr.contains(declared, result.url));
+        return foundSitemap(result.url, result.evidence, declared.has(result.url));
       case "invalid":
         return invalidSitemap(result.url, result.reasons, domain, texts);
       case "unread":
         return unreadSitemap(result.url, result.cause);
-      case "not_found": {
-        const [foreign] = rule === "protocol" ? foreignSitemapUrls(baseUrl, body) : [];
-        return foreign === undefined
-          ? missingSitemap(urls, domain)
-          : unreadSitemap(foreign, "other_origin");
-      }
+      case "not_found":
+        return missingSitemap(urls, domain);
       default: {
         const exhaustive: never = result;
         return exhaustive;

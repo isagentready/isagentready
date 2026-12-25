@@ -14,6 +14,7 @@ import type { Checkpoint } from "../../src/checkpoint.ts";
 import {
   robotsFailureTexts,
   sitemapReasonTexts,
+  unreadSitemapTexts,
 } from "../../src/checkers/discovery/plain-texts.ts";
 import { checkStructuredData } from "../../src/checkers/structured-data.ts";
 import {
@@ -273,6 +274,9 @@ describe("the text tables", () => {
     for (const row of Rec.values(sitemapReasonTexts)) {
       expect(names(row.details)).toEqual(["url"]);
       expect(names(row.recommendation)).toEqual([]);
+    }
+    for (const details of Rec.values(unreadSitemapTexts)) {
+      expect(names(details)).toEqual(["url"]);
     }
     for (const [cause, row] of Rec.toEntries(robotsFailureTexts)) {
       expect(names(row.details)).toEqual(cause === "body_too_large" ? ["limit"] : []);

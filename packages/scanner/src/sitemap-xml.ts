@@ -58,17 +58,29 @@ export type SitemapParse =
 export interface SitemapLimits {
   readonly bytes: number;
   readonly entries: number;
+  /** The size of a body, to compare with `bytes`. */
+  readonly sizeOf: (body: string) => number;
 }
 
 /** The limits of the Elixir module. */
-export const elixirSitemapLimits: SitemapLimits = { bytes: 1_000_000, entries: 1_000 };
+export const elixirSitemapLimits: SitemapLimits = {
+  bytes: 1_000_000,
+  entries: 1_000,
+  sizeOf: byteSize,
+};
 
 /**
  * The entry limit of the sitemap protocol, and the most bytes that the
  * fetcher gives (`maxBodySize`). The protocol allows 50 MB, so a larger file
- * can be valid.
+ * can be valid. The fetcher and the gzip reader count the bytes. A byte that
+ * is not UTF-8 becomes a character of three bytes, so the body counts in
+ * characters here: a small file never counts as a large one.
  */
-export const protocolSitemapLimits: SitemapLimits = { bytes: 2_000_000, entries: 50_000 };
+export const protocolSitemapLimits: SitemapLimits = {
+  bytes: 2_000_000,
+  entries: 50_000,
+  sizeOf: (body) => body.length,
+};
 
 interface XmlElement {
   readonly name: string;
@@ -668,7 +680,7 @@ export const parseSitemap = (
   body: string,
   limits: SitemapLimits = elixirSitemapLimits,
 ): SitemapParse => {
-  if (byteSize(body) > limits.bytes) {
+  if (limits.sizeOf(body) > limits.bytes) {
     return { ok: false, reasons: ["sitemap_too_large"] };
   }
   if (/<!DOCTYPE|<!ENTITY/i.test(body)) {

@@ -14,7 +14,7 @@ import { BodyTooLarge, type FetchError, StubFailure } from "../../src/fetch-erro
 import { makeFetcher, type TransportResponse } from "../../src/fetcher.ts";
 import { unpackGzip } from "../../src/gzip.ts";
 import { checkerRules202701 } from "../../src/methodology-2027-01.ts";
-import { isWebPage } from "../../src/sitemap-reading.ts";
+import { isLastmod, isWebPage, readSitemapSource } from "../../src/sitemap-reading.ts";
 import { checkpoint, type Mock, runCheckWith, text } from "./discovery-support.ts";
 
 const site = "https://example.com";
@@ -240,6 +240,7 @@ describe("1.3: the sitemap candidates", () => {
     `User-agent: *\nAllow: /\nSitemap : ${site}/custom.xml`,
     `User-agent: *\nAllow: /\nSitemap: ${site}/custom.xml # the main sitemap`,
     `User-agent: *\rAllow: /\rSitemap: ${site}/custom.xml\r`,
+    `\uFEFFSitemap: ${site}/custom.xml\nUser-agent: *\nAllow: /`,
   ])("reads the Sitemap record of the robots.txt %j", (body) =>
     Effect.gen(function* () {
       const { next, old } = yield* both({
@@ -344,15 +345,51 @@ describe("1.3: the limits of the sitemap protocol", () => {
     "2026-05-01T10:00+02:00",
     "2026-05-01T10:00:00Z",
     "2026-05-01T10:00:00.45-05:00",
+    "2026-05-01T10:00:00-00:00",
+    "2026-05-01T10:00-00:00",
   ])("accepts the W3C date %s", (lastmod) =>
     Effect.gen(function* () {
-      const { next } = yield* both({
+      const { next, old } = yield* both({
         [`${site}/robots.txt`]: robotsWith(url),
         [url]: xml(withLastmod(lastmod)),
       });
       expect(checkpoint(next.result, "1.3")).toMatchObject({
         status: "pass",
         observed: { valid_lastmods: 1 },
+      });
+      const isElixirDate = isLastmod(lastmod, "elixir");
+      expect(checkpoint(old.result, "1.3").status).toBe(isElixirDate ? "pass" : "partial");
+    }),
+  );
+
+  it("knew only a complete date in the older versions", () => {
+    const dates = ["2026", "2026-05", "2026-05-01T10:00Z", "2026-05-01T10:00:00-00:00"];
+    expect(Arr.filter(dates, (date) => isLastmod(date, "elixir"))).toEqual([]);
+    expect(isLastmod("2026-05-01", "elixir")).toBe(true);
+  });
+
+  it.effect("reads a sitemap between 1,000,000 and 2,000,000 bytes, also as gzip", () =>
+    Effect.gen(function* () {
+      const body = urlset(...Arr.makeBy(1_000, (at) => `${site}/${Str.repeat("a", 1_200)}${at}`));
+      expect(body.length).toBeGreaterThan(1_200_000);
+      const plain = yield* both({ [`${site}/robots.txt`]: robotsWith(url), [url]: xml(body) });
+      expect(checkpoint(plain.next.result, "1.3").reason_code).not.toBe("sitemap_invalid");
+      expect(checkpoint(plain.old.result, "1.3").observed).toMatchObject({
+        reasons: ["sitemap_too_large"],
+      });
+      const source = { gzip: yield* gzip(body) };
+      expect((yield* readSitemapSource(source, "protocol")).ok).toBe(true);
+    }),
+  );
+
+  it.effect("does not call a small file large when its bytes are not UTF-8", () =>
+    Effect.gen(function* () {
+      const bytes = Str.repeat("\uFFFD", 700_000);
+      const page = yield* both({ [url]: text(`<!DOCTYPE html><html>${bytes}`, "text/html") });
+      expect(checkpoint(page.next.result, "1.3").reason_code).toBe("sitemap_missing");
+      const file = yield* both({ [`${site}/robots.txt`]: robotsWith(url), [url]: xml(bytes) });
+      expect(checkpoint(file.next.result, "1.3").observed).toMatchObject({
+        reasons: ["invalid_xml"],
       });
     }),
   );
@@ -456,6 +493,23 @@ describe("1.3: a sitemap that the scanner does not read", () => {
         [url]: xml(urlset(`${site}/`)),
       });
       expect(checkpoint(own.next.result, "1.3").reason_code).toBe("sitemap_not_advertised");
+      // A guessed path that answers with another file says nothing about the named sitemap.
+      const other = yield* both({
+        [`${site}/robots.txt`]: robotsWith(foreign),
+        [url]: text('{"error":"not found"}', "application/json"),
+      });
+      expect(checkpoint(other.next.result, "1.3")).toMatchObject({
+        ...notMeasured,
+        observed: { url: foreign },
+      });
+      expect(checkpoint(other.old.result, "1.3").reason_code).toBe("sitemap_invalid");
+      const entries = yield* both({
+        [`${site}/robots.txt`]: robotsWith(foreign, url),
+        [url]: xml(urlset("https://other.example/")),
+      });
+      expect(checkpoint(entries.next.result, "1.3").observed).toMatchObject({
+        reasons: ["cross_origin_url"],
+      });
     }),
   );
 
@@ -463,6 +517,7 @@ describe("1.3: a sitemap that the scanner does not read", () => {
     "/sitemap.xml",
     "ftp://files.example.net/sitemap.xml",
     "https://user@files.example.net/sitemap.xml",
+    "https://files.example.net:99999/sitemap.xml",
     `https://files.example.net/${Str.repeat("a", 2_048)}`,
     "sitemap",
   ])("does not count the invalid Sitemap value %#", (value) =>

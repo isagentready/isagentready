@@ -446,7 +446,11 @@ const verifySitemapWith = (
     const response = yield* Effect.result(fetchText(fetcher, sitemapUrl));
     return Result.isSuccess(response)
       ? yield* verifyResponseWith(baseUrl, sitemapUrl, response.success, reading, onIndex)
-      : failed([isTooLarge(response.failure) ? "sitemap_too_large" : "request_failed"]);
+      : failed([
+          reading === "protocol" && isTooLarge(response.failure)
+            ? "sitemap_too_large"
+            : "request_failed",
+        ]);
   });
 
 /**
