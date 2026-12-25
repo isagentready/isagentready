@@ -28,6 +28,7 @@ import { sameOrigin } from "../../origin.ts";
 import { parseUri } from "../../uri.ts";
 
 export const agentAuthMetadataId = "ia.agent-auth-metadata";
+export const agentAuthMetadataMaxScore = 2;
 
 type JsonObject = Readonly<Record<string, JsonValue>>;
 
@@ -133,7 +134,7 @@ export interface AuthMetadataInput {
 const base = {
   id: agentAuthMetadataId,
   name: "Agent auth metadata",
-  max_score: 2,
+  max_score: agentAuthMetadataMaxScore,
   why: "An agent can call a protected API or MCP server without a person only when the site publishes machine-readable auth metadata.",
   code_example: null,
   references: [

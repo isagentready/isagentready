@@ -10,7 +10,7 @@
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import type { Checker, CheckerInput } from "../checker.ts";
-import { advertise } from "../checker-rules.ts";
+import { advertise, probeTimeoutCheckpoint } from "../checker-rules.ts";
 import type { Checkpoint } from "../checkpoint.ts";
 import { trim } from "../elixir.ts";
 import type { Fetcher } from "../fetcher.ts";
@@ -18,14 +18,17 @@ import { isJsonArray } from "../json.ts";
 import { labelExplainer, isCurrentDeclarative } from "./agent-protocols/web-mcp.ts";
 import { hasWebMcpSignal } from "./agent-protocols.ts";
 import {
+  agentAuthMetadataId,
+  agentAuthMetadataMaxScore,
   checkAgentAuthMetadata,
   namesAuthorizationServer,
 } from "./security/agent-auth-metadata.ts";
-import { extractBaseUrl, extractDomain } from "../helpers.ts";
+import { extractBaseUrl, extractDomain, runParallel } from "../helpers.ts";
 import { extractForms, type HtmlDocument, parseHtml } from "../html-analyzer.ts";
-import { checkAuth, fetchAuthDocuments, standardAuthDocument } from "./security/auth.ts";
+import { checkAuth, fetchOauthDocuments, standardAuthDocument } from "./security/auth.ts";
 import { detectAuthSignals } from "./security/auth-signals.ts";
 import { checkCors } from "./security/cors.ts";
+import { points } from "./security/definitions.ts";
 import {
   checkCsp,
   checkFrameProtection,
@@ -35,6 +38,9 @@ import {
   checkXcto,
 } from "./security/headers.ts";
 import { checkAutosubmitRisk, checkToolDefinitionSecurity } from "./security/tools.ts";
+
+/** `Helpers.run_parallel/2` deadline of the security probes (CORS and auth metadata). */
+export const securityProbeTimeout = "12 seconds";
 
 /** The security scheme types of the OpenAPI document, from the 4.5 evidence of `2027-01`. */
 const securitySchemesOf = (completed: CheckerInput["completed"]): ReadonlyArray<string> => {
@@ -83,7 +89,7 @@ const authCheckpoints = (
       return checkAuth(baseUrl, input.headers, authSignals);
     case "merged":
       return Effect.gen(function* () {
-        const documents = yield* fetchAuthDocuments(baseUrl, standardAuthDocument);
+        const documents = yield* fetchOauthDocuments(baseUrl, standardAuthDocument);
         const checkpoint = yield* checkAgentAuthMetadata({
           baseUrl,
           oauth: documents.oauth?.doc,
@@ -124,6 +130,27 @@ const autosubmitRisk = (input: CheckerInput, checkpoint: Checkpoint): Checkpoint
       }
     : checkpoint;
 
+type SecurityProbeOutput =
+  | { readonly kind: "cors"; readonly checkpoint: Checkpoint }
+  | { readonly kind: "auth"; readonly checkpoints: ReadonlyArray<Checkpoint> };
+
+const authTimeoutCheckpoints = (rules: CheckerInput["rules"]): ReadonlyArray<Checkpoint> => {
+  switch (rules.authMetadata) {
+    case "split":
+      return [
+        probeTimeoutCheckpoint(rules, "5.12", points.oauthDiscovery.max),
+        probeTimeoutCheckpoint(rules, "5.13", points.protectedResource.max),
+        probeTimeoutCheckpoint(rules, "5.14", points.agentAuth.max),
+      ];
+    case "merged":
+      return [probeTimeoutCheckpoint(rules, agentAuthMetadataId, agentAuthMetadataMaxScore)];
+    default: {
+      const exhaustive: never = rules.authMetadata;
+      return exhaustive;
+    }
+  }
+};
+
 /**
  * 5.7 and the auth checkpoints. They probe the origin, so a page target gets
  * neither and sends no request.
@@ -143,15 +170,30 @@ const originCheckpoints = (
   const pageUrl = input.fetchResult.final_url;
   const authSignals = detectAuthSignals(input.headers, doc, pageUrl);
   // The CORS probe and the auth documents are independent fetches: run them at the same time.
-  return Effect.all(
-    {
-      cors: Effect.map(
-        checkCors(pageUrl, extractDomain(input.url), input.surfaces, input.apiEndpoint),
-        Arr.of,
-      ),
-      auth: authCheckpoints(input, baseUrl, authSignals),
-    },
-    { concurrency: "unbounded" },
+  return Effect.map(
+    runParallel<SecurityProbeOutput, Fetcher>(
+      [
+        Effect.map(
+          checkCors(pageUrl, extractDomain(input.url), input.surfaces, input.apiEndpoint),
+          (checkpoint): SecurityProbeOutput => ({ kind: "cors", checkpoint }),
+        ),
+        Effect.map(
+          authCheckpoints(input, baseUrl, authSignals),
+          (checkpoints): SecurityProbeOutput => ({ kind: "auth", checkpoints }),
+        ),
+      ],
+      securityProbeTimeout,
+    ),
+    ([corsResult, authResult]) => ({
+      cors:
+        corsResult?._tag === "Ok" && corsResult.value.kind === "cors"
+          ? [corsResult.value.checkpoint]
+          : [probeTimeoutCheckpoint(input.rules, "5.7", points.cors.max)],
+      auth:
+        authResult?._tag === "Ok" && authResult.value.kind === "auth"
+          ? authResult.value.checkpoints
+          : authTimeoutCheckpoints(input.rules),
+    }),
   );
 };
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as TestClock from "effect/testing/TestClock";
@@ -68,6 +69,60 @@ describe("discovery deadlines", () => {
       yield* TestClock.adjust("4 seconds");
       const result = yield* Fiber.join(fiber);
       expect(checkpoint(result, "1.14")).toMatchObject({ status: "pass", score: 10 });
+    }),
+  );
+
+  it.effect("a stalled robots.txt stops at 12 seconds on a site scan", () =>
+    Effect.gen(function* () {
+      const fiber = yield* Effect.forkChild(
+        runCheck("https://example.com", "", {}, { "https://example.com/robots.txt": Effect.never }),
+      );
+      yield* TestClock.adjust("12 seconds");
+      const result = yield* Fiber.join(fiber);
+      expect(checkpoint(result, "1.1").status).not.toBe("pass");
+    }),
+  );
+
+  it.effect("robots.txt delay counts inside the 12-second discovery deadline", () =>
+    Effect.gen(function* () {
+      const started = yield* Clock.currentTimeMillis;
+      const fiber = yield* Effect.forkChild(
+        runCheck(
+          "https://example.com",
+          '<html><body><a href="/.well-known/stalled.json">Agent resources</a></body></html>',
+          {},
+          {
+            "https://example.com/robots.txt": Effect.delay(Effect.succeed(robots()), "8 seconds"),
+            "https://example.com/.well-known/stalled.json": Effect.never,
+          },
+        ),
+      );
+      yield* TestClock.adjust("8 seconds");
+      yield* TestClock.adjust("4 seconds");
+      const result = yield* Fiber.join(fiber);
+      expect((yield* Clock.currentTimeMillis) - started).toBe(12_000);
+      expect(checkpoint(result, "1.1").status).toBe("pass");
+      expect(checkpoint(result, "1.9")).toMatchObject({
+        name: "Endpoint check timed out",
+        max_score: 10,
+      });
+    }),
+  );
+
+  it.effect("a stalled robots.txt stops at 12 seconds on a page scan", () =>
+    Effect.gen(function* () {
+      const fiber = yield* Effect.forkChild(
+        runCheck(
+          "https://example.com/article",
+          "",
+          {},
+          { "https://example.com/robots.txt": Effect.never },
+          { target: "page" },
+        ),
+      );
+      yield* TestClock.adjust("12 seconds");
+      const result = yield* Fiber.join(fiber);
+      expect(checkpoint(result, "1.2").status).toBe("skip");
     }),
   );
 });

@@ -879,7 +879,6 @@
     "fetchText https://blocked.fixture.test/.well-known/http-message-signatures-directory",
     "fetchText https://blocked.fixture.test/AGENTS.md",
     "fetchText https://blocked.fixture.test/ai.txt",
-    "fetchText https://blocked.fixture.test/auth.md",
     "fetchText https://blocked.fixture.test/robots.txt",
     "fetchTextSameOrigin https://blocked.fixture.test/.well-known/openapi",
     "fetchTextSameOrigin https://blocked.fixture.test/api-docs",
