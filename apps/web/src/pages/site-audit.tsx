@@ -105,6 +105,13 @@ const notices = {
     text: m.default_this_run_cannot_start_check_the_fee8e96e,
     retry: false,
   },
+  action_failed: {
+    page: "order",
+    tone: "danger",
+    title: m.default_your_private_audit_92018c14,
+    text: m.default_something_went_wrong_please_try_again_d3709005,
+    retry: false,
+  },
 } as const satisfies Record<
   string,
   {
@@ -193,6 +200,25 @@ export const NoticeFlash = ({
     </div>
   );
 };
+
+/** The card of an order that did not load, with a new load of the page. */
+export const OrderUnavailable = ({ href }: { readonly href: string }): ReactElement => (
+  <div role="alert">
+    <StateCard
+      tone="danger"
+      title={
+        <p className={stateTitleClass}>{m.default_could_not_load_report_please_try_9b8ec664()}</p>
+      }
+    >
+      <a
+        href={href}
+        className="self-start rounded-sm font-bold text-score-low-text underline decoration-1 underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+      >
+        {m.web_try_again_79dded10()}
+      </a>
+    </StateCard>
+  </div>
+);
 
 /** The calm notice of the acquisition page when checkout is paused. */
 export const CheckoutUnavailable = ({ locale }: { readonly locale: string }): ReactElement => (

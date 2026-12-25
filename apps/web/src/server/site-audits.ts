@@ -355,7 +355,7 @@ export const loadOffer = async (api: ApiFetcher): Promise<Loaded<Offer>> =>
   loaded(await call(api, "GET", "/offer", {}), isOffer);
 
 /** The view of an order for the token of the visitor. */
-export const loadOrder = async (
+const loadOrder = async (
   api: ApiFetcher,
   id: string,
   token: string | null,
@@ -369,6 +369,28 @@ export const loadOrder = async (
         }),
         isOrderView,
       );
+
+/** What the order page shows. */
+export type OrderLoad =
+  | { readonly kind: "view"; readonly view: OrderView }
+  /** No such order, or no right to see it: both give the same answer. */
+  | { readonly kind: "missing" }
+  /** The API Worker gave no usable answer. The order can exist. */
+  | { readonly kind: "unavailable" };
+
+/** The order page for the token of the browser of the request. */
+export const loadOrderPage = async (
+  api: ApiFetcher,
+  request: Request,
+  input: { readonly id: string; readonly reports: boolean },
+): Promise<OrderLoad> => {
+  const token = tokenFor(parseCookies(request.headers.get("cookie")), input.id);
+  const order = await loadOrder(api, input.id, token, input.reports);
+  if (order.ok) {
+    return { kind: "view", view: order.data };
+  }
+  return { kind: order.status === 404 ? "missing" : "unavailable" };
+};
 
 /** A checkout. The result is the hosted Stripe URL. */
 export const startCheckout = async (
@@ -446,15 +468,13 @@ export const redeemAccess = async (
     : { ok: false, status: response?.status ?? 503 };
 };
 
-/** The response of an export, as the API Worker sends it. */
-export const exportResponse = async (
+/** The response of an export, as the API Worker sends it. `null` when it gave none. */
+export const exportResponse = (
   api: ApiFetcher,
   id: string,
-  token: string | null,
+  token: string,
   format: string,
 ): Promise<Response | null> =>
-  token === null
-    ? null
-    : call(api, "GET", `/orders/${encodeURIComponent(id)}/export/${encodeURIComponent(format)}`, {
-        token,
-      });
+  call(api, "GET", `/orders/${encodeURIComponent(id)}/export/${encodeURIComponent(format)}`, {
+    token,
+  });
