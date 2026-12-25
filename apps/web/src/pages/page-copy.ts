@@ -56,3 +56,16 @@ type DeveloperPage = (typeof copy.developer)["isagentready"]["en"];
 /** The copy, the code examples and the probe commands of `DeveloperLive` for a site. */
 export const developerPage = (site: SiteKey, locale: Locale): DeveloperPage =>
   copy.developer[site][locale];
+
+type PageScanDocs = (typeof copy.developerPageScans)["en"] & {
+  readonly startCommand: string;
+  readonly latestCommand: string;
+};
+
+/** The page scan section of the developer page. WebMCP Audit has no page scans. */
+export const pageScanDocs = (site: SiteKey, locale: Locale): PageScanDocs | null => {
+  const { startCommand, latestCommand } = copy.developerPageScans;
+  return site === "isagentready"
+    ? { ...copy.developerPageScans[locale], startCommand, latestCommand }
+    : null;
+};
