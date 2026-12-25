@@ -150,6 +150,7 @@ export const fixedReasonCodes: ReadonlyArray<string> = [
   "nlweb_results_not_schema_org",
   "no_pricing_signal",
   "not_measured_timeout",
+  "not_measured_unstable_response",
   "not_measured_unsupported",
   "oauth_discovery_incomplete",
   "oauth_discovery_missing",

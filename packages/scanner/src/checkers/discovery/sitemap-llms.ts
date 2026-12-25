@@ -4,7 +4,12 @@
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
-import type { CheckerRules } from "../../checker-rules.ts";
+import {
+  type CheckerRules,
+  notMeasuredCheckpoint,
+  type ProbeFault,
+  probeFaultOf,
+} from "../../checker-rules.ts";
 import type { Checkpoint } from "../../checkpoint.ts";
 import { downcase, trim } from "../../elixir.ts";
 import type { Fetcher, TextResult } from "../../fetcher.ts";
@@ -79,6 +84,7 @@ type SitemapSearch =
       readonly reasons: ReadonlyArray<SitemapReason>;
     }
   | { readonly kind: "unread"; readonly url: string; readonly cause: UnreadCause }
+  | { readonly kind: "fault"; readonly url: string; readonly fault: ProbeFault }
   | { readonly kind: "not_found" };
 
 /** Why the scanner did not read a sitemap that can be valid. */
@@ -178,6 +184,7 @@ const missingSitemap = (checked: ReadonlyArray<string>, domain: string): Checkpo
 const searchRank = (result: SitemapSearch): number => {
   switch (result.kind) {
     case "not_found":
+    case "fault":
       return 0;
     case "invalid":
       return isStructural(result.reasons) ? 1 : 2;
@@ -218,12 +225,15 @@ const sitemapCandidate = (
   Effect.gen(function* () {
     const response = yield* guardedText(url);
     if (!response.ok) {
-      return rule === "protocol" && isTooLarge(response.error)
-        ? { kind: "unread", url, cause: "too_large" }
-        : { kind: "not_found" };
+      if (rule === "protocol" && isTooLarge(response.error)) {
+        return { kind: "unread", url, cause: "too_large" };
+      }
+      const fault = probeFaultOf(response);
+      return fault === undefined ? { kind: "not_found" } : { kind: "fault", url, fault };
     }
     if (response.value.status !== 200) {
-      return { kind: "not_found" };
+      const fault = probeFaultOf(response);
+      return fault === undefined ? { kind: "not_found" } : { kind: "fault", url, fault };
     }
     const verified = yield* verifySitemapResponse(baseUrl, url, response.value, rule);
     return verified.ok
@@ -237,7 +247,9 @@ const sitemapCandidate = (
  * answer keeps the previous result. The rule `elixir` keeps the last invalid
  * sitemap. The rule `protocol` keeps the first of the best ones, and a web
  * page at a path that robots.txt does not name is no sitemap. Under that rule
- * a sitemap above the size limit of the scanner is not read.
+ * a sitemap above the size limit of the scanner is not read. When the final
+ * result is `not_found` and at least one candidate had a probe fault, the
+ * first faulted candidate decides.
  */
 const searchSitemaps = (
   baseUrl: string,
@@ -247,10 +259,17 @@ const searchSitemaps = (
 ): Effect.Effect<SitemapSearch, never, Fetcher> =>
   Effect.gen(function* () {
     let result: SitemapSearch = { kind: "not_found" };
+    let firstFault: { readonly url: string; readonly fault: ProbeFault } | undefined = undefined;
     for (const url of urls) {
       const candidate = yield* sitemapCandidate(baseUrl, url, declared, rule);
       if (candidate.kind === "found") {
         return candidate;
+      }
+      if (candidate.kind === "fault") {
+        if (firstFault === undefined) {
+          firstFault = { url: candidate.url, fault: candidate.fault };
+        }
+        continue;
       }
       const replaces: boolean =
         rule === "elixir"
@@ -258,7 +277,9 @@ const searchSitemaps = (
           : searchRank(candidate) > searchRank(result);
       result = replaces ? candidate : result;
     }
-    return result;
+    return result.kind === "not_found" && firstFault !== undefined
+      ? { kind: "fault", url: firstFault.url, fault: firstFault.fault }
+      : result;
   });
 
 /**
@@ -273,6 +294,32 @@ const withForeign = (result: SitemapSearch, url: string): SitemapSearch => {
   return noSitemap ? { kind: "unread", url, cause: "other_origin" } : result;
 };
 
+const sitemapCheckpoint = (
+  result: SitemapSearch,
+  urls: ReadonlyArray<string>,
+  declared: ReadonlySet<string>,
+  domain: string,
+  texts: CheckerRules["evidenceTexts"],
+  probeTimeout: CheckerRules["probeTimeout"],
+): Checkpoint => {
+  switch (result.kind) {
+    case "found":
+      return foundSitemap(result.url, result.evidence, declared.has(result.url));
+    case "invalid":
+      return invalidSitemap(result.url, result.reasons, domain, texts);
+    case "unread":
+      return unreadSitemap(result.url, result.cause);
+    case "fault":
+      return notMeasuredCheckpoint({ probeTimeout }, missingSitemap(urls, domain), result.fault);
+    case "not_found":
+      return missingSitemap(urls, domain);
+    default: {
+      const exhaustive: never = result;
+      return exhaustive;
+    }
+  }
+};
+
 /** `check_sitemap/5`: checkpoint 1.3 on the origin of the final home page URL. */
 export const checkSitemap = (
   baseUrl: string,
@@ -281,6 +328,7 @@ export const checkSitemap = (
   domain: string,
   texts: CheckerRules["evidenceTexts"] = "elixir",
   rule: CheckerRules["sitemap"] = "elixir",
+  probeTimeout: CheckerRules["probeTimeout"] = "fail",
 ): Effect.Effect<Checkpoint, never, Fetcher> =>
   Effect.gen(function* () {
     const body = sameOrigin(baseUrl, requestedBaseUrl)
@@ -291,20 +339,7 @@ export const checkSitemap = (
     const found = yield* searchSitemaps(baseUrl, urls, declared, rule);
     const [foreign] = rule === "protocol" ? foreignSitemapUrls(baseUrl, body) : [];
     const result = foreign === undefined ? found : withForeign(found, foreign);
-    switch (result.kind) {
-      case "found":
-        return foundSitemap(result.url, result.evidence, declared.has(result.url));
-      case "invalid":
-        return invalidSitemap(result.url, result.reasons, domain, texts);
-      case "unread":
-        return unreadSitemap(result.url, result.cause);
-      case "not_found":
-        return missingSitemap(urls, domain);
-      default: {
-        const exhaustive: never = result;
-        return exhaustive;
-      }
-    }
+    return sitemapCheckpoint(result, urls, declared, domain, texts, probeTimeout);
   });
 
 // ── 1.4 llms.txt ──────────────────────────────────────────────────────────

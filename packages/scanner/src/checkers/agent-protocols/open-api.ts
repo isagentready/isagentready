@@ -31,7 +31,7 @@ import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import * as Yaml from "effect/encoding/Yaml";
-import { type CheckerRules, notMeasuredTimeout } from "../../checker-rules.ts";
+import { type CheckerRules, notMeasuredTimeout, probeFaultOf } from "../../checker-rules.ts";
 import { type Checkpoint, type CheckpointReference, reasonCode } from "../../checkpoint.ts";
 import { round, trim } from "../../elixir.ts";
 import type { FetchError } from "../../fetch-errors.ts";
@@ -564,7 +564,7 @@ const classifyDocument = (body: string, url: string): OpenApiDiscovery => {
 type DocumentFailure = "other_origin" | "redirect_refused" | "timeout" | "no_document";
 
 const failureOf = (error: FetchError): DocumentFailure => {
-  if (error._tag === "@isagentready/scanner/TransportError" && error.reason === "timeout") {
+  if (probeFaultOf({ ok: false, error }) === "timeout") {
     return "timeout";
   }
   return error._tag === "@isagentready/scanner/RequestRefused" &&
@@ -595,18 +595,26 @@ const readDocument = (
   });
 
 /** 4.5 on the fixed paths. The first document ends the search. */
-const fixedPathCheck = (baseUrl: string): Probe<OpenApiDiscovery> =>
+const fixedPathCheck = (
+  baseUrl: string,
+  probeTimeout: CheckerRules["probeTimeout"],
+): Probe<OpenApiDiscovery> =>
   Effect.gen(function* () {
+    let timedOut = false;
     for (const path of openapiPaths) {
       const found = yield* readDocument(baseUrl, baseUrl + path);
       if (found === "other_origin") {
         return notFound;
       }
+      if (found === "timeout") {
+        timedOut = true;
+        continue;
+      }
       if (typeof found !== "string") {
         return found;
       }
     }
-    return notFound;
+    return timedOut && probeTimeout === "not_measured" ? tooSlow : notFound;
   });
 
 /** At most this number of catalog descriptions cause a request. */
@@ -701,13 +709,14 @@ const catalogCheck = (baseUrl: string): Probe<OpenApiDiscovery | undefined> =>
 export const openApiCheck = (
   baseUrl: string,
   discovery: CheckerRules["openApiDiscovery"] = "fixed_paths",
+  probeTimeout: CheckerRules["probeTimeout"] = "fail",
 ): Probe<OpenApiDiscovery> =>
   Effect.gen(function* () {
     const fetcher = yield* Fetcher;
     if (!fetcher.supports("fetchTextSameOrigin")) {
       return notFound;
     }
-    const fixed = yield* fixedPathCheck(baseUrl);
+    const fixed = yield* fixedPathCheck(baseUrl, probeTimeout);
     return fixed.json !== null || discovery === "fixed_paths"
       ? fixed
       : ((yield* catalogCheck(baseUrl)) ?? fixed);
