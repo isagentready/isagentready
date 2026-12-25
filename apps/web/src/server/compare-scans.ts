@@ -9,6 +9,7 @@ import {
   isWebMcpHost,
   noticeQuery,
   startNotice,
+  type StartNotice,
 } from "./compare-request.ts";
 import { workerEnv } from "./env.ts";
 import { internalApi } from "./internal-api.ts";
@@ -34,12 +35,16 @@ const refusal = (request: Request, locale: "en" | "nl"): Response | null => {
     : null;
 };
 
+type ApiClient = ReturnType<typeof createApiClient>;
+type CompareView = Extract<
+  Awaited<ReturnType<ApiClient["comparePage"]>>,
+  { readonly ok: true }
+>["data"];
+
 /** The sides whose latest scan is missing, failed or canceled. */
-const startable = (view: Awaited<ReturnType<ReturnType<typeof createApiClient>["comparePage"]>>) =>
-  view.ok && view.data.state === "pending"
-    ? [view.data.a, view.data.b].filter((side) =>
-        ["none", "failed", "canceled"].includes(side.status),
-      )
+const startable = (view: CompareView) =>
+  view.state === "pending"
+    ? [view.a, view.b].filter((side) => ["none", "failed", "canceled"].includes(side.status))
     : [];
 
 export const startScans = async (
@@ -54,13 +59,22 @@ export const startScans = async (
   }
   const env = workerEnv();
   const pages = createApiClient(internalApi(env));
-  const sides = startable(await pages.comparePage(compareApiPath({ locale, a, b })));
+  const back = (notice: StartNotice | null): Response =>
+    new Response(null, {
+      status: 303,
+      headers: {
+        location: `/${locale}/compare/${encodeURIComponent(a)}/${encodeURIComponent(b)}${noticeQuery(notice)}`,
+      },
+    });
+  const page = await pages.comparePage(compareApiPath({ locale, a, b }));
+  if (!page.ok) {
+    // The sides are not known, so no scan starts.
+    return back({ kind: "failed" });
+  }
   const client = request.headers.get("cf-connecting-ip") ?? "";
   const api = createApiClient(env.API);
-  const results = await Promise.all(sides.map((side) => api.startScanStatus(side.domain, client)));
-  const back = `/${locale}/compare/${encodeURIComponent(a)}/${encodeURIComponent(b)}`;
-  return new Response(null, {
-    status: 303,
-    headers: { location: `${back}${noticeQuery(startNotice(results))}` },
-  });
+  const results = await Promise.all(
+    startable(page.data).map((side) => api.startScanStatus(side.domain, client)),
+  );
+  return back(startNotice(results));
 };
