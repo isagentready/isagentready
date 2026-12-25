@@ -7,6 +7,9 @@ import type { ApiFetcher } from "./internal-api.ts";
 /** The age at which an answer gets a refresh. */
 const REFRESH_AFTER_MS = 30_000;
 
+/** The longest time that a page waits for the first answer. */
+const FIRST_ANSWER_MS = 1_000;
+
 const BENCHMARK_URL = "https://api.internal/pages/en/benchmarks/state-of-agent-ready-web";
 
 const field = (value: unknown, key: string): unknown =>
@@ -37,11 +40,24 @@ interface FlagRequest {
   readonly now: number;
 }
 
+/** The result of the work, or `late` when it takes longer than `ms`. */
+const within = async <A>(work: Promise<A>, ms: number): Promise<A | "late"> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<"late">((resolve) => {
+    timer = setTimeout(() => resolve("late"), ms);
+  });
+  const first = await Promise.race([work, late]);
+  clearTimeout(timer);
+  return first;
+};
+
 /**
  * The flag with its memory. Only a request of an isolate without an answer waits for the API
- * Worker. A later request gets the last answer at once. When that answer is old, one request also
- * starts a refresh, which can end after its response. Requests do not share a promise: workerd
- * refuses the I/O of another request.
+ * Worker, and at most 1 second: a slow API Worker must not stop a page that does not need it.
+ * After that second the flag counts as not published until an answer arrives. A later request
+ * gets the last answer at once. When that answer is old, one request also starts a refresh, which
+ * can end after its response. Requests do not share a promise: workerd refuses the I/O of another
+ * request.
  */
 export const makeBenchmarkFlag = (): ((request: FlagRequest) => Promise<boolean>) => {
   let known: { readonly published: boolean; readonly askedAt: number } | null = null;
@@ -55,10 +71,23 @@ export const makeBenchmarkFlag = (): ((request: FlagRequest) => Promise<boolean>
     return known?.published ?? false;
   };
 
-  return async ({ internal, waitUntil, now }) => {
-    if (known === null) {
-      return load(internal, now);
+  const firstAnswer = async ({ internal, waitUntil, now }: FlagRequest): Promise<boolean> => {
+    const loading = load(internal, now);
+    const answer = await within(loading, FIRST_ANSWER_MS);
+    if (answer !== "late") {
+      return answer;
     }
+    waitUntil(loading);
+    // Another request can have the answer by now.
+    known ??= { published: false, askedAt: now };
+    return known.published;
+  };
+
+  return async (request) => {
+    if (known === null) {
+      return firstAnswer(request);
+    }
+    const { internal, waitUntil, now } = request;
     const { published, askedAt } = known;
     if (now >= askedAt + REFRESH_AFTER_MS) {
       // The new time stops a second refresh. A refresh that fails keeps the last answer.
