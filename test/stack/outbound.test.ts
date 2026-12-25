@@ -138,6 +138,7 @@ test(
       {
         method: "GET",
         target: "ownership-file.relay.fixture.test/.well-known/isagentready-verification.txt",
+        headers: { "user-agent": "IsAgentReady/1.0 (+https://isagentready.com)" },
       },
     ]);
     expect(to("callback-check")[0]?.headers["webhook-signature"]).toMatch(/^v1,/);

@@ -76,6 +76,26 @@ describe("Ownership recheck", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
+  it.effect("sends the IsAgentReady audit user agent on file proof requests", () =>
+    Effect.gen(function* () {
+      const harness = yield* Harness;
+      const { site } = yield* verifiedSite("ua-recheck.example.com");
+      yield* TestClock.setTime(NOW);
+      yield* recheckOwnership(site.id);
+      const consumed = yield* setupSession("ua-setup.example.com");
+      const id = yield* sessionId(consumed.sessionToken);
+      yield* selectProofMethod({ sessionId: id, method: "file" });
+      yield* Effect.flip(verifyPendingSetup(id));
+      const requests = yield* Ref.get(harness.requests);
+      expect(requests).toHaveLength(2);
+      for (const request of requests) {
+        expect(request.options?.headers).toEqual([
+          ["user-agent", "IsAgentReady/1.0 (+https://isagentready.com)"],
+        ]);
+      }
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("counts a wrong or a wildcard record as a failure, and an outage as none", () =>
     Effect.gen(function* () {
       const harness = yield* Harness;

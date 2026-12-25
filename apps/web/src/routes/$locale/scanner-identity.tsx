@@ -71,9 +71,9 @@ const Value = ({
   </>
 );
 
-const codeTerms = /(\/\.well-known\/\S+\.txt|mint\/\d+\.\d+\.\d+|\/favicon\.ico)/u;
+const codeTerms = /(\/\.well-known\/\S+\.txt|\/favicon\.ico)/u;
 
-/** A text with its paths and its user agent in the code font. */
+/** A text with its paths in the code font. */
 const CodeTerms = ({ text }: { readonly text: string }): ReactElement => (
   <>
     {text.split(codeTerms).map((part, index) =>

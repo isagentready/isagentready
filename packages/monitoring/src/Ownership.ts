@@ -15,6 +15,7 @@ import type { SiteEvent, SiteProof } from "@isagentready/db/MonitoringAccessFlow
 import type { MonitoredSiteRow } from "@isagentready/db/Rows";
 import type { TransportOptions, TransportResponse } from "@isagentready/outbound-transport";
 import type { RequestError } from "@isagentready/outbound-transport/errors";
+import { auditUserAgent } from "@isagentready/scanner/identity";
 import { hmacSha256, utf8 } from "./Crypto.ts";
 import type { ProofFailureReason } from "./Errors.ts";
 import { opaqueKey } from "./EventData.ts";
@@ -37,9 +38,11 @@ export const PROOF_RESPONSE_LIMIT = 16_384;
 
 /**
  * The transport options of a proof request: no redirect, no retry, short
- * timeouts and a small body. Port of the options of `verify_stored_ownership/5`.
+ * timeouts, a small body, and the IsAgentReady audit user agent. Port of the
+ * options of `verify_stored_ownership/5`.
  */
 export const PROOF_REQUEST_OPTIONS: TransportOptions = {
+  headers: [["user-agent", auditUserAgent]],
   maxBodySize: PROOF_RESPONSE_LIMIT,
   maxRedirects: 0,
   maxRetries: 0,

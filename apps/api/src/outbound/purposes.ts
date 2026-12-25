@@ -91,7 +91,7 @@ export const PURPOSE_LIMITS: Readonly<Record<OutboundPurpose, PurposeLimits>> = 
     method: "GET",
     validateUrl: false,
     schemes: ["https:"],
-    headers: [],
+    headers: ["user-agent"],
     connectTimeoutMillis: 3_000,
     receiveTimeoutMillis: 5_000,
     totalTimeoutMillis: 10_000,

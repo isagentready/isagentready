@@ -21,7 +21,7 @@ The public page `/en/scanner-identity` shows the values and a list of changes. T
 | --- | --- | --- | --- |
 | Scan | `NodeHttpClient` in the scan runner | `scannerUserAgent` | `scannerJa4`, or `scannerJa4WithoutSni` for an IPv4 address |
 | Direct request of a site audit | `NodeHttpClient` in the audit runner | `auditUserAgent` | The same |
-| Ownership check of monitoring (`PROOF_PATH`) | `NodeHttpClient` in the outbound runner | `mint/1.11.0`, the default of `Http1Request.ts` | The same |
+| Ownership check of monitoring (`PROOF_PATH`) | `NodeHttpClient` in the outbound runner | `auditUserAgent` | The same |
 | Favicon fallback (`https://<host>/favicon.ico`) | `FetchHttpClient` in the API Worker | None of ours | The fingerprint of Cloudflare |
 
 Node sends no SNI for an IP address (RFC 6066). `NodeHttpClient` checks the host of the URL with `isIP`. An IPv4 address in standard notation, such as `192.0.2.10`, then gives JA4 with `i` in place of `d` and one extension less. A shortened form, such as `127.0.1`, is not an IP for `isIP`, so the client sends it as SNI and the JA4 has `d`. A request over plain HTTP has no JA4.
