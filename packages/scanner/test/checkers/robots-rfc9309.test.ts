@@ -76,7 +76,9 @@ describe("the groups of robots.txt", () => {
   it("reads no agent from an empty user-agent line", () => {
     expect(parseRobotsBlocks("User-agent:\nDisallow: /", "rfc9309").size).toBe(0);
     const body = lines("User-agent: *", "Disallow: /a", "User-agent:", "Disallow: /");
-    expect([...parseRobotsBlocks(body, "rfc9309")]).toEqual([["*", [["disallow", "/a"]]]]);
+    const blocks = parseRobotsBlocks(body, "rfc9309");
+    expect([...blocks.keys()]).toEqual(["*"]);
+    expect(blocks.get("*")).toEqual([["disallow", "/a"]]);
   });
 
   it.effect("ends a line at a CR", () =>
