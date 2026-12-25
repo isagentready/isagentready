@@ -649,6 +649,81 @@ describe("4.17 OpenAPI actionability quality", () => {
     expect(bindings(checkpoint)["typed_inputs"]).toBe("1");
   });
 
+  const swagger = (operation: JsonObject): JsonObject => ({
+    swagger: "2.0",
+    paths: { "/items": { post: { operationId: "x", summary: "Items", ...operation } } },
+    definitions: { Item: { type: "object", description: "One item" } },
+  });
+
+  it("reads the types of a Swagger 2.0 document from their own fields", () => {
+    const item = { $ref: "#/definitions/Item" };
+    const checkpoint = openApiQuality(
+      swagger({
+        parameters: [
+          { name: "q", in: "query", type: "string" },
+          { name: "body", in: "body", schema: item },
+        ],
+        responses: {
+          "200": { description: "The items", schema: { type: "array", items: item } },
+          "400": { description: "Bad request" },
+        },
+      }),
+      specUrl,
+    );
+    expect(checkpoint).toMatchObject({ status: "pass", score: 15, observed: { issues: [] } });
+  });
+
+  it("finds a Swagger 2.0 parameter without a type and a response without a schema", () => {
+    const checkpoint = openApiQuality(
+      swagger({
+        parameters: [{ name: "q", in: "query" }],
+        responses: { "200": { description: "The items" } },
+      }),
+      specUrl,
+    );
+    expect(checkpoint.observed).toMatchObject({ typed_inputs: 0, response_schemas: 0 });
+  });
+
+  it.each<readonly [string, JsonObject, string]>([
+    ["a list of types", { schema: { type: ["string", "null"] } }, "1"],
+    ["a constant", { schema: { const: "a" } }, "1"],
+    ["an empty list of types", { schema: { type: [] } }, "0"],
+    ["a list without a type name", { schema: { type: [1, ""] } }, "0"],
+    ["the Swagger 2.0 field", { type: "string" }, "0"],
+  ])("reads an OpenAPI 3.1 parameter with %s", (_name, parameter, typed) => {
+    const checkpoint = openApiQuality(
+      {
+        openapi: "3.1.0",
+        paths: { "/items": { get: { parameters: [{ name: "q", in: "query", ...parameter }] } } },
+      },
+      specUrl,
+    );
+    expect(bindings(checkpoint)["typed_inputs"]).toBe(typed);
+  });
+
+  it.each<readonly [string, JsonObject, string]>([
+    ["3.1.0", { type: ["bogus"] }, "0"],
+    ["3.1.0", { type: ["string", 42] }, "0"],
+    ["3.1.0", { type: ["string", "string"] }, "0"],
+    ["3.2.0", { type: ["string", "null"] }, "1"],
+    ["3.0.4", { type: ["string", "null"] }, "0"],
+    ["3.0.4", { const: "a" }, "0"],
+    ["3.0.4", { type: "string" }, "1"],
+  ])("reads the schema of OpenAPI %s by its own version: %j", (openapi, schema, typed) => {
+    const parameters = [{ name: "q", in: "query", schema }];
+    const checkpoint = openApiQuality(
+      { openapi, paths: { "/items": { get: { parameters } } } },
+      specUrl,
+    );
+    expect(bindings(checkpoint)["typed_inputs"]).toBe(typed);
+  });
+
+  it("asks for a schema on a Swagger 2.0 body parameter", () => {
+    const parameters = [{ name: "body", in: "body", type: "string" }];
+    const checkpoint = openApiQuality(swagger({ parameters }), specUrl);
+    expect(bindings(checkpoint)["typed_inputs"]).toBe("0");
+  });
+
   it("resolves reusable operation parameters before scoring typed inputs", () => {
     const checkpoint = openApiQuality(
       {

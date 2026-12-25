@@ -48,6 +48,8 @@ export const changelog202701: ChangelogEntry = {
     "ia.soft-404",
     "ia.trust-pages",
     "ia.openapi",
+    "ia.openapi-quality",
+    "ia.openapi-live",
     "ia.interactive-surface-coverage",
     "ia.mcp-server-card",
     "ia.mcp-live",

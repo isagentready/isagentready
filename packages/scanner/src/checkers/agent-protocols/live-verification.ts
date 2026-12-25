@@ -261,7 +261,37 @@ const isSafeGet = (
       (jsonField(parameter, "required") ?? false) !== true && jsonField(parameter, "in") !== "path",
   );
 
-const operationServer = (
+const siteAddress = /^([a-z]+):\/\/([^/?#]*)/i;
+
+/** Swagger 2.0 knows four schemes: `http`, `https`, `ws` and `wss`. */
+const maxSwaggerSchemes = 4;
+
+/**
+ * The server URL of a Swagger 2.0 operation: `schemes`, `host` and `basePath`.
+ * The operation can replace the `schemes` of the document. An absent `host`
+ * or `schemes` is that of the scanned site. `undefined` stands for a `host`
+ * or `basePath` that is no string.
+ */
+const swaggerServer = (
+  baseUrl: string,
+  spec: JsonObject,
+  operation: JsonObject,
+): string | undefined => {
+  const host = fieldOr(spec, "host", "");
+  const basePath = fieldOr(spec, "basePath", "");
+  if (typeof host !== "string" || typeof basePath !== "string") {
+    return undefined;
+  }
+  const [, siteScheme = "https", siteHost = ""] = siteAddress.exec(baseUrl) ?? [];
+  const listed = wrap(jsonField(operation, "schemes") ?? jsonField(spec, "schemes"));
+  const schemes = Arr.filter(Arr.take(listed, maxSwaggerSchemes), isNonEmpty);
+  const scheme = Arr.contains(schemes, siteScheme) ? siteScheme : (schemes[0] ?? siteScheme);
+  const path = Str.startsWith(basePath, "/") ? basePath : `/${basePath}`;
+  return `${scheme}://${host === "" ? siteHost : host}${path}`;
+};
+
+/** The first server URL of an OpenAPI 3 operation. */
+const openApiServer = (
   baseUrl: string,
   spec: JsonObject,
   pathItem: JsonObject,
@@ -281,6 +311,16 @@ const operationServer = (
   const url = server === undefined ? undefined : jsonField(server, "url");
   return typeof url === "string" && !Str.includes(url, "{") ? url : undefined;
 };
+
+const operationServer = (
+  baseUrl: string,
+  spec: JsonObject,
+  pathItem: JsonObject,
+  operation: JsonObject,
+): string | undefined =>
+  jsonField(spec, "swagger") === "2.0"
+    ? swaggerServer(baseUrl, spec, operation)
+    : openApiServer(baseUrl, spec, pathItem, operation);
 
 /** `join_url_paths/2`: the server path and the operation path with one slash. */
 const joinUrlPaths = (basePath: string | undefined, operationPath: string): string => {
@@ -400,12 +440,54 @@ const responseClass = (status: number | null): string => {
     : "unknown";
 };
 
-/** The media type of a `Content-Type` value, lowercased. */
-const mediaType = (headers: Headers): string => {
-  const type = headers["content-type"] ?? "";
-  const separator = Str.indexOf(";")(type);
-  return downcase(trim(Option.isSome(separator) ? Str.slice(type, 0, separator.value) : type));
+interface MediaType {
+  /** The type and the subtype, lowercased. */
+  readonly essence: string;
+  readonly parameters: ReadonlyMap<string, string>;
+}
+
+/** A parameter value without quotes and escapes. Only `charset` ignores the case. */
+const parameterValue = (name: string, raw: string): string => {
+  const value = Str.startsWith(raw, '"')
+    ? Str.replace(Str.replace(raw, /^"|"$/g, ""), /\\(.)/g, "$1")
+    : raw;
+  return name === "charset" ? downcase(value) : value;
 };
+
+const readMediaType = (text: string): MediaType => {
+  const [essence, ...parameters] = Str.split(text, ";");
+  return {
+    essence: downcase(trim(essence)),
+    parameters: new Map(
+      Arr.map(parameters, (parameter) => {
+        const [key, ...rest] = Str.split(parameter, "=");
+        const name = downcase(trim(key));
+        return [name, parameterValue(name, trim(Arr.join(rest, "=")))] as const;
+      }),
+    ),
+  };
+};
+
+// Two runs of token characters (RFC 9110, section 5.6.2) around one slash: linear.
+const completeMediaType = /^[!#$%&'*+.^`|~\w-]+\/[!#$%&'*+.^`|~\w-]+$/;
+
+const matchesRange = (range: string, actual: string): boolean =>
+  range === "*/*" ||
+  range === actual ||
+  (Str.endsWith(range, "/*") && Str.startsWith(actual, Str.slice(range, 0, -1)));
+
+/**
+ * Whether a response has a documented media type. A key of `content` is a
+ * media type or a range, for example `application/*`. A parameter counts only
+ * when both sides give it: a server can leave out `charset`.
+ */
+const matchesMediaType = (documented: MediaType, actual: MediaType): boolean =>
+  completeMediaType.test(actual.essence) &&
+  matchesRange(documented.essence, actual.essence) &&
+  Arr.every(
+    [...documented.parameters],
+    ([name, value]) => (actual.parameters.get(name) ?? value) === value,
+  );
 
 const responseMatchesSpec = (
   response: PageResult,
@@ -426,8 +508,8 @@ const responseMatchesSpec = (
   if (types.length === 0) {
     return true;
   }
-  const actual = mediaType(response.headers);
-  return Arr.some(types, (type) => downcase(type) === actual);
+  const actual = readMediaType(response.headers["content-type"] ?? "");
+  return Arr.some(types, (type) => matchesMediaType(readMediaType(type), actual));
 };
 
 interface ObservedResponse {

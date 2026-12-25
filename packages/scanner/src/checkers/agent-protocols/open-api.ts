@@ -738,6 +738,39 @@ const actionabilityExample = `{
   }
 }`;
 
+/** Swagger 2.0 keeps types, response schemas and shared schemas in other fields than OpenAPI 3. */
+const isSwagger2 = (json: JsonObject): boolean => jsonField(json, "swagger") === "2.0";
+
+/** The schemas of OpenAPI 3.1 and later follow JSON Schema 2020-12. */
+const hasJsonSchema2020 = (json: JsonObject): boolean => {
+  const version = jsonField(json, "openapi");
+  return typeof version === "string" && !Str.startsWith(version, "3.0");
+};
+
+const jsonSchemaTypes: ReadonlySet<JsonValue> = new Set([
+  "array",
+  "boolean",
+  "integer",
+  "null",
+  "number",
+  "object",
+  "string",
+]);
+
+/** A list of different JSON Schema type names. The length test comes first, so a long list costs nothing. */
+const isTypeList = (type: JsonValue | undefined): boolean =>
+  isJsonArray(type) &&
+  type.length > 0 &&
+  type.length <= jsonSchemaTypes.size &&
+  new Set(type).size === type.length &&
+  Arr.every(type, (name) => jsonSchemaTypes.has(name));
+
+/** `type` is a type name, or from OpenAPI 3.1 also a list of type names. */
+const hasTypeName = (schema: JsonObject, json: JsonObject): boolean => {
+  const type = jsonField(schema, "type");
+  return isNonEmpty(type) || (hasJsonSchema2020(json) && isTypeList(type));
+};
+
 /** `typed_schema?/2`. */
 const isTypedSchema = (schema: JsonValue | undefined, json: JsonObject): boolean => {
   if (!isJsonObject(schema)) {
@@ -746,7 +779,8 @@ const isTypedSchema = (schema: JsonValue | undefined, json: JsonObject): boolean
   const resolved = resolveObject(schema, json);
   return (
     resolved !== undefined &&
-    (isNonEmpty(jsonField(resolved, "type")) ||
+    (hasTypeName(resolved, json) ||
+      (hasJsonSchema2020(json) && hasKey(resolved, "const")) ||
       Arr.some(["oneOf", "anyOf", "allOf", "enum", "items", "properties"], (key) =>
         hasKey(resolved, key),
       ))
@@ -777,6 +811,9 @@ const parameterHasTypedInput = (parameter: JsonValue, json: JsonObject): boolean
   }
   if (hasKey(resolved, "schema")) {
     return isTypedSchema(jsonField(resolved, "schema"), json);
+  }
+  if (isSwagger2(json)) {
+    return jsonField(resolved, "in") !== "body" && hasTypeName(resolved, json);
   }
   const content = jsonField(resolved, "content");
   return isJsonObject(content) && contentHasSchema(content, json);
@@ -811,8 +848,11 @@ const documentsSuccess = (json: JsonObject, status: string, response: JsonObject
   if (resolved === undefined) {
     return false;
   }
-  return status === "204"
-    ? isNonEmpty(jsonField(resolved, "description"))
+  if (status === "204") {
+    return isNonEmpty(jsonField(resolved, "description"));
+  }
+  return isSwagger2(json)
+    ? isTypedSchema(jsonField(resolved, "schema"), json)
     : contentHasSchema(fieldOr(resolved, "content", {}), json);
 };
 
@@ -862,7 +902,8 @@ const propertiesDescribed = (schema: JsonObject): boolean => {
 
 const reusableSchemaQuality = (json: JsonObject): number => {
   const components = jsonField(json, "components");
-  const schemas = isJsonObject(components) ? jsonField(components, "schemas") : undefined;
+  const componentSchemas = isJsonObject(components) ? jsonField(components, "schemas") : undefined;
+  const schemas = isSwagger2(json) ? jsonField(json, "definitions") : componentSchemas;
   if (!isJsonObject(schemas) || Rec.isEmptyRecord(schemas)) {
     return 0;
   }
