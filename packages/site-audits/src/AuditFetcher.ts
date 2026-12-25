@@ -176,7 +176,7 @@ export const robotsRefusal = (robots: AuditRobots, url: string): RequestRefused 
     case "unavailable":
       return refuse("robots_unavailable");
     case "available":
-      return effectiveRobotAccess(robots.rules, parseUri(url).path ?? "/") === "allow"
+      return effectiveRobotAccess(robots.rules, parseUri(url).path ?? "/", "rfc9309") === "allow"
         ? undefined
         : refuse("robots_excluded");
   }

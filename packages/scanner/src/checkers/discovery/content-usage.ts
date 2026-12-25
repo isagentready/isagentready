@@ -13,12 +13,14 @@ import {
   type RobotBlocks,
   type RobotRule,
   effectiveRobotAccess,
-  isValidProductToken,
   parseRobotsBlocks,
   parseRobotsRecord,
   robotGroupForAgent,
   robotMatchTarget,
   robotPathMatch,
+  robotsLineAgent,
+  robotsLines,
+  type RobotsReading,
 } from "../../helpers.ts";
 import { parseDictionary } from "../../structured-fields.ts";
 import { aiUserAgents, decideOnce, newWorkBudget, pageAccess } from "./robots.ts";
@@ -126,10 +128,16 @@ const addAgent = (state: UsageCollector, value: string): void => {
 };
 
 /** One record of `collect_content_usage/4`. */
-const collectRecord = (state: UsageCollector, label: string, value: string): void => {
+const collectRecord = (
+  state: UsageCollector,
+  label: string,
+  value: string,
+  reading: RobotsReading,
+): void => {
   if (label === "user-agent") {
-    if (isValidProductToken(value)) {
-      addAgent(state, value);
+    const agent = robotsLineAgent(value, reading);
+    if (agent !== undefined) {
+      addAgent(state, agent);
     }
     return;
   }
@@ -145,12 +153,15 @@ const collectRecord = (state: UsageCollector, label: string, value: string): voi
 };
 
 /** `parse_robots_content_usage/1` with `collect_content_usage/4`. */
-const robotsUsageEntries = (body: string | null): ReadonlyArray<UsageEntry> => {
+const robotsUsageEntries = (
+  body: string | null,
+  reading: RobotsReading,
+): ReadonlyArray<UsageEntry> => {
   const state: UsageCollector = { entries: [], agents: undefined, rulesStarted: false };
-  for (const line of body === null ? [] : Str.split(body, "\n")) {
+  for (const line of body === null ? [] : robotsLines(body, reading)) {
     const record = parseRobotsRecord(Str.split(line, "#")[0] ?? "");
     if (record.kind === "record") {
-      collectRecord(state, record.label, record.value);
+      collectRecord(state, record.label, record.value, reading);
     }
   }
   return state.entries;
@@ -200,18 +211,23 @@ const robotsUsageState = (
   entries: ReadonlyArray<UsageEntry>,
   blocks: RobotBlocks,
   target: ScanTarget,
+  reading: RobotsReading,
 ): UsageState => {
   if (entries.length === 0) {
     return "absent";
   }
   const path = robotMatchTarget(url);
-  const budget = newWorkBudget();
+  const budget = newWorkBudget(reading);
   const accessOf = decideOnce((rules: ReadonlyArray<RobotRule>) =>
-    target === "page" ? pageAccess(rules, [path], budget) : effectiveRobotAccess(rules, path),
+    target === "page"
+      ? pageAccess(rules, [path], budget)
+      : effectiveRobotAccess(rules, path, reading),
   );
   const specificityOf = decideOnce((entry: UsageEntry) => {
     budget.left -= entry.path.length * (path.length + 1);
-    return target === "page" && budget.left < 0 ? undefined : robotPathMatch(entry.path, path);
+    return target === "page" && budget.left < 0
+      ? undefined
+      : robotPathMatch(entry.path, path, reading);
   });
   let isLimited = false;
   const states = Arr.flatMap(aiUserAgents, (agent) => {
@@ -366,11 +382,14 @@ export const checkContentUsage = (
   headers: Headers,
   robotsBody: string | null,
   target: ScanTarget = "site",
+  reading: RobotsReading = "elixir",
 ): Checkpoint => {
   const headerValue = headers["content-usage"];
   const headerState = headerValue === undefined ? "absent" : dictionaryState(headerValue);
-  const blocks: RobotBlocks = robotsBody === null ? new Map() : parseRobotsBlocks(robotsBody);
-  const robotsState = robotsUsageState(url, robotsUsageEntries(robotsBody), blocks, target);
+  const blocks: RobotBlocks =
+    robotsBody === null ? new Map() : parseRobotsBlocks(robotsBody, reading);
+  const entries = robotsUsageEntries(robotsBody, reading);
+  const robotsState = robotsUsageState(url, entries, blocks, target, reading);
   if (headerState === "valid" || robotsState === "valid") {
     return usageCheckpoint(
       "pass",

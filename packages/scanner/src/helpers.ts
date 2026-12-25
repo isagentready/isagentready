@@ -57,6 +57,13 @@ export type RobotRule = readonly [RobotDirective, string];
 /** The groups of a robots.txt body, keyed by the first spelling of each agent token. */
 export type RobotBlocks = ReadonlyMap<string, ReadonlyArray<RobotRule>>;
 
+/**
+ * How a methodology version reads robots.txt. `elixir` keeps the reading of
+ * the older versions. `rfc9309` reads the lines, the groups and the longest
+ * rule as RFC 9309 and the parser of Google do.
+ */
+export type RobotsReading = "elixir" | "rfc9309";
+
 // RFC 9309 asks parsers to read at least 500 KiB. Google stops there too.
 const robotsMaxBytes = 500 * 1024;
 
@@ -84,6 +91,31 @@ export const parseRobotsRecord = (line: string): RobotsRecord => {
 export const isValidProductToken = (value: unknown): boolean =>
   value === "*" || (typeof value === "string" && /^[A-Za-z_-]+\n?$/.test(value));
 
+/**
+ * The agent of a `user-agent` line that is not a valid product token. Google
+ * reads the token before the first other character: `GPTBot/1.0` names
+ * `GPTBot`. A name without such a start, for example `360Spider`, stays whole:
+ * the line still starts a group, so its rules belong to no other crawler.
+ */
+const lenientAgent = (value: string): string =>
+  /^\*[ \t]/.test(value) ? "*" : (/^[A-Za-z_-]+/.exec(value)?.[0] ?? value);
+
+/**
+ * The agent that a `user-agent` line names, or `undefined` for a line without
+ * effect. Under RFC 9309 a line without a name gives an empty text: it ends
+ * the group before it, and its rules belong to no crawler.
+ */
+export const robotsLineAgent = (value: string, reading: RobotsReading): string | undefined => {
+  if (isValidProductToken(value)) {
+    return value;
+  }
+  return reading === "elixir" ? undefined : lenientAgent(value);
+};
+
+/** The lines of a robots.txt body. RFC 9309 ends a line with CR, LF or CRLF. */
+export const robotsLines = (body: string, reading: RobotsReading): ReadonlyArray<string> =>
+  Str.split(body, reading === "elixir" ? "\n" : /[\r\n]/);
+
 interface RobotsGroup {
   readonly agents: ReadonlyArray<string>;
   readonly rules: ReadonlyArray<RobotRule>;
@@ -107,16 +139,19 @@ const closeGroup = (state: RobotsState): void => {
 };
 
 /** `parse_robots_line/2`: a `user-agent` after rules starts a new group. */
-const robotsLine = (state: RobotsState, line: string): void => {
+const robotsLine = (state: RobotsState, line: string, reading: RobotsReading): void => {
   const record = parseRobotsRecord(Str.split(line, "#")[0]);
   if (record.kind !== "record") {
     return;
   }
-  if (record.label === "user-agent" && isValidProductToken(record.value)) {
+  const agent = record.label === "user-agent" ? robotsLineAgent(record.value, reading) : undefined;
+  if (agent !== undefined) {
     if (state.rulesStarted) {
       closeGroup(state);
     }
-    state.agents.push(record.value);
+    if (agent !== "") {
+      state.agents.push(agent);
+    }
   } else if ((record.label === "allow" || record.label === "disallow") && state.agents.length > 0) {
     state.rules.push([record.label, record.value]);
     state.rulesStarted = true;
@@ -157,10 +192,10 @@ const blocksFromGroups = (groups: ReadonlyArray<RobotsGroup>): RobotBlocks => {
  * first spelling becomes the key, and each group of that token adds its rules
  * in file order. Only the first 500 KiB of the body counts.
  */
-export const parseRobotsBlocks = (body: string): RobotBlocks => {
+export const parseRobotsBlocks = (body: string, reading: RobotsReading = "elixir"): RobotBlocks => {
   const state: RobotsState = { groups: [], agents: [], rules: [], rulesStarted: false };
-  for (const line of Str.split(takeBytes(body, robotsMaxBytes), "\n")) {
-    robotsLine(state, line);
+  for (const line of robotsLines(takeBytes(body, robotsMaxBytes), reading)) {
+    robotsLine(state, line, reading);
   }
   closeGroup(state);
   return blocksFromGroups(state.groups);
@@ -319,12 +354,40 @@ const globMatch = (
   return anchored ? previous[path.length] === 1 : previous.includes(1);
 };
 
-const matchPlainAsciiPath = (body: string, anchored: boolean, path: string): number | undefined => {
+/**
+ * The length of a pattern that decides between two matching rules. `elixir`
+ * counts the literal octets. RFC 9309 takes the rule with the most octets, so
+ * `*`, `$` and each character of an escape count too, as Google does.
+ */
+const patternLength = (
+  pattern: string,
+  tokens: ReadonlyArray<PatternToken>,
+  reading: RobotsReading,
+): number => {
+  if (reading === "elixir") {
+    return Arr.filter(tokens, (token) => token !== wildcard).length;
+  }
+  const literal = Arr.reduce(
+    tokens,
+    0,
+    (total, token) => total + (token === wildcard ? 0 : token.length),
+  );
+  const wildcards = Str.split(pattern, "*").length - 1;
+  return literal + wildcards + (Str.endsWith(pattern, "$") ? 1 : 0);
+};
+
+const matchPlainAsciiPath = (
+  body: string,
+  anchored: boolean,
+  path: string,
+  reading: RobotsReading,
+): number | undefined => {
   if (body.length > maxRobotMatchOctets || path.length > maxRobotMatchOctets) {
     return undefined;
   }
   const matched = anchored ? path === body : Str.startsWith(body)(path);
-  return matched ? body.length : undefined;
+  const anchorLength = reading === "rfc9309" && anchored ? 1 : 0;
+  return matched ? body.length + anchorLength : undefined;
 };
 
 const matchRobotPath = (
@@ -332,13 +395,14 @@ const matchRobotPath = (
   path: string,
   pathIsPlainAscii: boolean,
   getPathTokens: () => ReadonlyArray<string>,
+  reading: RobotsReading,
 ): number | undefined => {
   if (pattern === "") {
     return undefined;
   }
   const { body, anchored } = terminalAnchor(pattern);
   if (pathIsPlainAscii && !hasWildcardPercentOrNonAscii.test(body)) {
-    return matchPlainAsciiPath(body, anchored, path);
+    return matchPlainAsciiPath(body, anchored, path, reading);
   }
   const tokens = patternTokens(body);
   const pathTokens = getPathTokens();
@@ -346,22 +410,26 @@ const matchRobotPath = (
     return undefined;
   }
   return globMatch(tokens, pathTokens, anchored)
-    ? Arr.filter(tokens, (token) => token !== wildcard).length
+    ? patternLength(pattern, tokens, reading)
     : undefined;
 };
 
 /**
  * `Helpers.robot_path_match/2`: matches an RFC 9309 path pattern. Returns the
- * literal octet count of the pattern (its specificity), or `undefined`.
+ * length of the pattern under the reading (its specificity), or `undefined`.
  */
-export const robotPathMatch = (pattern: string, path: string): number | undefined => {
+export const robotPathMatch = (
+  pattern: string,
+  path: string,
+  reading: RobotsReading = "elixir",
+): number | undefined => {
   const pathIsPlainAscii = !hasPercentOrNonAscii.test(path);
   let cachedPathTokens: ReadonlyArray<string> | undefined;
   const getPathTokens = (): ReadonlyArray<string> => {
     cachedPathTokens ??= normalizeOctets(path);
     return cachedPathTokens;
   };
-  return matchRobotPath(pattern, path, pathIsPlainAscii, getPathTokens);
+  return matchRobotPath(pattern, path, pathIsPlainAscii, getPathTokens, reading);
 };
 
 /**
@@ -372,6 +440,7 @@ export const robotPathMatch = (pattern: string, path: string): number | undefine
 export const effectiveRobotRule = (
   rules: ReadonlyArray<RobotRule>,
   path: string,
+  reading: RobotsReading = "elixir",
 ): readonly [RobotDirective, string | null] => {
   const pathIsPlainAscii = !hasPercentOrNonAscii.test(path);
   if (pathIsPlainAscii && path.length > maxRobotMatchOctets) {
@@ -385,7 +454,7 @@ export const effectiveRobotRule = (
   let best: readonly [RobotDirective, string | null, number] = ["allow", null, 0];
   let bestKey: readonly [number, number] | undefined;
   for (const [directive, pattern] of rules) {
-    const specificity = matchRobotPath(pattern, path, pathIsPlainAscii, getPathTokens);
+    const specificity = matchRobotPath(pattern, path, pathIsPlainAscii, getPathTokens, reading);
     if (specificity === undefined) {
       continue;
     }
@@ -406,7 +475,8 @@ export const effectiveRobotRule = (
 export const effectiveRobotAccess = (
   rules: ReadonlyArray<RobotRule>,
   path: string,
-): RobotDirective => effectiveRobotRule(rules, path)[0];
+  reading: RobotsReading = "elixir",
+): RobotDirective => effectiveRobotRule(rules, path, reading)[0];
 
 /**
  * `Helpers.robot_group_for_agent/2`: an exact group wins, then a
@@ -456,21 +526,33 @@ const tokensKey = (tokens: ReadonlyArray<PatternToken>): string =>
     "",
   );
 
+/** The longest allow rules with the same tokens: open at the end, and anchored with `$`. */
+interface AllowLengths {
+  open: number;
+  anchored: number;
+}
+
 /**
  * `Helpers.effective_disallow_pattern?/2` for many patterns of one group: no
  * allow rule neutralizes the disallow pattern. The allow rules go into a map
- * first, so the time is linear in the size of the group.
+ * first, so the time is linear in the size of the group. Under RFC 9309 a
+ * shorter allow rule does not neutralize a longer disallow pattern.
  */
 export const effectiveDisallowTest = (
   rules: ReadonlyArray<RobotRule>,
+  reading: RobotsReading = "elixir",
 ): ((pattern: string) => boolean) => {
-  // The value is true when each allow rule with these tokens is anchored.
-  const allows = new Map<string, boolean>();
+  const lengthOf = (pattern: string, tokens: ReadonlyArray<PatternToken>): number =>
+    reading === "elixir" ? 0 : patternLength(pattern, tokens, reading);
+  const allows = new Map<string, AllowLengths>();
   for (const [directive, pattern] of rules) {
     if (directive === "allow") {
       const { tokens, anchored } = patternIdentity(pattern);
       const key = tokensKey(tokens);
-      allows.set(key, anchored && (allows.get(key) ?? true));
+      const lengths = allows.get(key) ?? { open: -1, anchored: -1 };
+      const end = anchored ? "anchored" : "open";
+      lengths[end] = Math.max(lengths[end], lengthOf(pattern, tokens));
+      allows.set(key, lengths);
     }
   }
   return (pattern) => {
@@ -478,8 +560,9 @@ export const effectiveDisallowTest = (
       return false;
     }
     const { tokens, anchored } = patternIdentity(pattern);
-    const onlyAnchored = allows.get(tokensKey(tokens));
-    return onlyAnchored === undefined || (onlyAnchored && !anchored);
+    const lengths = allows.get(tokensKey(tokens)) ?? { open: -1, anchored: -1 };
+    const allowed = anchored ? Math.max(lengths.open, lengths.anchored) : lengths.open;
+    return allowed < lengthOf(pattern, tokens);
   };
 };
 
