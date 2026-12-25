@@ -185,16 +185,35 @@ describe("the request quota", () => {
     ),
   );
 
-  it.effect("the 101st API request of an hour gets 429 with the quota headers", () =>
+  it.effect(
+    "uses the default hourly bucket limits for API and MCP routes, and keeps badge at 3000",
+    () =>
+      run(
+        Effect.gen(function* () {
+          expect(requestLimits).toMatchObject({ api: 100, badge: 3000, mcp: 1000 });
+          expect((yield* get("/api/v2/rankings")).headers.get("ratelimit-limit")).toBe("100");
+          const mcp = yield* serve(
+            new Request(`${BASE}/mcp`, {
+              method: "POST",
+              headers: { "cf-connecting-ip": "198.51.100.7" },
+            }),
+          );
+          expect(mcp.headers.get("ratelimit-limit")).toBe("1000");
+        }),
+      ),
+  );
+
+  it.effect("the request past the API hourly limit gets 429 with the quota headers", () =>
     run(
       Effect.gen(function* () {
-        yield* Effect.forEach(Array.from({ length: 100 }), () => get("/api/v2/rankings"), {
+        const limited = Effect.provideService(RequestLimits, { ...requestLimits, api: 2 });
+        yield* Effect.forEach(Array.from({ length: 2 }), () => limited(get("/api/v2/rankings")), {
           discard: true,
         });
-        const response = yield* get("/api/v2/rankings");
+        const response = yield* limited(get("/api/v2/rankings"));
         expect(response.status).toBe(429);
         expect(Number(response.headers.get("retry-after"))).toBeGreaterThan(0);
-        expect(response.headers.get("ratelimit-policy")).toBe('"hourly";q=100;w=3600');
+        expect(response.headers.get("ratelimit-policy")).toBe('"hourly";q=2;w=3600');
         expect(response.headers.get("ratelimit-remaining")).toBe("0");
         expect(response.headers.get("link")).toBeNull();
         expect(yield* json(response)).toMatchObject({
@@ -205,46 +224,49 @@ describe("the request quota", () => {
           instance: "/api/v2/rankings",
         });
         // Another client address has its own bucket.
-        expect((yield* get("/api/v2/rankings", { "cf-connecting-ip": "203.0.113.9" })).status).toBe(
-          200,
-        );
+        expect(
+          (yield* limited(get("/api/v2/rankings", { "cf-connecting-ip": "203.0.113.9" }))).status,
+        ).toBe(200);
         // The MCP endpoint has its own, larger bucket.
-        const mcp = yield* serve(
-          new Request(`${BASE}/mcp`, {
-            method: "POST",
-            headers: { "cf-connecting-ip": "198.51.100.7" },
-          }),
+        const mcp = yield* limited(
+          serve(
+            new Request(`${BASE}/mcp`, {
+              method: "POST",
+              headers: { "cf-connecting-ip": "198.51.100.7" },
+            }),
+          ),
         );
         expect(mcp.headers.get("ratelimit-limit")).toBe("1000");
       }),
     ),
   );
 
-  it.effect(
-    "a limited badge request gets a grey SVG that no cache keeps",
-    () =>
-      run(
-        Effect.gen(function* () {
-          yield* Effect.forEach(Array.from({ length: 3000 }), () => get("/badge/example.com.svg"), {
-            discard: true,
-          });
-          const response = yield* get("/badge/example.com.svg");
-          expect(response.status).toBe(429);
-          expect(response.headers.get("content-type")).toBe("image/svg+xml; charset=utf-8");
-          expect(response.headers.get("cache-control")).toBe("no-store");
-          expect(yield* text(response)).toContain("AI-ready: rate limited");
-        }),
-      ),
-    { timeout: 60_000 },
+  it.effect("a limited badge request gets a grey SVG that no cache keeps", () =>
+    run(
+      Effect.gen(function* () {
+        const limited = Effect.provideService(RequestLimits, { ...requestLimits, badge: 2 });
+        yield* Effect.forEach(
+          Array.from({ length: 2 }),
+          () => limited(get("/badge/example.com.svg")),
+          { discard: true },
+        );
+        const response = yield* limited(get("/badge/example.com.svg"));
+        expect(response.status).toBe(429);
+        expect(response.headers.get("content-type")).toBe("image/svg+xml; charset=utf-8");
+        expect(response.headers.get("cache-control")).toBe("no-store");
+        expect(yield* text(response)).toContain("AI-ready: rate limited");
+      }),
+    ),
   );
 
   it.effect("a limited A2A request gets the A2A error status", () =>
     run(
       Effect.gen(function* () {
-        yield* Effect.forEach(Array.from({ length: 100 }), () => get("/a2a/v1/tasks"), {
+        const limited = Effect.provideService(RequestLimits, { ...requestLimits, api: 2 });
+        yield* Effect.forEach(Array.from({ length: 2 }), () => limited(get("/a2a/v1/tasks")), {
           discard: true,
         });
-        const response = yield* get("/a2a/v1/tasks");
+        const response = yield* limited(get("/a2a/v1/tasks"));
         expect(response.status).toBe(429);
         expect(response.headers.get("content-type")).toBe("application/a2a+json; charset=utf-8");
         const body = yield* json(response);
@@ -470,11 +492,12 @@ describe("review findings", () => {
   it.effect("a path with a repeated slash or an escape counts against the API bucket", () =>
     run(
       Effect.gen(function* () {
-        yield* Effect.forEach(Array.from({ length: 100 }), () => get("/api/v2/rankings"), {
+        const limited = Effect.provideService(RequestLimits, { ...requestLimits, api: 2 });
+        yield* Effect.forEach(Array.from({ length: 2 }), () => limited(get("/api/v2/rankings")), {
           discard: true,
         });
-        expect((yield* get("//api/v2/rankings")).status).toBe(429);
-        expect((yield* get("/%61pi/v2/rankings")).status).toBe(429);
+        expect((yield* limited(get("//api/v2/rankings"))).status).toBe(429);
+        expect((yield* limited(get("/%61pi/v2/rankings"))).status).toBe(429);
       }),
     ),
   );

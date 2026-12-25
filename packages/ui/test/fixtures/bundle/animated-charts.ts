@@ -1,10 +1,10 @@
 /**
  * Draws one chart renderer that starts a D3 transition, with the animation on, and moves the
  * pointer over each chart element. `document.body.dataset.chart` names the renderer. The test
- * builds this module for production once for each renderer. Each build has its own copy of D3,
- * so a renderer cannot use the `selection.transition()` that another renderer registered. The
- * renderer loads in a lazy chunk, as in the app. The module writes the error messages as JSON
- * to `document.body.dataset.chartErrors`.
+ * builds this module for production once and copies the output for each renderer. Each copy has
+ * its own ESM module instance of D3, so a renderer cannot use the `selection.transition()` that
+ * another renderer registered. The renderer loads in a lazy chunk, as in the app. The module
+ * writes the error messages as JSON to `document.body.dataset.chartErrors`.
  */
 
 const errors: Array<string> = [];
