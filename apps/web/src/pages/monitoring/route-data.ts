@@ -7,6 +7,12 @@
  */
 import type { ActionAnswer, LinkAnswer } from "@isagentready/monitoring-page/model";
 
+/**
+ * What the post of an e-mail link gives to its page: the answer of the API Worker, its limit, or
+ * `unavailable` when it gave no usable answer. The link can still work after the last two.
+ */
+export type LinkOutcome = LinkAnswer | "rate_limited" | "unavailable";
+
 const contextValue = (options: object, key: string): unknown => {
   const server = "serverContext" in options ? options.serverContext : undefined;
   return typeof server === "object" && server !== null ? Reflect.get(server, key) : undefined;
@@ -36,9 +42,9 @@ export const postedAnswer = (options: object): ActionAnswer | null => {
 };
 
 /** The answer of a link post that renders the page, or `null`. */
-export const postedLink = (options: object): LinkAnswer | "rate_limited" | null => {
+export const postedLink = (options: object): LinkOutcome | null => {
   const value = contextValue(options, "monitoringLink");
-  return value === "rate_limited" || isLinkAnswer(value) ? value : null;
+  return value === "rate_limited" || value === "unavailable" || isLinkAnswer(value) ? value : null;
 };
 
 /** The state of a legacy post, or `null`. */
