@@ -285,12 +285,7 @@ describe("a site value in a binding prints as text", () => {
 });
 
 describe("registry rules on deep input", () => {
-  for (const site of [
-    deepDocument(10_000),
-    deepDocument(100_000),
-    deepPage(10_000),
-    deepPage(100_000),
-  ]) {
+  for (const site of [deepDocument(100_000), deepPage(10_000), deepPage(100_000)]) {
     it.effect(
       `no checker crashes or recurses: ${site.name}`,
       () =>

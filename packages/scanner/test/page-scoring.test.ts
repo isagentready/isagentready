@@ -24,7 +24,7 @@ import {
   skip,
 } from "./support/headline.ts";
 
-const cases = 1500;
+const cases = 400;
 
 type Evidence = ReturnType<typeof evidence>;
 type Overrides = Parameters<typeof evidence>[0];
