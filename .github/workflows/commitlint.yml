@@ -45,10 +45,11 @@ jobs:
           node-version: 24
           cache: pnpm
 
-      # The steps need commitlint and Effect only. The install scripts patch
-      # the type checker and write generated files, which these steps do not use.
+      # The steps need commitlint and the github-checks package only. Limiting the
+      # install to the root and @isagentready/github-checks skips linking the rest
+      # of the workspace, and --ignore-scripts skips patching and code generation.
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile --ignore-scripts
+        run: pnpm install --frozen-lockfile --ignore-scripts --filter . --filter @isagentready/github-checks...
 
       # The merge of a pull request is a merge commit, so the title is not a
       # commit subject on main. It still names the change in the list of pull
