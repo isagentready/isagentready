@@ -37,7 +37,11 @@ import { AcceptedDifference, compareDifferences, differences } from "./differenc
 import { FlagAdditions, flagAdditions, flagDifferences } from "./flagAdditions.ts";
 import { ContractCheckError, oasdiffBinary, runCommand } from "./oasdiff.ts";
 import { webModelsDocument } from "./webModels.ts";
-import { breakingChanges } from "./webModelsCompatibility.ts";
+import {
+  AcceptedWebModelDifference,
+  breakingChanges,
+  compareBreakingChanges,
+} from "./webModelsCompatibility.ts";
 
 const decodeAccepted = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.Array(AcceptedDifference)),
@@ -155,6 +159,9 @@ const JsonSchemaNode: Schema.Codec<JsonSchema> = Schema.Record(
   ]),
 );
 const decodeWebModels = Schema.decodeUnknownEffect(Schema.fromJsonString(JsonSchemaNode));
+const decodeAcceptedWebModelDifferences = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Schema.Array(AcceptedWebModelDifference)),
+);
 
 const baseWebModelsRef = Config.option(Config.String("GITHUB_BASE_REF")).pipe(
   Effect.orElseSucceed(() => Option.none<string>()),
@@ -166,12 +173,39 @@ const baseWebModelsRef = Config.option(Config.String("GITHUB_BASE_REF")).pipe(
   ),
 );
 
+const readBaseWebModels = (baseRef: string) =>
+  Effect.gen(function* () {
+    const refExists = yield* runCommand("git", [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      `${baseRef}^{commit}`,
+    ]);
+    if (refExists.exitCode !== 0) {
+      return yield* fail(
+        `Base ref ${baseRef} does not exist. Fetch ${baseRef} before running pnpm api:contract.`,
+      );
+    }
+    const fromBase = yield* runCommand("git", [
+      "show",
+      `${baseRef}:apps/api/contract/web-models.json`,
+    ]);
+    if (fromBase.exitCode !== 0) {
+      yield* Console.log(
+        `No baseline apps/api/contract/web-models.json at ${baseRef}; skipping base breaking-change check.`,
+      );
+      return Option.none<JsonSchema>();
+    }
+    return Option.some(yield* decodeWebModels(fromBase.stdout));
+  });
+
 /**
  * The committed wire-model snapshot must match the live schemas with no drift,
- * and live schemas must have no breaking change against the base git ref's
- * `apps/api/contract/web-models.json` when that file exists on the base ref.
+ * and live schemas must have no unaccepted breaking change against the base
+ * git ref's `apps/api/contract/web-models.json` when that file exists on the
+ * base ref.
  */
-const checkWebModels = (committedFile: string, producedFile: string) =>
+const checkWebModels = (committedFile: string, producedFile: string, acceptedFile: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const live = webModelsDocument();
@@ -183,25 +217,23 @@ const checkWebModels = (committedFile: string, producedFile: string) =>
         `Live internal Worker wire models differ from ${committedFile}. When the change is intended, copy ${producedFile} to it.`,
       );
     }
-    const baseRef = yield* baseWebModelsRef;
-    const fromBase = yield* runCommand("git", [
-      "show",
-      `${baseRef}:apps/api/contract/web-models.json`,
-    ]);
-    if (fromBase.exitCode !== 0) {
-      yield* Console.log(
-        `No baseline apps/api/contract/web-models.json at ${baseRef}; skipping base breaking-change check.`,
-      );
-      return;
-    }
-    const baseline = yield* decodeWebModels(fromBase.stdout);
-    const breaking = breakingChanges(baseline, live);
-    yield* Effect.forEach(breaking, (change) =>
-      Console.error(`web models breaking (${change.kind}) at ${change.path}: ${change.detail}`),
+    const accepted = yield* Effect.flatMap(
+      fs.readFileString(acceptedFile),
+      decodeAcceptedWebModelDifferences,
     );
-    if (breaking.length > 0) {
+    const baseRef = yield* baseWebModelsRef;
+    const baseline = yield* readBaseWebModels(baseRef);
+    const breaking = Option.isSome(baseline) ? breakingChanges(baseline.value, live) : [];
+    const comparison = compareBreakingChanges(breaking, accepted);
+    yield* Effect.forEach(comparison.unexpected, (entry) =>
+      Console.error(`web models breaking (not accepted): ${entry}`),
+    );
+    yield* Effect.forEach(comparison.stale, (entry) =>
+      Console.error(`web models listed in ${acceptedFile}, but no longer occurs: ${entry}`),
+    );
+    if (comparison.unexpected.length + comparison.stale.length > 0) {
       return yield* fail(
-        `Live internal Worker wire models introduce breaking changes against ${baseRef}:apps/api/contract/web-models.json.`,
+        `Live internal Worker wire models differ from ${baseRef}:apps/api/contract/web-models.json outside ${acceptedFile}.`,
       );
     }
   });
@@ -228,6 +260,7 @@ const program = Effect.gen(function* () {
   yield* checkWebModels(
     path.join(import.meta.dirname, "web-models.json"),
     path.join(cache, "web-models.json"),
+    path.join(import.meta.dirname, "web-model-differences.json"),
   );
   yield* Console.log(
     `The produced document matches the contract (${accepted} accepted differences). The additions of page scans match page-scans.json. Internal Worker wire models match web-models.json.`,

@@ -12,7 +12,11 @@ import * as Path from "effect/Path";
 import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import { webModelsDocument } from "../contract/webModels.ts";
-import { breakingChanges, checkSchema } from "../contract/webModelsCompatibility.ts";
+import {
+  breakingChanges,
+  checkSchema,
+  compareBreakingChanges,
+} from "../contract/webModelsCompatibility.ts";
 
 const decodeSnapshot = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
@@ -282,5 +286,35 @@ describe("wire-model bidirectional breaking-change compatibility checker", () =>
       }),
     );
     expect(findings).toEqual([]);
+  });
+
+  it("accepts a listed breaking change in web-model-differences.json and rejects stale entries", () => {
+    const Widened = Schema.Struct({
+      ...BaselineModel.fields,
+      status: Schema.Literals(["pending", "running", "completed", "archived"]),
+    });
+    const findings = breakingChanges(docOf({ Model: BaselineModel }), docOf({ Model: Widened }));
+    const expectedKey = 'widened-enum at Model.status: enum value "archived" is not accepted';
+
+    expect(
+      compareBreakingChanges(findings, [
+        { change: expectedKey, reason: "Coordinated rolling deploy after web Worker update" },
+      ]),
+    ).toEqual({ unexpected: [], stale: [] });
+
+    expect(compareBreakingChanges(findings, [])).toEqual({
+      unexpected: [expectedKey],
+      stale: [],
+    });
+
+    expect(
+      compareBreakingChanges(
+        [],
+        [{ change: expectedKey, reason: "Old exception that no longer occurs" }],
+      ),
+    ).toEqual({
+      unexpected: [],
+      stale: [expectedKey],
+    });
   });
 });

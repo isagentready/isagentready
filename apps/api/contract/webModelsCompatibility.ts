@@ -472,6 +472,32 @@ export const checkSchema = (
 const defsOf = (document: JsonSchema): JsonSchema =>
   isSchemaObject(document["$defs"]) ? document["$defs"] : {};
 
+/** One accepted wire-model breaking change in `web-model-differences.json`. */
+export const AcceptedWebModelDifference = Schema.Struct({
+  change: Schema.String.check(Schema.isMinLength(1)),
+  reason: Schema.String.check(Schema.isMinLength(1)),
+});
+type AcceptedWebModelDifference = typeof AcceptedWebModelDifference.Type;
+
+const changeKey = (change: BreakingChange): string =>
+  `${change.kind} at ${change.path}: ${change.detail}`;
+
+/**
+ * Compares detected breaking changes against accepted entries in
+ * `web-model-differences.json`, returning unlisted changes and stale entries.
+ */
+export const compareBreakingChanges = (
+  found: ReadonlyArray<BreakingChange>,
+  accepted: ReadonlyArray<AcceptedWebModelDifference>,
+): { readonly unexpected: ReadonlyArray<string>; readonly stale: ReadonlyArray<string> } => {
+  const foundKeys = new Set(Arr.map(found, changeKey));
+  const acceptedKeys = new Set(Arr.map(accepted, (entry) => entry.change));
+  return {
+    unexpected: Arr.filter([...foundKeys], (entry) => !acceptedKeys.has(entry)),
+    stale: Arr.filter([...acceptedKeys], (entry) => !foundKeys.has(entry)),
+  };
+};
+
 /**
  * Compares two wire-model JSON Schema documents (`$defs`) and returns every
  * breaking change from `baseline` to `current`.
