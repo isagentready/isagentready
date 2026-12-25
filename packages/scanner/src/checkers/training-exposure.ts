@@ -687,7 +687,8 @@ const checkTrainingToken = (
   robots: string | null,
   reading: RobotsReading,
 ): TrainingExposureCheck => {
-  const rules = robots === null ? undefined : parseRobotsBlocks(robots, reading).get(trainingToken);
+  const rules =
+    robots === null ? undefined : agentRules(parseRobotsBlocks(robots, reading), trainingToken);
   return rules === undefined
     ? check(
         "te.7",

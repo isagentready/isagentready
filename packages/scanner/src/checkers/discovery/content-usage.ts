@@ -399,7 +399,8 @@ export const checkContentUsage = (
       null,
     );
   }
-  if (legacyContentSignal(robotsBody)) {
+  const signalBody = robotsBody === null ? null : Arr.join(robotsLines(robotsBody, reading), "\n");
+  if (legacyContentSignal(signalBody)) {
     return usageCheckpoint(
       "partial",
       discoveryPoints["1.10"].partial,

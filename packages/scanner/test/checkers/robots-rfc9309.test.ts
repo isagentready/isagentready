@@ -6,6 +6,8 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import { elixirCheckerRules } from "../../src/checker-rules.ts";
 import {
   effectiveDisallowTest,
   effectiveRobotAccess,
@@ -14,8 +16,10 @@ import {
   robotPathMatch,
 } from "../../src/helpers.ts";
 import { checkContentUsage } from "../../src/checkers/discovery/content-usage.ts";
+import { trainingExposureChecker } from "../../src/checkers/training-exposure.ts";
 import { checkerRules202701 } from "../../src/methodology-2027-01.ts";
 import { checkpoint, robots, robotsOnly, runCheck } from "./discovery-support.ts";
+import { makeStubFetcher } from "../support/stub-fetcher.ts";
 
 const site = "https://example.com";
 const html = `<!DOCTYPE html><html lang="en"><head><title>Home</title></head><body><main><h1>Home</h1><a href="/page.htm">Page</a></main></body></html>`;
@@ -60,11 +64,13 @@ describe("the groups of robots.txt", () => {
   );
 
   it("reads the product token before a version", () => {
-    const body = lines("User-agent: GPTBot/1.0", "User-agent: * # all", "Disallow: /a");
+    const body = lines("User-agent: GPTBot/1.0", "User-agent: *", "Disallow: /a");
     const blocks = parseRobotsBlocks(body, "rfc9309");
     expect([...blocks.keys()]).toEqual(["GPTBot", "*"]);
     expect(blocks.get("GPTBot")).toEqual([["disallow", "/a"]]);
     expect([...parseRobotsBlocks(body).keys()]).toEqual(["*"]);
+    const all = lines("User-agent: * all", "User-agent: *bot", "Disallow: /");
+    expect([...parseRobotsBlocks(all, "rfc9309").keys()]).toEqual(["*", "*bot"]);
   });
 
   it("reads no agent from an empty user-agent line", () => {
@@ -100,6 +106,57 @@ describe("the groups of robots.txt", () => {
     expect(checkContentUsage(`${site}/`, {}, body).status).toBe("pass");
     expect(checkContentUsage(`${site}/`, {}, body, "site", "rfc9309").status).not.toBe("pass");
   });
+});
+
+describe("the usage preferences", () => {
+  const exposure = (body: string, rules = checkerRules202701) =>
+    Effect.map(
+      trainingExposureChecker
+        .check({ url: site, finalUrl: site, html, headers: {}, includeCommonCrawl: false, rules })
+        .pipe(
+          Effect.provide(
+            makeStubFetcher({
+              text: {
+                [`${site}/robots.txt`]: {
+                  status: 200,
+                  body,
+                  content_type: "text/plain",
+                  headers: {},
+                  final_url: `${site}/robots.txt`,
+                },
+              },
+            }).layer,
+          ),
+        ),
+      (result) => (id: string) => Arr.findFirst(result.checks, (item) => item.id === id),
+    );
+  const status = (id: string, body: string, rules = checkerRules202701) =>
+    Effect.map(exposure(body, rules), (find) =>
+      Option.getOrUndefined(Option.map(find(id), (item) => item.status)),
+    );
+
+  it.effect("te.2 keeps the rules of another crawler out of the * group", () =>
+    Effect.gen(function* () {
+      const body = lines("User-agent: *", "Allow: /a", "", "User-agent: MJ12bot", "Disallow: /");
+      expect(yield* status("te.2", body)).toBe("not_found");
+      expect(yield* status("te.2", body, elixirCheckerRules("2026-10-30"))).toBe("found");
+    }),
+  );
+
+  it.effect("te.6 reads a preference after a CR", () =>
+    Effect.gen(function* () {
+      expect(yield* status("te.6", "User-agent: *\rContent-Usage: train-ai=n\r")).toBe("found");
+      expect(yield* status("te.6", "User-agent: *\rContent-Signal: ai-train=no\r")).toBe("partial");
+    }),
+  );
+
+  it.effect("te.7 finds the training token in each case", () =>
+    Effect.gen(function* () {
+      for (const token of ["__usage_ai-training", "__Usage_AI-Training"]) {
+        expect(yield* status("te.7", lines(`User-agent: ${token}`, "Disallow: /"))).toBe("found");
+      }
+    }),
+  );
 });
 
 describe("the rule that decides", () => {
@@ -142,6 +199,18 @@ describe("the rule that decides", () => {
       const { next, old } = yield* both(lines("User-agent: *", "Allow: /", "Disallow: /*"));
       expect(next).toEqual(["pass", "fail"]);
       expect(old).toEqual(["pass", "pass"]);
+    }),
+  );
+
+  it.effect("fails 1.2 of a page that the longest rule blocks", () =>
+    Effect.gen(function* () {
+      const body = lines("User-agent: *", "Allow: /page", "Disallow: /*.htm");
+      const page = `${site}/page.htm`;
+      const result = yield* runCheck(page, html, {}, robotsOnly(robots(body)), {
+        rules: checkerRules202701,
+        target: "page",
+      });
+      expect(checkpoint(result, "1.2").status).toBe("fail");
     }),
   );
 
