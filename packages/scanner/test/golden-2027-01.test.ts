@@ -132,8 +132,8 @@ const readyHtml = `<!DOCTYPE html>
         "name": "Acme Widgets",
         "url": "${readyOrigin}",
         "sameAs": [
-          "https://github.com/acme-widgets-fixture",
-          "https://www.wikidata.org/wiki/Q42"
+          "https://directory.fixture.test/acme-widgets",
+          "https://registry.fixture.test/org/acme-widgets"
         ]
       },
       {
@@ -357,14 +357,6 @@ const readyStub = () =>
           "access-control-allow-origin": "*",
         },
       }),
-      [`${readyOrigin}/api/isagentready-missing-fixed_api_hygiene_missing_path`]: page(
-        '{"type":"about:blank","title":"Not Found","status":404,"detail":"Resource not found"}',
-        {
-          status: 404,
-          final_url: `${readyOrigin}/api/isagentready-missing-fixed_api_hygiene_missing_path`,
-          headers: { "content-type": "application/problem+json" },
-        },
-      ),
     },
     text: {
       [`${readyOrigin}/robots.txt`]: textResult(
@@ -423,17 +415,16 @@ const readyStub = () =>
       [`${readyOrigin}/.well-known/api-catalog`]: readyApiCatalog,
     },
     jsonResponse: {
-      [`${readyOrigin}/.well-known/mcp/server-card.json`]: {
-        final_url: `${readyOrigin}/.well-known/mcp/server-card.json`,
-        status: 200,
-        headers: { "content-type": "application/mcp-server-card+json" },
-        body: readyMcpCard,
-      },
-      [`${readyOrigin}/.well-known/api-catalog`]: {
-        final_url: `${readyOrigin}/.well-known/api-catalog`,
-        status: 200,
-        headers: { "content-type": "application/linkset+json" },
-        body: readyApiCatalog,
+      [`${readyOrigin}/api/v1/widgets/isagentready-missing-fixed_api_hygiene_missing_path`]: {
+        final_url: `${readyOrigin}/api/v1/widgets/isagentready-missing-fixed_api_hygiene_missing_path`,
+        status: 404,
+        headers: { "content-type": "application/problem+json" },
+        body: {
+          type: "about:blank",
+          title: "Not Found",
+          status: 404,
+          detail: "Resource not found",
+        },
       },
     },
     corsProbe: {
@@ -548,14 +539,6 @@ const minimalStub = () =>
         {
           status: 200,
           final_url: `${minimalOrigin}/isagentready-missing-fixed_discovery_soft_404_missing_path`,
-          headers: { "content-type": "text/html" },
-        },
-      ),
-      [`${minimalOrigin}/isagentready-missing-fixed_discovery_authenticity_missing_path`]: page(
-        minimalHtml,
-        {
-          status: 200,
-          final_url: `${minimalOrigin}/isagentready-missing-fixed_discovery_authenticity_missing_path`,
           headers: { "content-type": "text/html" },
         },
       ),

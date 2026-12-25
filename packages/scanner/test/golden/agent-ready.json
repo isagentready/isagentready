@@ -4,7 +4,7 @@
     "status": "scored",
     "reason": null
   },
-  "overall_score": 96,
+  "overall_score": 97,
   "letter_grade": "A",
   "surfaces": [
     "website",
@@ -51,10 +51,10 @@
     {
       "id": "agent_interfaces",
       "weight": 15,
-      "percentage": 95,
+      "percentage": 96,
       "grade": "A",
-      "score": 52,
-      "max_score": 55,
+      "score": 57,
+      "max_score": 60,
       "not_measured_points": 0,
       "unavailable_reason": null,
       "state": "scored"
@@ -384,12 +384,12 @@
       "id": "4.22",
       "role": "headline",
       "category": "agent_interfaces",
-      "status": "skip",
-      "measurement": "not_applicable",
+      "status": "pass",
+      "measurement": "measured",
       "reason_code": null,
-      "earned": null,
+      "earned": 5,
       "points": 5,
-      "applicable": false
+      "applicable": true
     },
     {
       "id": "4.20",
@@ -839,7 +839,7 @@
     },
     "api_tool_readiness": {
       "state": "scored",
-      "score": 96,
+      "score": 97,
       "grade": "A"
     }
   },
