@@ -31,6 +31,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
+import { causeLogFields } from "./http/frame/defect.ts";
 import { encodeMessage, JobSendFailed, type MonitoringMessage } from "./monitoring/messages.ts";
 import { type OutboundPurpose } from "./monitoring/runtime.ts";
 import {
@@ -249,7 +250,9 @@ export const monitoringPagesRuntime = (
       fiveMinuteSweep.pipe(
         Effect.provide(services),
         Effect.catchCause((cause) =>
-          Effect.logError("Monitoring five-minute job failed").pipe(Effect.annotateLogs({ cause })),
+          Effect.logError("Monitoring five-minute job failed").pipe(
+            Effect.annotateLogs({ ...causeLogFields(cause) }),
+          ),
         ),
       ),
     );
@@ -258,7 +261,9 @@ export const monitoringPagesRuntime = (
       hourlySweep.pipe(
         Effect.provide(services),
         Effect.catchCause((cause) =>
-          Effect.logError("Monitoring retention job failed").pipe(Effect.annotateLogs({ cause })),
+          Effect.logError("Monitoring retention job failed").pipe(
+            Effect.annotateLogs({ ...causeLogFields(cause) }),
+          ),
         ),
       ),
     );

@@ -4,7 +4,9 @@
  */
 import { DatabaseError } from "@isagentready/db/Errors";
 import { databaseFailureKind } from "@isagentready/db/Sql";
+import * as Cause from "effect/Cause";
 import * as Predicate from "effect/Predicate";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 /** The tag or the class name of a defect. */
@@ -29,3 +31,22 @@ export const defectLogFields = (defect: unknown): Readonly<Record<string, string
         failure: databaseFailureKind(defect),
       }
     : { defect: defectKind(defect) };
+
+/**
+ * Returns safe log fields for an Effect `Cause`. The fields name the cause kind
+ * and defect kind, never raw error messages, e-mails, tokens, or query strings.
+ */
+export const causeLogFields = (cause: Cause.Cause<unknown>): Readonly<Record<string, string>> => {
+  const failure = Cause.findError(cause);
+  if (Result.isSuccess(failure)) {
+    return { causeKind: "fail", ...defectLogFields(failure.success) };
+  }
+  const defect = Cause.findDefect(cause);
+  if (Result.isSuccess(defect)) {
+    return { causeKind: "die", ...defectLogFields(defect.success) };
+  }
+  if (Cause.hasInterrupts(cause)) {
+    return { causeKind: "interrupt" };
+  }
+  return { causeKind: "empty" };
+};

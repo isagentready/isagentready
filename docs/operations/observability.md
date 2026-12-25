@@ -34,10 +34,10 @@ A log line never holds a secret, a token, an e-mail address or a query string. T
 - The request log of the API Worker writes the method and the path after `redactPath` (`apps/api/src/http/frame/privacy.ts`). The path of a signed token keeps only its route prefix.
 - The scanner writes the scheme, the host and the path of a scanned URL, without the query, the fragment and the user info (`logUrl` in `packages/scanner/src/scanner.ts`). For a page scan it writes the scan id and the domain, not the path (`logTarget`).
 - The API Worker writes `MCP call refused` when a limit refuses `scan_website` or `compare_websites`. The line holds the `tool` and the `bucket` (`burst` or `hourly`), not the client address.
-- An error annotation holds a tag or a reason code, not the error message of a dependency.
+- An error annotation holds a tag or a reason code, not the error message of a dependency. For an Effect `Cause`, spread `causeLogFields(cause)` from `apps/api/src/http/frame/defect.ts`. The oxlint rule `isagentready/no-raw-cause-log` rejects raw `cause` log annotations.
 - A secret error names the secret, never its value (`packages/monitoring/src/Secrets.ts`).
 
-Tests: `packages/scanner/test/scanner.test.ts` ("writes no query string"), `apps/web/test/rendering.test.ts` (the token is not in the URL), `apps/api/test/frame-parts.test.ts` and `apps/api/test/site-audit-routes.test.ts`.
+Tests: `packages/scanner/test/scanner.test.ts` ("writes no query string"), `apps/web/test/rendering.test.ts` (the token is not in the URL), `apps/api/test/frame-parts.test.ts`, `apps/api/test/defect.test.ts`, `apps/api/test/site-audit-routes.test.ts` and `tooling/oxlint/test/no-raw-cause-log.test.ts`.
 
 ## Cost
 

@@ -40,6 +40,7 @@ import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import { Activity, DurableClock, Workflow, WorkflowEngine } from "effect/workflow";
+import { causeLogFields } from "../http/frame/defect.ts";
 import { AdmitOutcome, waitInQueue, withInfraRetry } from "../workflow/steps.ts";
 import { type AdmissionPolicy, ScanAdmission } from "./admission.ts";
 import {
@@ -235,7 +236,9 @@ const loggedQueueFailure =
     Cause.hasInterrupts(cause)
       ? Effect.failCause(cause)
       : Effect.as(
-          Effect.logWarning(message).pipe(Effect.annotateLogs({ scanId, cause })),
+          Effect.logWarning(message).pipe(
+            Effect.annotateLogs({ scanId, ...causeLogFields(cause) }),
+          ),
           undefined,
         );
 
@@ -331,7 +334,9 @@ const releaseStep = (scanId: string, name: string) =>
         Effect.sandbox,
         Effect.retry({ times: 2, schedule: Schedule.spaced("1 second") }),
         Effect.catchCause((cause) =>
-          Effect.logWarning("Runner settle failed").pipe(Effect.annotateLogs({ scanId, cause })),
+          Effect.logWarning("Runner settle failed").pipe(
+            Effect.annotateLogs({ scanId, ...causeLogFields(cause) }),
+          ),
         ),
       );
       yield* leaveQueue(scanId);
