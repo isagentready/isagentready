@@ -36,6 +36,7 @@ const corrections: ReadonlyMap<string, ReadonlyArray<ReadonlyArray<string>>> = n
       words("4.18 4.20 4.24 4.25 4.26 4.29 ia.agent-auth-metadata"),
       ["3.13"],
       words("4.1 4.9 5.10 5.11"),
+      words("1.5 2.3 2.4 2.6 2.7 2.8 ia.site-identity-schema"),
     ],
   ],
 ]);

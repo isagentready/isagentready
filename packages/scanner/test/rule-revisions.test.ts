@@ -44,6 +44,15 @@ describe("rule revisions", () => {
       "5.10",
       "5.11",
     ]);
+    expect([...checkpointsCorrectedBetween("2027-01", 7, 8)]).toEqual([
+      "1.5",
+      "2.3",
+      "2.4",
+      "2.6",
+      "2.7",
+      "2.8",
+      "ia.site-identity-schema",
+    ]);
     expect(checkpointsCorrectedBetween("2027-01", 1, 1).size).toBe(0);
     expect(checkpointsCorrectedBetween("2027-01", undefined, undefined).size).toBe(0);
   });
@@ -61,7 +70,7 @@ describe("rule revisions", () => {
   // Without it, monitoring reports the new result as a regression of the site.
   // Add the entry first. Then change the rules and the revision here.
   it("has the rules of the current revision", () => {
-    expect(ruleRevisionOf(currentMethodologyVersion)).toBe(7);
+    expect(ruleRevisionOf(currentMethodologyVersion)).toBe(8);
     expect(checkerRules202701).toMatchInlineSnapshot(`
       {
         "ap2Extension": "capabilities",
@@ -77,6 +86,7 @@ describe("rule revisions", () => {
         "mcpDiscovery": "catalog",
         "openApiDiscovery": "api_catalog",
         "openApiWithoutOperations": "partial",
+        "pageMetadata": "document",
         "pageSurface": "schema_first",
         "probeTimeout": "not_measured",
         "protocolBudgets": "fixed",

@@ -51,8 +51,7 @@ const schemaSamples = (): ReadonlyArray<ToolSample> => [
 /** `block_issue_count/1`: a broken block is one issue. */
 const blockIssueCount = (block: Block): number =>
   block.status === "ok"
-    ? block.duplicateTypes.length +
-      block.entities.reduce(
+    ? block.entities.reduce(
         (total, entity) => total + entity.missing.length + entity.empty.length,
         0,
       )

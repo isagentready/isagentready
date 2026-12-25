@@ -544,6 +544,7 @@ export const checkerRules202701: CheckerRules = {
   pageSurface: "schema_first",
   faqMatch: "items",
   faqAnswers: "own_question",
+  pageMetadata: "document",
   siteIdentity: "merged",
   trustPages: "own_deadline",
   semanticsReading: "document",

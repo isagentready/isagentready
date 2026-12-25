@@ -5,6 +5,7 @@
  */
 import * as Arr from "effect/Array";
 import * as Rec from "effect/Record";
+import type { CheckerRules } from "../../checker-rules.ts";
 import { type Checkpoint, type CheckpointReference, reasonCode } from "../../checkpoint.ts";
 import { flattenEntities, flattenSchemaEntities } from "../../html-metadata.ts";
 import { isJsonArray, isJsonObject, type JsonValue } from "../../json.ts";
@@ -627,16 +628,37 @@ export const emptyRequiredProperties = (entity: JsonObject): ReadonlyArray<TypeF
     (item, property) => hasProp(item, property) && emptyValue(prop(item, property)),
   );
 
-const validationIssues = (
-  blocks: ReadonlyArray<JsonValue>,
-  entities: ReadonlyArray<JsonObject>,
-): ReadonlyArray<string> => [
-  ...Arr.flatMap(blocks, (block) => {
+const duplicateIssues = (blocks: ReadonlyArray<JsonValue>): ReadonlyArray<string> =>
+  Arr.flatMap(blocks, (block) => {
     const duplicates = duplicateTypes(block);
     return duplicates.length === 0
       ? []
       : [`Duplicate @type in same block: ${Arr.join(duplicates, ", ")}`];
-  }),
+  });
+
+/**
+ * The issues of the blocks. JSON-LD permits more nodes of one type, for
+ * example two breadcrumb trails, so only `patterns` reports them. `document`
+ * reports each block that is not JSON: no crawler can read it.
+ */
+const blockIssues = (
+  blocks: ReadonlyArray<JsonValue>,
+  broken: ReadonlyArray<number>,
+  rule: CheckerRules["pageMetadata"],
+): ReadonlyArray<string> => {
+  switch (rule) {
+    case "patterns":
+      return duplicateIssues(blocks);
+    case "document":
+      return Arr.map(broken, (position) => `JSON-LD block ${position} is not valid JSON`);
+    default: {
+      const exhaustive: never = rule;
+      return exhaustive;
+    }
+  }
+};
+
+const entityIssues = (entities: ReadonlyArray<JsonObject>): ReadonlyArray<string> => [
   ...Arr.flatMap(entities, (entity) =>
     Arr.map(
       missingRequiredProperties(entity),
@@ -664,6 +686,8 @@ const validationReferences: ReadonlyArray<CheckpointReference> = [
 export const schemaValidationCheckpoint = (
   blocks: ReadonlyArray<JsonValue>,
   entities: ReadonlyArray<JsonObject>,
+  broken: ReadonlyArray<number> = [],
+  rule: CheckerRules["pageMetadata"] = "patterns",
 ): Checkpoint => {
   const base = {
     id: schemaValidation.id,
@@ -672,7 +696,8 @@ export const schemaValidationCheckpoint = (
     references: validationReferences,
     code_example: null,
   };
-  if (blocks.length === 0) {
+  const blockProblems = blockIssues(blocks, broken, rule);
+  if (blocks.length === 0 && blockProblems.length === 0) {
     return {
       ...base,
       status: "skip",
@@ -683,7 +708,7 @@ export const schemaValidationCheckpoint = (
         "Add JSON-LD structured data first (see checkpoint 2.1), then ensure schemas pass validation.",
     };
   }
-  const issues = Arr.map(validationIssues(blocks, entities), (issue) =>
+  const issues = Arr.map([...blockProblems, ...entityIssues(entities)], (issue) =>
     limitText(issue, "errorText"),
   );
   if (issues.length === 0) {

@@ -110,12 +110,21 @@ describe("validate with pasted JSON-LD", () => {
   {"@type": "WebSite", "name": "Acme", "url": "https://example.com"}
 ]}`);
     expect(report.types).toEqual(["WebSite"]);
-    expect(report.issueCount).toBe(2);
+    // Two nodes of one type are valid JSON-LD, so only the empty name is an issue.
+    expect(report.issueCount).toBe(1);
     expect(report.blocks[0]?.duplicateTypes).toEqual(["WebSite"]);
     expect(Arr.map(report.blocks[0]?.entities ?? [], (entity) => entity.empty)).toEqual([
       [["WebSite", ["name"]]],
       [],
     ]);
+  });
+
+  it("reads the JSON-LD scripts of the parsed page", () => {
+    const block = '{"@context": "https://schema.org", "@type": "Thing"}';
+    const report = validate(
+      `<script type=application/ld+json>${block}</script><!-- <script type="application/ld+json">{</script> -->`,
+    );
+    expect(Arr.map(report.blocks, (item) => item.status)).toEqual(["ok"]);
   });
 
   it("keeps a string @id and drops another value", () => {
