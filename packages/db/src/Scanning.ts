@@ -151,6 +151,7 @@ const Headline = Schema.Struct({
 });
 
 const SiteResult = Schema.Struct({
+  scan_id: Schema.String,
   domain: Schema.String,
   url: Schema.String,
   methodology_version: Schema.NullOr(Schema.String),
@@ -743,14 +744,15 @@ const make = Effect.gen(function* () {
 
   /**
    * The newest completed site scan of a domain, also when a newer scan is
-   * active or failed. A page report shows it next to the result of the page.
+   * active or failed. A page report shows it next to the result of the page,
+   * and the endpoint of report contract 4.0 serves the report of this scan.
    */
   const latestSiteResult = (domain: string): Effect.Effect<Option.Option<SiteResult>, QueryError> =>
     db.first(
       "scanning.latestSiteResult",
       SiteResult,
-      sql`SELECT w.domain, w.url, s.methodology_version, s.completed_at, s.ranking_overall_score,
-            s.ranking_letter_grade
+      sql`SELECT s.id AS scan_id, w.domain, w.url, s.methodology_version, s.completed_at,
+            s.ranking_overall_score, s.ranking_letter_grade
           FROM websites AS w JOIN scans AS s ON s.website_id = w.id
           WHERE w.domain = ${domain} AND s.status = 'completed'
           ORDER BY s.completed_at DESC, s.inserted_at DESC, s.id DESC LIMIT 1`,

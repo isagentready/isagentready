@@ -190,6 +190,14 @@ const latestScanOf = (domain: string) =>
       : yield* scanning.latestScanByDomain(normalized);
   });
 
+/** The latest completed scan of a public domain, also when a newer scan runs or failed. */
+const latestCompletedOf = (domain: string) =>
+  Effect.gen(function* () {
+    const scanning = yield* Scanning;
+    const normalized = yield* publicWebsiteDomain(domain);
+    return normalized === undefined ? Option.none() : yield* scanning.latestSiteResult(normalized);
+  });
+
 export const getScan = (
   domain: string,
   query: V1Options,
@@ -226,7 +234,7 @@ export const getScan = (
 
 /**
  * `GET /api/v2/scans/{domain}/report`: report contract 4.0 of the latest
- * completed scan. A scan under an older methodology keeps contract 3.2, so
+ * completed scan, also when a newer scan runs or failed. A scan under an older methodology keeps contract 3.2, so
  * this endpoint answers 409 and names the v1 endpoint.
  */
 const getScanReportV4 = (
@@ -239,10 +247,9 @@ const getScanReportV4 = (
 > =>
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
-    const latest = yield* latestScanOf(domain);
-    const completed = Option.filter(latest, (scan) => scan.status === "completed");
+    const completed = yield* latestCompletedOf(domain);
     const loaded = Option.isSome(completed)
-      ? yield* loadStoredScan(completed.value.id)
+      ? yield* loadStoredScan(completed.value.scan_id)
       : Option.none();
     if (Option.isNone(loaded)) {
       return scanProblem(request, 404, "not_found", `No completed scan found for ${domain}.`);

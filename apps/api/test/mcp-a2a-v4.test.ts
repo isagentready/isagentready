@@ -497,4 +497,36 @@ describe("GET /api/v2/scans/{domain}/report", () => {
       }),
     ),
   );
+
+  it.live("serves the last completed scan while a rescan runs and after it fails", () =>
+    run(
+      Effect.gen(function* () {
+        const path = "/api/v2/scans/site.example.com/report";
+        const scanId = yield* completedScan("site.example.com", completeResult(["1.2"]));
+        const before = yield* call("GET", path);
+        expect(before.status).toBe(200);
+
+        // The completed scan leaves the cooldown, so the next request starts a new scan.
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`UPDATE scans SET inserted_at = inserted_at - 172800000,
+          completed_at = completed_at - 172800000 WHERE id = ${scanId}`;
+        const aged = yield* call("GET", path);
+        const rescan = yield* initiateScans(
+          ["site.example.com"],
+          { kind: "ip", ip: "192.0.2.51" },
+          { limits: defaultScanLimits, startGraceMs: 60_000 },
+        );
+        const rescanId = rescan.scans[0]?.scan.id ?? "";
+        expect(rescanId).not.toBe(scanId);
+        expect(rescan.scans[0]?.scan.status).toBe("pending");
+
+        expect(yield* call("GET", path)).toEqual(aged);
+        const scanning = yield* Scanning;
+        yield* scanning.markRunning(rescanId);
+        expect(yield* call("GET", path)).toEqual(aged);
+        yield* sql`UPDATE scans SET status = 'failed' WHERE id = ${rescanId}`;
+        expect(yield* call("GET", path)).toEqual(aged);
+      }),
+    ),
+  );
 });
