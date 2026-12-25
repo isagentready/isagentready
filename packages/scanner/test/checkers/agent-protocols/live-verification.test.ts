@@ -12,7 +12,7 @@ import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 import type { Checkpoint } from "../../../src/checkpoint.ts";
 import { TransportError } from "../../../src/fetch-errors.ts";
-import type { PageResult } from "../../../src/fetcher.ts";
+import type { JsonResponse, PageResult } from "../../../src/fetcher.ts";
 import { isJsonObject, type JsonValue } from "../../../src/json.ts";
 import type { JsonObject } from "../../../src/checkers/agent-protocols/module.ts";
 import { jsonField } from "../../../src/checkers/agent-protocols/support.ts";
@@ -211,6 +211,26 @@ describe("4.20 Live MCP verification", () => {
         expect(media.status).toBe("fail");
         expect(evidence(media, "skip_reason")).toBe(":unexpected_media_type");
       }),
+  );
+
+  it.effect("a legacy server can start each stream with an event without data", () =>
+    Effect.gen(function* () {
+      const live = makeLiveFetcher();
+      const primed = (answer: JsonResponse): JsonResponse => ({
+        ...answer,
+        headers: { "content-type": "text/event-stream" },
+        body: `id: 1\ndata: \n\nid: 2\ndata: ${encodeJson(answer.body)}\n\n`,
+      });
+      live.post(
+        "initialize",
+        primed(result(1, { protocolVersion: "2025-11-25", capabilities: { tools: {} } })),
+      );
+      live.post("tools/list", primed(result(2, { tools: [tool] })));
+      live.post("isagentready/invalid-fixed", primed(rpcError(4, -32_601)));
+      const checkpoint = yield* mcp(live, streamable);
+      expect(checkpoint).toMatchObject({ status: "pass", score: 10 });
+      expect(observed(checkpoint, "tools_count")).toBe(1);
+    }),
   );
 
   it.effect("SSE ignores exactly one initial UTF-8 byte order mark", () =>
