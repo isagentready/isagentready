@@ -1,8 +1,8 @@
 # Web routes
 
-Status: phase 7 of the migration plan. Date: 2026-12-02.
+Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/isagentready/...` and `*.exs`) are not in this repository.
 
-This table lists each route of the Phoenix router (`lib/isagentready_web/router.ex`) and its place in the TypeScript workspace. The URLs do not change at the cutover. [Rankings and compare pages](rankings-pages.md) describes the rankings and compare routes. The site ranks in search, so each path, each redirect and each status code stays the same.
+This table lists each route of the Phoenix router (`lib/isagentready_web/router.ex`) and its place in the TypeScript workspace. It also lists the new routes. The URLs are the same as in Phoenix. [Rankings and compare pages](rankings-pages.md) describes the rankings and compare routes. The site ranks in search, so each path, each redirect and each status code stays the same.
 
 ## How to read the table
 
@@ -16,16 +16,26 @@ A stub owner replaces the body of the stub file. The owner does not need to chan
 
 ## Request pipeline
 
-`apps/web/src/server.ts` sends each request through `handleRequest` in `apps/web/src/shell/pipeline.ts`, in this order:
+`apps/web/src/server.ts` sends each request through `handleStageRequest` in `apps/web/src/shell/pipeline.ts`. On a stage that blocks search indexing, this function answers `/robots.txt` with a file that disallows every path. It also adds `X-Robots-Tag` to each other response that has none. `handleRequest` then applies these steps in this order:
 
 1. Host redirect (`SiteResolver`): `www.<host>` and `isagentready.nl` get a 301 to the bare host, with the path and the query.
 2. `/health`: `200 ok` as plain text.
 3. API paths: forward to the API Worker (see the API rows).
-4. `/`: 302 to `/<locale>/` from `Accept-Language`, with `Vary: Accept-Language, Accept`.
-5. Routes outside `/:locale` that the router serves (`/sitemap.xml`, `/feed.xml`, server routes): TanStack Start.
-6. A first path segment that is not `en` or `nl`: the redirect rules of `SetLocale` and `LocaleRedirectController.legacy_redirect`, or a 404.
-7. A path below `/:locale/audits`: the brand redirect of the WebMCP site, the owner cookie and the private headers of `SiteAuditSession` (`shell/site-audit-session.ts`), around steps 5, 6 and 8. See [site audit pages](site-audit-pages.md).
-8. Each other request: TanStack Start, then the browser headers (CSP with a nonce, HSTS, `Referrer-Policy`, `X-Content-Type-Options`, `X-Permitted-Cross-Domain-Policies`, `Link`, `Cache-Control`). A page scan path gets `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex` on each response (`shell/page-scan-private.ts`).
+4. A `POST` of an outcome import: `server/monitoring-outcomes.ts` answers with its own body limit. See [monitoring pages](monitoring-pages.md#outcome-imports).
+5. A body over 1 MiB: `413`. This limit applies to each request below.
+6. `/`: 302 to `/<locale>/` from `Accept-Language`, with `Vary: Accept-Language, Accept`.
+7. A path below `/:locale/audits`: the brand redirect of the WebMCP site, the owner cookie and the private headers of `SiteAuditSession` (`shell/site-audit-session.ts`), around steps 9, 10 and 11. See [site audit pages](site-audit-pages.md).
+8. `/_serverFn/`: a server function of TanStack Start.
+9. Routes outside `/:locale` that the router serves (`/sitemap.xml`, `/feed.xml`, server routes): TanStack Start.
+10. A first path segment that is not `en` or `nl`: the redirect rules of `SetLocale` and `LocaleRedirectController.legacy_redirect`, or a 404.
+11. Each other request: TanStack Start, then the browser headers (CSP with a nonce, HSTS, `Referrer-Policy`, `X-Content-Type-Options`, `X-Permitted-Cross-Domain-Policies`, `Link`, `Cache-Control`).
+
+Some paths get private headers on each response:
+
+- A page scan path gets `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex` (`shell/page-scan-private.ts`).
+- A site scan path with `?page=` gets `Referrer-Policy: same-origin` and `X-Robots-Tag: noindex`, because the query holds a URL that the visitor entered.
+- A monitoring path gets the headers of `shell/monitoring-private.ts`, and a path of a lead link gets the headers of `shell/leads-private.ts`.
+- A page of a lead link or of a monitoring link with a token has a strict CSP and no analytics.
 
 Static files in `apps/web/public` do not reach the Worker. The assets layer of Cloudflare serves them, as `Plug.Static` serves them before the Phoenix router.
 
@@ -35,6 +45,7 @@ Static files in `apps/web/public` do not reach the Worker. The assets layer of C
 | --- | --- | --- | --- | --- | --- |
 | GET | `/health` | `HealthController.index` | shell | `shell/pipeline.ts` | pipeline |
 | GET | `/health/detailed` | `HealthController.detailed` | shell | `routes/health/detailed.ts` | done |
+| GET | `/unsubscribe/:token` | `LeadController` | leads | `routes/unsubscribe/$token.ts` (301 to `/en/unsubscribe/:token`) | done |
 | POST | `/unsubscribe/:token` | `LeadController.one_click_unsubscribe` | leads | `routes/unsubscribe/$token.ts` | done |
 | POST | `/billing/site-audits/webhook` | `SiteAuditWebhookController.create` | site audits | `apps/api/src/siteAudits/webhook.ts` | forward |
 | GET | `/sitemap.xml` | `SitemapController.index` | shell | `routes/sitemap[.]xml.ts` | done |
@@ -60,6 +71,12 @@ Static files in `apps/web/public` do not reach the Worker. The assets layer of C
 | any | `/mcp` | `McpController.method_not_allowed` | API | API Worker | forward |
 | GET | `/api/v1/scan/:domain` | `Api.V1.ScanController.show` | API | API Worker | forward |
 | POST | `/api/v1/scan` | `Api.V1.ScanController.create` | API | API Worker | forward |
+| POST | `/api/v1/scans/:id/cancel` | none (new) | API | API Worker | forward |
+| GET | `/api/v1/scans/:id/progress` | none (new, WebSocket) | API | API Worker | forward |
+| GET | `/api/v2/scans/:domain/report` | none (new) | API | API Worker | forward |
+| POST | `/api/v2/page-scans` | none (new) | API | API Worker, only with `PAGE_SCANS_ENABLED` | forward |
+| GET | `/api/v2/page-scans/latest` | none (new) | API | API Worker, only with `PAGE_SCANS_ENABLED` | forward |
+| GET | `/api/v2/page-scans/:id` | none (new) | API | API Worker, only with `PAGE_SCANS_ENABLED` | forward |
 | GET | `/api/v1/rankings` | `Api.V1.ScanController.rankings` | API | API Worker | forward |
 | GET | `/api/v1/discoverability/probe-set` | `Api.V1.DiscoverabilityProbeSetController.show` | API | API Worker | forward |
 | GET | `/api/v2/rankings` | `Api.V2.RankingsController.index` | API | API Worker | forward |
@@ -106,7 +123,7 @@ Static files in `apps/web/public` do not reach the Worker. The assets layer of C
 | GET | `/` | `LocaleRedirectController.index` | shell | `shell/pipeline.ts` | pipeline |
 | GET | `/*path` | `LocaleRedirectController.legacy_redirect` | shell | `shell/redirects.ts` | pipeline |
 
-The API Worker serves `/openapi.json` because the API unit derives the document from its `HttpApi` definition. Until the API unit serves a path, the forward answers with the response of the API Worker, which is a 404 for an unknown path.
+The API Worker serves `/openapi.json` because the API unit derives the document from its `HttpApi` definition. An unknown API path gets the 404 of the API Worker.
 
 The development routes of Phoenix (`/dev/dashboard`, `/dev/mailbox`, `/dev/og/preview/:domain`, `/storybook`) have no port. Storybook of the design system runs from `packages/ui`.
 
@@ -122,7 +139,6 @@ The development routes of Phoenix (`/dev/dashboard`, `/dev/mailbox`, `/dev/og/pr
 | `/site.webmanifest` | shell | static |
 | `/favicon.ico`, `/favicon.svg`, `/favicon-16x16.png`, `/favicon-32x32.png`, `/favicon-96x96.png`, `/apple-touch-icon.png`, `/android-chrome-192x192.png`, `/android-chrome-512x512.png` | shell | static |
 | `/images/*` | shell | static |
-| `/fonts/*` | shell | static (the fonts of the design system come from the stylesheet build) |
 | `/tools/discoverability-probe.mjs` | shell | static |
 
 ## Routes in the locale scope
@@ -138,6 +154,7 @@ Each path starts with `/:locale`, where the locale is `en` or `nl`.
 | GET | `/:locale/scanner-identity` | none (new) | shell | `routes/$locale/scanner-identity.tsx` | done |
 | GET | `/:locale/developers` | `DeveloperLive` | shell | `routes/$locale/developers.tsx` | done |
 | GET | `/:locale/methodology` | `MethodologyLive` | shell | `routes/$locale/methodology/index.tsx` | done |
+| GET | `/:locale/methodology/:version` | none (new) | shell | `routes/$locale/methodology/$version.tsx` (302 to `/:locale/methodology` for the current version, 404 for an unknown version) | done |
 | GET | `/:locale/methodology/checkpoints/:id` | `CheckpointLive` | shell | `routes/$locale/methodology/checkpoints/$id.tsx` | done |
 | GET | `/:locale/blog` | `BlogLive` | shell | `routes/$locale/blog/index.tsx` | done |
 | GET | `/:locale/blog/:slug` | `BlogPostLive` | shell | `routes/$locale/blog/$slug.tsx` | done |
@@ -161,7 +178,10 @@ Each path starts with `/:locale`, where the locale is `en` or `nl`.
 | GET | `/:locale/tools/structured-data-validator` | `StructuredDataValidatorLive` | tools | `routes/$locale/tools/structured-data-validator.tsx` | done |
 | POST | `/:locale/tools/structured-data-validator` | (new: the form post without JavaScript) | tools | `routes/$locale/tools/structured-data-validator.tsx` | done |
 | GET | `/:locale/monitoring` | `MonitoringLive` | monitoring | `routes/$locale/monitoring/index.tsx` | done ([monitoring pages](monitoring-pages.md)) |
+| POST | `/:locale/monitoring` | none (LiveView events) | monitoring | `routes/$locale/monitoring/index.tsx` | done |
 | GET | `/:locale/monitoring/:site_id` | `MonitoringLive` | monitoring | `routes/$locale/monitoring/$siteId/index.tsx` | done |
+| POST | `/:locale/monitoring/:site_id` | none (LiveView events) | monitoring | `routes/$locale/monitoring/$siteId/index.tsx` | done |
+| POST | `/:locale/monitoring/:site_id/outcome-imports/{search-console,crawler-log}` | none (LiveView upload) | monitoring | `server/monitoring-outcomes.ts` | pipeline |
 | GET | `/:locale/monitoring/access` | `MonitoringAccessController.show` | monitoring | `routes/$locale/monitoring/access.tsx` | done |
 | POST | `/:locale/monitoring/access` | `MonitoringAccessController.confirm` | monitoring | `routes/$locale/monitoring/access.tsx` | done |
 | GET | `/:locale/monitoring/email/verify` | `MonitoringEmailController.email_form` | monitoring | `routes/$locale/monitoring/email/verify/index.tsx` | done |

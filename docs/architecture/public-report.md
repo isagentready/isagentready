@@ -1,8 +1,8 @@
 # Public report and result contract
 
-Status: port of the Elixir public report to `packages/report`, 2026-12-02. Branch `feat/public-report`. Parent plan: cloudflare-migration-plan.md.
+Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/isagentready/...` and `*.exs`) are not in this repository.
 
-The public report is the versioned shape of a scan result. The API, the MCP server, the A2A endpoint, the scan page, the Markdown export, the PDF report and the compare page read it. Outside consumers depend on it, so the port keeps contract version 3.2 byte for byte, and it designs version 4.0 for methodology `2027-01` without a switch of any output.
+The public report is the versioned shape of a scan result. The API, the MCP server, the A2A endpoint, the scan page, the Markdown export, the PDF report and the compare page read it. Outside consumers depend on it, so the port keeps contract version 3.2 byte for byte. Contract version 4.0 describes the results of methodology `2027-01`.
 
 Labels in this document: "measured" is a value from a run of a command on this branch. "Inferred" is a conclusion from measured values.
 
@@ -79,7 +79,7 @@ The report has no job of its own. Two pipeline steps call it:
 | Ranking projection at completion (`ranking_projection/1`) | A step of the scan Workflow, after the R2 document is stored and before the D1 completion batch | `canonicalScanProjection` is a pure function of the stored document. A retry gives the same values, so the batch writes the same row. |
 | Ranking projection backfill (`CanonicalRankingBackfillJob`) | A Workflow over the scans with an older `ranking_projection_version` | The update is conditional on the projection version (d1-data-model.md, "Stored projections"), so two runs at the same time write the same values once. |
 
-`snapshotBundle` is ported, and the parity test compares it. The Worker writes `public_snapshot: null` for a new scan. The builder then builds the report from the stored rows under the methodology version of the scan, which gives the same result for every historical version (measured on the reference file). The stored snapshots of the 3 668 converted scans stay readable.
+`snapshotBundle` is ported, and the parity test compares it. The Worker stores the snapshot bundle in the R2 document when a scan completes (`withPublicSnapshot` in `apps/api/src/scans/document.ts`). When the bundle cannot be built, the scan completes with `public_snapshot: null` and the Worker logs the error. For a scan without a snapshot, the builder builds the report from the stored rows under the methodology version of the scan. This gives the same result for every historical version (measured on the reference file). The stored snapshots of the 3 668 converted scans stay readable.
 
 ## Proof
 
@@ -231,6 +231,6 @@ The score counts killed against killed plus survived. `decisions.test.ts` has a 
 
 ## Open questions
 
-1. **New snapshots.** Should the scan Workflow store `snapshotBundle` in the R2 document, as Elixir did at completion? The port builds every report from the stored rows under the version of the scan, so a snapshot adds nothing today. It would freeze the presentation code of the scan date. The recommendation is no.
+1. **New snapshots.** Decided: the scan Workflow stores `snapshotBundle` in the R2 document at completion, as Elixir did (see `withPublicSnapshot`).
 2. **Aggregate fields.** Contract 3.2 leaves out `applicable_denominator` and `applicable_fail_rate` of the catalog. Publish them in a minor version 3.3?
 3. **Unknown category labels.** The stored category is one of the five ids; the port refuses another id at the boundary. Elixir shows the raw string. No production row has another id (the D1 CHECK list), so this needs no decision unless the CHECK changes.
