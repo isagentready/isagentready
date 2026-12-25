@@ -27,6 +27,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import { loadDocument, projectionBuilder } from "../../reports/builder.ts";
 import { IsAgentReadyApi } from "../Api.ts";
 import { parsePositiveInt, type QueryParams, queryParams } from "../frame/params.ts";
@@ -46,10 +47,11 @@ const PROFILES = [
 type ProfileId = (typeof PROFILES)[number];
 
 const SORTS: ReadonlyArray<RankingSort> = ["score_desc", "score_asc", "domain", "newest"];
+const GRADE_RANGE_NAMES: ReadonlyArray<string> = Record.keys(GRADE_RANGES);
 
 const isProfile = (value: string): value is ProfileId => Arr.contains(PROFILES, value);
 const isSort = (value: string): value is RankingSort => Arr.contains(SORTS, value);
-const isGradeRange = (value: string): value is GradeRange => value in GRADE_RANGES;
+const isGradeRange = (value: string): value is GradeRange => Arr.contains(GRADE_RANGE_NAMES, value);
 
 /**
  * `ranking_options/1` and the order rules of `rankings_order/3`: an unknown

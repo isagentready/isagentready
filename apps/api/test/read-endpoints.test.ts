@@ -79,6 +79,12 @@ describe("rankingOptions (RankingsController)", () => {
     expect(result).not.toHaveProperty("gradeRange");
     expect(result).not.toHaveProperty("industry");
   });
+
+  it("drops Object.prototype keys as grade_range", () => {
+    expect(options("grade_range=toString")).not.toHaveProperty("gradeRange");
+    expect(options("grade_range=constructor")).not.toHaveProperty("gradeRange");
+    expect(options("grade_range=__proto__")).not.toHaveProperty("gradeRange");
+  });
 });
 
 describe("the compact rankings", () => {
@@ -107,6 +113,59 @@ describe("the compact rankings", () => {
         expect(yield* json(profile)).toMatchObject({ error: "invalid_profile" });
         const search = yield* get("/api/v2/rankings?search[]=x");
         expect(yield* json(search)).toMatchObject({ error: "bad_request" });
+      }),
+    ),
+  );
+
+  it.effect("ignores Object.prototype keys in grade_range on v1 and v2 rankings", () =>
+    run(
+      Effect.gen(function* () {
+        yield* rankedWebsite("ranked.example", 82, NOW - 1000, { methodologyVersion: "2027-01" });
+        const v1 = yield* get("/api/v1/rankings?grade_range=toString");
+        expect(v1.status).toBe(200);
+        expect(yield* json(v1)).toMatchObject({ total: 1 });
+        const v2 = yield* get("/api/v2/rankings?grade_range=toString");
+        expect(v2.status).toBe(200);
+        expect(yield* json(v2)).toMatchObject({
+          entries: [{ domain: "ranked.example" }],
+          total: 1,
+        });
+        const v2Ctor = yield* get("/api/v2/rankings?grade_range=constructor");
+        expect(v2Ctor.status).toBe(200);
+        expect(yield* json(v2Ctor)).toMatchObject({ total: 1 });
+      }),
+    ),
+  );
+
+  it.effect("filters grade_range with the 75 and 60 boundaries", () =>
+    run(
+      Effect.gen(function* () {
+        yield* rankedWebsite("high.example", 75, NOW - 1000, { methodologyVersion: "2027-01" });
+        yield* rankedWebsite("mid-top.example", 74, NOW - 2000, { methodologyVersion: "2027-01" });
+        yield* rankedWebsite("mid-low.example", 60, NOW - 3000, { methodologyVersion: "2027-01" });
+        yield* rankedWebsite("low.example", 59, NOW - 4000, { methodologyVersion: "2027-01" });
+
+        const high = yield* get("/api/v2/rankings?grade_range=high");
+        expect(high.status).toBe(200);
+        expect(yield* json(high)).toMatchObject({
+          entries: [{ domain: "high.example", overall_score: 75 }],
+          total: 1,
+        });
+        const mid = yield* get("/api/v2/rankings?grade_range=mid");
+        expect(mid.status).toBe(200);
+        expect(yield* json(mid)).toMatchObject({
+          entries: [
+            { domain: "mid-top.example", overall_score: 74 },
+            { domain: "mid-low.example", overall_score: 60 },
+          ],
+          total: 2,
+        });
+        const low = yield* get("/api/v2/rankings?grade_range=low");
+        expect(low.status).toBe(200);
+        expect(yield* json(low)).toMatchObject({
+          entries: [{ domain: "low.example", overall_score: 59 }],
+          total: 1,
+        });
       }),
     ),
   );
