@@ -8,12 +8,12 @@ import {
   ReportV4,
 } from "@isagentready/report/next/report-v4";
 import { categoryComposition } from "@isagentready/report/next/composition";
+import { byShownGain } from "@isagentready/report/next/fix-order";
 import { stepOfHeadlineCategory, version202701 } from "@isagentready/scanner/methodology-2027-01";
 import { fillVerify } from "@isagentready/report/routes";
 import { Fix, FixStep } from "@isagentready/report/schema";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
-import * as Order from "effect/Order";
 import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
@@ -296,21 +296,6 @@ const botProtectionOf = (report: ReportV4): ScanReportView["bot_protection"] =>
   );
 
 type ReportIssue = ReportV4["issues"][number];
-
-/**
- * The order of the action plan: the largest change of the headline score
- * first, then the largest gain of checkpoint points, then the stable id. The
- * page shows the score change, so the order follows the number on the screen.
- * A stored report keeps the order of its build, which sorts on the checkpoint
- * points only.
- */
-const byShownGain: Order.Order<ReportIssue> = Order.combineAll([
-  Order.mapInput(Order.flip(Order.Number), (issue: ReportIssue) =>
-    Math.max(0, issue.score_impact?.score_delta ?? 0),
-  ),
-  Order.mapInput(Order.flip(Order.Number), (issue: ReportIssue) => issue.potential_gain),
-  Order.mapInput(Order.String, (issue: ReportIssue) => issue.checkpoint_id),
-]);
 
 /** The issue with bounds on each text. */
 export const issueView = (issue: ReportIssue): typeof PageIssueView.Type => ({
