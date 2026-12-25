@@ -36,17 +36,22 @@ concurrency:
 
 jobs:
   explore:
-    name: Bombadil exploration
+    name: Bombadil exploration (${{ matrix.viewport }})
     runs-on: ubuntu-latest
-    # The stack start (about 10 minutes), two explorations of at most 20 minutes, and a shrink of
-    # at most 5 minutes for each viewport.
-    timeout-minutes: 90
+    # The stack start (about 2-3 minutes), one exploration of at most 20 minutes, and a shrink of
+    # at most 5 minutes for this viewport.
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        viewport: [phone, desktop]
     permissions:
       contents: read
     env:
-      # The time for each viewport (phone and desktop): 2 minutes on a pull request, 10 minutes
+      # The time for this viewport: 2 minutes on a pull request, 10 minutes
       # each night, the input on a manual run.
       BOMBADIL_TIME_LIMIT: ${{ github.event_name == 'pull_request' && '2m' || inputs.time-limit || '10m' }}
+      BOMBADIL_VIEWPORT: ${{ matrix.viewport }}
       BOMBADIL_OUTPUT_DIR: ${{ github.workspace }}/.bombadil
       # The hosted runner has no user namespaces for the sandbox of Chromium.
       BOMBADIL_NO_SANDBOX: "true"
@@ -80,7 +85,9 @@ jobs:
 
       # Bombadil starts the full Chromium of the pinned Playwright.
       - name: Install Chromium
-        run: pnpm exec playwright install --with-deps chromium
+        uses: ./.github/actions/setup-playwright
+        with:
+          browser: chromium
 
       # Docker adds and removes a network interface for each scan. When the IP addresses of the
       # host change, Chromium stops each request that waits for a connection. Without IPv6, these
@@ -116,7 +123,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: bombadil-traces
+          name: bombadil-traces-${{ matrix.viewport }}
           path: .bombadil/
           # The folder name starts with a dot.
           include-hidden-files: true
