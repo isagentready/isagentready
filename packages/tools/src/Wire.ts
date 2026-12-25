@@ -112,6 +112,7 @@ const BlockReport = Schema.Struct({
       reason: Schema.Literals(["unexpected_character", "unexpected_end"]),
     }),
   ),
+  // Kept as an empty array during rollout so an older Website Worker does not fail on decode.
   duplicateTypes: Schema.Array(Schema.String),
   entities: Schema.Array(EntityReport),
 });

@@ -51,8 +51,7 @@ const schemaSamples = (): ReadonlyArray<ToolSample> => [
 /** `block_issue_count/1`: a broken block is one issue. */
 const blockIssueCount = (block: Block): number =>
   block.status === "ok"
-    ? block.duplicateTypes.length +
-      block.entities.reduce(
+    ? block.entities.reduce(
         (total, entity) => total + entity.missing.length + entity.empty.length,
         0,
       )
@@ -202,13 +201,6 @@ const BlockCard = ({ block }: { readonly block: Block }): ReactElement => {
       {block.status === "no_schema_context" && (
         <p className="text-sm leading-[22px] text-muted">
           {m.default_this_block_does_not_set_context_2098352a()}
-        </p>
-      )}
-      {block.duplicateTypes.length > 0 && (
-        <p className="text-sm leading-5 break-words text-base-content">
-          {m.default_duplicate_type_in_this_block_types_05d876aa({
-            types: displayText(block.duplicateTypes.join(", ")),
-          })}
         </p>
       )}
       {entities.shown.length > 0 && (

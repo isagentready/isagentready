@@ -26,8 +26,9 @@ import type { JsonValue } from "../json.ts";
 import type { JsonObject } from "./structured-data/json-ld.ts";
 import { Fetcher, type FetcherShape } from "../fetcher.ts";
 import { extractDomain } from "../helpers.ts";
-import { flattenSchemaEntities, parseJsonLd } from "../html-metadata.ts";
+import { flattenSchemaEntities } from "../html-metadata.ts";
 import { parseDocument } from "../html/parser.ts";
+import { pageJsonLd } from "../page-metadata.ts";
 import { authorCheckpoint } from "./structured-data/author.ts";
 import { faqCheckpoint } from "./structured-data/faq.ts";
 import { pageSurface } from "./structured-data/page-surface.ts";
@@ -75,7 +76,7 @@ export const checkStructuredData = (
   target: ScanTarget = "site",
 ): Effect.Effect<CategoryResult> => {
   const html = input.html;
-  const blocks = parseJsonLd(html);
+  const { blocks, broken } = pageJsonLd(html, rules.pageMetadata);
   const entities = flattenSchemaEntities(blocks);
   // One parse of the page serves every checkpoint.
   const document = parseDocument(html);
@@ -96,13 +97,13 @@ export const checkStructuredData = (
         ...(site ? identityCheckpoints(blocks, entities, domain, pageUrl, rules.siteIdentity) : []),
         primarySchemaCheckpoint(page),
         entityLinkingCheckpoint(entities, blocks, domain),
-        schemaValidationCheckpoint(blocks, entities),
+        schemaValidationCheckpoint(blocks, entities, broken, rules.pageMetadata),
         faqCheckpoint(entities, document, {
           rule: rules.faqMatch,
           answers: rules.faqAnswers,
           pageUrl,
         }),
-        authorCheckpoint(entities, page, tree, domain),
+        authorCheckpoint(entities, page, tree, domain, pageUrl, rules.pageMetadata),
         ...trustPages,
       ];
       return {
