@@ -112,9 +112,14 @@ export const robotsLineAgent = (value: string, reading: RobotsReading): string |
   return reading === "elixir" ? undefined : lenientAgent(value);
 };
 
-/** The lines of a robots.txt body. RFC 9309 ends a line with CR, LF or CRLF. */
+/**
+ * The lines of a robots.txt body. RFC 9309 ends a line with CR, LF or CRLF.
+ * Google ignores a byte order mark before the first line.
+ */
 export const robotsLines = (body: string, reading: RobotsReading): ReadonlyArray<string> =>
-  Str.split(body, reading === "elixir" ? "\n" : /[\r\n]/);
+  reading === "elixir"
+    ? Str.split(body, "\n")
+    : Str.split(Str.replace(body, /^\uFEFF/, ""), /[\r\n]/);
 
 interface RobotsGroup {
   readonly agents: ReadonlyArray<string>;

@@ -81,6 +81,14 @@ describe("the groups of robots.txt", () => {
     }),
   );
 
+  it.effect("ignores a byte order mark before the first line", () =>
+    Effect.gen(function* () {
+      const { next, old } = yield* both(lines("\uFEFFUser-agent: *", "Disallow: /"));
+      expect(next).toEqual(["pass", "fail"]);
+      expect(old).toEqual(["fail", "pass"]);
+    }),
+  );
+
   it("gives a Content-Usage line to its own group", () => {
     const body = lines(
       "User-agent: *",
