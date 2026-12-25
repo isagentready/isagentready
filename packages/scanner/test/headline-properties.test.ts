@@ -20,7 +20,7 @@ import {
   seeded,
 } from "./support/headline.ts";
 
-const cases = 250;
+const cases = 1500;
 
 const headlineIds = Arr.flatMap(version202701.checkpoints, (checkpoint) =>
   checkpoint.role === "headline" ? [checkpoint.id] : [],

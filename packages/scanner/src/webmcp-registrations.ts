@@ -23,6 +23,7 @@ import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 import type { CheckerRules } from "./checker-rules.ts";
 import { trim } from "./elixir.ts";
+import { isAsciiSpace } from "./text.ts";
 import { isValidToolName } from "./html-analyzer.ts";
 import { asciiSpace, endAnchor } from "./regex.ts";
 import { indexFrom } from "./text-scan.ts";
@@ -64,14 +65,6 @@ const budgetFloor = 1_000_000;
 interface Budget {
   remaining: number;
 }
-
-const isAsciiSpace = (character: string | undefined): boolean =>
-  character === " " ||
-  character === "\t" ||
-  character === "\n" ||
-  character === "\v" ||
-  character === "\f" ||
-  character === "\r";
 
 const isIdentifierStart = (character: string | undefined): boolean =>
   character !== undefined &&

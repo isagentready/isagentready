@@ -22,6 +22,7 @@ import * as Str from "effect/String";
 import { downcaseAscii } from "../../elixir.ts";
 import { asciiSpace } from "../../regex.ts";
 import { indexFrom } from "../../text-scan.ts";
+import { isAsciiSpace } from "../../text.ts";
 
 /**
  * Wraps a forward search. A query at or after the last start that does not
@@ -52,14 +53,6 @@ const literalSearch = (input: string, literal: string): ((from: number) => numbe
 
 const patternSearch = (input: string, pattern: RegExp): ((from: number) => number) =>
   forwardSearch((from) => indexFrom(pattern, input, from));
-
-const isAsciiSpace = (character: string | undefined): boolean =>
-  character === " " ||
-  character === "\t" ||
-  character === "\n" ||
-  character === "\v" ||
-  character === "\f" ||
-  character === "\r";
 
 const isWordCharacter = (character: string | undefined): boolean =>
   character !== undefined && /^[A-Za-z0-9_]$/.test(character);

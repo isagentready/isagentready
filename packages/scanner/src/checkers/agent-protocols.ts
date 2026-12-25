@@ -23,6 +23,7 @@ import {
 } from "../checker-rules.ts";
 import type { CategoryResult, Checkpoint } from "../checkpoint.ts";
 import type { Fetcher } from "../fetcher.ts";
+import { isFields } from "../fields.ts";
 import { extractBaseUrl, extractDomain, runParallel } from "../helpers.ts";
 import { type HtmlDocument, parseHtml } from "../html-analyzer.ts";
 import { monotonicMillis } from "../nondeterminism.ts";
@@ -148,9 +149,6 @@ export const pageProtocolBudgetMillis = fixedBudgets.discovery;
 export const fixedProtocolCheckerTimeoutMillis =
   fixedBudgets.discovery + fixedBudgets.live + fixedBudgets.apps + 1_500;
 
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value !== null && !Arr.isArray(value);
-
 const nonEmptyList = (value: unknown): boolean => Arr.isArray(value) && value.length > 0;
 
 /**
@@ -161,28 +159,28 @@ const nonEmptyList = (value: unknown): boolean => Arr.isArray(value) && value.le
  */
 const usedSecuritySchemes = (json: Readonly<Record<string, unknown>>): Array<string> => {
   const components = json["components"];
-  const schemes = isRecord(components) ? components["securitySchemes"] : undefined;
-  if (!isRecord(schemes)) {
+  const schemes = isFields(components) ? components["securitySchemes"] : undefined;
+  if (!isFields(schemes)) {
     return [];
   }
   const paths = json["paths"];
   const required =
     nonEmptyList(json["security"]) ||
-    (isRecord(paths) &&
+    (isFields(paths) &&
       Arr.some(
         Rec.values(paths),
         (item) =>
-          isRecord(item) &&
+          isFields(item) &&
           Arr.some(
             Rec.values(item),
-            (operation) => isRecord(operation) && nonEmptyList(operation["security"]),
+            (operation) => isFields(operation) && nonEmptyList(operation["security"]),
           ),
       ));
   if (!required) {
     return [];
   }
   const types = Arr.flatMap(Rec.values(schemes), (scheme): ReadonlyArray<string> => {
-    const type = isRecord(scheme) ? scheme["type"] : undefined;
+    const type = isFields(scheme) ? scheme["type"] : undefined;
     return typeof type === "string" &&
       Arr.contains(["apiKey", "http", "oauth2", "openIdConnect"], type)
       ? [type]

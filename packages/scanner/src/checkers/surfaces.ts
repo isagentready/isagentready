@@ -11,6 +11,7 @@ import * as Str from "effect/String";
 import type { SurfaceClassifier } from "../checker.ts";
 import type { CheckerRules } from "../checker-rules.ts";
 import { listOf, valueOr } from "../fields.ts";
+import { isAsciiSpace } from "../text.ts";
 import { isCommerceSite as isStorefront } from "./agent-protocols/commerce.ts";
 
 export type Surface = "website" | "api" | "auth" | "mcp" | "commerce";
@@ -81,14 +82,6 @@ const splitTypes = (types: string): ReadonlyArray<string> => {
     return Str.slice(piece, start, end);
   });
 };
-
-const isAsciiSpace = (character: string): boolean =>
-  character === " " ||
-  character === "\t" ||
-  character === "\n" ||
-  character === "\v" ||
-  character === "\f" ||
-  character === "\r";
 
 /** `schema_type_present?/2`. */
 const isSchemaTypePresent = (types: unknown, schemaType: string): boolean => {

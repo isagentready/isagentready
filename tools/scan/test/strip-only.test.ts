@@ -11,7 +11,6 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import type { PlatformError } from "effect/PlatformError";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 
@@ -20,33 +19,11 @@ const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 /** The source folders that a tool loads in Node. */
 const NODE_SOURCES = ["packages", "lib", "tools", "apps/scan-runner/src"];
 
-const SKIPPED_DIRS = new Set(["node_modules", "test", ".output", "dist"]);
-
-const isSource = (path: string): boolean => /\.[cm]?ts$/.test(path) && !Str.endsWith(".d.ts")(path);
-
-const collectSourcePaths = (
-  fs: FileSystem.FileSystem,
-  absDir: string,
-  relDir: string,
-): Effect.Effect<ReadonlyArray<string>, PlatformError> =>
-  Effect.gen(function* () {
-    const entries = yield* fs.readDirectory(absDir);
-    const results: Array<string> = [];
-    for (const name of entries) {
-      if (SKIPPED_DIRS.has(name)) {
-        continue;
-      }
-      const absPath = `${absDir}/${name}`;
-      const relPath = `${relDir}/${name}`;
-      const info = yield* fs.stat(absPath);
-      if (info.type === "Directory") {
-        results.push(...(yield* collectSourcePaths(fs, absPath, relPath)));
-      } else if (isSource(name)) {
-        results.push(relPath);
-      }
-    }
-    return results;
-  });
+const isSource = (path: string): boolean =>
+  /\.[cm]?ts$/.test(path) &&
+  !Str.endsWith(".d.ts")(path) &&
+  !Str.includes("node_modules/")(path) &&
+  !Str.includes("/test/")(path);
 
 /** The sources that Node cannot strip, with the error code of Node. */
 const unstrippable = (sources: ReadonlyArray<readonly [string, string]>): ReadonlyArray<string> =>
@@ -74,9 +51,12 @@ describe("the sources that Node runs", () => {
         const fs = yield* FileSystem.FileSystem;
         const sources: Array<readonly [string, string]> = [];
         for (const folder of NODE_SOURCES) {
-          const paths = yield* collectSourcePaths(fs, `${ROOT}${folder}`, folder);
-          for (const path of paths) {
-            sources.push([path, yield* fs.readFileString(`${ROOT}${path}`)]);
+          const paths = yield* fs.readDirectory(`${ROOT}${folder}`, { recursive: true });
+          for (const path of Arr.filter(paths, (entry) => isSource(`${folder}/${entry}`))) {
+            sources.push([
+              `${folder}/${path}`,
+              yield* fs.readFileString(`${ROOT}${folder}/${path}`),
+            ]);
           }
         }
         expect(sources.length).toBeGreaterThan(100);
