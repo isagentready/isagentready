@@ -7,6 +7,7 @@ import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import { ChildProcess } from "effect/process";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Scope from "effect/Scope";
@@ -94,6 +95,17 @@ const VIEWPORTS = [
 
 type Viewport = (typeof VIEWPORTS)[number];
 
+/** Optional viewport filter so CI can run phone and desktop explorations in parallel jobs. */
+const activeViewports: ReadonlyArray<Viewport> = Option.match(
+  Effect.runSync(
+    Config.option(Config.Literals(["phone", "desktop"], "BOMBADIL_VIEWPORT")).pipe(Effect.orDie),
+  ),
+  {
+    onNone: () => VIEWPORTS,
+    onSome: (name) => Arr.filter(VIEWPORTS, (viewport) => viewport.name === name),
+  },
+);
+
 /**
  * The options of each Bombadil command for a viewport. A reproduce or shrink run needs the same
  * options as the test run.
@@ -160,7 +172,7 @@ const firstViolation = (
     return /"violations":\[\{"name":"([^"]+)"/.exec(output)?.[1] ?? null;
   }).pipe(Effect.scoped, Effect.orDie);
 
-for (const viewport of VIEWPORTS) {
+for (const viewport of activeViewports) {
   test(
     `random exploration of the website keeps each UI property (${viewport.name})`,
     Effect.gen(function* () {
