@@ -288,33 +288,35 @@ describe("wire-model bidirectional breaking-change compatibility checker", () =>
     expect(findings).toEqual([]);
   });
 
-  it("accepts a listed breaking change in web-model-differences.json and rejects stale entries", () => {
+  it("accepts a listed breaking change, handles post-merge entries, and rejects stale new entries", () => {
     const Widened = Schema.Struct({
       ...BaselineModel.fields,
       status: Schema.Literals(["pending", "running", "completed", "archived"]),
     });
     const findings = breakingChanges(docOf({ Model: BaselineModel }), docOf({ Model: Widened }));
     const expectedKey = 'widened-enum at Model.status: enum value "archived" is not accepted';
+    const entry = {
+      change: expectedKey,
+      reason: "Coordinated rolling deploy after web Worker update",
+    };
 
-    expect(
-      compareBreakingChanges(findings, [
-        { change: expectedKey, reason: "Coordinated rolling deploy after web Worker update" },
-      ]),
-    ).toEqual({ unexpected: [], stale: [] });
-
-    expect(compareBreakingChanges(findings, [])).toEqual({
+    // 1. PR with a listed breaking change passes; unlisted change fails.
+    expect(compareBreakingChanges(findings, [entry], [])).toEqual({ unexpected: [], stale: [] });
+    expect(compareBreakingChanges(findings, [], [])).toEqual({
       unexpected: [expectedKey],
       stale: [],
     });
 
-    expect(
-      compareBreakingChanges(
-        [],
-        [{ change: expectedKey, reason: "Old exception that no longer occurs" }],
-      ),
-    ).toEqual({
+    // 2. Post-merge on main (or another PR): change is already in base, entry is in base allowlist -> passes.
+    expect(compareBreakingChanges([], [entry], [entry])).toEqual({ unexpected: [], stale: [] });
+
+    // 3. New entry (not in base) that never occurs -> fails as stale.
+    expect(compareBreakingChanges([], [entry], [])).toEqual({
       unexpected: [],
       stale: [expectedKey],
     });
+
+    // 4. Later PR that removes the old entry from the allowlist -> passes.
+    expect(compareBreakingChanges([], [], [entry])).toEqual({ unexpected: [], stale: [] });
   });
 });

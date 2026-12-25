@@ -199,6 +199,15 @@ const readBaseWebModels = (baseRef: string) =>
     return Option.some(yield* decodeWebModels(fromBase.stdout));
   });
 
+const readBaseAcceptedDifferences = (baseRef: string) =>
+  Effect.gen(function* () {
+    const fromBase = yield* runCommand("git", [
+      "show",
+      `${baseRef}:apps/api/contract/web-model-differences.json`,
+    ]);
+    return fromBase.exitCode !== 0 ? [] : yield* decodeAcceptedWebModelDifferences(fromBase.stdout);
+  });
+
 /**
  * The committed wire-model snapshot must match the live schemas with no drift,
  * and live schemas must have no unaccepted breaking change against the base
@@ -223,8 +232,9 @@ const checkWebModels = (committedFile: string, producedFile: string, acceptedFil
     );
     const baseRef = yield* baseWebModelsRef;
     const baseline = yield* readBaseWebModels(baseRef);
+    const baseAccepted = yield* readBaseAcceptedDifferences(baseRef);
     const breaking = Option.isSome(baseline) ? breakingChanges(baseline.value, live) : [];
-    const comparison = compareBreakingChanges(breaking, accepted);
+    const comparison = compareBreakingChanges(breaking, accepted, baseAccepted);
     yield* Effect.forEach(comparison.unexpected, (entry) =>
       Console.error(`web models breaking (not accepted): ${entry}`),
     );
@@ -233,7 +243,7 @@ const checkWebModels = (committedFile: string, producedFile: string, acceptedFil
     );
     if (comparison.unexpected.length + comparison.stale.length > 0) {
       return yield* fail(
-        `Live internal Worker wire models differ from ${baseRef}:apps/api/contract/web-models.json outside ${acceptedFile}.`,
+        `Live internal Worker wire models differ from ${baseRef}:apps/api/contract/web-models.json outside ${acceptedFile}. When a breaking change is intended, list it in ${acceptedFile} with a reason.`,
       );
     }
   });

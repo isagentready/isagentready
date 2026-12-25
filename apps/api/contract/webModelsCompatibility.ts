@@ -485,16 +485,23 @@ const changeKey = (change: BreakingChange): string =>
 /**
  * Compares detected breaking changes against accepted entries in
  * `web-model-differences.json`, returning unlisted changes and stale entries.
+ * An entry already present in the base commit's `web-model-differences.json`
+ * is not treated as stale after its PR merges.
  */
 export const compareBreakingChanges = (
   found: ReadonlyArray<BreakingChange>,
   accepted: ReadonlyArray<AcceptedWebModelDifference>,
+  baseAccepted: ReadonlyArray<AcceptedWebModelDifference> = [],
 ): { readonly unexpected: ReadonlyArray<string>; readonly stale: ReadonlyArray<string> } => {
   const foundKeys = new Set(Arr.map(found, changeKey));
   const acceptedKeys = new Set(Arr.map(accepted, (entry) => entry.change));
+  const baseAcceptedKeys = new Set(Arr.map(baseAccepted, (entry) => entry.change));
   return {
     unexpected: Arr.filter([...foundKeys], (entry) => !acceptedKeys.has(entry)),
-    stale: Arr.filter([...acceptedKeys], (entry) => !foundKeys.has(entry)),
+    stale: Arr.filter(
+      [...acceptedKeys],
+      (entry) => !foundKeys.has(entry) && !baseAcceptedKeys.has(entry),
+    ),
   };
 };
 
