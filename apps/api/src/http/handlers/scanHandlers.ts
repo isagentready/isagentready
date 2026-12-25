@@ -24,12 +24,7 @@ import {
   type InitiationSettings,
 } from "../../scans/initiation.ts";
 import { buildV1, type V1Options } from "@isagentready/report/v1";
-import {
-  checkpointCatalog,
-  loadReadableScan,
-  loadStoredScan,
-  reportBuilder,
-} from "../../reports/builder.ts";
+import { checkpointCatalog, loadReadableScan, reportBuilder } from "../../reports/builder.ts";
 import { catalogTexts } from "../../reports/texts.ts";
 import { isContractV4Scan } from "@isagentready/report/generation";
 import { buildV4 } from "@isagentready/report/v4";
@@ -234,11 +229,12 @@ export const getScan = (
 
 /**
  * `GET /api/v2/scans/{domain}/report`: report contract 4.0 of the latest
- * completed scan, also when a newer scan runs or failed. A scan under an older methodology keeps contract 3.2, so
- * this endpoint answers 409 and names the v1 endpoint.
+ * completed scan, also when a newer scan runs or failed. A scan under an
+ * older methodology keeps contract 3.2, so this endpoint answers 409 and
+ * names the v1 endpoint.
  */
 const getScanReportV4 = (
-  domain: string,
+  requested: string,
   locale: "en" | "nl",
 ): Effect.Effect<
   HttpServerResponse.HttpServerResponse,
@@ -247,20 +243,22 @@ const getScanReportV4 = (
 > =>
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
-    const completed = yield* latestCompletedOf(domain);
+    const completed = yield* latestCompletedOf(requested);
     const loaded = Option.isSome(completed)
-      ? yield* loadStoredScan(completed.value.scan_id)
+      ? yield* loadReadableScan(completed.value.scan_id)
       : Option.none();
-    if (Option.isNone(loaded)) {
-      return scanProblem(request, 404, "not_found", `No completed scan found for ${domain}.`);
+    if (Option.isNone(completed) || Option.isNone(loaded)) {
+      return scanProblem(request, 404, "not_found", `No completed scan found for ${requested}.`);
     }
+    // The request can spell the domain in another way than the stored scan.
+    const domain = completed.value.domain;
     const scan = loaded.value.scan;
     if (!isContractV4Scan(scan)) {
       return scanProblem(
         request,
         409,
         "report_contract_v3",
-        `The latest scan of ${domain} has report contract 3.2. GET /api/v1/scan/${domain} serves it.`,
+        `The latest completed scan of ${domain} has report contract 3.2. GET /api/v1/scan/${domain} serves it when no newer scan exists.`,
       );
     }
     const builder = yield* reportBuilder;
