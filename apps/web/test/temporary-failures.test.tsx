@@ -8,8 +8,9 @@ import type { ApiFetcher } from "../src/server/internal-api.ts";
 import { LINK_COOKIE } from "../src/server/monitoring.ts";
 import { confirmLink, linkResultStatus } from "../src/server/monitoring-routes.ts";
 import { reportDownload } from "../src/server/rendering.ts";
+import { OWNER_COOKIE } from "../src/server/site-audit-cookies.ts";
 import { access, accessLink, exportFile, orderPost } from "../src/server/site-audit-routes.ts";
-import { loadOrderPage, OWNER_COOKIE } from "../src/server/site-audits.ts";
+import { loadOrderPage } from "../src/server/site-audits.ts";
 
 const { env } = vi.hoisted(() => {
   const bindings: { API?: unknown } = {};

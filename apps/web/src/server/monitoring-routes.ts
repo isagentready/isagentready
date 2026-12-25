@@ -16,7 +16,7 @@
  */
 import { ActionName, type ActionAnswer } from "@isagentready/monitoring-page/model";
 import * as Schema from "effect/Schema";
-import { isSameSitePost } from "./site-audits.ts";
+import { isSameSitePost } from "./site-audit-cookies.ts";
 import type { ApiFetcher } from "./internal-api.ts";
 import {
   clearLinkCookie,

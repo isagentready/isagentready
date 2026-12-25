@@ -24,6 +24,7 @@ const running = (checked: number): OrderLoad => {
     id: orderId,
     url: "https://example.com/",
     state: "running",
+    orderStatus: "paid",
     maxPages: 100,
     progress: { checked, unavailable: 0 },
     queuePlace: null,

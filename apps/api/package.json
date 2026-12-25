@@ -31,6 +31,7 @@
     "@isagentready/scan-progress": "workspace:*",
     "@isagentready/scan-runner": "workspace:*",
     "@isagentready/scanner": "workspace:*",
+    "@isagentready/site-audit-page": "workspace:*",
     "@isagentready/site-audits": "workspace:*",
     "@isagentready/tools": "workspace:*",
     "@resvg/resvg-wasm": "2.6.2",

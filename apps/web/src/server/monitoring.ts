@@ -28,7 +28,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import type { ApiFetcher } from "./internal-api.ts";
-import { parseCookies } from "./site-audits.ts";
+import { parseCookies } from "./site-audit-cookies.ts";
 import { readLimited } from "./request-body.ts";
 import { decodeAsciiToken, type LinkKind } from "../pages/monitoring/paths.ts";
 

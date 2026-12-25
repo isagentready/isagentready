@@ -189,6 +189,9 @@ importers:
       '@isagentready/scanner':
         specifier: workspace:*
         version: link:../../packages/scanner
+      '@isagentready/site-audit-page':
+        specifier: workspace:*
+        version: link:../../packages/site-audit-page
       '@isagentready/site-audits':
         specifier: workspace:*
         version: link:../../packages/site-audits
@@ -277,6 +280,9 @@ importers:
       '@isagentready/scanner':
         specifier: workspace:*
         version: link:../../packages/scanner
+      '@isagentready/site-audit-page':
+        specifier: workspace:*
+        version: link:../../packages/site-audit-page
       '@isagentready/tools':
         specifier: workspace:*
         version: link:../../packages/tools
@@ -596,6 +602,12 @@ importers:
       '@isagentready/test-support':
         specifier: workspace:*
         version: link:../../lib/test-support
+
+  packages/site-audit-page:
+    dependencies:
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.0
 
   packages/site-audits:
     dependencies:

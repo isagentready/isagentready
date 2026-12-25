@@ -14,7 +14,7 @@ import {
 } from "../../server/api-client.ts";
 import { workerEnv } from "../../server/env.ts";
 import { internalApi } from "../../server/internal-api.ts";
-import { isSameSitePost } from "../../server/site-audits.ts";
+import { isSameSitePost } from "../../server/site-audit-cookies.ts";
 import { pageScanLimitText, scanLimitText, scanUrlError } from "./copy.ts";
 import { leadStateOf } from "./lead-form.tsx";
 import { enteredUrl, siteOf, startEnteredScan } from "./entered-page.ts";

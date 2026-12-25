@@ -12,11 +12,16 @@
  */
 import {
   ReportRequestOutcome,
+  ScanExport,
+  ScannedDomains,
   ScanPageModel,
   ScanState,
   ScanTargetCheck,
+  type ScannedDomain,
 } from "@isagentready/scan-page/model";
-import { PageScanModel } from "@isagentready/scan-page/page-scan";
+import { PageScanExport, PageScanModel } from "@isagentready/scan-page/page-scan";
+
+export type { ScanExport, ScannedDomain };
 import * as Schema from "effect/Schema";
 import type { BenchmarkView } from "@isagentready/rankings-page/benchmark-model";
 import type { CompareView } from "@isagentready/rankings-page/compare-model";
@@ -36,13 +41,6 @@ export type ApiResult<A> =
   | { readonly ok: false; readonly error: ApiError };
 
 type Health = { readonly status: "ok" };
-
-/** One scanned domain entry for the XML sitemap. */
-export type ScannedDomain = {
-  readonly domain: string;
-  /** The ISO date and time of the completed scan, or null. */
-  readonly completedAt: string | null;
-};
 
 /** The address of the visitor, from `cf-connecting-ip`. `null` outside a visitor request. */
 export type Visitor = { readonly ip: string | null };
@@ -259,24 +257,11 @@ const pageParams = (query: ScanPageQuery): URLSearchParams =>
 const field = (value: unknown, key: string): unknown =>
   typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
 
-const isExport = Schema.is(Schema.Struct({ text: Schema.String, path: Schema.String }));
+const isExport = Schema.is(ScanExport);
 
-const isPageScanExport = Schema.is(Schema.Struct({ text: Schema.String }));
+const isPageScanExport = Schema.is(PageScanExport);
 
-const isScannedDomains = Schema.is(
-  Schema.Array(
-    Schema.Struct({
-      domain: Schema.String,
-      completedAt: Schema.NullOr(Schema.String),
-    }),
-  ),
-);
-
-/** An export of a report and the canonical path of the report. */
-export type ScanExport = { readonly text: string; readonly path: string };
-
-/** An export of a page report. */
-type PageScanExport = Pick<ScanExport, "text">;
+const isScannedDomains = Schema.is(ScannedDomains);
 
 const textField = (body: unknown, key: string): string | null => {
   const value = field(body, key);

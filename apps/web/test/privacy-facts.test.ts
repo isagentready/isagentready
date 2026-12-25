@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { privacyCopy } from "../src/pages/page-copy.ts";
 import { LINK_COOKIE, NOTICE_COOKIE, SESSION_COOKIE } from "../src/server/monitoring.ts";
-import { ACCESS_COOKIE, OWNER_COOKIE } from "../src/server/site-audits.ts";
+import { ACCESS_COOKIE, OWNER_COOKIE } from "../src/server/site-audit-cookies.ts";
 import { TOOL_SESSION_COOKIE } from "../src/server/tools.ts";
 
 const languages = [
