@@ -106,3 +106,7 @@ export const PageScanModel = Schema.Union([
 ]);
 export type PageScanModel = typeof PageScanModel.Type;
 export type PageScanView = Extract<PageScanModel, { readonly kind: "page-scan" }>;
+
+/** An export of a completed page report. */
+export const PageScanExport = Schema.Struct({ text: Schema.String });
+export type PageScanExport = typeof PageScanExport.Type;

@@ -1,15 +1,19 @@
 /**
- * Structural compatibility checker for the JSON Schema snapshot of internal
- * Worker wire models (`apps/api/contract/web-models.json`).
+ * Bidirectional structural compatibility checker for the JSON Schema snapshot
+ * of internal Worker wire models (`apps/api/contract/web-models.json`).
  *
- * Compares a baseline schema document against a candidate schema document and
- * reports breaking changes that would break rolling deploys between the API
- * Worker and the web Worker:
- * - removed model or removed property
- * - removed required field (or required field made optional)
- * - newly required field
- * - narrowed primitive type, enum, const, or constraint
- * - incompatible union branch
+ * Compares a baseline schema document against a candidate schema document in
+ * both directions so rolling deploys between the API Worker and the web Worker
+ * remain safe regardless of which Worker deploys first:
+ * - Old API -> New web: fails on newly required fields, narrowed types,
+ *   narrowed enums/consts, tightened constraints, removed union branches, or
+ *   changed patterns.
+ * - New API -> Old web: fails on removed models, removed required fields (or
+ *   required fields made optional), widened types (e.g. String -> NullOr(String),
+ *   Int -> Finite), widened enums/consts, loosened constraints, added union
+ *   branches, or changed patterns.
+ * - Safe in both directions: adding or removing an optional property, and
+ *   adding a new top-level wire model.
  */
 import type { JsonSchema, JsonSchemaValue } from "@isagentready/report/json-schema";
 import * as Arr from "effect/Array";
@@ -20,13 +24,17 @@ import * as Schema from "effect/Schema";
 
 type BreakingChangeKind =
   | "removed-model"
-  | "removed-property"
   | "removed-required-field"
   | "newly-required-field"
   | "narrowed-type"
+  | "widened-type"
   | "narrowed-enum"
+  | "widened-enum"
   | "narrowed-constraint"
-  | "incompatible-union-branch";
+  | "widened-constraint"
+  | "changed-pattern"
+  | "incompatible-union-branch"
+  | "added-union-branch";
 
 interface BreakingChange {
   readonly kind: BreakingChangeKind;
@@ -80,91 +88,114 @@ const schemaAcceptsValue = (schema: JsonSchema, value: JsonSchemaValue): boolean
   return types.length === 0 || typeCovers(types, valueType(value));
 };
 
-const checkTypes = (
-  path: string,
-  baseline: JsonSchema,
-  current: JsonSchema,
-): ReadonlyArray<BreakingChange> => {
-  const baseTypes = stringList(baseline["type"]);
-  const nextTypes = stringList(current["type"]);
-  if (baseTypes.length === 0) {
-    return nextTypes.length > 0 && !("const" in baseline) && !isList(baseline["enum"])
-      ? [
-          {
-            kind: "narrowed-type",
-            path,
-            detail: `narrowed untyped schema to type ${Arr.join(nextTypes, " | ")}`,
-          },
-        ]
-      : [];
-  }
-  if (nextTypes.length === 0) {
-    return [];
-  }
-  return Arr.flatMap(baseTypes, (required) =>
-    typeCovers(nextTypes, required)
-      ? []
-      : [
-          {
-            kind: "narrowed-type" as const,
-            path,
-            detail: `type "${required}" is no longer accepted (now ${Arr.join(nextTypes, " | ")})`,
-          },
-        ],
-  );
-};
-
 const encodeJson = Schema.encodeUnknownResult(Schema.fromJsonString(Schema.Unknown));
 
 const formatValue = (value: JsonSchemaValue): string =>
   Result.getOrElse(encodeJson(value), () => "<unserializable>");
 
-const checkEnumAndConst = (
+const checkTypesOneWay = (
   path: string,
-  baseline: JsonSchema,
-  current: JsonSchema,
+  from: JsonSchema,
+  to: JsonSchema,
+  kind: "narrowed-type" | "widened-type",
 ): ReadonlyArray<BreakingChange> => {
-  const baseConst = baseline["const"];
-  if ("const" in baseline && baseConst !== undefined) {
-    return schemaAcceptsValue(current, baseConst)
+  const fromTypes = stringList(from["type"]);
+  const toTypes = stringList(to["type"]);
+  if (fromTypes.length === 0) {
+    return toTypes.length > 0 && !("const" in from) && !isList(from["enum"])
+      ? [
+          {
+            kind,
+            path,
+            detail: `untyped schema changed to type ${Arr.join(toTypes, " | ")}`,
+          },
+        ]
+      : [];
+  }
+  if (toTypes.length === 0) {
+    return [];
+  }
+  return Arr.flatMap(fromTypes, (required) =>
+    typeCovers(toTypes, required)
       ? []
       : [
           {
-            kind: "narrowed-enum",
+            kind,
             path,
-            detail: `const value ${formatValue(baseConst)} is no longer accepted`,
+            detail: `type "${required}" is not covered by ${Arr.join(toTypes, " | ")}`,
+          },
+        ],
+  );
+};
+
+const checkTypes = (
+  path: string,
+  baseline: JsonSchema,
+  current: JsonSchema,
+): ReadonlyArray<BreakingChange> => [
+  ...checkTypesOneWay(path, baseline, current, "narrowed-type"),
+  ...checkTypesOneWay(path, current, baseline, "widened-type"),
+];
+
+const checkEnumOneWay = (
+  path: string,
+  from: JsonSchema,
+  to: JsonSchema,
+  kind: "narrowed-enum" | "widened-enum",
+): ReadonlyArray<BreakingChange> => {
+  const fromConst = from["const"];
+  if ("const" in from && fromConst !== undefined) {
+    return schemaAcceptsValue(to, fromConst)
+      ? []
+      : [
+          {
+            kind,
+            path,
+            detail: `const value ${formatValue(fromConst)} is not accepted`,
           },
         ];
   }
-  if (isList(baseline["enum"])) {
-    return Arr.flatMap(baseline["enum"], (entry) =>
-      schemaAcceptsValue(current, entry)
+  if (isList(from["enum"])) {
+    return Arr.flatMap(from["enum"], (entry) =>
+      schemaAcceptsValue(to, entry)
         ? []
         : [
             {
-              kind: "narrowed-enum" as const,
+              kind,
               path,
-              detail: `enum value ${formatValue(entry)} is no longer accepted`,
+              detail: `enum value ${formatValue(entry)} is not accepted`,
             },
           ],
     );
   }
-  if ("const" in current || isList(current["enum"])) {
+  if ("const" in to || isList(to["enum"])) {
     return [
       {
-        kind: "narrowed-enum",
+        kind,
         path,
-        detail: "unconstrained type narrowed to a fixed enum or const",
+        detail: "unconstrained type changed to a fixed enum or const",
       },
     ];
   }
   return [];
 };
 
+const checkEnumAndConst = (
+  path: string,
+  baseline: JsonSchema,
+  current: JsonSchema,
+): ReadonlyArray<BreakingChange> => [
+  ...checkEnumOneWay(path, baseline, current, "narrowed-enum"),
+  ...checkEnumOneWay(path, current, baseline, "widened-enum"),
+];
+
 const numberField = (schema: JsonSchema, key: string): number | undefined => {
   const value = schema[key];
   return typeof value === "number" ? value : undefined;
 };
+
+const formatBound = (value: number | undefined): string =>
+  value === undefined ? "unbounded" : String(value);
 
 const checkUpperBound = (
   path: string,
@@ -174,19 +205,17 @@ const checkUpperBound = (
 ): ReadonlyArray<BreakingChange> => {
   const base = numberField(baseline, key);
   const next = numberField(current, key);
-  if (next === undefined) {
+  if (base === next) {
     return [];
   }
-  if (base === undefined || next < base) {
-    return [
-      {
-        kind: "narrowed-constraint",
-        path,
-        detail: `${key} tightened from ${base === undefined ? "unbounded" : String(base)} to ${String(next)}`,
-      },
-    ];
-  }
-  return [];
+  const tightened = next !== undefined && (base === undefined || next < base);
+  return [
+    {
+      kind: tightened ? "narrowed-constraint" : "widened-constraint",
+      path,
+      detail: `${key} changed from ${formatBound(base)} to ${formatBound(next)}`,
+    },
+  ];
 };
 
 const checkLowerBound = (
@@ -197,19 +226,36 @@ const checkLowerBound = (
 ): ReadonlyArray<BreakingChange> => {
   const base = numberField(baseline, key);
   const next = numberField(current, key);
-  if (next === undefined) {
+  if (base === next) {
     return [];
   }
-  if (base === undefined || next > base) {
-    return [
-      {
-        kind: "narrowed-constraint",
-        path,
-        detail: `${key} tightened from ${base === undefined ? "unbounded" : String(base)} to ${String(next)}`,
-      },
-    ];
+  const tightened = next !== undefined && (base === undefined || next > base);
+  return [
+    {
+      kind: tightened ? "narrowed-constraint" : "widened-constraint",
+      path,
+      detail: `${key} changed from ${formatBound(base)} to ${formatBound(next)}`,
+    },
+  ];
+};
+
+const checkPattern = (
+  path: string,
+  baseline: JsonSchema,
+  current: JsonSchema,
+): ReadonlyArray<BreakingChange> => {
+  const base = typeof baseline["pattern"] === "string" ? baseline["pattern"] : undefined;
+  const next = typeof current["pattern"] === "string" ? current["pattern"] : undefined;
+  if (base === next) {
+    return [];
   }
-  return [];
+  return [
+    {
+      kind: "changed-pattern",
+      path,
+      detail: `pattern changed from ${base ?? "none"} to ${next ?? "none"}`,
+    },
+  ];
 };
 
 const checkRequiredFields = (
@@ -241,29 +287,6 @@ const checkRequiredFields = (
   ),
 ];
 
-const checkSingleProperty = (
-  path: string,
-  field: string,
-  baseFieldSchema: JsonSchemaValue,
-  nextFieldSchema: JsonSchemaValue | undefined,
-  wasRequired: boolean,
-): ReadonlyArray<BreakingChange> => {
-  if (nextFieldSchema === undefined) {
-    return wasRequired
-      ? []
-      : [
-          {
-            kind: "removed-property",
-            path: `${path}.${field}`,
-            detail: `optional property "${field}" was removed`,
-          },
-        ];
-  }
-  return isSchemaObject(baseFieldSchema) && isSchemaObject(nextFieldSchema)
-    ? checkSchema(`${path}.${field}`, baseFieldSchema, nextFieldSchema)
-    : [];
-};
-
 const checkProperties = (
   path: string,
   baseline: JsonSchema,
@@ -277,13 +300,19 @@ const checkProperties = (
   const baseReq = new Set(stringList(baseline["required"]));
   const nextReq = new Set(stringList(current["required"]));
   const propertyChanges =
-    baseProps === undefined
+    baseProps === undefined || nextProps === undefined
       ? []
-      : Arr.flatMap(Rec.toEntries(baseProps), ([field, baseFieldSchema]) =>
-          checkSingleProperty(path, field, baseFieldSchema, nextProps?.[field], baseReq.has(field)),
-        );
+      : Arr.flatMap(Rec.toEntries(baseProps), ([field, baseFieldSchema]) => {
+          const nextFieldSchema = nextProps[field];
+          return isSchemaObject(baseFieldSchema) && isSchemaObject(nextFieldSchema)
+            ? checkSchema(`${path}.${field}`, baseFieldSchema, nextFieldSchema)
+            : [];
+        });
   return [...checkRequiredFields(path, baseReq, nextReq), ...propertyChanges];
 };
+
+const additionalPropertiesRank = (value: JsonSchemaValue | undefined): number =>
+  value === false ? 0 : isSchemaObject(value) ? 1 : 2;
 
 const checkAdditionalProperties = (
   path: string,
@@ -292,31 +321,26 @@ const checkAdditionalProperties = (
 ): ReadonlyArray<BreakingChange> => {
   const baseAdd = baseline["additionalProperties"];
   const nextAdd = current["additionalProperties"];
-  if (baseAdd === undefined || baseAdd === false) {
+  if (Equal.equals(baseAdd, nextAdd)) {
     return [];
-  }
-  if (nextAdd === false) {
-    return [
-      {
-        kind: "narrowed-type",
-        path: `${path}.*`,
-        detail: "additionalProperties changed from open to false",
-      },
-    ];
   }
   if (isSchemaObject(baseAdd) && isSchemaObject(nextAdd)) {
     return checkSchema(`${path}.*`, baseAdd, nextAdd);
   }
-  if (baseAdd === true && isSchemaObject(nextAdd)) {
-    return [
-      {
-        kind: "narrowed-type",
-        path: `${path}.*`,
-        detail: "additionalProperties narrowed from any value to a restricted schema",
-      },
-    ];
-  }
-  return [];
+  const baseRank = additionalPropertiesRank(baseAdd);
+  const nextRank = additionalPropertiesRank(nextAdd);
+  return baseRank === nextRank
+    ? []
+    : [
+        {
+          kind: nextRank < baseRank ? "narrowed-type" : "widened-type",
+          path: `${path}.*`,
+          detail:
+            nextRank < baseRank
+              ? "additionalProperties was narrowed"
+              : "additionalProperties was widened",
+        },
+      ];
 };
 
 const discriminatorOf = (schema: JsonSchema): readonly [string, string] | undefined => {
@@ -333,7 +357,19 @@ const discriminatorOf = (schema: JsonSchema): readonly [string, string] | undefi
   return undefined;
 };
 
-const checkUnion = (
+const findByDiscriminator = (
+  branches: ReadonlyArray<JsonSchema>,
+  key: string,
+  value: string,
+): JsonSchema | undefined => {
+  const matched = Arr.findFirst(branches, (candidate) => {
+    const tag = discriminatorOf(candidate);
+    return tag !== undefined && tag[0] === key && tag[1] === value;
+  });
+  return matched._tag === "Some" ? matched.value : undefined;
+};
+
+const checkBaseBranches = (
   path: string,
   baseBranches: ReadonlyArray<JsonSchema>,
   nextBranches: ReadonlyArray<JsonSchema>,
@@ -342,20 +378,16 @@ const checkUnion = (
     const tag = discriminatorOf(baseBranch);
     if (tag !== undefined) {
       const [key, value] = tag;
-      const matched = Arr.findFirst(nextBranches, (candidate) => {
-        const candidateTag = discriminatorOf(candidate);
-        return candidateTag !== undefined && candidateTag[0] === key && candidateTag[1] === value;
-      });
-      if (matched._tag === "Some") {
-        return checkSchema(`${path}[${key}=${value}]`, baseBranch, matched.value);
-      }
-      return [
-        {
-          kind: "incompatible-union-branch" as const,
-          path: `${path}[${key}=${value}]`,
-          detail: `union branch ${key}="${value}" was removed`,
-        },
-      ];
+      const matched = findByDiscriminator(nextBranches, key, value);
+      return matched !== undefined
+        ? checkSchema(`${path}[${key}=${value}]`, baseBranch, matched)
+        : [
+            {
+              kind: "incompatible-union-branch" as const,
+              path: `${path}[${key}=${value}]`,
+              detail: `union branch ${key}="${value}" was removed`,
+            },
+          ];
     }
     const compatible = Arr.some(
       nextBranches,
@@ -372,7 +404,41 @@ const checkUnion = (
         ];
   });
 
-/** Compares two JSON Schema nodes and returns every breaking change from `baseline` to `current`. */
+const checkAddedBranches = (
+  path: string,
+  baseBranches: ReadonlyArray<JsonSchema>,
+  nextBranches: ReadonlyArray<JsonSchema>,
+): ReadonlyArray<BreakingChange> =>
+  Arr.flatMap(nextBranches, (nextBranch, index) => {
+    const tag = discriminatorOf(nextBranch);
+    if (tag !== undefined) {
+      const [key, value] = tag;
+      return findByDiscriminator(baseBranches, key, value) !== undefined
+        ? []
+        : [
+            {
+              kind: "added-union-branch" as const,
+              path: `${path}[${key}=${value}]`,
+              detail: `union branch ${key}="${value}" was added`,
+            },
+          ];
+    }
+    const compatible = Arr.some(
+      baseBranches,
+      (candidate) => checkSchema(path, candidate, nextBranch).length === 0,
+    );
+    return compatible
+      ? []
+      : [
+          {
+            kind: "added-union-branch" as const,
+            path: `${path}.anyOf[${String(index)}]`,
+            detail: "new union branch has no compatible branch in baseline schema",
+          },
+        ];
+  });
+
+/** Compares two JSON Schema nodes in both directions and returns every breaking change. */
 export const checkSchema = (
   path: string,
   baseline: JsonSchema,
@@ -380,24 +446,10 @@ export const checkSchema = (
 ): ReadonlyArray<BreakingChange> => {
   const baseUnion = schemaList(baseline["anyOf"]);
   const nextUnion = schemaList(current["anyOf"]);
-  if (baseUnion.length > 0) {
-    const targets = nextUnion.length > 0 ? nextUnion : [current];
-    return checkUnion(path, baseUnion, targets);
-  }
-  if (nextUnion.length > 0) {
-    const compatible = Arr.some(
-      nextUnion,
-      (candidate) => checkSchema(path, baseline, candidate).length === 0,
-    );
-    return compatible
-      ? []
-      : [
-          {
-            kind: "incompatible-union-branch",
-            path,
-            detail: "schema is no longer compatible with any branch of current anyOf",
-          },
-        ];
+  if (baseUnion.length > 0 || nextUnion.length > 0) {
+    const left = baseUnion.length > 0 ? baseUnion : [baseline];
+    const right = nextUnion.length > 0 ? nextUnion : [current];
+    return [...checkBaseBranches(path, left, right), ...checkAddedBranches(path, left, right)];
   }
   const baseItems = isSchemaObject(baseline["items"]) ? baseline["items"] : undefined;
   const nextItems = isSchemaObject(current["items"]) ? current["items"] : undefined;
@@ -408,6 +460,7 @@ export const checkSchema = (
     ...checkUpperBound(path, "maximum", baseline, current),
     ...checkLowerBound(path, "minLength", baseline, current),
     ...checkLowerBound(path, "minimum", baseline, current),
+    ...checkPattern(path, baseline, current),
     ...checkProperties(path, baseline, current),
     ...checkAdditionalProperties(path, baseline, current),
     ...(baseItems !== undefined && nextItems !== undefined

@@ -2019,6 +2019,35 @@
         }
       ]
     },
+    "ScanExport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "path"],
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      }
+    },
+    "ScannedDomains": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["domain", "completedAt"],
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "completedAt": {
+            "type": ["string", "null"]
+          }
+        }
+      }
+    },
     "PageScanModel": {
       "anyOf": [
         {
@@ -3203,6 +3232,16 @@
           }
         }
       ]
+    },
+    "PageScanExport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": {
+        "text": {
+          "type": "string"
+        }
+      }
     },
     "RankingsView": {
       "type": "object",
@@ -6018,6 +6057,742 @@
           "type": "boolean"
         }
       }
+    },
+    "RobotsReply": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["_tag", "result"],
+          "properties": {
+            "_tag": {
+              "const": "Completed"
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["target", "found", "path", "verdicts"],
+              "properties": {
+                "target": {
+                  "type": ["object", "null"],
+                  "additionalProperties": false,
+                  "required": ["url", "origin", "host", "domain", "path"],
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "origin": {
+                      "type": "string"
+                    },
+                    "host": {
+                      "type": "string"
+                    },
+                    "domain": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": ["string", "null"]
+                    }
+                  }
+                },
+                "found": {
+                  "type": "boolean"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "verdicts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["agent", "group", "access", "rule"],
+                    "properties": {
+                      "agent": {
+                        "type": "string"
+                      },
+                      "group": {
+                        "type": ["string", "null"]
+                      },
+                      "access": {
+                        "type": "string",
+                        "enum": ["allow", "disallow"]
+                      },
+                      "rule": {
+                        "type": ["object", "null"],
+                        "additionalProperties": false,
+                        "required": ["directive", "pattern"],
+                        "properties": {
+                          "directive": {
+                            "type": "string",
+                            "enum": ["allow", "disallow"]
+                          },
+                          "pattern": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["_tag", "failure"],
+          "properties": {
+            "_tag": {
+              "const": "Failed"
+            },
+            "failure": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "InvalidTarget"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "EmptyInput"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag", "maxBytes"],
+                  "properties": {
+                    "_tag": {
+                      "const": "InputTooLarge"
+                    },
+                    "maxBytes": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag", "retryAfterSeconds"],
+                  "properties": {
+                    "_tag": {
+                      "const": "ToolRateLimited"
+                    },
+                    "retryAfterSeconds": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "ToolTimeout"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag", "budget"],
+                  "properties": {
+                    "_tag": {
+                      "const": "RequestBudgetExceeded"
+                    },
+                    "budget": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "Unreachable"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag", "status"],
+                  "properties": {
+                    "_tag": {
+                      "const": "UnexpectedStatus"
+                    },
+                    "status": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag", "status"],
+                  "properties": {
+                    "_tag": {
+                      "const": "RobotsServerError"
+                    },
+                    "status": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "NotRobotsTxt"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "NotHtml"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "ToolsBusy"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "RunFailed"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "LlmsReply": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["_tag", "result"],
+          "properties": {
+            "_tag": {
+              "const": "Completed"
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["baseUrl", "fields", "sitemapUrl", "linkCount", "existing"],
+              "properties": {
+                "baseUrl": {
+                  "type": "string"
+                },
+                "fields": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["name", "summary", "details", "sections"],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "string"
+                    },
+                    "sections": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "sitemapUrl": {
+                  "type": ["string", "null"]
+                },
+                "linkCount": {
+                  "type": "integer"
+                },
+                "existing": {
+                  "type": ["object", "null"],
+                  "additionalProperties": false,
+                  "required": ["url", "body", "valid"],
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "body": {
+                      "type": "string"
+                    },
+                    "valid": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["_tag", "failure"],
+          "properties": {
+            "_tag": {
+              "const": "Failed"
+            },
+            "failure": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "InvalidTarget"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "EmptyInput"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag", "maxBytes"],
+                  "properties": {
+                    "_tag": {
+                      "const": "InputTooLarge"
+                    },
+                    "maxBytes": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag", "retryAfterSeconds"],
+                  "properties": {
+                    "_tag": {
+                      "const": "ToolRateLimited"
+                    },
+                    "retryAfterSeconds": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "ToolTimeout"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag", "budget"],
+                  "properties": {
+                    "_tag": {
+                      "const": "RequestBudgetExceeded"
+                    },
+                    "budget": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "Unreachable"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag", "status"],
+                  "properties": {
+                    "_tag": {
+                      "const": "UnexpectedStatus"
+                    },
+                    "status": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag", "status"],
+                  "properties": {
+                    "_tag": {
+                      "const": "RobotsServerError"
+                    },
+                    "status": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "NotRobotsTxt"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "NotHtml"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "ToolsBusy"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "RunFailed"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "StructuredDataReply": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["_tag", "result"],
+          "properties": {
+            "_tag": {
+              "const": "Completed"
+            },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["url", "report"],
+              "properties": {
+                "url": {
+                  "type": ["string", "null"]
+                },
+                "report": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["blocks", "types", "issueCount"],
+                  "properties": {
+                    "blocks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["index", "status", "error", "duplicateTypes", "entities"],
+                        "properties": {
+                          "index": {
+                            "type": "integer"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["ok", "invalid_json", "no_schema_context"]
+                          },
+                          "error": {
+                            "type": ["object", "null"],
+                            "additionalProperties": false,
+                            "required": ["line", "column", "reason"],
+                            "properties": {
+                              "line": {
+                                "type": "integer"
+                              },
+                              "column": {
+                                "type": "integer"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": ["unexpected_character", "unexpected_end"]
+                              }
+                            }
+                          },
+                          "duplicateTypes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "entities": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": ["types", "id", "missing", "empty"],
+                              "properties": {
+                                "types": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "id": {
+                                  "type": ["string", "null"]
+                                },
+                                "missing": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "array"
+                                  }
+                                },
+                                "empty": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "array"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "types": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "issueCount": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["_tag", "failure"],
+          "properties": {
+            "_tag": {
+              "const": "Failed"
+            },
+            "failure": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "InvalidTarget"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "EmptyInput"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag", "maxBytes"],
+                  "properties": {
+                    "_tag": {
+                      "const": "InputTooLarge"
+                    },
+                    "maxBytes": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag", "retryAfterSeconds"],
+                  "properties": {
+                    "_tag": {
+                      "const": "ToolRateLimited"
+                    },
+                    "retryAfterSeconds": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "ToolTimeout"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag", "budget"],
+                  "properties": {
+                    "_tag": {
+                      "const": "RequestBudgetExceeded"
+                    },
+                    "budget": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "Unreachable"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag", "status"],
+                  "properties": {
+                    "_tag": {
+                      "const": "UnexpectedStatus"
+                    },
+                    "status": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag", "status"],
+                  "properties": {
+                    "_tag": {
+                      "const": "RobotsServerError"
+                    },
+                    "status": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "NotRobotsTxt"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "NotHtml"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "ToolsBusy"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["_tag"],
+                  "properties": {
+                    "_tag": {
+                      "const": "RunFailed"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
     }
   }
 }

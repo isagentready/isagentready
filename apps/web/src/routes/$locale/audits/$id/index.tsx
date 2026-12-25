@@ -15,12 +15,8 @@ import { OrderCard } from "../../../../pages/site-audit-order.tsx";
 import { ReportHeader, ReportSection } from "../../../../pages/site-audit-report.tsx";
 import { workerEnv } from "../../../../server/env.ts";
 import { internalApi } from "../../../../server/internal-api.ts";
-import {
-  loadOrder,
-  type OrderView,
-  parseCookies,
-  tokenFor,
-} from "../../../../server/site-audits.ts";
+import { parseCookies, tokenFor } from "../../../../server/site-audit-cookies.ts";
+import { loadOrder, type OrderView } from "../../../../server/site-audits.ts";
 import { siteAuditHead } from "../../../../pages/site-audit-head.ts";
 import { notFoundHead } from "../../../../shell/head.ts";
 import { PageFooter } from "../../../../shell/page-layout.tsx";

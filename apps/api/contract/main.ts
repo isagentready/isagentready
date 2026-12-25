@@ -21,12 +21,14 @@
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import type { JsonSchema } from "@isagentready/report/json-schema";
+import * as Config from "effect/Config";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as FileSystem from "effect/FileSystem";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
@@ -154,26 +156,52 @@ const JsonSchemaNode: Schema.Codec<JsonSchema> = Schema.Record(
 );
 const decodeWebModels = Schema.decodeUnknownEffect(Schema.fromJsonString(JsonSchemaNode));
 
-/** The committed wire-model snapshot must match the live schemas with no breaking change. */
+const baseWebModelsRef = Config.option(Config.String("GITHUB_BASE_REF")).pipe(
+  Effect.orElseSucceed(() => Option.none<string>()),
+  Effect.map(
+    Option.match({
+      onNone: () => "origin/main",
+      onSome: (ref) => `origin/${ref}`,
+    }),
+  ),
+);
+
+/**
+ * The committed wire-model snapshot must match the live schemas with no drift,
+ * and live schemas must have no breaking change against the base git ref's
+ * `apps/api/contract/web-models.json` when that file exists on the base ref.
+ */
 const checkWebModels = (committedFile: string, producedFile: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const live = webModelsDocument();
     yield* writeProduced(producedFile, live);
     const committed = yield* Effect.flatMap(fs.readFileString(committedFile), decodeWebModels);
-    const breaking = breakingChanges(committed, live);
+    const produced = yield* Effect.flatMap(encodeJson(live), decodeWebModels);
+    if (!Equal.equals(committed, produced)) {
+      return yield* fail(
+        `Live internal Worker wire models differ from ${committedFile}. When the change is intended, copy ${producedFile} to it.`,
+      );
+    }
+    const baseRef = yield* baseWebModelsRef;
+    const fromBase = yield* runCommand("git", [
+      "show",
+      `${baseRef}:apps/api/contract/web-models.json`,
+    ]);
+    if (fromBase.exitCode !== 0) {
+      yield* Console.log(
+        `No baseline apps/api/contract/web-models.json at ${baseRef}; skipping base breaking-change check.`,
+      );
+      return;
+    }
+    const baseline = yield* decodeWebModels(fromBase.stdout);
+    const breaking = breakingChanges(baseline, live);
     yield* Effect.forEach(breaking, (change) =>
       Console.error(`web models breaking (${change.kind}) at ${change.path}: ${change.detail}`),
     );
     if (breaking.length > 0) {
       return yield* fail(
-        `Live internal Worker wire models introduce breaking changes against ${committedFile}.`,
-      );
-    }
-    const produced = yield* Effect.flatMap(encodeJson(live), decodeWebModels);
-    if (!Equal.equals(committed, produced)) {
-      return yield* fail(
-        `Live internal Worker wire models differ from ${committedFile}. When the change is intended, copy ${producedFile} to it.`,
+        `Live internal Worker wire models introduce breaking changes against ${baseRef}:apps/api/contract/web-models.json.`,
       );
     }
   });

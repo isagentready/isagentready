@@ -39,7 +39,7 @@ describe("internal Worker wire-model contract", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it("includes every internal Worker wire model in $defs", () => {
+  it("includes every schema-based internal Worker wire model in $defs", () => {
     const live = webModelsDocument();
     const defs = live["$defs"];
     expect(typeof defs).toBe("object");
@@ -51,7 +51,10 @@ describe("internal Worker wire-model contract", () => {
         "ScanState",
         "ScanTargetCheck",
         "ReportRequestOutcome",
+        "ScanExport",
+        "ScannedDomains",
         "PageScanModel",
+        "PageScanExport",
         "RankingsView",
         "UnrankedView",
         "HomeView",
@@ -65,45 +68,50 @@ describe("internal Worker wire-model contract", () => {
         "MonitoringOutcomeImportKind",
         "SiteAuditOffer",
         "SiteAuditOrderView",
+        "RobotsReply",
+        "LlmsReply",
+        "StructuredDataReply",
       ]),
     );
   });
 });
 
-describe("wire-model breaking-change compatibility checker", () => {
+describe("wire-model bidirectional breaking-change compatibility checker", () => {
   const BaselineModel = Schema.Struct({
     id: Schema.String.check(Schema.isMaxLength(64)),
+    code: Schema.String.check(Schema.isPattern(/^[a-z0-9-]+$/)),
     status: Schema.Literals(["pending", "running", "completed"]),
+    label: Schema.String,
     score: Schema.NullOr(Schema.Finite),
     count: Schema.Int,
     note: Schema.optionalKey(Schema.String),
   });
 
-  it("detects a removed required field", () => {
-    const Candidate = Schema.Struct({
+  it("detects a removed required field and a required field made optional", () => {
+    const RemovedId = Schema.Struct({
+      code: Schema.String.check(Schema.isPattern(/^[a-z0-9-]+$/)),
       status: Schema.Literals(["pending", "running", "completed"]),
+      label: Schema.String,
       score: Schema.NullOr(Schema.Finite),
       count: Schema.Int,
       note: Schema.optionalKey(Schema.String),
     });
-    const findings = breakingChanges(docOf({ Model: BaselineModel }), docOf({ Model: Candidate }));
-    expect(findings).toEqual(
+    expect(breakingChanges(docOf({ Model: BaselineModel }), docOf({ Model: RemovedId }))).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ kind: "removed-required-field", path: "Model.id" }),
       ]),
     );
-  });
 
-  it("detects a required field made optional", () => {
-    const Candidate = Schema.Struct({
+    const OptionalId = Schema.Struct({
       id: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
+      code: Schema.String.check(Schema.isPattern(/^[a-z0-9-]+$/)),
       status: Schema.Literals(["pending", "running", "completed"]),
+      label: Schema.String,
       score: Schema.NullOr(Schema.Finite),
       count: Schema.Int,
       note: Schema.optionalKey(Schema.String),
     });
-    const findings = breakingChanges(docOf({ Model: BaselineModel }), docOf({ Model: Candidate }));
-    expect(findings).toEqual(
+    expect(breakingChanges(docOf({ Model: BaselineModel }), docOf({ Model: OptionalId }))).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ kind: "removed-required-field", path: "Model.id" }),
       ]),
@@ -112,44 +120,42 @@ describe("wire-model breaking-change compatibility checker", () => {
 
   it("detects a newly required field", () => {
     const Candidate = Schema.Struct({
-      id: Schema.String.check(Schema.isMaxLength(64)),
-      status: Schema.Literals(["pending", "running", "completed"]),
-      score: Schema.NullOr(Schema.Finite),
-      count: Schema.Int,
-      note: Schema.optionalKey(Schema.String),
+      ...BaselineModel.fields,
       addedRequired: Schema.Boolean,
     });
-    const findings = breakingChanges(docOf({ Model: BaselineModel }), docOf({ Model: Candidate }));
-    expect(findings).toEqual(
+    expect(breakingChanges(docOf({ Model: BaselineModel }), docOf({ Model: Candidate }))).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ kind: "newly-required-field", path: "Model.addedRequired" }),
       ]),
     );
   });
 
-  it("detects a narrowed enum", () => {
-    const Candidate = Schema.Struct({
-      id: Schema.String.check(Schema.isMaxLength(64)),
+  it("detects both narrowed and widened enums", () => {
+    const Narrowed = Schema.Struct({
+      ...BaselineModel.fields,
       status: Schema.Literals(["pending", "running"]),
-      score: Schema.NullOr(Schema.Finite),
-      count: Schema.Int,
-      note: Schema.optionalKey(Schema.String),
     });
-    const findings = breakingChanges(docOf({ Model: BaselineModel }), docOf({ Model: Candidate }));
-    expect(findings).toEqual(
+    expect(breakingChanges(docOf({ Model: BaselineModel }), docOf({ Model: Narrowed }))).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ kind: "narrowed-enum", path: "Model.status" }),
       ]),
     );
+
+    const Widened = Schema.Struct({
+      ...BaselineModel.fields,
+      status: Schema.Literals(["pending", "running", "completed", "archived"]),
+    });
+    expect(breakingChanges(docOf({ Model: BaselineModel }), docOf({ Model: Widened }))).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: "widened-enum", path: "Model.status" }),
+      ]),
+    );
   });
 
-  it("detects a narrowed type (removing null or narrowing number to integer)", () => {
+  it("detects narrowed types (removing null, Finite -> Int) and widened types (String -> NullOr(String), Int -> Finite)", () => {
     const NonNullScore = Schema.Struct({
-      id: Schema.String.check(Schema.isMaxLength(64)),
-      status: Schema.Literals(["pending", "running", "completed"]),
+      ...BaselineModel.fields,
       score: Schema.Finite,
-      count: Schema.Int,
-      note: Schema.optionalKey(Schema.String),
     });
     expect(
       breakingChanges(docOf({ Model: BaselineModel }), docOf({ Model: NonNullScore })),
@@ -160,11 +166,8 @@ describe("wire-model breaking-change compatibility checker", () => {
     );
 
     const NarrowedNumber = Schema.Struct({
-      id: Schema.String.check(Schema.isMaxLength(64)),
-      status: Schema.Literals(["pending", "running", "completed"]),
+      ...BaselineModel.fields,
       score: Schema.NullOr(Schema.Int),
-      count: Schema.Int,
-      note: Schema.optionalKey(Schema.String),
     });
     expect(
       breakingChanges(docOf({ Model: BaselineModel }), docOf({ Model: NarrowedNumber })),
@@ -173,57 +176,110 @@ describe("wire-model breaking-change compatibility checker", () => {
         expect.objectContaining({ kind: "narrowed-type", path: "Model.score" }),
       ]),
     );
+
+    const NullableLabel = Schema.Struct({
+      ...BaselineModel.fields,
+      label: Schema.NullOr(Schema.String),
+    });
+    expect(
+      breakingChanges(docOf({ Model: BaselineModel }), docOf({ Model: NullableLabel })),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: "widened-type", path: "Model.label" }),
+      ]),
+    );
+
+    const WidenedInt = Schema.Struct({
+      ...BaselineModel.fields,
+      count: Schema.Finite,
+    });
+    expect(breakingChanges(docOf({ Model: BaselineModel }), docOf({ Model: WidenedInt }))).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: "widened-type", path: "Model.count" }),
+      ]),
+    );
   });
 
-  it("detects a removed model, removed optional property, and tightened constraint", () => {
+  it("detects tightened and loosened maxLength, changed pattern, and removed model", () => {
     expect(breakingChanges(docOf({ Model: BaselineModel }), docOf({}))).toEqual(
       expect.arrayContaining([expect.objectContaining({ kind: "removed-model", path: "Model" })]),
     );
 
-    const TighterAndMissingOpt = Schema.Struct({
+    const Tighter = Schema.Struct({
+      ...BaselineModel.fields,
       id: Schema.String.check(Schema.isMaxLength(32)),
-      status: Schema.Literals(["pending", "running", "completed"]),
-      score: Schema.NullOr(Schema.Finite),
-      count: Schema.Int,
     });
-    const findings = breakingChanges(
-      docOf({ Model: BaselineModel }),
-      docOf({ Model: TighterAndMissingOpt }),
-    );
-    expect(findings).toEqual(
+    expect(breakingChanges(docOf({ Model: BaselineModel }), docOf({ Model: Tighter }))).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ kind: "narrowed-constraint", path: "Model.id" }),
-        expect.objectContaining({ kind: "removed-property", path: "Model.note" }),
+      ]),
+    );
+
+    const LargerMaxLength = Schema.Struct({
+      ...BaselineModel.fields,
+      id: Schema.String.check(Schema.isMaxLength(128)),
+    });
+    expect(
+      breakingChanges(docOf({ Model: BaselineModel }), docOf({ Model: LargerMaxLength })),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: "widened-constraint", path: "Model.id" }),
+      ]),
+    );
+
+    const ChangedPattern = Schema.Struct({
+      ...BaselineModel.fields,
+      code: Schema.String.check(Schema.isPattern(/^[A-Z0-9_]+$/)),
+    });
+    expect(
+      breakingChanges(docOf({ Model: BaselineModel }), docOf({ Model: ChangedPattern })),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: "changed-pattern", path: "Model.code" }),
       ]),
     );
   });
 
-  it("detects a removed discriminated union branch", () => {
+  it("detects both removed and added tagged union branches", () => {
     const BaseUnion = Schema.Union([
       Schema.TaggedStruct("Ready", { value: Schema.Int }),
       Schema.TaggedStruct("Empty", {}),
     ]);
-    const NextUnion = Schema.Union([Schema.TaggedStruct("Ready", { value: Schema.Int })]);
-    const findings = checkSchema("Result", jsonSchemaOf(BaseUnion), jsonSchemaOf(NextUnion));
-    expect(findings).toEqual(
+    const RemovedBranch = Schema.Union([Schema.TaggedStruct("Ready", { value: Schema.Int })]);
+    expect(checkSchema("Result", jsonSchemaOf(BaseUnion), jsonSchemaOf(RemovedBranch))).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ kind: "incompatible-union-branch", path: "Result[_tag=Empty]" }),
       ]),
     );
+
+    const AddedBranch = Schema.Union([
+      Schema.TaggedStruct("Ready", { value: Schema.Int }),
+      Schema.TaggedStruct("Empty", {}),
+      Schema.TaggedStruct("Pending", {}),
+    ]);
+    expect(checkSchema("Result", jsonSchemaOf(BaseUnion), jsonSchemaOf(AddedBranch))).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: "added-union-branch", path: "Result[_tag=Pending]" }),
+      ]),
+    );
   });
 
-  it("allows backward-compatible additions and widenings", () => {
-    const Compatible = Schema.Struct({
-      id: Schema.String.check(Schema.isMaxLength(128)),
-      status: Schema.Literals(["pending", "running", "completed", "archived"]),
+  it("allows adding or removing an optional field and adding a new wire model", () => {
+    const WithoutOptionalAndWithNewOptional = Schema.Struct({
+      id: Schema.String.check(Schema.isMaxLength(64)),
+      code: Schema.String.check(Schema.isPattern(/^[a-z0-9-]+$/)),
+      status: Schema.Literals(["pending", "running", "completed"]),
+      label: Schema.String,
       score: Schema.NullOr(Schema.Finite),
-      count: Schema.Finite,
-      note: Schema.optionalKey(Schema.String),
+      count: Schema.Int,
       extra: Schema.optionalKey(Schema.Boolean),
     });
     const findings = breakingChanges(
       docOf({ Model: BaselineModel }),
-      docOf({ Model: Compatible, ExtraModel: Schema.Struct({ ok: Schema.Boolean }) }),
+      docOf({
+        Model: WithoutOptionalAndWithNewOptional,
+        ExtraModel: Schema.Struct({ ok: Schema.Boolean }),
+      }),
     );
     expect(findings).toEqual([]);
   });
