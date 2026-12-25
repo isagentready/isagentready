@@ -37,6 +37,7 @@ import type { ScanAccepted } from "../../scans/reportShapes.ts";
 import { publicWebsiteDomain } from "../../scans/websiteDomain.ts";
 import { IsAgentReadyApi } from "../Api.ts";
 import { readParams } from "../frame/body.ts";
+import { defectLogFields } from "../frame/defect.ts";
 import { queryParams } from "../frame/params.ts";
 import { clientIp } from "../frame/frame.ts";
 import { jsonResponse } from "../frame/problem.ts";
@@ -292,7 +293,7 @@ const cancel = (scanId: string) =>
         return scanProblem(request, 409, "not_cancelable", "The scan is not pending or running.");
       default:
         yield* Effect.logError("Scan cancel failed").pipe(
-          Effect.annotateLogs({ error: result.failure }),
+          Effect.annotateLogs(defectLogFields(result.failure)),
         );
         return scanProblem(request, 503, "unavailable", "The scan could not be canceled.");
     }

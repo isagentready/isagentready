@@ -75,7 +75,7 @@ export interface ScanLifecycle<R> {
     sha256: Uint8Array,
     industry: string | null,
   ) => Effect.Effect<boolean, QueryError | ScanDocumentError, R>;
-  /** `false`: the scan was not active. */
+  /** Fails the scan. `false`: the scan is not failed. */
   readonly fail: (scanId: string, message: string) => Effect.Effect<boolean, QueryError, R>;
 }
 
@@ -193,7 +193,15 @@ export const siteLifecycle: ScanLifecycle<Scanning | ScanDocumentStore> = {
       return true;
     }),
   fail: (scanId, message) =>
-    Effect.flatMap(Scanning, (scanning) =>
-      Effect.map(scanning.failScan(scanId, message), Option.isSome),
-    ),
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const updated = yield* scanning.failScan(scanId, message);
+      if (Option.isSome(updated)) {
+        return true;
+      }
+      // A step that runs again after a lost D1 answer finds the scan failed.
+      // A canceled or completed scan keeps its own status.
+      const scan = yield* scanning.getScan(scanId);
+      return Option.isSome(scan) && scan.value.status === "failed";
+    }),
 };
