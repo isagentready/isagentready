@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
-import { byExactImpact, byGain, byShownGain } from "../src/next/fix-order.ts";
+import { byExactImpact, byShownGain } from "../src/next/fix-order.ts";
 
 interface TestIssue {
   readonly checkpoint_id: string;
@@ -35,17 +35,6 @@ const idsOf = (issues: ReadonlyArray<TestIssue>): ReadonlyArray<string> =>
   Arr.map(issues, (entry) => entry.checkpoint_id);
 
 describe("fix-order comparators", () => {
-  it("byGain orders by potential_gain descending, then checkpoint_id ascending, ignoring score_impact", () => {
-    const input = [
-      issue("ia.zeta", 10, { delta: 20, exact: 20 }),
-      issue("ia.alpha", 10, null),
-      issue("ia.beta", 20, { delta: 1, exact: 1 }),
-      issue("ia.gamma", 5, { delta: 30, exact: 30 }),
-    ];
-
-    expect(idsOf(Arr.sort(input, byGain))).toEqual(["ia.beta", "ia.alpha", "ia.zeta", "ia.gamma"]);
-  });
-
   it("byExactImpact orders by exact_score_delta descending, then potential_gain descending, then checkpoint_id ascending", () => {
     const input = [
       issue("ia.zeta", 15, { delta: 4, exact: 4.1 }),

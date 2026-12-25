@@ -305,7 +305,7 @@ From `GET /api/v2/scans/{domain}/report` (contract 4.0), never from a fixed list
 - `categories[]`: `id`, `label`, `weight`, `state` (`scored`, `not_applicable`, `unavailable`), `percentage`, `grade`, `unavailable_reason`, `checkpoints[]`. Hide or grey a `not_applicable` category; never show 0 for it.
 - `panels[]`: `id`, `label`, `note`, `adoption_percentage` (bonus only), `checkpoints[]`. A panel never changes the score (`affects_headline: false`).
 - Each checkpoint: `checkpoint_id`, `legacy_ids`, `name`, `role`, `status` (with `not_measured`), `share`, `score`, `max_score`, `applicable`, `details`, `recommendation`, `why`, `references`, `fix`, `verify`, `detail_url`.
-- `issues[]`, sorted by `potential_gain`; `score_impact` is `null` when the scan has no score.
+- `issues[]`, sorted by the gain of the headline score, then by `potential_gain`, then by `checkpoint_id`; `score_impact` is `null` when the scan has no score.
 - `profiles` (three, each with `state`).
 
 ### What the rankings page reads

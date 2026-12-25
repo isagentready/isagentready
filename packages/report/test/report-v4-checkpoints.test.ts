@@ -84,7 +84,7 @@ describe("report 4.0: the issues", () => {
     ]);
   });
 
-  it("orders the issues by gain, then by stable id", () => {
+  it("orders the issues by headline score impact, then by gain, then by stable id", () => {
     const report = build(
       scan2027({
         "3.2": { status: "fail" },
@@ -95,9 +95,9 @@ describe("report 4.0: the issues", () => {
     );
     expect(Arr.map(report.issues, (issue) => issue.checkpoint_id)).toEqual([
       "ia.ai-crawler-directives",
-      "ia.heading-hierarchy",
       "ia.robots-txt",
       "ia.xml-sitemap",
+      "ia.heading-hierarchy",
     ]);
     // 4.22 (5 points) comes before 4.20 (15 points) in the methodology and by stable id.
     const interfaces = build(

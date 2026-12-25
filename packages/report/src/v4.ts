@@ -32,7 +32,7 @@ import * as Schema from "effect/Schema";
 import { gateBlocker, gateReasonOf, remedyMessageOf, robotsGroups } from "./access-gate.ts";
 import type { ReportBuilder, ReportDependencies } from "./build.ts";
 import { storedCheckpoints, storedEvidence, storedSurfaces } from "./generation.ts";
-import { byGain } from "./next/fix-order.ts";
+import { byExactImpact } from "./next/fix-order.ts";
 import { ReportV4 } from "./next/report-v4.ts";
 import {
   checkpointsOf,
@@ -79,7 +79,7 @@ const issuesOf = (
         issueOf(category.id, checkpoint, impactOf(checkpoint.checkpoint_id, evidence, surfaces)),
       ),
     ),
-    byGain,
+    byExactImpact,
   );
 
 const categoryOf = (
