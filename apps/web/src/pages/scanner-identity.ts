@@ -33,11 +33,11 @@ export type IdentityChange = {
  */
 export const identityChanges: ReadonlyArray<IdentityChange> = [
   {
-    status: "planned",
-    date: "2026-12-24",
+    status: "live",
+    date: "2026-12-25",
     summary: {
-      en: "The monitoring ownership check for /.well-known/isagentready-verification.txt will send the IsAgentReady audit user agent instead of mint/1.11.0. The scan and audit user agents and the JA4 fingerprints do not change.",
-      nl: "De eigendomscontrole voor monitoring op /.well-known/isagentready-verification.txt gaat de IsAgentReady-audit-user-agent sturen in plaats van mint/1.11.0. De user agents van scans en audits en de JA4-fingerprints veranderen niet.",
+      en: "The monitoring ownership check for /.well-known/isagentready-verification.txt now sends the IsAgentReady audit user agent instead of mint/1.11.0. The scan and audit user agents and the JA4 fingerprints did not change.",
+      nl: "De eigendomscontrole voor monitoring op /.well-known/isagentready-verification.txt stuurt nu de IsAgentReady-audit-user-agent in plaats van mint/1.11.0. De user agents van scans en audits en de JA4-fingerprints zijn niet veranderd.",
     },
     scannerUserAgent: "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)",
     auditUserAgent: "IsAgentReady/1.0 (+https://isagentready.com)",
@@ -105,7 +105,7 @@ const copy = {
     otherHeading: "Other requests",
     otherBody: "Other kinds of requests can reach your site. For example:",
     ownershipItem:
-      "When you verify a monitored site with a file, the ownership check requests %{path}. It has the JA4 fingerprint above and the user agent mint/1.11.0.",
+      "When you verify a monitored site with a file, the ownership check requests %{path}. It has the JA4 fingerprint and the audit user agent above.",
     faviconItem:
       "A report can show the icon of your site. When the icon services do not have it, IsAgentReady requests /favicon.ico from the Cloudflare network. That request has another TLS fingerprint and does not send the IsAgentReady user agent. It does not change a scan result.",
     changesHeading: "Changes",
@@ -147,7 +147,7 @@ const copy = {
     otherHeading: "Andere verzoeken",
     otherBody: "Ook andere soorten verzoeken kunnen je site bereiken. Bijvoorbeeld:",
     ownershipItem:
-      "Verifieer je een gemonitorde site met een bestand, dan vraagt de eigendomscontrole %{path} op. Dat verzoek heeft de JA4-fingerprint hierboven en de user agent mint/1.11.0.",
+      "Verifieer je een gemonitorde site met een bestand, dan vraagt de eigendomscontrole %{path} op. Dat verzoek heeft de JA4-fingerprint en de user agent van audits hierboven.",
     faviconItem:
       "Een rapport kan het icoon van je site tonen. Als de icoondiensten het niet hebben, vraagt IsAgentReady /favicon.ico op vanuit het Cloudflare-netwerk. Dat verzoek heeft een andere TLS-fingerprint en stuurt niet de IsAgentReady-user-agent. Het verandert geen scanresultaat.",
     changesHeading: "Wijzigingen",

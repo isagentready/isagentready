@@ -360,7 +360,7 @@ The Worker sends request and response bytes as base64. It restores transport err
 | --- | --- | --- | --- | --- | --- |
 | `webhook_delivery` | HTTP or HTTPS POST | 5 / 10 / 10 s | 64 / 64 KiB | No | Channel |
 | `channel_check` | HTTP or HTTPS URL check or POST | 5 / 10 / 10 s for POST | 64 / 64 KiB | No | Channel for POST |
-| `ownership_file` | HTTPS GET for `/.well-known/isagentready-verification.txt` | 3 / 5 / 10 s | 0 / 16 KiB | Yes | None |
+| `ownership_file` | HTTPS GET for `/.well-known/isagentready-verification.txt` | 3 / 5 / 10 s | 0 / 16 KiB | Yes | `user-agent` |
 | `callback_check` | HTTPS POST for the subscription challenge | 10 / 10 / 10 s | 256 / 4 KiB | Only for 2xx | MCP |
 | `mcp_event_delivery` | HTTPS POST for Standard Webhooks event delivery | 10 / 10 / 10 s | 256 / 4 KiB | No | MCP |
 | `crawler_sources` | HTTPS GET for the 5 allowlisted official crawler IP registry URLs | 5 / 5 / 10 s | 0 / 2 MiB | Yes | None |
