@@ -53,7 +53,7 @@ The output order is fixed:
 
 An inapplicable checkpoint stays present with `status: :skip`, zero score, and zero maximum. The versioned methodology calculates the headline from applicable stable-core checkpoints. Emerging AI Catalog evidence is reported separately and never changes the headline denominator.
 
-Current WebMCP detection recognizes the current `document.modelContext.registerTool` imperative API and current declarative attributes. Legacy syntax can receive partial credit but is identified as legacy. A2A full credit requires the 1.0 fields and a production HTTPS interface; recognized 0.3 cards receive legacy classification.
+Current WebMCP detection recognizes the current `document.modelContext.registerTool` and `window.toolManager.registerTool` imperative APIs and current declarative attributes. Legacy syntax can receive partial credit but is identified as legacy. A2A full credit requires the 1.0 fields and a production HTTPS interface; recognized 0.3 cards receive legacy classification.
 
 ## Concurrency and failure behavior
 

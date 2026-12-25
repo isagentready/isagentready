@@ -896,6 +896,26 @@ describe("5.10 tool definition security", () => {
     }),
   );
 
+  it.effect("evaluates window.toolManager.registerTool definitions for 5.10", () =>
+    Effect.gen(function* () {
+      const item = yield* pageCheckpoint(
+        `<html><body>
+  <script>
+    window.toolManager.registerTool({
+      name: "search",
+      description: "Search products",
+      annotations: {readOnlyHint: true, untrustedContentHint: true},
+      execute: async () => ({results: []})
+    }, {signal: controller.signal});
+  </script>
+</body></html>`,
+        "5.10",
+      );
+      expect(item.status).toBe("pass");
+      expect(item.score).toBe(item.max_score);
+    }),
+  );
+
   it.effect("is partial when the imperative trust annotations are missing", () =>
     Effect.gen(function* () {
       const item = yield* pageCheckpoint(

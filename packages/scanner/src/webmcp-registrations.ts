@@ -1,7 +1,8 @@
 /**
  * Port of `AgentProtocols.WebMCP.JavaScriptAnalyzer` (`WebMCP.imperative_registrations/1`):
- * the static analysis of `document.modelContext.registerTool(...)` calls in a
- * page body. The security checker (5.10) and the agent protocols checker use it.
+ * the static analysis of `document.modelContext.registerTool(...)` and
+ * `window.toolManager.registerTool(...)` calls in a page body. The security
+ * checker (5.10) and the agent protocols checker use it.
  *
  * The Elixir module finds the calls with the PCRE pattern
  * `(document\s*\.\s*modelContext|[A-Za-z_$][A-Za-z0-9_$]*)\s*\??\.\s*registerTool\s*\(`
@@ -28,6 +29,8 @@ import { indexFrom } from "./text-scan.ts";
 
 export type InputSchemaStatus = "absent" | "valid" | "invalid";
 
+export type WebMcpInterface = "document.modelContext" | "window.toolManager";
+
 export type RegistrationIssue =
   | "static_definition"
   | "name"
@@ -40,6 +43,7 @@ export type RegistrationIssue =
 export interface Registration {
   readonly valid: boolean;
   readonly issues: ReadonlyArray<RegistrationIssue>;
+  readonly receiver_interface: WebMcpInterface;
   readonly name: string | null;
   readonly description: string | null;
   readonly input_schema: InputSchemaStatus;
@@ -91,22 +95,43 @@ const skipSpacesForward = (source: string, index: number): number => {
   return position;
 };
 
+const endsWithToken = (source: string, end: number, token: string): boolean =>
+  end >= token.length && Str.slice(source, end - token.length, end) === token;
+
+const hasLeadingBoundary = (source: string, start: number): boolean =>
+  start === 0 || !isIdentifierPart(source[start - 1]);
+
 /**
- * The start of `document\s*\.\s*modelContext` when it ends at `end`
+ * The start of `objectName\s*\.\s*propertyName` when it ends at `end`
  * (exclusive), or -1.
  */
-const documentReceiverStart = (source: string, end: number): number => {
-  if (end < 12 || Str.slice(source, end - 12, end) !== "modelContext") {
+const memberReceiverStart = (
+  source: string,
+  end: number,
+  objectName: string,
+  propertyName: string,
+  requireBoundary: boolean,
+): number => {
+  if (!endsWithToken(source, end, propertyName)) {
     return -1;
   }
-  const dot = skipSpacesBackward(source, end - 13);
+  const dot = skipSpacesBackward(source, end - propertyName.length - 1);
   if (dot < 0 || source[dot] !== ".") {
     return -1;
   }
-  const documentEnd = skipSpacesBackward(source, dot - 1) + 1;
-  return documentEnd >= 8 && Str.slice(source, documentEnd - 8, documentEnd) === "document"
-    ? documentEnd - 8
-    : -1;
+  const objectEnd = skipSpacesBackward(source, dot - 1) + 1;
+  if (!endsWithToken(source, objectEnd, objectName)) {
+    return -1;
+  }
+  const start = objectEnd - objectName.length;
+  return requireBoundary && !hasLeadingBoundary(source, start) ? -1 : start;
+};
+
+const knownReceiverStart = (source: string, end: number): number => {
+  const documentStart = memberReceiverStart(source, end, "document", "modelContext", false);
+  return documentStart >= 0
+    ? documentStart
+    : memberReceiverStart(source, end, "window", "toolManager", true);
 };
 
 interface CallSite {
@@ -160,8 +185,8 @@ const callSiteAt = (source: string, index: number): CallSite | undefined => {
   if (end === -1) {
     return undefined;
   }
-  const documentStart = documentReceiverStart(source, end);
-  const start = documentStart >= 0 ? documentStart : identifierStart(source, end);
+  const knownStart = knownReceiverStart(source, end);
+  const start = knownStart >= 0 ? knownStart : identifierStart(source, end);
   return start < end
     ? { start, receiver: Str.slice(source, start, end), argumentsStart }
     : undefined;
@@ -186,11 +211,17 @@ const callSites = (source: string): ReadonlyArray<CallSite> => {
 };
 
 const documentReceiver = new RegExp(`^document${asciiSpace}*\\.${asciiSpace}*modelContext$`);
+const windowToolManagerReceiver = new RegExp(`^window${asciiSpace}*\\.${asciiSpace}*toolManager$`);
 // Each match needs its own `=`, and the window is at most 800 bytes.
 const aliasAssignment = new RegExp(
-  `=${asciiSpace}*document${asciiSpace}*\\.${asciiSpace}*modelContext`,
+  `=${asciiSpace}*(?:document${asciiSpace}*\\.${asciiSpace}*modelContext|window${asciiSpace}*\\.${asciiSpace}*toolManager)`,
   "g",
 );
+
+const aliasInterface = (prefix: string, equalsIndex: number): WebMcpInterface =>
+  prefix[skipSpacesForward(prefix, equalsIndex + 1)] === "w"
+    ? "window.toolManager"
+    : "document.modelContext";
 
 const isHighSurrogate = (unit: string): boolean => unit >= "\uD800" && unit <= "\uDBFF";
 const isLowSurrogate = (unit: string): boolean => unit >= "\uDC00" && unit <= "\uDFFF";
@@ -230,20 +261,28 @@ const byteWindowStart = (source: string, end: number, maxBytes: number): number 
 };
 
 /**
- * `current_receiver?/3`: the receiver is `document.modelContext`, or the 800
- * bytes before the call assign `document.modelContext` to it. The optional
- * `const`, `let` or `var` of the Elixir pattern does not change the result.
+ * `current_receiver?/3`: the receiver is `document.modelContext` or
+ * `window.toolManager`, or the 800 bytes before the call assign one of them to
+ * it. The optional `const`, `let` or `var` of the Elixir pattern does not
+ * change the result.
  */
-const isCurrentReceiver = (receiver: string, source: string, start: number): boolean => {
+const receiverInterface = (
+  receiver: string,
+  source: string,
+  start: number,
+): WebMcpInterface | undefined => {
   const trimmed = trim(receiver);
   if (documentReceiver.test(trimmed)) {
-    return true;
+    return "document.modelContext";
+  }
+  if (windowToolManagerReceiver.test(trimmed)) {
+    return "window.toolManager";
   }
   if (trimmed === "") {
-    return false;
+    return undefined;
   }
-  // The pattern `RECEIVER\s*=\s*document\s*\.\s*modelContext` inside the window: find
-  // each assignment, then test that the receiver ends before its whitespace.
+  // The pattern `RECEIVER\s*=\s*(?:document\s*\.\s*modelContext|window\s*\.\s*toolManager)`
+  // inside the window: find each assignment, then test that the receiver ends before its whitespace.
   const prefix = Str.slice(source, byteWindowStart(source, start, 800), start);
   for (
     let index = indexFrom(aliasAssignment, prefix, 0);
@@ -252,10 +291,10 @@ const isCurrentReceiver = (receiver: string, source: string, start: number): boo
   ) {
     const end = skipSpacesBackward(prefix, index - 1) + 1;
     if (end >= trimmed.length && Str.slice(prefix, end - trimmed.length, end) === trimmed) {
-      return true;
+      return aliasInterface(prefix, index);
     }
   }
-  return false;
+  return undefined;
 };
 
 type ScanState = "code" | "line_comment" | "block_comment" | '"' | "'" | "`";
@@ -585,9 +624,10 @@ const nestedProperties = (value: PropertyValue, budget: Budget): ReadonlyArray<s
   return body === undefined ? [] : splitTopLevel(body, budget);
 };
 
-const invalidRegistration: Registration = {
+const invalidRegistration = (receiverIface: WebMcpInterface): Registration => ({
   valid: false,
   issues: ["static_definition"],
+  receiver_interface: receiverIface,
   name: null,
   description: null,
   input_schema: "absent",
@@ -595,7 +635,7 @@ const invalidRegistration: Registration = {
   untrusted_content_hint: null,
   exposed_to: [],
   registration_signal: false,
-};
+});
 
 // Anchored; each comment ends at its first `*/` or line end: linear.
 const leadingComments = /^(?:\s*(?:\/\*[\s\S]*?\*\/|\/\/[^\n]*(?:\n|$)))+/;
@@ -637,6 +677,7 @@ const analyzeDefinition = (
   options: string | undefined,
   budget: Budget,
   executeRule: CheckerRules["webMcpExecute"],
+  receiverIface: WebMcpInterface,
 ): Registration => {
   const parts = splitTopLevel(body, budget);
   const entries =
@@ -657,6 +698,7 @@ const analyzeDefinition = (
   return {
     valid: issues.length === 0,
     issues,
+    receiver_interface: receiverIface,
     name,
     description,
     input_schema: inputSchema,
@@ -671,12 +713,13 @@ const analyzeArguments = (
   argumentsText: string,
   budget: Budget,
   executeRule: CheckerRules["webMcpExecute"],
+  receiverIface: WebMcpInterface,
 ): Registration => {
   const [definition, options] = splitTopLevel(argumentsText, budget);
   const body = objectBody(definition, budget);
   return body === undefined
-    ? invalidRegistration
-    : analyzeDefinition(body, options, budget, executeRule);
+    ? invalidRegistration(receiverIface)
+    : analyzeDefinition(body, options, budget, executeRule, receiverIface);
 };
 
 /**
@@ -759,13 +802,19 @@ export const registrations = (
   const ends: GroupEnds = new Map();
   const found: Array<Registration> = [];
   for (const site of callSites(source)) {
-    if (isCurrentReceiver(site.receiver, source, site.start)) {
+    const receiverIface = receiverInterface(site.receiver, source, site.start);
+    if (receiverIface !== undefined) {
       const argumentsText = callArguments(source, site.argumentsStart, budget, ends);
       if (argumentsText.kind === "exhausted") {
         return found;
       }
       if (argumentsText.kind === "closed") {
-        const registration = analyzeArguments(argumentsText.text, budget, executeRule);
+        const registration = analyzeArguments(
+          argumentsText.text,
+          budget,
+          executeRule,
+          receiverIface,
+        );
         if (budget.remaining < 0) {
           return found;
         }

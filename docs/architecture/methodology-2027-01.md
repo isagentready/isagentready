@@ -126,7 +126,7 @@ None of these parts has points or a percentage. The report shows the status of e
 
 | Id | Stable id | Part | Fate | Rule | Source |
 | --- | --- | --- | --- | --- | --- |
-| 4.1 | `ia.webmcp-declarative` | informational | changed | Accept `execute` as a method of the tool object. Identify a Shopify adapter separately from a verified tool definition. Identify declarative form annotations as part of the explainer. The script sources resolve as in a browser: against the page URL, or against a `<base>` element before the script. A data block, a `nomodule` script and a script inside a `<template>` do not count. | P, O for the script sources |
+| 4.1 | `ia.webmcp-declarative` | informational | changed | Accept both `document.modelContext.registerTool()` and `window.toolManager.registerTool()` for imperative tool registration. Accept `execute` as a method of the tool object. Identify a Shopify adapter separately from a verified tool definition. Identify declarative form annotations as part of the explainer. The script sources resolve as in a browser: against the page URL, or against a `<base>` element before the script. A data block, a `nomodule` script and a script inside a `<template>` do not count. | P, O for the script sources |
 | 4.7 | `ia.webmcp-form-quality` | informational | kept | The 10-character minimum stays a hint. | P |
 | 4.9 | `ia.interactive-surface-coverage` | informational | changed | Applies only when the page has a WebMCP signal (4.1 or 4.7 not skip). Else skip. | P |
 | 5.10 | `ia.tool-definition-security` | informational | changed | Same rule. A tool with `execute` as a method counts, as in 4.1. | P |

@@ -95,6 +95,49 @@ context.registerTool(tool, {signal});`);
   it("ignores unrelated registerTool methods", () => {
     expect(registrations("registry.registerTool({name: 'other'});")).toEqual([]);
   });
+
+  it("extracts a valid window.toolManager.registerTool registration and its security metadata", () => {
+    const registration = only(`const registration = window.toolManager.registerTool({
+  name: "search-products.v2",
+  description: "Search products by keyword",
+  inputSchema: {type: "object"},
+  annotations: {readOnlyHint: true, untrustedContentHint: true},
+  execute: async ({query}, {signal}) => fetch(\`/search?q=\${query}\`, {signal})
+}, {exposedTo: ["https://app.example"], signal: controller.signal});
+`);
+    expect(registration.valid).toBe(true);
+    expect(registration.name).toBe("search-products.v2");
+    expect(registration.description).toBe("Search products by keyword");
+    expect(registration.input_schema).toBe("valid");
+    expect(registration.read_only_hint).toBe(true);
+    expect(registration.untrusted_content_hint).toBe(true);
+    expect(registration.exposed_to).toEqual(["https://app.example"]);
+    expect(registration.registration_signal).toBe(true);
+  });
+
+  it("accepts window.toolManager optional chaining, whitespace, and aliases", () => {
+    expect(
+      registrations(
+        "window . toolManager ?. registerTool ({name: 'a', description: 'b', execute: f})",
+      ),
+    ).toHaveLength(1);
+    const aliased = only(
+      "const tm = window.toolManager; tm.registerTool({name: 'a', description: 'b', execute: f});",
+    );
+    expect(aliased.valid).toBe(true);
+    const fallback = only(
+      "const api = window.toolManager ?? document.modelContext; api?.registerTool({name: 'a', description: 'b', execute: f});",
+    );
+    expect(fallback.valid).toBe(true);
+  });
+
+  it("ignores an identifier prefix before window.toolManager", () => {
+    expect(
+      registrations(
+        "mywindow.toolManager.registerTool({name: 'a', description: 'b', execute: f});",
+      ),
+    ).toEqual([]);
+  });
 });
 
 describe("registrations: the call pattern", () => {

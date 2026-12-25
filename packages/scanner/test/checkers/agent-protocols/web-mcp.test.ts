@@ -525,6 +525,123 @@ describe("4.1 WebMCP real-world adapter shapes", () => {
         page('<script>navigator.modelContext.registerTool({ name: "search" });</script>'),
       );
       expect(checkpoint.status).toBe("partial");
+      expect(checkpoint.reason_code).toBe("webmcp_legacy_syntax");
+    }),
+  );
+
+  it.effect("pass when window.toolManager.registerTool is found in inline scripts", () =>
+    Effect.gen(function* () {
+      const checkpoint = yield* declarativeOf(
+        page(
+          '<script>window.toolManager.registerTool({ name: "search", description: "Search products", execute: async (input) => ({ results: [] }) });</script>',
+        ),
+      );
+      expectPass(checkpoint);
+      expect(checkpoint.name).toBe("WebMCP API");
+      expect(checkpoint.details).toContain("window.toolManager.registerTool");
+      expect(checkpoint.details).toContain("inline scripts");
+    }),
+  );
+
+  it.effect("pass when window.toolManager?.registerTool uses optional chaining", () =>
+    Effect.gen(function* () {
+      expectPass(
+        yield* declarativeOf(
+          page(
+            '<script type="module">await window.toolManager?.registerTool({ name: "search_docs", description: "Search documentation", execute: async () => ({ results: [] }) });</script>',
+          ),
+        ),
+      );
+    }),
+  );
+
+  it.effect("pass when window.toolManager.registerTool is found in external JS", () =>
+    Effect.gen(function* () {
+      const checkpoint = yield* declarativeOf(
+        '<html><head><script src="/assets/tools.js"></script></head><body><p>Hello</p></body></html>',
+        {
+          "https://example.com/assets/tools.js": js(
+            'window.toolManager.registerTool({ name: "get_pricing", description: "Get pricing information", execute: async () => ({ prices: [] }) });',
+          ),
+        },
+      );
+      expectPass(checkpoint);
+      expect(checkpoint).toMatchObject({ reason_code: null, observed: {}, recommendation: null });
+      expect(checkpoint.details).toContain("window.toolManager.registerTool");
+      expect(checkpoint.details).toContain("external JavaScript");
+    }),
+  );
+
+  it.effect("incomplete window.toolManager.registerTool receives partial credit", () =>
+    Effect.gen(function* () {
+      const checkpoint = yield* declarativeOf(
+        page('<script>window.toolManager.registerTool({ name: "test" });</script>'),
+      );
+      expectPartial(checkpoint);
+      expect(checkpoint).toMatchObject({
+        score: 10,
+        reason_code: "webmcp_tool_definition_invalid",
+        observed: { source: "inline" },
+      });
+    }),
+  );
+
+  it.effect("duplicate tool names on window.toolManager receive partial credit", () =>
+    Effect.gen(function* () {
+      expectPartial(
+        yield* declarativeOf(
+          page(
+            '<script>window.toolManager.registerTool({ name: "search", description: "Search products", execute: searchProducts }); window.toolManager.registerTool({ name: "search", description: "Search docs", execute: searchDocs });</script>',
+          ),
+        ),
+      );
+    }),
+  );
+
+  it.effect("conditional dual-interface registration with the same tool name passes", () =>
+    Effect.gen(function* () {
+      expectPass(
+        yield* declarativeOf(
+          page(
+            '<script>if (window.toolManager) { window.toolManager.registerTool({ name: "search", description: "Search products", execute: searchProducts }); } else if (document.modelContext) { document.modelContext.registerTool({ name: "search", description: "Search products", execute: searchProducts }); }</script>',
+          ),
+        ),
+      );
+    }),
+  );
+
+  it.effect("feature-detected window.toolManager with navigator fallback is not legacy", () =>
+    Effect.gen(function* () {
+      const checkpoint = yield* declarativeOf(
+        page(
+          '<script>const ctx = window.toolManager ?? navigator.modelContext; if (typeof ctx?.registerTool === "function") { ctx.registerTool(tool); }</script>',
+        ),
+      );
+      expectPartial(checkpoint);
+      expect(checkpoint).toMatchObject({
+        score: 10,
+        reason_code: "webmcp_tool_definition_invalid",
+      });
+    }),
+  );
+
+  it.effect("prioritizes a toolmanager-named script beyond the external script budget", () =>
+    Effect.gen(function* () {
+      const filler = Arr.join(
+        Arr.makeBy(6, (index) => `<script src="/js/chunk${index + 1}.js"></script>`),
+        "",
+      );
+      const text: Record<string, TextResult> = {
+        "https://example.com/js/toolmanager.js": js(
+          "window.toolManager.registerTool({name: 'lookup_page', description: 'Look up a page', execute: async () => ({})})",
+        ),
+      };
+      for (let index = 1; index <= 6; index += 1) {
+        text[`https://example.com/js/chunk${index}.js`] = js(`console.log(${index});`);
+      }
+      const html = `<html><head>${filler}<script src="/js/toolmanager.js"></script></head><body></body></html>`;
+      expect(scriptUrls(html, baseUrl)[0]).toBe("https://example.com/js/toolmanager.js");
+      expectPass(yield* declarativeOf(html, text));
     }),
   );
 });
