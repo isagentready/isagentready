@@ -508,10 +508,11 @@ describe("Scanning reads", () => {
     Effect.gen(function* () {
       const scanning = yield* Scanning;
       const { website: site } = yield* rankedWebsite("a.example", 64, 1_000);
-      yield* completedScan(site.id, { score: 78, at: 5 * HOUR });
+      const newest = yield* completedScan(site.id, { score: 78, at: 5 * HOUR });
       yield* TestClock.setTime(10 * HOUR);
       yield* pendingScan(site.id);
       expect(Option.getOrThrow(yield* scanning.latestSiteResult("a.example"))).toMatchObject({
+        scan_id: newest.id,
         domain: "a.example",
         url: site.url,
         completed_at: 5 * HOUR,

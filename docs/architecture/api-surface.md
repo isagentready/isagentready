@@ -74,7 +74,7 @@ Limit: the request bucket of the frame and each limit of the endpoint itself. `a
 | `POST /api/v1/scan` | `initiateScans` (`apps/api/src/scans`); a scan in cooldown answers `buildV1` | none | `api`; burst 20 per minute; scan quota 100 per hour per address; one active scan per website; cooldown | done |
 | `GET /api/v1/scan/{domain}` | `Scanning.latestScanByDomain`, `loadStoredScan`, `buildV1` (`packages/report`) | none | `api`; one R2 read and three D1 reads (scan, row, benchmark rates) | done |
 | `POST /api/v1/scans/{id}/cancel` | `cancelScan` | cancel token | `api`; burst 20 per minute | done (new) |
-| `GET /api/v2/scans/{domain}/report` | `Scanning.latestScanByDomain`, `loadStoredScan`, `buildV4` (`packages/report`) | none | `api` | done (new): report contract 4.0 of a scan under methodology `2027-01`; `409 report_contract_v3` for an older scan |
+| `GET /api/v2/scans/{domain}/report` | `Scanning.latestSiteResult`, `loadReadableScan`, `buildV4` (`packages/report`) | none | `api` | done (new): report contract 4.0 of a scan under methodology `2027-01`; `409 report_contract_v3` for an older scan |
 | `GET /api/v1/scans/{id}/progress` | `ScanProgressHub` | none (scan must exist) | `api`; burst 20 per minute | done (new, WebSocket) |
 
 ### Page scans (`groups/PageScanApi.ts`)
