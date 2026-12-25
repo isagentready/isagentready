@@ -1,5 +1,7 @@
 # WAF / Bot Protection Detection Specification
 
+> **Historical note:** This document describes the superseded Elixir WAF detection specification. For the current `2027-01` TypeScript access gate and scanner specification, see [docs/architecture/methodology-2027-01.md](../architecture/methodology-2027-01.md).
+
 > Detecteert WAF- en botbescherming die AI agents en crawlers blokkeert. Onderdeel van de Scanner orchestrator: geen eigen checker, maar een pre-flight check die bij elk scan-resultaat wordt meegegeven.
 
 ## Context & Rationale

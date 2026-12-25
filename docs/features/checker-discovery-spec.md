@@ -1,5 +1,7 @@
 # Discovery Checker Specification
 
+> **Historical note:** This document describes the superseded Elixir discovery checker. For the current `2027-01` TypeScript scanner specification, see [docs/architecture/methodology-2027-01.md](../architecture/methodology-2027-01.md).
+
 > Categorie 1: AI Content Discovery (30%). Checkt of AI systemen de content kunnen vinden, crawlen en begrijpen.
 
 ## Module

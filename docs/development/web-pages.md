@@ -170,9 +170,7 @@ A form works without JavaScript. Give it a real `action` and `method`, and handl
 
 ## Static files
 
-`apps/web/public` holds copies of files in `priv/static`. `apps/web/scripts/static-files.ts` lists them, and `apps/web/scripts/sync-static.ts` copies them. A test compares each copy with its source and checks that Git does not ignore a copy. The root `.gitignore` ignores `*.png`, so a new PNG in `apps/web/public` needs an exception there.
-
-The copies stay in the repository because `priv/static` goes away at the cutover. A Vite public directory on `priv/static` would also publish the Phoenix build output in `priv/static/assets`.
+`apps/web/public` holds the static assets that the web app serves. `apps/web/scripts/static-files.ts` lists them. `apps/web/test/static-files.test.ts` checks that each listed file exists, is non-empty, and is not ignored by Git. The root `.gitignore` ignores `*.png`, so a new PNG in `apps/web/public` needs an exception there.
 
 ## Before a pull request
 

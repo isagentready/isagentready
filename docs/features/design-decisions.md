@@ -1,9 +1,8 @@
 # Design Decisions
 
-> Historical decision log. These entries preserve rationale, but are not the
-> current product contract. Use [scanner-specification.md](scanner-specification.md),
-> [scoring-spec.md](scoring-spec.md), deployment.md,
-> and the referenced source modules for current behavior.
+> Historical decision log for the superseded Elixir engine. These entries preserve rationale, but are not the
+> current product contract. Use [docs/architecture/methodology-2027-01.md](../architecture/methodology-2027-01.md)
+> and the TypeScript source modules for current behavior.
 
 ## Architectuur
 

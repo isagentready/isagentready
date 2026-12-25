@@ -1,5 +1,7 @@
 # Scanner Specification (current methodology 2026-10-30)
 
+> **Historical note:** This document describes the superseded Elixir scanner engine and methodology `2026-10-30`. For the current `2027-01` TypeScript scanner specification, see [docs/architecture/methodology-2027-01.md](../architecture/methodology-2027-01.md).
+
 > Current categorization and checkpoint contract for the IsAgentReady.com scanner engine. The registry and scoring modules are authoritative when this document and older research notes differ.
 
 ## Overzicht

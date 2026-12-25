@@ -1,5 +1,7 @@
 # Fetcher Specification
 
+> **Historical note:** This document describes the superseded Elixir fetcher and outbound transport. For the current `2027-01` TypeScript scanner and transport, see [docs/architecture/methodology-2027-01.md](../architecture/methodology-2027-01.md) and [docs/development/outbound-transport.md](../development/outbound-transport.md).
+
 The scanner and favicon proxy share one outbound HTTP security boundary. The
 boundary accepts attacker-controlled URLs, so validation and connection setup
 must remain inseparable.
