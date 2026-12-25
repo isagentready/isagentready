@@ -5,6 +5,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
 import { elixirCheckerRules } from "../../src/checker-rules.ts";
@@ -229,6 +230,19 @@ describe("2.8", () => {
     expect(next).toBe(expected);
   });
 
+  it.each(["author", "Person"])("does not use an article whose context defines %s", (term) => {
+    const context = ["https://schema.org", { [term]: "https://other.example/term" }];
+    const author = { "@type": "Person", name: "Ann Smith" };
+    const node = { "@context": context, "@type": "Article", headline: "A", url, author };
+    expect(both("2.8", pageHtml([node], articleBody)).next?.status).toBe("fail");
+  });
+
+  it("does not use an author inside a node whose context defines Person", () => {
+    const context = ["https://schema.org", { Person: "https://other.example/Person" }];
+    const page = { "@context": context, "@type": "WebPage", creator: person };
+    expect(status(article({ "@id": "#ann" }), page)[0]).toBe("fail");
+  });
+
   it("finds the author inside another node", () => {
     const page = { "@type": "WebPage", creator: person };
     expect(status(article({ "@id": `${url}#ann` }), page)).toEqual(["pass", "fail"]);
@@ -260,6 +274,26 @@ describe("the time to read hostile metadata", () => {
         20_000,
         (size) => size,
         (size) => read(size),
+      );
+    },
+    heavyTestTimeout,
+  );
+
+  it(
+    "is linear for a context with many terms",
+    () => {
+      expectLinearTime(
+        2_000,
+        (size) => {
+          const terms = Rec.fromEntries(Arr.makeBy(size, (index) => [`k${index}`, "x"] as const));
+          const author = {
+            "@context": ["https://schema.org", terms],
+            "@type": Arr.makeBy(size, () => "Person"),
+            name: "Ann Smith",
+          };
+          return pageHtml([schema("Article", { headline: "A", url, author })], articleBody);
+        },
+        (html) => both("2.8", html).next,
       );
     },
     heavyTestTimeout,

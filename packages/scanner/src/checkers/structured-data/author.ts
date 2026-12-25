@@ -66,13 +66,16 @@ const idOf = (node: JsonObject, pageUrl: string): string | undefined => {
   return typeof id === "string" && trim(id) !== "" ? absoluteId(trim(id), pageUrl) : undefined;
 };
 
-/** The own context of a node keeps the meaning of its author type, `name` and `author`. */
+const isAuthorTerm = (term: string): boolean =>
+  term === "name" || term === "author" || isAuthorType(term);
+
+/**
+ * The own context of a node keeps the meaning of the author types, `name` and
+ * `author`. The nodes inside it take over its context.
+ */
 const keepsAuthorTerms = (node: JsonObject): boolean => {
   const context = prop(node, "@context");
-  return (
-    context === undefined ||
-    keepsSchemaTerms(context, ["name", "author", ...Arr.filter(getTypes(node), isAuthorType)])
-  );
+  return context === undefined || keepsSchemaTerms(context, isAuthorTerm);
 };
 
 const valuesOf = (value: JsonValue | undefined): ReadonlyArray<JsonValue> => {
@@ -161,8 +164,11 @@ const hasMergedAuthor = (
     const known = factsById(idOf(value, pageUrl));
     return (own.typed || known.typed) && (own.named || known.named);
   };
-  const editorial = Arr.filter(pageEntities, (entity) =>
-    Arr.some(getTypes(entity), (type) => Arr.contains(editorialTypes, type)),
+  const editorial = Arr.filter(
+    pageEntities,
+    (entity) =>
+      keepsAuthorTerms(entity) &&
+      Arr.some(getTypes(entity), (type) => Arr.contains(editorialTypes, type)),
   );
   // Many nodes can have one `@id`, so the check reads the authors of each `@id` one time.
   const ids = new Set(Arr.map(editorial, (entity) => idOf(entity, pageUrl)));

@@ -128,11 +128,11 @@ export const keepsSchemaContext = (context: JsonValue): boolean =>
   applyContext(context, true) && !definesTerm(context, (term) => term[0] !== "@");
 
 /**
- * Whether the terms keep their Schema.org meaning in a node inside a
+ * Whether the matching terms keep their Schema.org meaning in a node inside a
  * Schema.org node. The context can define other terms.
  */
-export const keepsSchemaTerms = (context: JsonValue, terms: ReadonlyArray<string>): boolean =>
-  applyContext(context, true) && !definesTerm(context, (term) => Arr.contains(terms, term));
+export const keepsSchemaTerms = (context: JsonValue, matches: (term: string) => boolean): boolean =>
+  applyContext(context, true) && !definesTerm(context, matches);
 
 interface ScopedValue {
   readonly value: JsonValue;
