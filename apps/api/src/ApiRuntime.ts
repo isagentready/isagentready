@@ -57,6 +57,7 @@ import {
   outboundGatewayLayer,
   outboundTestRouteLayers,
 } from "./OutboundServices.ts";
+import { AggregateCatalogCache, makeAggregateCatalogCache } from "./reports/builder.ts";
 import { ScanRunnerHostLive } from "./ScanRunnerHost.ts";
 import {
   apiServicesLayer,
@@ -325,6 +326,7 @@ export const apiRuntime = Effect.gen(function* () {
     const outboundGateway = outboundGatewayLayer(outboundBindings);
     const reportWorkflow = yield* bindReportWorkflow;
     const links = yield* Effect.option(leadLinksConfig);
+    const aggregateCache = yield* makeAggregateCatalogCache;
     const requestServices = Layer.mergeAll(
       Layer.effect(
         LeadActions,
@@ -344,6 +346,7 @@ export const apiRuntime = Effect.gen(function* () {
       toolRunLeasesLayer(toolBindings),
       Layer.succeed(ToolQuotaLimits, quotaLimits),
       Layer.succeed(PageScansEnabled, pageScansEnabled),
+      Layer.succeed(AggregateCatalogCache, aggregateCache),
     ).pipe(Layer.provideMerge(Layer.merge(services, rateLimit)));
     const auditServices = siteAuditServicesLayer({
       scan: bindings,

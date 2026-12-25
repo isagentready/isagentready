@@ -26,9 +26,17 @@ import {
   makeCheckpointCatalog,
   type CheckpointCatalog,
 } from "@isagentready/scanner/checkpoint-catalog";
-import { aggregateRows } from "@isagentready/scanner/checkpoint-catalog/aggregate";
+import {
+  type AggregateCache,
+  AggregateLoadFailed,
+  aggregateRows,
+  makeAggregateCache,
+} from "@isagentready/scanner/checkpoint-catalog/aggregate";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { isoMicros } from "../scans/time.ts";
@@ -37,24 +45,99 @@ import { catalogTexts } from "./texts.ts";
 /** The host of the catalog URLs: `SiteConfig.get!(:isagentready).host`. */
 const SITE_HOST = "isagentready.com";
 
+interface CachedAggregates {
+  readonly cache: AggregateCache;
+  readonly loaded: Ref.Ref<boolean>;
+  readonly coldError: Ref.Ref<QueryError | null>;
+}
+
+const CurrentBenchmarks = Context.Reference<Benchmarks["Service"] | null>(
+  "@isagentready/api/CurrentBenchmarks",
+  { defaultValue: () => null },
+);
+
+/** Isolate-scoped aggregate cache shared across requests. Defaults to `null` in isolated tests. */
+export const AggregateCatalogCache = Context.Reference<CachedAggregates | null>(
+  "@isagentready/api/AggregateCatalogCache",
+  { defaultValue: () => null },
+);
+
+/** Creates one aggregate cache that reads the `Benchmarks` service of the calling request. */
+export const makeAggregateCatalogCache: Effect.Effect<CachedAggregates> = Effect.gen(function* () {
+  const loaded = yield* Ref.make(false);
+  const coldError = yield* Ref.make<QueryError | null>(null);
+  const loader = Effect.flatMap(CurrentBenchmarks, (benchmarks) =>
+    benchmarks === null
+      ? Effect.fail(new AggregateLoadFailed())
+      : benchmarks.latestPublishedReport.pipe(
+          Effect.map((report) =>
+            Option.match(report, {
+              onNone: () => new Map(),
+              onSome: (row) =>
+                row.aggregate_snapshot === null
+                  ? new Map()
+                  : aggregateRows(SITE_HOST, row.version, row.aggregate_snapshot),
+            }),
+          ),
+          Effect.tap(() => Effect.andThen(Ref.set(loaded, true), Ref.set(coldError, null))),
+          Effect.catch((error) =>
+            Effect.andThen(
+              Effect.flatMap(Ref.get(loaded), (warm) =>
+                warm ? Effect.void : Ref.set(coldError, error),
+              ),
+              Effect.fail(new AggregateLoadFailed()),
+            ),
+          ),
+        ),
+  );
+  const cache = yield* makeAggregateCache(loader);
+  return { cache, loaded, coldError };
+});
+
+const aggregateCaches = new WeakMap<Benchmarks["Service"], CachedAggregates>();
+
+const fallbackCacheFor = (benchmarks: Benchmarks["Service"]): Effect.Effect<CachedAggregates> => {
+  const existing = aggregateCaches.get(benchmarks);
+  if (existing !== undefined) {
+    return Effect.succeed(existing);
+  }
+  return Effect.map(makeAggregateCatalogCache, (created) => {
+    const raced = aggregateCaches.get(benchmarks);
+    if (raced !== undefined) {
+      return raced;
+    }
+    aggregateCaches.set(benchmarks, created);
+    return created;
+  });
+};
+
 /** The checkpoint catalog with the aggregate rates of the latest published benchmark. */
 export const checkpointCatalog: Effect.Effect<CheckpointCatalog, QueryError, Benchmarks> =
-  Effect.map(
-    Effect.flatMap(Effect.service(Benchmarks), (benchmarks) => benchmarks.latestPublishedReport),
-    (report) => {
-      const rows = Option.match(report, {
-        onNone: () => new Map(),
-        onSome: (row) =>
-          row.aggregate_snapshot === null
-            ? new Map()
-            : aggregateRows(SITE_HOST, row.version, row.aggregate_snapshot),
-      });
-      return makeCheckpointCatalog({
-        host: SITE_HOST,
-        aggregate: (legacyId) => rows.get(legacyId) ?? null,
-      });
-    },
-  );
+  Effect.gen(function* () {
+    const benchmarks = yield* Benchmarks;
+    const shared = yield* AggregateCatalogCache;
+    const entry = shared ?? (yield* fallbackCacheFor(benchmarks));
+    const now = yield* Clock.currentTimeMillis;
+    const initial = yield* entry.cache
+      .rows(now)
+      .pipe(Effect.provideService(CurrentBenchmarks, benchmarks));
+    const warm = yield* Ref.get(entry.loaded);
+    if (!warm) {
+      const error = yield* Ref.get(entry.coldError);
+      if (error !== null) {
+        return yield* error;
+      }
+    }
+    // If an overlapping cold load failed after another succeeded, read the populated cache.
+    const rows =
+      warm && initial.size === 0
+        ? yield* entry.cache.rows(now).pipe(Effect.provideService(CurrentBenchmarks, benchmarks))
+        : initial;
+    return makeCheckpointCatalog({
+      host: SITE_HOST,
+      aggregate: (legacyId) => rows.get(legacyId) ?? null,
+    });
+  });
 
 /** The report builder with the message catalogs and the checkpoint catalog. */
 export const reportBuilder: Effect.Effect<ReportBuilder, QueryError, Benchmarks> = Effect.map(
