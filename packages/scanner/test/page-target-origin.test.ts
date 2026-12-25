@@ -259,7 +259,7 @@ describe("the requests of a page scan", () => {
         exchange: () => Effect.fail(new TransportError({ reason: "closed" })),
         tcpReachable: () => Effect.succeed(false),
       });
-      expect(duration).toBe(77_000);
+      expect(duration).toBe(74_001);
       expect(duration).toBeLessThanOrEqual(maxDurationMillis(fetcher, undefined, "page"));
       expect(maxDurationMillis(fetcher, undefined, "page")).toBeLessThan(
         maxDurationMillis(fetcher),

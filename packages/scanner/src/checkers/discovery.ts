@@ -8,11 +8,14 @@
  * checkpoint of its id. The modules in `discovery/` hold the checkpoints.
  */
 import * as Arr from "effect/Array";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import type { Checker, CheckerInput } from "../checker.ts";
 import { type CheckerRules, probeTimeoutCheckpoint } from "../checker-rules.ts";
 import type { CategoryResult, Checkpoint } from "../checkpoint.ts";
-import type { Fetcher } from "../fetcher.ts";
+import { TransportError } from "../fetch-errors.ts";
+import type { Fetcher, TextResult } from "../fetcher.ts";
 import {
   extractBaseUrl,
   extractDomain,
@@ -34,7 +37,7 @@ import {
 } from "./discovery/content.ts";
 import { checkContentUsage } from "./discovery/content-usage.ts";
 import { checkDnsAid } from "./discovery/dns-aid.ts";
-import { plainText } from "./discovery/fetch.ts";
+import { type Fetched, plainText } from "./discovery/fetch.ts";
 import { checkLinkHeaders } from "./discovery/links.ts";
 import {
   attachAuthenticity,
@@ -49,8 +52,24 @@ import { soft404Checkpoint, type Soft404Result, verifySoft404 } from "./discover
 import { linkedPaths } from "./discovery/linked-paths.ts";
 import { type DiscoveryId, discoveryPoints } from "./discovery/points.ts";
 
-/** `Helpers.run_parallel/2` deadline of the discovery probes. */
-export const discoveryProbeTimeout = "12 seconds";
+/** Total deadline of robots.txt and the discovery probes, in milliseconds. */
+const discoveryProbeMillis = 12_000;
+
+const robotsTimeout: Fetched<TextResult> = {
+  ok: false,
+  error: new TransportError({ reason: "timeout" }),
+};
+
+const fetchRobotsBounded = (url: string): Effect.Effect<Fetched<TextResult>, never, Fetcher> =>
+  Effect.map(
+    Effect.timeoutOption(plainText(url), discoveryProbeMillis),
+    Option.getOrElse(() => robotsTimeout),
+  );
+
+const remainingProbeMillis = (startedAt: number): Effect.Effect<number> =>
+  Effect.map(Clock.currentTimeMillis, (now) =>
+    Math.max(discoveryProbeMillis - (now - startedAt), 1),
+  );
 
 /** `attach_authenticity/2`: the missing-path probe result for the bindings of 1.8. */
 const authenticityBindings = (result: MissingPathResult): readonly [string, string] => {
@@ -91,6 +110,7 @@ const runProbes = (
   probes: ReadonlyArray<Probe>,
   authenticity: Effect.Effect<readonly [string, string], never, Fetcher>,
   rules: CheckerRules,
+  timeoutMillis: number,
 ): Effect.Effect<
   {
     readonly checkpoints: ReadonlyArray<Checkpoint>;
@@ -107,7 +127,7 @@ const runProbes = (
         ),
         Effect.map(authenticity, (bindings): ProbeOutput => ({ kind: "bindings", bindings })),
       ],
-      discoveryProbeTimeout,
+      timeoutMillis,
     ),
     (results) => {
       const last = results[probes.length];
@@ -220,16 +240,18 @@ const shellUrl = (url: string): string =>
  */
 const checkPage = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetcher> =>
   Effect.gen(function* () {
+    const startedAt = yield* Clock.currentTimeMillis;
     const { url, html, headers, rules } = input;
     const own = ownPage(input);
     const exampleUrl = shellUrl(url);
-    const robots = yield* plainText(`${extractBaseUrl(url)}/robots.txt`);
+    const robots = yield* fetchRobotsBounded(`${extractBaseUrl(url)}/robots.txt`);
+    const timeoutMillis = yield* remainingProbeMillis(startedAt);
     const [links, negotiation] = yield* runParallel(
       [
         checkLinkHeaders(own.url, own.html, own.headers, exampleUrl, false, "page"),
         checkContentNegotiation(own.url, own.html, own.headers, exampleUrl, "page"),
       ],
-      discoveryProbeTimeout,
+      timeoutMillis,
     );
     return categoryResult([
       checkBotAccess(
@@ -258,6 +280,7 @@ const checkPage = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
 
 const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetcher> =>
   Effect.gen(function* () {
+    const startedAt = yield* Clock.currentTimeMillis;
     const { url, html, headers } = input;
     const own = ownPage(input);
     const homepageBaseUrl = extractBaseUrl(own.url);
@@ -269,7 +292,7 @@ const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
     // An example for the owner names the host that the probes use, also `www`.
     const probedDomain = input.rules.discoveryOrigin === "homepage" ? sitemapDomain : domain;
 
-    const robots = yield* plainText(`${baseUrl}/robots.txt`);
+    const robots = yield* fetchRobotsBounded(`${baseUrl}/robots.txt`);
     const body = robotsBodyUnder(robots, input.rules.robotsTxt);
     const robotsCheckpoint = checkRobotsTxt(
       robots,
@@ -288,6 +311,7 @@ const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
     const freshnessCheckpoint = checkContentFreshness(html);
     const usageCheckpoint = checkContentUsage(url, headers, body);
 
+    const timeoutMillis = yield* remainingProbeMillis(startedAt);
     const { checkpoints: probed, authenticity } = yield* runProbes(
       [
         [
@@ -333,6 +357,7 @@ const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
         authenticityBindings,
       ),
       input.rules,
+      timeoutMillis,
     );
     const [links, sitemap, llms, negotiation, agentsMd, contracts, soft404, dnsAid, pricing] =
       probed;

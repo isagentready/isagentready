@@ -879,7 +879,6 @@
     "fetchText https://agent-ready.fixture.test/.well-known/http-message-signatures-directory",
     "fetchText https://agent-ready.fixture.test/AGENTS.md",
     "fetchText https://agent-ready.fixture.test/ai.txt",
-    "fetchText https://agent-ready.fixture.test/auth.md",
     "fetchText https://agent-ready.fixture.test/pricing.md",
     "fetchText https://agent-ready.fixture.test/robots.txt",
     "fetchTextSameOrigin https://agent-ready.fixture.test/.well-known/api-catalog",

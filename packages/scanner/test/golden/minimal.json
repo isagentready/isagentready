@@ -876,7 +876,6 @@
     "fetchText https://minimal.fixture.test/.well-known/http-message-signatures-directory",
     "fetchText https://minimal.fixture.test/AGENTS.md",
     "fetchText https://minimal.fixture.test/ai.txt",
-    "fetchText https://minimal.fixture.test/auth.md",
     "fetchText https://minimal.fixture.test/robots.txt",
     "fetchTextSameOrigin https://minimal.fixture.test/.well-known/openapi",
     "fetchTextSameOrigin https://minimal.fixture.test/api-docs",
