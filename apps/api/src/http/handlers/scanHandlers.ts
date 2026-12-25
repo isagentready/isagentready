@@ -25,12 +25,11 @@ import {
 } from "../../scans/initiation.ts";
 import { buildV1, type V1Options } from "@isagentready/report/v1";
 import {
-  checkpointCatalog,
   loadReadableScan,
   loadStoredScan,
+  pageBuilder,
   reportBuilder,
 } from "../../reports/builder.ts";
-import { catalogTexts } from "../../reports/texts.ts";
 import { isContractV4Scan } from "@isagentready/report/generation";
 import { buildV4 } from "@isagentready/report/v4";
 import { methodologyLabel, pendingBody, POLL_INTERVAL_SECONDS } from "../../scans/report.ts";
@@ -256,9 +255,8 @@ const getScanReportV4 = (
         `The latest scan of ${domain} has report contract 3.2. GET /api/v1/scan/${domain} serves it.`,
       );
     }
-    const builder = yield* reportBuilder;
-    const catalog = yield* checkpointCatalog;
-    const report = buildV4(builder, { texts: catalogTexts, catalog }, scan, domain, { locale });
+    const { builder, catalog, texts } = yield* pageBuilder(true);
+    const report = buildV4(builder, { texts, catalog }, scan, domain, { locale });
     return jsonResponse(yield* Effect.orDie(Effect.fromResult(report)));
   });
 
