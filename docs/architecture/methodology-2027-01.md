@@ -231,6 +231,17 @@ Rules of the seam:
 - The report package reads the generation of a stored scan (`packages/report/src/generation.ts`): a scan under `2027-01` gets contract 4.0, every older scan keeps contract 3.2.
 - Texts for people are message ids of the `scanner` catalog. The texts that only the TypeScript stack uses live in `packages/i18n/catalog/additions/scanner.json`; the conversion of the Gettext catalogs adds them each time.
 
+### Adding a new methodology version
+
+`packages/scanner/src/version-generation.ts` is the single owner of methodology generation and capability lookups. Product code calls `versionGeneration`, `headlineSpecOf`, or `isHeadlineVersion` instead of comparing a version string against `methodology202701` or `"2027-01"`. The oxlint rule `isagentready/no-version-equality` enforces this boundary outside `version-generation.ts` and tests.
+
+To add a new methodology version in the headline generation:
+
+1. Define the new `HeadlineVersion` and `CheckerRules` in a new module (for example `packages/scanner/src/methodology-2027-07.ts`).
+2. Add the new `HeadlineVersion` to `headlineVersions` in `packages/scanner/src/version-generation.ts` (newest first). This automatically registers the version for page scoring, report contract 4.0 generation, monitoring policy profiles, and methodology pages.
+3. Register `defineHeadlineMethodology(newSpec, newCheckerRules)` in `methodologyRegistry` in `packages/scanner/src/methodology-registry.ts`.
+4. Update `packages/scanner/src/current-version.ts` when new scans should use the new version by default.
+
 ### Corrections inside the version
 
 A correction fixes a check that gave a wrong result, and the version keeps its name. `packages/scanner/src/rule-revisions.ts` lists the corrections. Each entry holds the checkpoints whose status can change for the same site. The first rules have revision 1, and each entry adds one.
