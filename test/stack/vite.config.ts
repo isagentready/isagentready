@@ -59,40 +59,78 @@ import { buildWebsite } from "./support/webBuild.ts";
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
 /**
- * Longest-first scheduling priority by project name. Measured serial durations
- * determine the order so parallel workers stay saturated until the end.
+ * Measured serial durations in seconds by project name. Used for longest-first
+ * local scheduling and balanced LPT bin-packing across CI shards.
  */
-const STACK_PROJECT_PRIORITY: Readonly<Record<string, number>> = {
-  tools: 1,
-  "scan-page": 2,
-  "scan-resilience": 3,
-  scan: 4,
-  outbound: 5,
-  monitoring: 6,
-  "site-audits": 7,
-  rendering: 8,
-  leads: 9,
-  pages: 10,
+const STACK_PROJECT_WEIGHT_S: Readonly<Record<string, number>> = {
+  monitoring: 173,
+  "scan-page": 128,
+  tools: 120,
+  "scan-resilience": 115,
+  scan: 112,
+  outbound: 94,
+  hydration: 85,
+  "page-scan": 83,
+  "site-audits": 82,
+  pages: 71,
+  rendering: 70,
+  leads: 67,
+  "benchmarks-outcomes-cron": 56,
+  benchmarks: 52,
+  "api-bundle": 43,
   "d1-batch": 11,
+  "runner-bundle": 1,
 };
 
-const DEFAULT_PRIORITY = 6;
+const DEFAULT_WEIGHT_S = 60;
 const DEFAULT_MAX_WORKERS = 4;
 
-const priorityOf = (name: string): number => STACK_PROJECT_PRIORITY[name] ?? DEFAULT_PRIORITY;
+const weightOf = (name: string): number => STACK_PROJECT_WEIGHT_S[name] ?? DEFAULT_WEIGHT_S;
 
 const specOrder: Order.Order<TestSpecification> = (left, right) => {
-  const diff = priorityOf(left.project.name) - priorityOf(right.project.name);
+  const diff = weightOf(right.project.name) - weightOf(left.project.name);
   if (diff !== 0) {
     return diff < 0 ? -1 : 1;
   }
   return Order.String(left.moduleId, right.moduleId);
 };
 
-/** Schedules isolated stack projects longest-first instead of alphabetically. */
+/** Returns the index of the shard with the smallest accumulated weight. */
+const lightestBucket = (loads: ReadonlyArray<number>): number =>
+  Arr.reduce(loads, 0, (best, load, index) => (load < (loads[best] ?? 0) ? index : best));
+
+/**
+ * Assigns sorted stack test files to `count` shards by greedy longest-processing-time
+ * bin-packing so each shard receives balanced total duration instead of contiguous slices.
+ */
+const assignShard = (
+  sortedFiles: ReadonlyArray<TestSpecification>,
+  index: number,
+  count: number,
+): Array<TestSpecification> => {
+  const loads = Arr.makeBy(count, () => 0);
+  const buckets = Arr.makeBy(count, (): Array<TestSpecification> => []);
+  for (const file of sortedFiles) {
+    const target = lightestBucket(loads);
+    buckets[target]?.push(file);
+    loads[target] = (loads[target] ?? 0) + weightOf(file.project.name);
+  }
+  return buckets[index - 1] ?? [];
+};
+
+/** Schedules isolated stack projects longest-first and balances shards by measured weight. */
 class StackSequencer extends BaseSequencer {
   override sort(files: Array<TestSpecification>): Promise<Array<TestSpecification>> {
     return Promise.resolve([...Arr.sort(files, specOrder)]);
+  }
+
+  override shard(files: Array<TestSpecification>): Promise<Array<TestSpecification>> {
+    const shard = this.ctx.config.shard;
+    if (shard === undefined) {
+      return Promise.resolve(files);
+    }
+    const sorted = Arr.sort(files, specOrder);
+    return Promise.resolve(assignShard(sorted, shard.index, shard.count));
   }
 }
 
