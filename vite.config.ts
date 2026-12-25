@@ -57,6 +57,8 @@ const prosePaths = ["**/*.md"];
 const writtenPaths = [
   "packages/i18n/catalog/**",
   "packages/*/test/fixtures/**/*.json",
+  // Vitest file snapshots written by packages/scanner/test/golden-2027-01.test.ts.
+  "packages/scanner/test/golden/**/*.json",
   // scripts/convert-blog.exs writes the posts. The formatter must not reflow their text into paragraphs.
   "apps/web/content/**",
   // scripts/export-web-mcp-tools.exs writes the tool definitions.
