@@ -1,26 +1,30 @@
 // @vitest-environment happy-dom
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRouter,
-  RouterContextProvider,
-} from "@tanstack/react-router";
+import { createMemoryHistory, createRouter, RouterContextProvider } from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { routeTree } from "../src/routeTree.gen.ts";
+import { defaultShellConfig } from "../src/shell/context.ts";
 import { renderRouterLink } from "../src/shell/router-link.tsx";
 
+vi.mock("cloudflare:workers", () => ({ env: {} }));
+
+/** The real routes of the browser. They do not hold a route that has only server handlers. */
 const router = createRouter({
-  routeTree: createRootRoute(),
+  routeTree,
+  context: { shell: defaultShellConfig },
   history: createMemoryHistory({ initialEntries: ["/en/scan/example.com"] }),
 });
+
+// The tests look at the click only. No page loads its data.
+vi.spyOn(router, "navigate").mockResolvedValue(undefined);
 
 const clickHref = (
   href: string,
   onTestFinished: (fn: () => void) => void,
   from = "/en/scan/example.com",
 ): boolean => {
-  // An earlier click navigates the shared router. Each click starts on the page of `from`.
+  // The tests share the router. Each click starts on the page of `from`.
   router.history.replace(from);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const container = document.createElement("div");
@@ -60,6 +64,9 @@ describe("renderRouterLink", () => {
     "/og/scan/example.com",
     "/favicon/example.com",
     "/en/reports/token-123",
+    "/en/feed.xml",
+    "/en/audits/0b0c1f4e-7f9a-4c55-9a39-4f1f7c3c2d10/access-link",
+    "/en/audits/0b0c1f4e-7f9a-4c55-9a39-4f1f7c3c2d10/export/pdf",
     "/en/scan/example.com?export=prompt",
     "/en/scan/example.com?export=markdown",
     "/nl/scan/example.com/snapshots/123e4567-e89b-42d3-a456-426614174000?export=markdown#top",
@@ -81,6 +88,12 @@ describe("renderRouterLink", () => {
       expect(clickHref(href, onTestFinished)).toBe(false);
     },
   );
+
+  it("lets the browser load a path without a page, so the answer has the status 404", ({
+    onTestFinished,
+  }) => {
+    expect(clickHref("/en/no-such-page", onTestFinished)).toBe(false);
+  });
 
   it("lets the browser load the English document from a Dutch page", ({ onTestFinished }) => {
     expect(
@@ -128,6 +141,8 @@ describe("renderRouterLink", () => {
     "/en/scan/example.com?tab=exports",
     "/en/scan/example.com/snapshots/123e4567-e89b-42d3-a456-426614174000",
     "/en/scan/example.com#export=prompt",
+    "/en/audits",
+    "/en/audits/0b0c1f4e-7f9a-4c55-9a39-4f1f7c3c2d10",
   ])("intercepts client page route %s", (href, { onTestFinished }) => {
     expect(clickHref(href, onTestFinished)).toBe(true);
   });
