@@ -12,24 +12,28 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { byteSize, takeBytes, trim } from "./elixir.ts";
-import { type FetchError, UnsupportedFetcherOperation } from "./fetch-errors.ts";
+import { BodyTooLarge, type FetchError, UnsupportedFetcherOperation } from "./fetch-errors.ts";
 import { Fetcher, type FetcherShape } from "./fetcher.ts";
 import { type HtmlNode, parseDocument } from "./html/parser.ts";
 import { attributeOf } from "./html/query.ts";
-import { isIsoDate, isIsoDateTime } from "./iso8601.ts";
 import { randomToken } from "./nondeterminism.ts";
 import { origin, sameOrigin } from "./origin.ts";
 import { unicodeSpace } from "./regex.ts";
 import { indexFrom } from "./text-scan.ts";
-import { readSitemapSource, type SitemapReading } from "./sitemap-reading.ts";
+import {
+  isLastmod,
+  readSitemapSource,
+  sitemapLimitsOf,
+  type SitemapReading,
+} from "./sitemap-reading.ts";
 import type { SitemapError } from "./sitemap-xml.ts";
 import { mergeUri, newUri, uriToString } from "./uri.ts";
 
 const comparisonBytes = 8_192;
 const maxSitemapChildren = 2;
-const maxSitemapEntries = 1_000;
 const maxSitemapUrls = 3;
 const maxLlmsLinks = 3;
 const maxLlmsCandidates = 64;
@@ -272,9 +276,6 @@ const failed = (reasons: ReadonlyArray<SitemapReason>): SitemapVerification => (
   reasons,
 });
 
-const validLastmod = (value: string): boolean =>
-  value !== "" && (isIsoDate(value) || isIsoDateTime(value));
-
 /** `canonical_root/1`: the origin, whether the path is the root, and the query. */
 const canonicalRoot = (url: string): string | undefined => {
   const parsed = newUri(url);
@@ -331,12 +332,13 @@ const countSuccessful = (
 const entryErrors = (
   baseUrl: string,
   entry: { readonly loc: string; readonly lastmod: string },
+  reading: SitemapReading,
 ): ReadonlyArray<SitemapReason> => {
   const errors: Array<SitemapReason> = [];
   if (!sameOrigin(baseUrl, entry.loc)) {
     errors.unshift("cross_origin_url");
   }
-  if (entry.lastmod !== "" && !validLastmod(entry.lastmod)) {
+  if (entry.lastmod !== "" && !isLastmod(entry.lastmod, reading)) {
     errors.unshift("invalid_lastmod");
   }
   return errors;
@@ -345,9 +347,12 @@ const entryErrors = (
 const verifyUrlset = (
   baseUrl: string,
   entries: ReadonlyArray<{ readonly loc: string; readonly lastmod: string }>,
+  reading: SitemapReading,
 ): Effect.Effect<SitemapVerification, never, Fetcher> =>
   Effect.gen(function* () {
-    const errors = Arr.dedupe(Arr.flatMap(entries, (entry) => entryErrors(baseUrl, entry)));
+    const errors = Arr.dedupe(
+      Arr.flatMap(entries, (entry) => entryErrors(baseUrl, entry, reading)),
+    );
     const sample = Arr.filter(
       Arr.map(entries, (entry) => entry.loc),
       (loc) => sameOrigin(baseUrl, loc),
@@ -359,11 +364,12 @@ const verifyUrlset = (
       ? {
           ok: true,
           evidence: {
-            entry_limit: maxSitemapEntries,
+            entry_limit: sitemapLimitsOf(reading).entries,
             sampled_urls: sample.length,
             successful_urls: successful,
             total_urls: entries.length,
-            valid_lastmods: Arr.filter(entries, (entry) => validLastmod(entry.lastmod)).length,
+            valid_lastmods: Arr.filter(entries, (entry) => isLastmod(entry.lastmod, reading))
+              .length,
           },
         }
       : failed(Arr.dedupe(allErrors));
@@ -397,9 +403,32 @@ const verifyResponseWith = (
       return Effect.succeed(failed(parsed.reasons));
     }
     return parsed.sitemap.kind === "urlset"
-      ? verifyUrlset(baseUrl, parsed.sitemap.entries)
+      ? verifyUrlset(baseUrl, parsed.sitemap.entries, reading)
       : onIndex(parsed.sitemap.children);
   });
+};
+
+/** Whether the fetcher refused a body because of its size. */
+export const isTooLarge: (error: FetchError) => boolean = Schema.is(BodyTooLarge);
+
+/**
+ * Whether the scanner could not read a sitemap because of its own size limit.
+ * The protocol allows 50 MB, so the sitemap can be valid.
+ */
+export const isUnreadSitemap = (
+  reasons: ReadonlyArray<SitemapReason>,
+  reading: SitemapReading,
+): boolean => {
+  switch (reading) {
+    case "elixir":
+      return false;
+    case "protocol":
+      return Arr.contains(reasons, "sitemap_too_large");
+    default: {
+      const exhaustive: never = reading;
+      return exhaustive;
+    }
+  }
 };
 
 /** Fetches a sitemap and verifies it with `onIndex` for an index. */
@@ -417,10 +446,18 @@ const verifySitemapWith = (
     const response = yield* Effect.result(fetchText(fetcher, sitemapUrl));
     return Result.isSuccess(response)
       ? yield* verifyResponseWith(baseUrl, sitemapUrl, response.success, reading, onIndex)
-      : failed(["request_failed"]);
+      : failed([
+          reading === "protocol" && isTooLarge(response.failure)
+            ? "sitemap_too_large"
+            : "request_failed",
+        ]);
   });
 
-/** The children of a top-level sitemap index. A child index fails. */
+/**
+ * The children of a top-level sitemap index. A child index fails. A child
+ * above the size limit of the scanner is not judged. An index without a
+ * judged child is `sitemap_too_large` too.
+ */
 const verifyIndex = (
   baseUrl: string,
   children: ReadonlyArray<string>,
@@ -434,18 +471,23 @@ const verifyIndex = (
     if (selected.length === 0) {
       return failed(["cross_origin_url"]);
     }
+    let unread = 0;
     // `Enum.all?/2` stops at the first invalid child.
     for (const url of selected) {
       const child = yield* verifySitemapWith(baseUrl, url, reading, nestedIndex);
-      if (!child.ok) {
+      if (!child.ok && !isUnreadSitemap(child.reasons, reading)) {
         return failed(["invalid_child_sitemap"]);
       }
+      unread += child.ok ? 0 : 1;
+    }
+    if (unread === selected.length) {
+      return failed(["sitemap_too_large"]);
     }
     return {
       ok: true,
       evidence: {
-        entry_limit: maxSitemapEntries,
-        sampled_sitemaps: selected.length,
+        entry_limit: sitemapLimitsOf(reading).entries,
+        sampled_sitemaps: selected.length - unread,
         total_sitemaps: children.length,
       },
     };
