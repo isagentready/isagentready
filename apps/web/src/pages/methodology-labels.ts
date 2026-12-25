@@ -81,25 +81,27 @@ export const profileLabel = (profile: string): string => {
       return m.default_browser_agent_usability_8ca744ba();
     case "api_tool_readiness":
       return m.default_api_and_tool_readiness_1fb1553e();
-    default:
+    case "agentic_commerce":
       return m.default_agentic_commerce_32bbcb03();
+    default:
+      return profile;
   }
 };
 
-const categoryLabels: Readonly<Record<string, () => string>> = {
-  access_discovery: m.scanner_access_and_discovery_d295a9ee,
-  readable_content: m.scanner_readable_content_6d4d8afe,
-  interaction: m.scanner_interaction_26d58a69,
-  agent_interfaces: m.scanner_agent_interfaces_dc97bf10,
-  discovery: m.default_ai_content_discovery_8382e3c2,
-  structured_data: m.default_ai_search_signals_0758cefe,
-  semantics: m.default_content_semantics_d93b8f4b,
-  agent_protocols: m.default_agent_protocols_da5d0725,
-  security: m.default_security_trust_aa081401,
-};
+const categoryLabels: ReadonlyMap<string, () => string> = new Map([
+  ["access_discovery", m.scanner_access_and_discovery_d295a9ee],
+  ["readable_content", m.scanner_readable_content_6d4d8afe],
+  ["interaction", m.scanner_interaction_26d58a69],
+  ["agent_interfaces", m.scanner_agent_interfaces_dc97bf10],
+  ["discovery", m.default_ai_content_discovery_8382e3c2],
+  ["structured_data", m.default_ai_search_signals_0758cefe],
+  ["semantics", m.default_content_semantics_d93b8f4b],
+  ["agent_protocols", m.default_agent_protocols_da5d0725],
+  ["security", m.default_security_trust_aa081401],
+]);
 
 export const categoryLabel = (category: string): string =>
-  (categoryLabels[category] ?? m.default_security_trust_aa081401)();
+  categoryLabels.get(category)?.() ?? category;
 
 /** `percent/1`: a weight as a whole percentage. */
 export const percent = (weight: number): string => `${Math.round(weight * 100)}%`;
