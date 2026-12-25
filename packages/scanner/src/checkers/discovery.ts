@@ -315,7 +315,7 @@ const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
     const usageCheckpoint = checkContentUsage(url, headers, body, "site", input.rules.robotsTxt);
 
     const timeoutMillis = yield* remainingProbeMillis(startedAt);
-    const { checkpoints: probed, authenticity } = yield* runProbes(
+    const probeList: ReadonlyArray<Probe> = Arr.filter(
       [
         [
           checkLinkHeaders(
@@ -354,6 +354,10 @@ const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
         [checkDnsAid(domain), "1.14"],
         [checkPricingPage(homepageBaseUrl, own.html), "1.15"],
       ],
+      ([, id]) => !Arr.contains(input.rules.retired, id),
+    );
+    const { checkpoints: probed, authenticity } = yield* runProbes(
+      probeList,
       Effect.map(
         verifyMissingPath(baseUrl, html, {
           token: randomToken("discovery.authenticity_missing_path", 12),
@@ -363,8 +367,7 @@ const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
       input.rules,
       timeoutMillis,
     );
-    const [links, sitemap, llms, negotiation, agentsMd, contracts, soft404, dnsAid, pricing] =
-      probed;
+    const probedById = new Map(Arr.map(probed, (checkpoint) => [checkpoint.id, checkpoint]));
     const botAccess = attachAuthenticity(
       checkBotAccess(
         input.pageStatus,
@@ -384,18 +387,18 @@ const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
         botAccess,
         robotsCheckpoint,
         crawlersCheckpoint,
-        sitemap,
-        llms,
-        negotiation,
+        probedById.get("1.3"),
+        probedById.get("1.4"),
+        probedById.get("1.7"),
         metaRobotsCheckpoint,
         freshnessCheckpoint,
-        links,
+        probedById.get("1.9"),
         usageCheckpoint,
-        agentsMd,
-        contracts,
-        soft404,
-        dnsAid,
-        pricing,
+        probedById.get("1.11"),
+        probedById.get("1.12"),
+        probedById.get("1.13"),
+        probedById.get("1.14"),
+        probedById.get("1.15"),
       ],
       (checkpoint): checkpoint is Checkpoint => checkpoint !== undefined,
     );

@@ -553,7 +553,9 @@ const stageOne = (context: Context, budget: number) => {
           endpoint: null,
         }),
       ),
-      agentsJson: probe(agentsJson(baseUrl, domain), "4.6", timeoutMaxScores.agentsJson),
+      agentsJson: Arr.contains(rules.retired, "4.6")
+        ? Effect.succeed<Checkpoint | null>(null)
+        : probe(agentsJson(baseUrl, domain), "4.6", timeoutMaxScores.agentsJson),
       apiCatalog: probe(
         apiCatalog(baseUrl, rules.surfaces === "advertised"),
         "4.10",
@@ -698,7 +700,7 @@ const baseCheckpoints = (
     first.a2a.checkpoint,
     first.mcp.checkpoint,
     first.openapi.checkpoint,
-    first.agentsJson,
+    ...(first.agentsJson === null ? [] : [first.agentsJson]),
     formQuality,
     surfaceCoverage,
     first.apiCatalog,
