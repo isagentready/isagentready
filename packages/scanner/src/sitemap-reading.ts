@@ -3,17 +3,67 @@
  *
  * `elixir` parses the body text as the Elixir module does. `protocol` also
  * reads what the sitemap protocol permits or what crawlers accept: a gzip
- * file, and a `loc` with characters outside ASCII.
+ * file, a `loc` with characters outside ASCII, up to 50,000 entries, and each
+ * form of a W3C date.
  */
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
 import { unpackGzip } from "./gzip.ts";
-import { maxXmlBytes, parseSitemap, type SitemapParse } from "./sitemap-xml.ts";
+import { isIsoDate, isIsoDateTime } from "./iso8601.ts";
+import {
+  elixirSitemapLimits,
+  parseSitemap,
+  protocolSitemapLimits,
+  type SitemapLimits,
+  type SitemapParse,
+} from "./sitemap-xml.ts";
 import { indexFrom } from "./text-scan.ts";
 import { encodeUtf8, sanitizeUtf8 } from "./utf8.ts";
 
 export type SitemapReading = "elixir" | "protocol";
+
+/** The most that a reading takes from one sitemap. */
+export const sitemapLimitsOf = (reading: SitemapReading): SitemapLimits => {
+  switch (reading) {
+    case "elixir":
+      return elixirSitemapLimits;
+    case "protocol":
+      return protocolSitemapLimits;
+    default: {
+      const exhaustive: never = reading;
+      return exhaustive;
+    }
+  }
+};
+
+const isElixirDate = (value: string): boolean => isIsoDate(value) || isIsoDateTime(value);
+
+/**
+ * The value with the parts that W3C Datetime lets a writer leave out: the
+ * month and the day, the day, or the seconds.
+ * https://www.w3.org/TR/NOTE-datetime
+ */
+const completedDate = (value: string): string =>
+  /^\d{4}$/.test(value)
+    ? `${value}-01-01`
+    : /^\d{4}-\d{2}$/.test(value)
+      ? `${value}-01`
+      : Str.replace(value, /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(Z|[+-]\d{2}:\d{2})$/, "$1:00$2");
+
+/** Whether a `lastmod` value is a date under the reading. */
+export const isLastmod = (value: string, reading: SitemapReading): boolean => {
+  switch (reading) {
+    case "elixir":
+      return isElixirDate(value);
+    case "protocol":
+      return isElixirDate(completedDate(value));
+    default: {
+      const exhaustive: never = reading;
+      return exhaustive;
+    }
+  }
+};
 
 /** The parts of a response that hold the sitemap. */
 export interface SitemapSource {
@@ -24,13 +74,17 @@ export interface SitemapSource {
 const encodedByte = (byte: number): string =>
   byte < 0x80 ? String.fromCharCode(byte) : `%${Str.toUpperCase(byte.toString(16))}`;
 
+const outsideAscii = /[\u0080-\uffff]/;
+
 /**
  * The URL with each character outside ASCII percent-encoded. Every other
  * character stays, so the origin check still refuses a malformed URL. A host
  * name must be in its ASCII form.
  */
 const encodedLoc = (loc: string): string =>
-  Arr.join(Arr.map(Arr.fromIterable(encodeUtf8(loc)), encodedByte), "");
+  outsideAscii.test(loc)
+    ? Arr.join(Arr.map(Arr.fromIterable(encodeUtf8(loc)), encodedByte), "")
+    : loc;
 
 const encodedLocs = (parsed: SitemapParse): SitemapParse => {
   if (!parsed.ok) {
@@ -53,10 +107,10 @@ const encodedLocs = (parsed: SitemapParse): SitemapParse => {
 };
 
 const unpackedSitemap = (gzip: Uint8Array): Effect.Effect<SitemapParse> =>
-  Effect.map(unpackGzip(gzip, maxXmlBytes), (unpacked): SitemapParse => {
+  Effect.map(unpackGzip(gzip, protocolSitemapLimits.bytes), (unpacked): SitemapParse => {
     switch (unpacked.kind) {
       case "ok":
-        return parseSitemap(sanitizeUtf8(unpacked.body));
+        return parseSitemap(sanitizeUtf8(unpacked.body), protocolSitemapLimits);
       case "too_large":
         return { ok: false, reasons: ["sitemap_too_large"] };
       case "invalid":
@@ -79,7 +133,7 @@ export const readSitemapSource = (
     case "protocol":
       return Effect.map(
         source.gzip === undefined
-          ? Effect.succeed(parseSitemap(source.body ?? ""))
+          ? Effect.succeed(parseSitemap(source.body ?? "", protocolSitemapLimits))
           : unpackedSitemap(source.gzip),
         encodedLocs,
       );

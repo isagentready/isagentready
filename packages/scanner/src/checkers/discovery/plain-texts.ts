@@ -58,6 +58,14 @@ export const sitemapEntryTexts: PlainText = {
     "Keep sitemap URLs same-origin, use valid lastmod values, and ensure sampled pages return successful responses.",
 };
 
+/** 1.3 for a sitemap that the scanner did not read, although it can be valid. */
+export const unreadSitemapTexts = {
+  too_large:
+    "The sitemap at %{url}, or each sitemap that the scanner read from it, is larger than 2,000,000 bytes. The scanner does not read a larger file, so this is not measured. The sitemap protocol allows 50 MB.",
+  other_origin:
+    "robots.txt names a sitemap on another origin: %{url}. The scanner reads only sitemaps on the scanned origin, so this is not measured.",
+} as const;
+
 /** 1.3: one text per reason. Every text can use `%{url}`, the URL of the sitemap. */
 export const sitemapReasonTexts: Readonly<Record<SitemapReason, PlainText>> = {
   unsafe_xml_declaration: {
@@ -68,15 +76,13 @@ export const sitemapReasonTexts: Readonly<Record<SitemapReason, PlainText>> = {
   },
   sitemap_entry_limit_exceeded: {
     details:
-      "The response at %{url} has more than 1,000 url or sitemap elements, comments included. That is the limit of this scanner.",
+      "The response at %{url} has more than 50,000 url or sitemap elements, comments included. That is the limit of the sitemap protocol.",
     recommendation:
-      "The sitemap protocol allows 50,000 URLs in one file, but this scanner reads at most 1,000. To pass this check, use a sitemap index with sitemaps of at most 1,000 URLs.",
+      "Divide the sitemap into files of at most 50,000 URLs, and list the files in a sitemap index.",
   },
   sitemap_too_large: {
-    details:
-      "The response at %{url} is larger than 1,000,000 bytes, which is the sitemap limit of this scanner. For a .gz file, the limit applies to the unpacked XML.",
-    recommendation:
-      "The sitemap protocol allows 50 MB for one file, but this scanner reads at most 1,000,000 bytes. To pass this check, use a sitemap index with smaller sitemaps.",
+    details: unreadSitemapTexts.too_large,
+    recommendation: "Use a sitemap index with smaller sitemaps.",
   },
   invalid_xml: {
     details: "The scanner cannot read the response at %{url} as XML.",
@@ -111,7 +117,7 @@ export const sitemapReasonTexts: Readonly<Record<SitemapReason, PlainText>> = {
     details:
       "The scanner reads up to two sitemaps of this origin from the index at %{url}. At least one is not reachable or fails a sitemap check.",
     recommendation:
-      "Check the first two sitemaps of this origin in the index: at most 1,000 entries and 1,000,000 bytes, valid XML, URLs on this origin, valid lastmod values, and pages that answer with HTTP 2xx.",
+      "Check the first two sitemaps of this origin in the index: at most 50,000 entries, valid XML, URLs on this origin, valid lastmod values, and pages that answer with HTTP 2xx.",
   },
   sitemap_depth_exceeded: {
     details: "The sitemap index at %{url} lists another sitemap index.",

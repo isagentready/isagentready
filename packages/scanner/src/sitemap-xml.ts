@@ -54,9 +54,21 @@ export type SitemapParse =
   | { readonly ok: true; readonly sitemap: ParsedSitemap }
   | { readonly ok: false; readonly reasons: ReadonlyArray<SitemapError> };
 
-/** The size limit of a sitemap body, also after the scanner unpacks it. */
-export const maxXmlBytes = 1_000_000;
-const maxSitemapEntries = 1_000;
+/** The most that the scanner reads of one sitemap, also after it unpacks a gzip file. */
+export interface SitemapLimits {
+  readonly bytes: number;
+  readonly entries: number;
+}
+
+/** The limits of the Elixir module. */
+export const elixirSitemapLimits: SitemapLimits = { bytes: 1_000_000, entries: 1_000 };
+
+/**
+ * The entry limit of the sitemap protocol, and the most bytes that the
+ * fetcher gives (`maxBodySize`). The protocol allows 50 MB, so a larger file
+ * can be valid.
+ */
+export const protocolSitemapLimits: SitemapLimits = { bytes: 2_000_000, entries: 50_000 };
 
 interface XmlElement {
   readonly name: string;
@@ -593,13 +605,13 @@ const childString = (element: XmlElement, name: string): string => {
 const entryPattern = /<(?:[A-Za-z_][A-Za-z0-9_.-]*:)?(?:url|sitemap)(?=[\t\n\v\f\r />])/g;
 
 /** `within_entry_limit?/1`: counts entry tags and stops after the limit. */
-const withinEntryLimit = (body: string): boolean => {
+const withinEntryLimit = (body: string, limit: number): boolean => {
   entryPattern.lastIndex = 0;
   let count = 0;
-  while (count <= maxSitemapEntries && entryPattern.exec(body) !== null) {
+  while (count <= limit && entryPattern.exec(body) !== null) {
     count += 1;
   }
-  return count <= maxSitemapEntries;
+  return count <= limit;
 };
 
 /**
@@ -652,14 +664,17 @@ const readSitemap = (root: XmlElement): SitemapParse => {
  * `ResponseAuthenticity.parse_sitemap/1`: parses a sitemap body without DTDs
  * or entities, within the entry and size limits of checkpoint 1.3.
  */
-export const parseSitemap = (body: string): SitemapParse => {
-  if (byteSize(body) > maxXmlBytes) {
+export const parseSitemap = (
+  body: string,
+  limits: SitemapLimits = elixirSitemapLimits,
+): SitemapParse => {
+  if (byteSize(body) > limits.bytes) {
     return { ok: false, reasons: ["sitemap_too_large"] };
   }
   if (/<!DOCTYPE|<!ENTITY/i.test(body)) {
     return { ok: false, reasons: ["unsafe_xml_declaration"] };
   }
-  if (!withinEntryLimit(body)) {
+  if (!withinEntryLimit(body, limits.entries)) {
     return { ok: false, reasons: ["sitemap_entry_limit_exceeded"] };
   }
   const root = new XmlReader(documentView(body)).read();

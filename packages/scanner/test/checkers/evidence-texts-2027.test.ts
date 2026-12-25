@@ -92,7 +92,6 @@ describe("1.3 for a sitemap that fails a check", () => {
   });
   const cases: ReadonlyArray<readonly [string, string]> = [
     ["<!DOCTYPE html><html></html>", "HTML page"],
-    [urlset(repeat(entry(`${url}/`), 1_001)), "more than 1,000 url or sitemap elements"],
     ["\u001f\u008b", "cannot read the response"],
     [urlset(""), "no entries with a URL"],
     [urlset(entry("https://other.example/")), "without a valid full URL on this origin"],
@@ -113,6 +112,13 @@ describe("1.3 for a sitemap that fails a check", () => {
       expect(shown(plain)).not.toMatch(/[a-z]+_[a-z]+/);
       expect(shown(checkpoint(old, "1.3"))).toContain("bounded integrity checks failed");
       expect(verdict(plain)).toEqual(verdict(checkpoint(old, "1.3")));
+    }),
+  );
+
+  it.effect("names the protocol limit for a file with too many entries", () =>
+    Effect.gen(function* () {
+      const [next] = yield* both(withSitemap(urlset(repeat("<url/>", 50_001))));
+      expect(shown(checkpoint(next, "1.3"))).toContain("more than 50,000 url or sitemap elements");
     }),
   );
 

@@ -22,6 +22,7 @@ import {
   robotGroupForAgent,
 } from "../../helpers.ts";
 import { sameOrigin } from "../../origin.ts";
+import { newUri } from "../../uri.ts";
 import { asciiSpace } from "../../regex.ts";
 import { byteSize, trim } from "../../elixir.ts";
 import type { Fetched } from "./fetch.ts";
@@ -1178,17 +1179,39 @@ export const checkAiCrawlerDirectives = (
 
 const sitemapDirective = new RegExp(`^sitemap:${asciiSpace}*`, "i");
 
-/** `robots_sitemap_urls/2`: the same-origin `Sitemap:` URLs of robots.txt, in order. */
-export const robotsSitemapUrls = (baseUrl: string, body: string | null): ReadonlyArray<string> =>
+/** The values of the `Sitemap:` lines, in file order. */
+const sitemapValues = (body: string | null): ReadonlyArray<string> =>
   body === null
     ? []
-    : Arr.filter(
-        Arr.map(
-          Arr.filter(Arr.map(Str.split(body, "\n"), trim), (line) => sitemapDirective.test(line)),
-          (line) => trim(Str.replace(line, sitemapDirective, "")),
-        ),
-        (url) => url !== "" && sameOrigin(baseUrl, url),
+    : Arr.map(
+        Arr.filter(Arr.map(Str.split(body, "\n"), trim), (line) => sitemapDirective.test(line)),
+        (line) => trim(Str.replace(line, sitemapDirective, "")),
       );
+
+/** The sitemap protocol limits a URL to less than 2,048 characters. */
+const maxSitemapUrlLength = 2_047;
+
+/** A full HTTP(S) URL of a sitemap, without credentials. */
+const isSitemapUrl = (url: string): boolean => {
+  const parsed = url.length > maxSitemapUrlLength ? undefined : newUri(url);
+  return (
+    parsed?.ok === true &&
+    (parsed.uri.scheme === "http" || parsed.uri.scheme === "https") &&
+    (parsed.uri.host ?? "") !== "" &&
+    parsed.uri.userinfo === undefined
+  );
+};
+
+/** `robots_sitemap_urls/2`: the same-origin `Sitemap:` URLs of robots.txt, in order. */
+export const robotsSitemapUrls = (baseUrl: string, body: string | null): ReadonlyArray<string> =>
+  Arr.filter(sitemapValues(body), (url) => url !== "" && sameOrigin(baseUrl, url));
+
+/**
+ * The `Sitemap:` URLs on another origin. The sitemap protocol permits them
+ * (cross submits), but the scanner reads only the scanned origin.
+ */
+export const foreignSitemapUrls = (baseUrl: string, body: string | null): ReadonlyArray<string> =>
+  Arr.filter(sitemapValues(body), (url) => isSitemapUrl(url) && !sameOrigin(baseUrl, url));
 
 /** `sitemap_urls/2`: the robots.txt sitemaps, then `/sitemap.xml` and `/sitemap_index.xml`. */
 export const sitemapUrls = (baseUrl: string, body: string | null): ReadonlyArray<string> =>

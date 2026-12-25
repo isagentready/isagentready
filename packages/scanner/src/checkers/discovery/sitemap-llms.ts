@@ -12,13 +12,20 @@ import { sameOrigin } from "../../origin.ts";
 import {
   type SitemapEvidence,
   type SitemapReason,
+  isTooLarge,
+  isUnreadSitemap,
   verifyLlmsLinks,
   verifySitemapResponse,
 } from "../../response-authenticity.ts";
 import { isWebPage } from "../../sitemap-reading.ts";
 import { type Fetched, guardedText } from "./fetch.ts";
-import { type PlainText, sitemapEntryTexts, sitemapReasonTexts } from "./plain-texts.ts";
-import { robotsBody, robotsSitemapUrls, sitemapUrls } from "./robots.ts";
+import {
+  type PlainText,
+  sitemapEntryTexts,
+  sitemapReasonTexts,
+  unreadSitemapTexts,
+} from "./plain-texts.ts";
+import { foreignSitemapUrls, robotsBody, robotsSitemapUrls, sitemapUrls } from "./robots.ts";
 import { hasMarkdownLink } from "./text.ts";
 import { discoveryPoints } from "./points.ts";
 
@@ -71,7 +78,11 @@ type SitemapSearch =
       readonly url: string;
       readonly reasons: ReadonlyArray<SitemapReason>;
     }
+  | { readonly kind: "unread"; readonly url: string; readonly cause: UnreadCause }
   | { readonly kind: "not_found" };
+
+/** Why the scanner did not read a sitemap that can be valid. */
+type UnreadCause = keyof typeof unreadSitemapTexts;
 
 const sitemapBase = {
   id: "1.3",
@@ -133,6 +144,20 @@ const invalidSitemap = (
   };
 };
 
+/** A limit of the scanner is no fault of the site, so the result is not measured. */
+const unreadSitemap = (url: string, cause: UnreadCause): Checkpoint => ({
+  ...sitemapBase,
+  status: "skip",
+  score: 0,
+  max_score: 0,
+  reason_code: "not_measured_unsupported",
+  observed: { url },
+  details: unreadSitemapTexts[cause],
+  details_bindings: { url },
+  recommendation: null,
+  code_example: null,
+});
+
 const missingSitemap = (checked: ReadonlyArray<string>, domain: string): Checkpoint => ({
   ...sitemapBase,
   status: "fail",
@@ -145,15 +170,21 @@ const missingSitemap = (checked: ReadonlyArray<string>, domain: string): Checkpo
   code_example: sitemapCodeExample(domain),
 });
 
-/** A sitemap with a problem in its entries is better than a file that is no sitemap. */
+/**
+ * A sitemap with a problem in its entries is better than a file that is no
+ * sitemap. A sitemap that the scanner did not read can be valid, so it is
+ * better than each invalid one.
+ */
 const searchRank = (result: SitemapSearch): number => {
   switch (result.kind) {
     case "not_found":
       return 0;
     case "invalid":
       return isStructural(result.reasons) ? 1 : 2;
-    case "found":
+    case "unread":
       return 3;
+    case "found":
+      return 4;
     default: {
       const exhaustive: never = result;
       return exhaustive;
@@ -161,12 +192,52 @@ const searchRank = (result: SitemapSearch): number => {
   }
 };
 
+/** The result of a sitemap that failed its checks. `not_found` for a web page at a guessed path. */
+const failedCandidate = (
+  url: string,
+  response: TextResult,
+  reasons: ReadonlyArray<SitemapReason>,
+  isDeclared: boolean,
+  rule: CheckerRules["sitemap"],
+): SitemapSearch => {
+  if (isUnreadSitemap(reasons, rule)) {
+    return { kind: "unread", url, cause: "too_large" };
+  }
+  return rule === "protocol" && !isDeclared && isWebPage(response)
+    ? { kind: "not_found" }
+    : { kind: "invalid", url, reasons };
+};
+
+/** The result for one URL. `not_found` when it gives no answer to judge. */
+const sitemapCandidate = (
+  baseUrl: string,
+  url: string,
+  declared: ReadonlyArray<string>,
+  rule: CheckerRules["sitemap"],
+): Effect.Effect<SitemapSearch, never, Fetcher> =>
+  Effect.gen(function* () {
+    const response = yield* guardedText(url);
+    if (!response.ok) {
+      return rule === "protocol" && isTooLarge(response.error)
+        ? { kind: "unread", url, cause: "too_large" }
+        : { kind: "not_found" };
+    }
+    if (response.value.status !== 200) {
+      return { kind: "not_found" };
+    }
+    const verified = yield* verifySitemapResponse(baseUrl, url, response.value, rule);
+    return verified.ok
+      ? { kind: "found", url, evidence: verified.evidence }
+      : failedCandidate(url, response.value, verified.reasons, Arr.contains(declared, url), rule);
+  });
+
 /**
  * The `Enum.reduce_while/3` of `check_sitemap/5`: the first verified
  * sitemap, else an invalid one, else none. A fetch failure or a non-200
  * answer keeps the previous result. The rule `elixir` keeps the last invalid
  * sitemap. The rule `protocol` keeps the first of the best ones, and a web
- * page at a path that robots.txt does not name is no sitemap.
+ * page at a path that robots.txt does not name is no sitemap. Under that rule
+ * a sitemap above the size limit of the scanner is not read.
  */
 const searchSitemaps = (
   baseUrl: string,
@@ -177,18 +248,15 @@ const searchSitemaps = (
   Effect.gen(function* () {
     let result: SitemapSearch = { kind: "not_found" };
     for (const url of urls) {
-      const response = yield* guardedText(url);
-      if (response.ok && response.value.status === 200) {
-        const verified = yield* verifySitemapResponse(baseUrl, url, response.value, rule);
-        if (verified.ok) {
-          return { kind: "found", url, evidence: verified.evidence };
-        }
-        const invalid: SitemapSearch = { kind: "invalid", url, reasons: verified.reasons };
-        const guessedPage = isWebPage(response.value) && !Arr.contains(declared, url);
-        if (rule === "elixir" || (!guessedPage && searchRank(invalid) > searchRank(result))) {
-          result = invalid;
-        }
+      const candidate = yield* sitemapCandidate(baseUrl, url, declared, rule);
+      if (candidate.kind === "found") {
+        return candidate;
       }
+      const replaces: boolean =
+        rule === "elixir"
+          ? candidate.kind !== "not_found"
+          : searchRank(candidate) > searchRank(result);
+      result = replaces ? candidate : result;
     }
     return result;
   });
@@ -214,8 +282,14 @@ export const checkSitemap = (
         return foundSitemap(result.url, result.evidence, Arr.contains(declared, result.url));
       case "invalid":
         return invalidSitemap(result.url, result.reasons, domain, texts);
-      case "not_found":
-        return missingSitemap(urls, domain);
+      case "unread":
+        return unreadSitemap(result.url, result.cause);
+      case "not_found": {
+        const [foreign] = rule === "protocol" ? foreignSitemapUrls(baseUrl, body) : [];
+        return foreign === undefined
+          ? missingSitemap(urls, domain)
+          : unreadSitemap(foreign, "other_origin");
+      }
       default: {
         const exhaustive: never = result;
         return exhaustive;
