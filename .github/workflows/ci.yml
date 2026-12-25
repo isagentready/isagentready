@@ -16,10 +16,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: Check, test and fallow
+  lint:
+    name: Lint, type check and fallow
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       # Gitleaks and the history content check read each commit, so the checkout needs the full history.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,10 +50,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # The runtime test of lib/email-address runs the code in Chromium.
-      - name: Install the Chromium headless shell
-        run: pnpm --filter @isagentready/email-address exec playwright install --with-deps chromium-headless-shell
-
       # No 1Password reference, numbered workers.dev host or personal e-mail address.
       - name: Content check
         run: pnpm content:check
@@ -66,14 +62,68 @@ jobs:
           RANGE: ${{ github.event_name == 'pull_request' && format('origin/{0}..HEAD', github.base_ref) || (github.event.before == '0000000000000000000000000000000000000000' && 'HEAD' || format('{0}..HEAD', github.event.before)) }}
         run: pnpm content:check --history "$RANGE"
 
-      - name: Check
-        run: pnpm check
+      - name: Generate assets
+        run: pnpm generate
 
-      - name: Test
-        run: pnpm test
+      - name: Check
+        run: pnpm exec vp check --deny-warnings
 
       - name: Fallow
-        run: pnpm fallow
+        run: pnpm exec fallow
+
+  test:
+    name: Unit tests (${{ matrix.shard }}/6)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Browser unit tests run in Chromium.
+      - name: Install the Chromium headless shell
+        run: pnpm --filter @isagentready/email-address exec playwright install --with-deps chromium-headless-shell
+
+      - name: Generate assets
+        run: pnpm generate
+
+      - name: Test
+        run: pnpm exec vp test --shard=${{ matrix.shard }}/6
+
+  # Preserves the required "Check, test and fallow" status check name for branch
+  # protection while allowing lint and sharded unit tests to run in parallel.
+  check:
+    name: Check, test and fallow
+    if: always()
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the results of lint and unit tests
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: ${RESULTS}"
+          for result in ${RESULTS}; do
+            if [ "${result}" != "success" ]; then
+              echo "A required job did not pass: ${result}"
+              exit 1
+            fi
+          done
 
   # The produced OpenAPI document against the published contract. The check
   # downloads the pinned oasdiff release and verifies its SHA-256.
