@@ -2,6 +2,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import type { Page } from "playwright";
 import { navigate } from "../navigate.ts";
 
 /** A page whose first `failures` navigations fail with `message`. */
@@ -41,6 +42,22 @@ describe("navigate", () => {
       const page = failingPage(`page.goto: net::ERR_CONNECTION_REFUSED at ${URL}`, 1);
       expect(Exit.isFailure(yield* Effect.exit(navigate(page, URL)))).toBe(true);
       expect(page.calls).toBe(1);
+    }),
+  );
+
+  it.live("passes navigation options through on each attempt", () =>
+    Effect.gen(function* () {
+      const received: Array<Parameters<Page["goto"]>[1]> = [];
+      let calls = 0;
+      const page: Pick<Page, "goto"> = {
+        goto: (_url, options) => {
+          calls += 1;
+          received.push(options);
+          return calls === 1 ? Promise.reject(new Error(CHANGED)) : Promise.resolve(null);
+        },
+      };
+      yield* navigate(page, URL, { waitUntil: "networkidle" });
+      expect(received).toEqual([{ waitUntil: "networkidle" }, { waitUntil: "networkidle" }]);
     }),
   );
 });

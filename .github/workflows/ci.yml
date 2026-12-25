@@ -152,9 +152,8 @@ jobs:
       - name: API contract
         run: pnpm api:contract
 
-  # The full stack in local workerd and Docker. The job is not a part of the
-  # gate: its run time and its stability on a hosted runner are not known yet.
-  # Make it required after 10 green runs in a row.
+  # The full stack in local workerd and Docker, sharded across runners.
+  # Required through CI gate.
   stack:
     name: Stack tests (${{ matrix.shard }}/6)
     runs-on: ubuntu-latest
@@ -194,15 +193,15 @@ jobs:
           STACK_MAX_WORKERS: "2"
         run: pnpm exec vp test --config test/stack/vite.config.ts --shard=${{ matrix.shard }}/6
 
-  # The required check of this workflow. It passes only when each required
-  # job of this workflow passes. A skipped or cancelled job fails the gate.
+  # The required check of this workflow. It passes only when check, contract
+  # and all stack test shards pass. A skipped or cancelled job fails the gate.
   # A gate cannot read the jobs of other workflows. Branch protection must
   # also require "Dependency review", "Commit messages", "CodeQL" and its
   # "Analyze" jobs.
   gate:
     name: CI gate
     if: always()
-    needs: [check, contract]
+    needs: [check, contract, stack]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
