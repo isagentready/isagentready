@@ -286,7 +286,7 @@ const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
     );
     const metaRobotsCheckpoint = checkMetaRobots(html, headers);
     const freshnessCheckpoint = checkContentFreshness(html);
-    const usageCheckpoint = checkContentUsage(url, headers, body);
+    const usageCheckpoint = checkContentUsage(url, headers, body, "site", input.rules.robotsTxt);
 
     const { checkpoints: probed, authenticity } = yield* runProbes(
       [

@@ -21,6 +21,8 @@ import {
   parseRobotsBlocks,
   parseRobotsRecord,
   robotGroupForAgent,
+  robotsLines,
+  type RobotsReading,
 } from "../../helpers.ts";
 import { sameOrigin } from "../../origin.ts";
 import { newUri } from "../../uri.ts";
@@ -103,7 +105,7 @@ export const robotsBodyUnder = (
 
 /** True for a body without a rule: only blank lines and comments (an empty robots.txt). */
 const isEmptyPolicy = (body: string): boolean =>
-  Arr.every(Str.split(body, "\n"), (line) => {
+  Arr.every(robotsLines(body, "rfc9309"), (line) => {
     const content = trim(Str.split(line, "#")[0] ?? "");
     return content === "";
   });
@@ -179,7 +181,12 @@ const uncertainRobots = (
   code_example: robotsCodeExample(domain),
 });
 
-const robotsFound = (response: TextResult, baseUrl: string, domain: string): Checkpoint => {
+const robotsFound = (
+  response: TextResult,
+  baseUrl: string,
+  domain: string,
+  reading: RobotsReading,
+): Checkpoint => {
   const robotsUrl = `${baseUrl}/robots.txt`;
   if (!textPlain(response.content_type)) {
     return {
@@ -204,7 +211,7 @@ const robotsFound = (response: TextResult, baseUrl: string, domain: string): Che
       "Configure your web server to serve a valid robots.txt file at /robots.txt.",
     );
   }
-  if (parseRobotsBlocks(response.body).size === 0) {
+  if (parseRobotsBlocks(response.body, reading).size === 0) {
     return robotsContentFail(
       domain,
       robotsUrl,
@@ -261,7 +268,12 @@ const robotsFoundRfc9309 = (response: TextResult, baseUrl: string, domain: strin
       "Serve a plain robots.txt file at /robots.txt to every crawler, also behind a CDN or WAF.",
     );
   }
-  const found = robotsFound({ ...response, content_type: "text/plain" }, baseUrl, domain);
+  const found = robotsFound(
+    { ...response, content_type: "text/plain" },
+    baseUrl,
+    domain,
+    "rfc9309",
+  );
   if (found.status !== "pass" || textPlain(response.content_type)) {
     return found;
   }
@@ -374,7 +386,7 @@ const checkRobotsTxtElixir = (
 ): Checkpoint => {
   const status = response.status;
   if (status === 200) {
-    return robotsFound(response, baseUrl, domain);
+    return robotsFound(response, baseUrl, domain, "elixir");
   }
   if (isClientError(status)) {
     return {
@@ -440,8 +452,11 @@ interface AgentClasses {
 }
 
 /** The class of a crawler that can fetch the root or the page: restricted on some path, or allowed. */
-const restrictionClass = (rules: ReadonlyArray<RobotRule>): "restricted" | "allowed" => {
-  const isEffective = effectiveDisallowTest(rules);
+const restrictionClass = (
+  rules: ReadonlyArray<RobotRule>,
+  reading: RobotsReading,
+): "restricted" | "allowed" => {
+  const isEffective = effectiveDisallowTest(rules, reading);
   const targeted = Arr.some(
     rules,
     ([directive, pattern]) => directive === "disallow" && isEffective(pattern),
@@ -450,8 +465,10 @@ const restrictionClass = (rules: ReadonlyArray<RobotRule>): "restricted" | "allo
 };
 
 /** `classify_agent_rules/6`: disallowed at the root, restricted on some path, or allowed. */
-const siteClass = (rules: ReadonlyArray<RobotRule>): keyof AgentClasses =>
-  effectiveRobotAccess(rules, "/") === "disallow" ? "disallowed" : restrictionClass(rules);
+const siteClass = (rules: ReadonlyArray<RobotRule>, reading: RobotsReading): keyof AgentClasses =>
+  effectiveRobotAccess(rules, "/", reading) === "disallow"
+    ? "disallowed"
+    : restrictionClass(rules, reading);
 
 /** `classify_ai_agents/2`. The fourth list (not mentioned) is always empty in Elixir. */
 const classifyAgents = (
@@ -536,13 +553,17 @@ export const linkedPathRuleLimit = 5_000;
  */
 export const linkedPathWorkBudget = 10_000_000;
 
-/** The matcher work that the 1.2 rule can still do for one robots.txt. */
+/** The reading of one robots.txt and the matcher work that the check can still do for it. */
 export interface WorkBudget {
+  readonly reading: RobotsReading;
   left: number;
 }
 
 /** The budget of one check of one robots.txt. */
-export const newWorkBudget = (): WorkBudget => ({ left: linkedPathWorkBudget });
+export const newWorkBudget = (reading: RobotsReading): WorkBudget => ({
+  reading,
+  left: linkedPathWorkBudget,
+});
 
 /** The first character of a rule path that is not literal ASCII text. */
 const notLiteral = /[*$%\u0080-\uffff]/;
@@ -610,7 +631,7 @@ const coversPath = (
   if (budget.left < 0) {
     return coveredByLimit;
   }
-  const [directive, pattern] = effectiveRobotRule(candidates, path);
+  const [directive, pattern] = effectiveRobotRule(candidates, path, budget.reading);
   return directive === "disallow" && pattern !== null
     ? { path, rule: `disallow ${pattern}` }
     : undefined;
@@ -693,10 +714,14 @@ export const pageAccess = (
 };
 
 /** The class of a crawler for each access to a page. Without a known access it counts as restricted. */
-const pageClass = (rules: ReadonlyArray<RobotRule>, access: PageAccess): keyof AgentClasses => {
+const pageClass = (
+  rules: ReadonlyArray<RobotRule>,
+  access: PageAccess,
+  reading: RobotsReading,
+): keyof AgentClasses => {
   switch (access) {
     case "allow":
-      return restrictionClass(rules);
+      return restrictionClass(rules, reading);
     case "disallow":
       return "disallowed";
     case "unknown":
@@ -1088,14 +1113,15 @@ const evaluateDirectives = (
   paths: ReadonlyArray<string> | null,
   evidence: CheckerRules["robotsEvidence"],
   pagePaths: ReadonlyArray<string> | null,
+  reading: RobotsReading,
 ): Checkpoint => {
-  const blocks = parseRobotsBlocks(body);
-  const budget = newWorkBudget();
+  const blocks = parseRobotsBlocks(body, reading);
+  const budget = newWorkBudget(reading);
   const accessOf = decideOnce((rules: ReadonlyArray<RobotRule>) =>
     pageAccess(rules, pagePaths ?? [], budget),
   );
   const classOf = decideOnce((rules: ReadonlyArray<RobotRule>) =>
-    pagePaths === null ? siteClass(rules) : pageClass(rules, accessOf(rules)),
+    pagePaths === null ? siteClass(rules, reading) : pageClass(rules, accessOf(rules), reading),
   );
   // The access decides the paths of the page, so they do not take work again.
   const otherPaths = Arr.filter(paths ?? [], (path) => !Arr.contains(pagePaths ?? [], path));
@@ -1173,7 +1199,7 @@ export const checkAiCrawlerDirectives = (
   const body = robotsBodyUnder(result, rule);
   return body === null
     ? unavailablePolicy
-    : evaluateDirectives(body, linkedPaths, evidence, pagePaths);
+    : evaluateDirectives(body, linkedPaths, evidence, pagePaths, rule);
 };
 
 // ── Sitemap directives ────────────────────────────────────────────────────

@@ -111,6 +111,28 @@ describe("evaluate", () => {
   });
 });
 
+describe("the reading of RFC 9309", () => {
+  const accessOf = (body: string, path: string) =>
+    Effect.map(evaluateBounded(body, path), (verdicts) => {
+      expect(verdicts).toEqual(evaluate(body, path));
+      return Arr.dedupe(Arr.map(verdicts, (verdict) => verdict.access));
+    });
+
+  it.effect("lets the longest rule decide", () =>
+    Effect.gen(function* () {
+      const body = "User-agent: *\nAllow: /page\nDisallow: /*.htm\n";
+      expect(yield* accessOf(body, "/page.htm")).toEqual(["disallow"]);
+    }),
+  );
+
+  it.effect("keeps the rules of a name with digits out of the group before it", () =>
+    Effect.gen(function* () {
+      const body = "User-agent: *\nDisallow: /a\n\nUser-agent: MJ12bot\nDisallow: /\n";
+      expect(yield* accessOf(body, "/")).toEqual(["allow"]);
+    }),
+  );
+});
+
 describe("evaluateBounded", () => {
   it.effect("returns the verdicts of evaluate within the time budget", () =>
     Effect.gen(function* () {

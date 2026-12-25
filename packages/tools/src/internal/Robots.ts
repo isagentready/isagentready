@@ -80,10 +80,10 @@ const verdict = (
 
 /** `evaluate/2`: one verdict per AI crawler of the scanner. */
 export const evaluate = (body: string, path: string): ReadonlyArray<Verdict> => {
-  const blocks = parseRobotsBlocks(body);
+  const blocks = parseRobotsBlocks(body, "rfc9309");
   return Arr.map(aiUserAgents, (agent) => {
     const [group, rules] = robotGroupForAgent(blocks, agent);
-    return verdict(agent, group, effectiveRobotRule(rules, path));
+    return verdict(agent, group, effectiveRobotRule(rules, path, "rfc9309"));
   });
 };
 
@@ -94,7 +94,7 @@ export const evaluate = (body: string, path: string): ReadonlyArray<Verdict> => 
  * the decision of the complete list.
  */
 const chunkWinner = (rules: ReadonlyArray<RobotRule>, path: string): ReadonlyArray<RobotRule> => {
-  const [directive, pattern] = effectiveRobotRule(rules, path);
+  const [directive, pattern] = effectiveRobotRule(rules, path, "rfc9309");
   return pattern === null ? [] : [[directive, pattern]];
 };
 
@@ -115,7 +115,7 @@ export const evaluateBounded = (
 ): Effect.Effect<ReadonlyArray<Verdict>, ToolTimeout> =>
   Effect.gen(function* () {
     const deadline = yield* deadlineAfter(timeout);
-    const [blocks] = yield* runSteps([() => parseRobotsBlocks(body)], deadline);
+    const [blocks] = yield* runSteps([() => parseRobotsBlocks(body, "rfc9309")], deadline);
     if (blocks === undefined) {
       return [];
     }
@@ -138,7 +138,11 @@ export const evaluateBounded = (
           finalists.push(...entry.winner);
         }
       }
-      return verdict(aiUserAgents[index] ?? "", group, effectiveRobotRule(finalists, path));
+      return verdict(
+        aiUserAgents[index] ?? "",
+        group,
+        effectiveRobotRule(finalists, path, "rfc9309"),
+      );
     });
   });
 

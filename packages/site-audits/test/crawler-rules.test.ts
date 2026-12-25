@@ -114,6 +114,16 @@ describe("robots.txt", () => {
       expect([nextUrl(state)?.url, nextUrl(state)?.allowed]).toEqual([origin, false]);
     }),
   );
+
+  it.effect.each([
+    ["User-agent: *\nAllow: /\nDisallow: /*", false],
+    ["User-agent: *\nDisallow: /a\n\nUser-agent: MJ12bot\nDisallow: /", true],
+  ] as const)("reads the groups and the longest rule of %j", ([body, allowed]) =>
+    Effect.gen(function* () {
+      const state = yield* startCrawl(origin, 2, network({ "/robots.txt": text(200, body) }));
+      expect(nextUrl(state)?.allowed).toBe(allowed);
+    }),
+  );
 });
 
 describe("sitemaps", () => {

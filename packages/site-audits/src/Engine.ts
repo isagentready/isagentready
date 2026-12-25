@@ -215,7 +215,10 @@ const robotsDecision = (
   if (status !== 200 || body.length > maxBodyBytes || isHtmlDocument(body)) {
     return { state: "unavailable", rules: [] };
   }
-  return { state: "available", rules: robotGroupForAgent(parseRobotsBlocks(body), auditAgent)[1] };
+  return {
+    state: "available",
+    rules: robotGroupForAgent(parseRobotsBlocks(body, "rfc9309"), auditAgent)[1],
+  };
 };
 
 /**
