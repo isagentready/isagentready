@@ -1,7 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
+import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Rec from "effect/Record";
 import {
   apiBase,
   apiHygiene,
@@ -151,6 +153,19 @@ describe("ApiHygiene", () => {
         apiBase(base, { servers: [{ url: " https://example.com/v1// " }], paths: { "/x": {} } }),
       ).toEqual({ ok: true, url: "https://example.com/v1/x" });
     });
+
+    it(
+      "groups many paths with one first segment in linear time",
+      () => {
+        const build = (count: number): JsonObject => ({
+          servers: [{ url: base }],
+          paths: Rec.fromEntries(Arr.map(Arr.range(1, count), (index) => [`/api/r${index}`, {}])),
+        });
+        expect(apiBase(base, build(20))).toEqual({ ok: true, url: "https://example.com/api" });
+        expectLinearTime(2_000, build, (spec) => apiBase(base, spec));
+      },
+      heavyTestTimeout,
+    );
   });
 
   describe("4.22 errorResponses", () => {

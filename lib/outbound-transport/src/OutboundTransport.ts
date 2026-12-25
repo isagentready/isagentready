@@ -16,6 +16,7 @@ import * as Layer from "effect/Layer";
 import * as Rec from "effect/Record";
 import * as Ref from "effect/Ref";
 import { globallyRoutable } from "./AddressPolicy.ts";
+import { appendBody, type BodyBuffer, bodyBytes, emptyBody } from "./BodyBuffer.ts";
 import {
   BodyTooLarge,
   CrossOriginRedirect,
@@ -380,14 +381,14 @@ const declaredLength = (
 };
 
 /**
- * The response so far. `body` is owned by this state and grows in place, so a
- * body of many chunks costs linear time.
+ * The response so far. `body` is owned by this state and grows in place in
+ * blocks of `bodyBlockSize` bytes, so a body of many chunks costs linear time
+ * and bounded block count.
  */
 interface ReadState {
   readonly status: number | null;
   readonly headers: HeaderMap;
-  readonly body: Array<Uint8Array>;
-  readonly size: number;
+  readonly body: BodyBuffer;
 }
 
 type ReadStep =
@@ -425,11 +426,11 @@ const consumeData = (
 ): Effect.Effect<ReadStep, ReadError> => {
   if (!responseAllowsBody(method, state.status ?? 0))
     return Effect.succeed({ kind: "continue", state });
-  const size = state.size + data.length;
+  const size = state.body.size + data.length;
   if (size > options.maxBodySize)
     return Effect.fail(new BodyTooLarge({ limit: options.maxBodySize }));
-  state.body.push(data);
-  return Effect.succeed({ kind: "continue", state: { ...state, size } });
+  appendBody(state.body, data);
+  return Effect.succeed({ kind: "continue", state });
 };
 
 /** `consume_response/4` for one event. */
@@ -443,7 +444,7 @@ const consumeEvent = (
     case "status":
       return Effect.succeed({
         kind: "continue",
-        state: { status: event.status, headers: new Map(), body: [], size: 0 },
+        state: { status: event.status, headers: new Map(), body: emptyBody() },
       });
     case "headers":
       return consumeHeaders(event.headers, state, method, options);
@@ -479,16 +480,6 @@ interface RawResponse {
   readonly headers: HeaderMap;
   readonly body: Uint8Array;
 }
-
-const concatChunks = (chunks: ReadonlyArray<Uint8Array>, size: number): Uint8Array => {
-  const body = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    body.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return body;
-};
 
 /** `decode_response_body/3`: gzip and identity only. */
 const decodeResponseBody = (
@@ -532,7 +523,7 @@ const receiveResponse = (
   options: Settings,
 ): Effect.Effect<RawResponse, AttemptError> =>
   Effect.gen(function* () {
-    let state: ReadState = { status: null, headers: new Map(), body: [], size: 0 };
+    let state: ReadState = { status: null, headers: new Map(), body: emptyBody() };
     for (;;) {
       const events = yield* connection
         .recv(options.receiveTimeoutMillis)
@@ -545,7 +536,7 @@ const receiveResponse = (
     }
     const status = state.status ?? 0;
     return yield* decodeResponseBody(
-      { status, headers: state.headers, body: concatChunks(state.body, state.size) },
+      { status, headers: state.headers, body: bodyBytes(state.body) },
       options.maxBodySize,
       responseBodyRequested(options.readResponseBody, status) && responseAllowsBody(method, status),
     );

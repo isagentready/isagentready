@@ -19,7 +19,8 @@ describe("parse_robots_blocks/1", () => {
     const blocks = parseRobotsBlocks(
       "# This is a comment\nUser-agent: *\n# Another comment\nAllow: /\n",
     );
-    expect([...blocks.entries()]).toEqual([["*", [["allow", "/"]]]]);
+    expect([...blocks.keys()]).toEqual(["*"]);
+    expect(blocks.get("*")).toEqual([["allow", "/"]]);
   });
 
   it("handles empty robots.txt", () => {

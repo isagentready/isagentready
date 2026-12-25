@@ -182,7 +182,12 @@ const commonPathPrefix = (segmentLists: ReadonlyArray<ReadonlyArray<string>>): s
   const groups = new Map<string | undefined, Array<ReadonlyArray<string>>>();
   for (const segments of segmentLists) {
     const key = segments[0];
-    groups.set(key, [...(groups.get(key) ?? []), segments]);
+    const group = groups.get(key);
+    if (group === undefined) {
+      groups.set(key, [segments]);
+    } else {
+      group.push(segments);
+    }
   }
   const ordered = [
     ...(groups.has(undefined) ? [groups.get(undefined) ?? []] : []),

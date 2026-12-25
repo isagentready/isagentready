@@ -21,11 +21,12 @@ import {
   visibleText,
 } from "../src/helpers.ts";
 import { repeat } from "./support/text.ts";
-import { cpuNow } from "@isagentready/test-support/cpu-time";
 import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
 
-const blocksOf = (body: string): Record<string, ReadonlyArray<readonly [string, string]>> =>
-  Rec.fromEntries(parseRobotsBlocks(body));
+const blocksOf = (body: string): Record<string, ReadonlyArray<readonly [string, string]>> => {
+  const blocks = parseRobotsBlocks(body);
+  return Rec.fromEntries(Arr.map([...blocks.keys()], (key) => [key, blocks.get(key) ?? []]));
+};
 
 // Product tokens allow only letters, "-" and "_", so encode numbers as letters.
 const letterToken = (number: number): string =>
@@ -283,6 +284,18 @@ describe("parse_robots_blocks/1", () => {
     });
   });
 
+  it("gives each agent in a shared group its own cached rule list", () => {
+    const blocks = parseRobotsBlocks(
+      "User-agent: GPTBot\nUser-agent: ClaudeBot\nDisallow: /private\n",
+    );
+    const first = blocks.get("GPTBot");
+    const second = blocks.get("ClaudeBot");
+    expect(first).toEqual([["disallow", "/private"]]);
+    expect(second).toEqual(first);
+    expect(first).not.toBe(second);
+    expect(blocks.get("GPTBot")).toBe(first);
+  });
+
   it(
     "parses many consecutive user-agent lines in linear time",
     () => {
@@ -300,23 +313,43 @@ describe("parse_robots_blocks/1", () => {
   );
 
   it(
-    "merges agents repeated across large groups within a fixed budget",
+    "reads one agent of a large group in linear time",
     () => {
-      const agents = Arr.join(
-        Arr.map(Arr.range(1, 3_000), (index) => `User-agent: ${letterToken(index)}\n`),
-        "",
-      );
-      const rules = Arr.join(
-        Arr.map(Arr.range(1, 3_000), (index) => `Disallow: /p${index}\n`),
-        "",
-      );
-      // An absolute cap: each agent gets the rules of both groups, so the
-      // result grows with the square of the input and a ratio check does not
-      // apply. The cap bounds the total work on this fixed input.
-      const started = cpuNow();
-      const result = parseRobotsBlocks(`${agents}${rules}${agents}${rules}`);
-      expect(result.get(letterToken(17))?.length).toBe(6_000);
-      expect(cpuNow() - started).toBeLessThan(2_000);
+      const build = (scale: number): string => {
+        const agents = Arr.join(
+          Arr.map(Arr.range(1, 640 * scale), (index) => `User-agent: ${letterToken(index)}\n`),
+          "",
+        );
+        const rules = Arr.join(
+          Arr.map(Arr.range(1, 1_120 * scale), (index) => `Disallow: /p${index}\n`),
+          "",
+        );
+        return `${agents}${rules}`;
+      };
+      expect(new TextEncoder().encode(build(16)).length).toBeLessThan(500 * 1024);
+      expect(parseRobotsBlocks(build(1)).get(letterToken(17))?.length).toBe(1_120);
+      expectLinearTime(1, build, (input) => parseRobotsBlocks(input).get(letterToken(17)));
+    },
+    heavyTestTimeout,
+  );
+
+  it(
+    "merges agents repeated across large groups in linear time",
+    () => {
+      const build = (size: number): string => {
+        const agents = Arr.join(
+          Arr.map(Arr.range(1, size), (index) => `User-agent: ${letterToken(index)}\n`),
+          "",
+        );
+        const rules = Arr.join(
+          Arr.map(Arr.range(1, size), (index) => `Disallow: /p${index}\n`),
+          "",
+        );
+        return `${agents}${rules}${agents}${rules}`;
+      };
+      expect(parseRobotsBlocks(build(3_000)).get(letterToken(17))?.length).toBe(6_000);
+      expect(new TextEncoder().encode(build(200 * 16)).length).toBeLessThan(500 * 1024);
+      expectLinearTime(200, build, (input) => parseRobotsBlocks(input).get(letterToken(17)));
     },
     heavyTestTimeout,
   );

@@ -145,10 +145,12 @@ const evaluators: Readonly<Record<string, Evaluator>> = {
   "helpers.extract_domain": ([first]) => extractDomain(first),
   "helpers.extract_base_url": ([first]) => extractBaseUrl(str(first)),
   "helpers.html_document": ([first]) => isHtmlDocument(str(first)),
-  "helpers.parse_robots_blocks": ([first]) =>
-    Rec.fromEntries(
-      Arr.map([...parseRobotsBlocks(str(first))], ([key, rules]) => [key, rulesJson(rules)]),
-    ),
+  "helpers.parse_robots_blocks": ([first]) => {
+    const blocks = parseRobotsBlocks(str(first));
+    return Rec.fromEntries(
+      Arr.map([...blocks.keys()], (key) => [key, rulesJson(blocks.get(key) ?? [])]),
+    );
+  },
   "helpers.parse_robots_record": ([first]) => {
     const record = parseRobotsRecord(str(first));
     return record.kind === "record"
