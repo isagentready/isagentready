@@ -69,7 +69,7 @@ const withRendering = <A, E, R>(
     const layer = Layer.mergeAll(
       leadsLayer.pipe(Layer.provideMerge(testServices(scanRecorder))),
       renderTestServices(recorder, secrets),
-      Layer.succeed(OgFonts, ogFontBytes()),
+      Layer.succeed(OgFonts, { load: Effect.sync(ogFontBytes) }),
       WorkflowEngine.layerMemory,
     );
     return yield* Effect.provide(body(recorder), layer);
@@ -679,5 +679,57 @@ describe("OG image", () => {
           expect(Arr.length(Array.from(recorder.objects.keys()))).toBe(1);
         }),
       ),
+  );
+
+  it.effect("does not load OG fonts on an R2 cache hit or fallback", () =>
+    withRendering((recorder) =>
+      Effect.gen(function* () {
+        const scanId = yield* completedScan("site.example.com");
+        const loads = yield* Ref.make(0);
+        const countedFonts = {
+          load: Effect.andThen(
+            Ref.update(loads, (count) => count + 1),
+            Effect.sync(ogFontBytes),
+          ),
+        };
+
+        const miss = yield* ogImage(request("unknown.example.com")).pipe(
+          Effect.provideService(OgFonts, countedFonts),
+        );
+        expect(miss._tag).toBe("Fallback");
+        expect(yield* Ref.get(loads)).toBe(0);
+
+        const cachedPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+        recorder.objects.set(ogObjectKey(scanId), {
+          bytes: cachedPng,
+          contentType: "image/png",
+          sha256: "cached",
+        });
+
+        const hit = yield* ogImage(request("site.example.com", scanId)).pipe(
+          Effect.provideService(OgFonts, countedFonts),
+        );
+        expect(hit).toEqual({
+          _tag: "Image",
+          png: cachedPng,
+          scanId,
+          pinned: true,
+        });
+        expect(yield* Ref.get(loads)).toBe(0);
+
+        recorder.objects.delete(ogObjectKey(scanId));
+        const rendered = yield* ogImage(request("site.example.com", scanId)).pipe(
+          Effect.provideService(OgFonts, countedFonts),
+        );
+        expect(rendered._tag).toBe("Image");
+        expect(yield* Ref.get(loads)).toBe(1);
+
+        const secondHit = yield* ogImage(request("site.example.com", scanId)).pipe(
+          Effect.provideService(OgFonts, countedFonts),
+        );
+        expect(secondHit._tag).toBe("Image");
+        expect(yield* Ref.get(loads)).toBe(1);
+      }),
+    ),
   );
 });

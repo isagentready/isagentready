@@ -72,7 +72,7 @@ const baseLayer = (
   Layer.mergeAll(
     leadsLayer.pipe(Layer.provideMerge(testServices(scanRecorder))),
     Layer.merge(renderTestServices(recorder), overrides),
-    Layer.succeed(OgFonts, ogFontBytes()),
+    Layer.succeed(OgFonts, { load: Effect.sync(ogFontBytes) }),
     WorkflowEngine.layerMemory,
   );
 
