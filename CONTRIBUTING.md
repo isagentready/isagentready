@@ -79,10 +79,19 @@ The template has three optional sections for work that the change leaves:
 The "CI" workflow runs these jobs on each pull request and on each push to `main`:
 
 - "Check, test and fallow": gitleaks, the content checks, `pnpm check`, `pnpm test` and `pnpm fallow`.
-- "Stack tests": `pnpm test:stack` in local workerd and Docker. This job is not required yet.
-- "CI gate": passes only when each required job of the "CI" workflow passes.
+- "API contract": compares the generated OpenAPI document with the published contract.
+- "Stack tests": `pnpm test:stack` in local workerd and Docker, sharded across runners.
+- "CI gate": passes only when "Check, test and fallow", "API contract" and all "Stack tests" shards pass.
 
-A gate job cannot read the jobs of other workflows. Branch protection of `main` requires "Check, test and fallow" today. The plan is to require "CI gate" in its place. The checks of the other workflows stay required: "Dependency review", "Commit messages", "CodeQL" and its "Analyze" jobs.
+A gate job cannot read the jobs of other workflows. Branch protection on `main` requires these checks:
+
+- `Check, test and fallow`
+- `Dependency review`
+- `Commit messages`
+- `Analyze (javascript-typescript)`
+- `Analyze (actions)`
+- `CodeQL`
+- `CI gate`
 
 The "Self-scan" workflow scans `https://isagentready.com` once each week with `pnpm scan --min-grade`. It fails when the grade falls below the minimum grade.
 
@@ -92,13 +101,13 @@ A change to a score, a weight or a checkpoint needs a methodology version and a 
 
 IsAgentReady.com is a website, not a package. It has no versioned releases.
 
-- A merge to `main` goes to production within about an hour. A scheduled deploy on the maintainer's machine deploys the newest `main` once each hour. No deploy runs in GitHub Actions.
-- Before the deploy, the scheduled deploy runs `pnpm install --frozen-lockfile` and `pnpm check`. A failure stops the deploy.
+- The maintainer deploys `main` to production in batches from their machine. No deploy runs in GitHub Actions.
+- Before the deploy, the maintainer runs `pnpm install --frozen-lockfile` and `pnpm check`. A failure stops the deploy.
 - After the deploy, two health checks run:
   - `tools/deploy/bin/stack-deploy` requests `/health/detailed` of the deployed Website Worker. The check passes on status 200 with `{"status":"ok"}`. The route also calls the API Worker.
-  - The scheduled deploy requests pages on `https://isagentready.com` in English and Dutch, for example `/en/` and `/en/rankings`. Each page must give status 200.
-- A failed check fails the deploy run, and the maintainer acts on it.
-- A new D1 migration in `packages/db/migrations` stops the scheduled deploy. The maintainer deploys it by hand after a check of the migration.
+  - The deploy check requests pages on `https://isagentready.com` in English and Dutch, for example `/en/` and `/en/rankings`. Each page must give status 200.
+- A failed health check fails the deploy run. The new version is already live, and the maintainer acts on it.
+- The maintainer checks each new D1 migration in `packages/db/migrations` before the deploy.
 - A change to a score, a weight or a checkpoint needs a decision of the maintainer before the merge. See "Pull requests" above.
 - Treat each merge as a production change. Write the pull request so that the maintainer can see the effect on the live site.
 

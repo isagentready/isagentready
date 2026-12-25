@@ -17,9 +17,15 @@ class NetworkChanged extends Schema.TaggedError<NetworkChanged>()(
 
 const RETRIES = 3;
 
-export const navigate = (page: Pick<Page, "goto">, url: string): Effect.Effect<void> =>
+type NavigateOptions = Parameters<Page["goto"]>[1];
+
+export const navigate = (
+  page: Pick<Page, "goto">,
+  url: string,
+  options?: NavigateOptions,
+): Effect.Effect<void> =>
   Effect.promise(() =>
-    page.goto(url).then(
+    (options === undefined ? page.goto(url) : page.goto(url, options)).then(
       () => null,
       (error: unknown) => {
         if (error instanceof Error && Str.includes("net::ERR_NETWORK_CHANGED")(error.message)) {
