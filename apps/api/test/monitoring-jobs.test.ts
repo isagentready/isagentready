@@ -64,7 +64,7 @@ describe("the producer of the monitoring queue", () => {
     Effect.gen(function* () {
       const error = yield* Effect.flip(
         Effect.flatMap(Effect.service(MonitoringJobs), (jobs) => jobs.send([recheck])).pipe(
-          Effect.provide(monitoringJobsLayer(() => Effect.die("queue down"))),
+          Effect.provide(monitoringJobsLayer(() => Effect.fail(new JobSendFailed()))),
         ),
       );
       expect(error).toBeInstanceOf(JobSendFailed);

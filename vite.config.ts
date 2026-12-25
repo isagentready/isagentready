@@ -47,11 +47,11 @@ const writtenPaths = [
   "packages/*/test/fixtures/**/*.json",
   // Vitest file snapshots written by packages/scanner/test/golden-2027-01.test.ts.
   "packages/scanner/test/golden/**/*.json",
-  // scripts/convert-blog.exs writes the posts. The formatter must not reflow their text into paragraphs.
+  // Blog posts follow hand-wrapped markdown prose; the formatter must not reflow them.
   "apps/web/content/**",
-  // scripts/export-web-mcp-tools.exs writes the tool definitions.
+  // Committed WebMCP tool definitions JSON; keep its existing formatting.
   "apps/web/src/shell/web-mcp-tools.json",
-  // scripts/export-page-copy.exs writes the copy of the contact and privacy pages.
+  // Committed contact and privacy page copy JSON; keep its existing formatting.
   "apps/web/src/pages/page-copy.json",
 ];
 

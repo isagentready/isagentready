@@ -1,7 +1,6 @@
 /**
  * The comparable facts of an HTML page: the head after normalization, the visible text, the
- * heading outline, the links and the JSON-LD. `compare-phoenix.ts` compares the facts of the
- * Phoenix page with the facts of the Worker page.
+ * heading outline, the links and the JSON-LD.
  */
 import { parse, type DefaultTreeAdapterMap } from "parse5";
 
@@ -83,7 +82,7 @@ const linkLine = (element: Element, origin: string): string | null => {
 };
 
 /** A link of the page origin becomes a path, so both servers give the same value. */
-export const relative = (href: string, origin: string): string =>
+const relative = (href: string, origin: string): string =>
   href.startsWith(origin) ? href.slice(origin.length) || "/" : href;
 
 const parseJson = (text: string): Promise<unknown> =>

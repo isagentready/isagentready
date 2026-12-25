@@ -2,65 +2,12 @@
  * HTML helpers of the parity test. The Phoenix output and the React output pass through the
  * same normalization before the test compares them.
  */
-import { parse, parseFragment, serialize, type DefaultTreeAdapterMap } from "parse5";
+import { parseFragment, type DefaultTreeAdapterMap } from "parse5";
 
 type ChildNode = DefaultTreeAdapterMap["childNode"];
-type ParentNode = DefaultTreeAdapterMap["parentNode"];
 type Element = DefaultTreeAdapterMap["element"];
 
-const isElement = (node: ChildNode | ParentNode): node is Element => "tagName" in node;
-
-const hasChildren = (node: ChildNode | ParentNode): node is ParentNode => "childNodes" in node;
-
-const findAll = (
-  node: ParentNode,
-  predicate: (element: Element) => boolean,
-): ReadonlyArray<Element> =>
-  node.childNodes.flatMap((child) => {
-    const own = isElement(child) && predicate(child) ? [child] : [];
-    return [...own, ...(hasChildren(child) ? findAll(child, predicate) : [])];
-  });
-
-const classList = (element: Element): ReadonlyArray<string> =>
-  (element.attrs.find((attribute) => attribute.name === "class")?.value ?? "").split(/\s+/);
-
-/** Removes the comments and the source location attributes of LiveView debug output. */
-const stripDebug = (node: ParentNode): void => {
-  node.childNodes = node.childNodes.filter((child) => child.nodeName !== "#comment");
-  for (const child of node.childNodes) {
-    if (isElement(child)) {
-      child.attrs = child.attrs.filter((attribute) => attribute.name !== "data-phx-loc");
-    }
-    if (hasChildren(child)) {
-      stripDebug(child);
-    }
-  }
-};
-
-const idOf = (element: Element): string =>
-  element.attrs.find((attribute) => attribute.name === "id")?.value ?? "";
-
-const innerHtml = (element: Element): string => {
-  stripDebug(element);
-  return serialize(element);
-};
-
-/**
- * The HTML of each variation sandbox of a Phoenix Storybook visual test page. The `body`
- * also has the sandbox class. An example story page has one `example-` container instead.
- */
-export const sandboxes = (page: string): ReadonlyArray<string> => {
-  const document = parse(page);
-  const variations = findAll(
-    document,
-    (element) => element.tagName !== "body" && classList(element).includes("psb-sandbox"),
-  );
-  const containers =
-    variations.length > 0
-      ? variations
-      : findAll(document, (element) => idOf(element).startsWith("example-"));
-  return containers.map(innerHtml);
-};
+const isElement = (node: ChildNode): node is Element => "tagName" in node;
 
 /** Identifiers that each side generates in its own way. */
 const generatedIds: ReadonlyArray<readonly [RegExp, string]> = [

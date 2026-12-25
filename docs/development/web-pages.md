@@ -166,7 +166,6 @@ A form works without JavaScript. Give it a real `action` and `method`, and handl
 - Unit tests live in `apps/web/test` and run in `pnpm test`. They use local fixtures only. They do not start Phoenix or the network.
 - A test of a page renders the route component with `renderToString` and checks the HTML.
 - The stack lane (`pnpm test:stack`) starts the complete stack in local `workerd` and checks the real responses.
-- `apps/web/scripts/compare-phoenix.ts` compares a route with the Phoenix reference. It needs both servers, so it is not part of a test lane.
 
 ## Static files
 
@@ -225,9 +224,6 @@ The tool pages (`/:locale/tools`) were the first pages after the shell. These po
 
 - The shell has no session. The tools set the cookie `iar_session` (a UUID, `HttpOnly`, `SameSite=Lax`) on the first post with `setResponseHeader`, and send it to the API as `x-tool-session-token`. The scan page needs a session for the scan quota per session. Reuse `sessionFromCookie` and `sessionCookieHeader` of `apps/web/src/server/tools.ts`, or move them to `src/shell` when a second unit needs them.
 
-### Comparison with Phoenix
+### Before a merge
 
-- `compare-phoenix.ts --only=<path part>` compares a subset of the routes.
-- A result state needs an interaction. `compare-tool-results.ts` drives both servers in Chromium with the same steps and compares the text of `<main>` and a screenshot. The Phoenix fetcher refuses the fixture hosts (they resolve to 127.0.0.1), so compare the paste modes and invalid input, and test the fetch results in the stack lane.
-- The Phoenix container of another unit can stop during a run. Check `docker ps`, or start your own reference.
 - Run the gates in a clean checkout of the pushed head (`git worktree add` into a temporary folder, `pnpm install`, then each gate), and check `git status --short --ignored` for files that exist only in your worktree.
