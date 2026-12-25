@@ -1,8 +1,8 @@
 # D1 data model
 
-Status: proposal, 2026-12-02. Branch `feat/d1-schema`. Parent plan: cloudflare-migration-plan.md, section "Database: D1".
+Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/...` and `*.exs`) are not in this repository.
 
-This document describes the relational data on D1 and the scan documents on R2. It gives the change for each table and column, the stored projections, the replacement for each PostgreSQL feature, the D1 limits, the indexes and the size. d1-data-conversion.md describes the copy from PostgreSQL.
+This document describes the relational data on D1 and the scan documents on R2. It gives the change for each table and column, the stored projections, the replacement for each PostgreSQL feature, the D1 limits, the indexes and the size. The copy from PostgreSQL is complete. Its tool and its document (`tools/etl`, `d1-data-conversion.md`) are not in this repository.
 
 Artefacts:
 
@@ -10,12 +10,13 @@ Artefacts:
 | --- | --- |
 | `packages/db/migrations/0001_initial.sql` | Tables, indexes and the `batch_assertions` row |
 | `packages/db/migrations/0002_triggers.sql` | Ranking projection triggers and immutability triggers |
+| `packages/db/migrations/0003` to `0010`, `0012` to `0017` | See [Later migrations](#later-migrations) |
 | `packages/db/migrations/0011_rankings_read_model.sql` | The read model of the rankings pages: score counts, category scores, domain trigrams, sort indexes ([rankings-pages.md](rankings-pages.md)) |
 | `packages/db/migrations/0018_page_scans.sql` | The page targets and the page scans (see [Page scans](#page-scans-0018_page_scanssql)) |
 | `packages/db/migrations/0019_ownership_failed_at.sql` | `monitored_sites.ownership_failed_at`: the time of the last counted proof failure |
 | `packages/db/migrations/0020_drop_scans_updated_at_index.sql` | Drops `scans_updated_at_index`, which no query needs |
 | `packages/db/migrations/0021_report_request_attempts.sql` | `report_requests.attempt`, `failed_at`, and `failure_reason`: visible failure state and retry attempts |
-| `packages/db/conversion/rebuild_projections.sql` | Computes the read model of the rankings (0011, 0013, 0015) from the rows; the data conversion runs it after its load (d1-data-conversion.md) |
+| `packages/db/conversion/rebuild_projections.sql` | Computes the read model of the rankings (0011, 0013, 0015) from the rows; the data conversion ran it after its load |
 | `packages/db/queries/*.sql` | The main read queries, as named statements |
 | `packages/db/queries/fill.sql` | Synthetic data at production row counts |
 | `packages/db/queries/prove.sh` | Query plans and timings in SQLite and in local D1 |
@@ -23,6 +24,8 @@ Artefacts:
 | `test/stack/d1-batch.test.ts` | Checks of the batch rules through the real `env.DB.batch()` binding, in the stack lane |
 | `packages/db/conversion/verify.sql` | Checks after the data load |
 | `packages/db/conversion/rehearse_load.sh` | Rehearsal of the load step |
+
+The table sections below show the schema of `0001_initial.sql` and its conversion from PostgreSQL. [Later migrations](#later-migrations) lists the columns and tables that came after it.
 
 Labels in this document: "measured" is a number from production or from a run of the scripts above. "Inferred" is a conclusion from measured numbers. "Guess" has no measurement.
 
@@ -34,7 +37,7 @@ Each decision had two good answers. The table gives the choice, the reason and t
 | --- | --- | --- | --- |
 | UUID storage | TEXT, 36 characters | The plan rule. Readable in logs and in exports. One format in D1, R2 keys and URLs. | About 20 bytes more per key than a 16-byte BLOB. For `scan_checkpoints` that is about 16 MB (inferred). A change later is a table rebuild. |
 | Timestamp precision | INTEGER milliseconds, truncated | The plan rule. JavaScript `Date` has milliseconds. Production has no two scans of one website, and no two runs of one monitored site, in the same millisecond (measured). | Two events in one millisecond sort by `id`, not by time. The R2 document keeps the microsecond value. |
-| Ranking projection | Triggers on `scans` | PostgreSQL uses triggers today. A trigger runs in the same statement as the scan write, for every write path (completion, failure, delete, conversion check). | Hidden logic. If the team prefers explicit SQL, the same UPDATE moves into the completion batch. One statement per write path. |
+| Ranking projection | Triggers on `scans` | PostgreSQL used triggers. A trigger runs in the same statement as the scan write, for every write path (completion, failure, delete, conversion check). | Hidden logic. If the team prefers explicit SQL, the same UPDATE moves into the completion batch. One statement per write path. |
 | Checkpoint rows | One narrow row per checkpoint in D1, key `(scan_id, category, checkpoint_id)`, WITHOUT ROWID | The key also serves the foreign key to `scan_categories` and the grouping per category. A separate index on `(scan_id, category)` cost 52 MiB of 170 MiB (measured). | The key does not stop one checkpoint id in two categories of one scan. The scanner catalog prevents that today: each checkpoint id has one category in production (measured). |
 | Checkpoint name | Not in D1 | The catalog gives the name per `checkpoint_id`. Production has 89 ids and 90 names (measured): one rename. | The ranking rows show the current name of a renamed checkpoint, not the name at scan time. The scan page reads the document and shows the old name. |
 | Scan document format | One gzip JSON object per completed scan | A document with the public snapshot is 388 KB on average, 77 KB with gzip (measured on 60 production scans). | Each read needs a gzip decode (DecompressionStream in the Worker). |
@@ -232,7 +235,7 @@ Source: `reports`. Target: `reports`. Production rows (2026-12-02): 183.
 
 ### Browser probe (dropped)
 
-The owner dropped the browser probe on 2026-12-03. D1 has no browser probe table: migration `0016_drop_browser_probe.sql` drops `browser_task_runs`, `browser_task_dispositions` and `browser_probe_daily_usage`. The conversion leaves the three PostgreSQL tables out (`LEFT_OUT_TABLES` in `tools/etl/src/Export.ts`). Production rows (2026-12-02): 9 468, 7 464 and 56.
+The owner dropped the browser probe on 2026-12-03. D1 has no browser probe table: migration `0016_drop_browser_probe.sql` drops `browser_task_runs`, `browser_task_dispositions` and `browser_probe_daily_usage`. The conversion left the three PostgreSQL tables out. Production rows (2026-12-02): 9 468, 7 464 and 56.
 
 ### Benchmarks
 
@@ -759,6 +762,24 @@ Source: `site_audit_events`. Target: `site_audit_events`. Production rows (2026-
 | `id` | varchar | TEXT | None. |
 | `inserted_at` | timestamp (µs) | INTEGER (ms, UTC) | Microseconds are truncated to milliseconds. |
 
+### Later migrations
+
+| Migration | Change |
+| --- | --- |
+| `0003_probe_runs.sql`, `0007_drop_probe_runs.sql` | A table of probe runs. `0007` drops it again. |
+| `0004_report_email_sent_at.sql` | `report_requests.email_sent_at`: the claim of the report e-mail |
+| `0005_email_keys.sql` | `email_key` on `leads`, `monitoring_accounts`, `monitoring_pending_setups` and `monitoring_access_requests`, `monitored_sites.access_email_key`, `monitoring_channels.target_key`. The unique indexes move to the key columns. |
+| `0006_access_digest_keys.sql` | `email_digest_key_id` on `monitoring_accounts`, `monitoring_pending_setups`, `monitoring_access_requests` and `monitoring_browser_sessions`, `monitored_sites.access_email_digest_key_id` |
+| `0008_site_audit_crawl.sql`, `0009_monitoring_outbox.sql` | See [New tables](#new-tables) |
+| `0010_benchmark_document_missing.sql` | `benchmark_observations.document_missing_since`: the time when the R2 document of the scan was missing for the first time |
+| `0011_rankings_read_model.sql` | `ranking_score_counts`, `ranked_category_scores`, `website_trigrams`, `trigram_counts`, `trigram_positions` and their triggers (see [Stored projections](#stored-projections)) |
+| `0012_site_audit_access_links.sql` | `site_audit_access_links`: the SHA-256 of each used access link of an order, so a link works one time |
+| `0013_ranking_restart.sql` | Only the newest completed scan of a website can rank, and only with methodology `2027-01`. The view `current_ranked_results` holds the rule. |
+| `0014_outcome_crawler_identity.sql` | `outcome_daily_metrics.crawler_identity`, also part of the unique index |
+| `0015_ranking_headlines.sql` | `scans.ranking_headline` and `ranking_retry_at`, `unranked_results`, `ranking_category_counts`, and the views that fill them |
+| `0016_drop_browser_probe.sql` | See [Browser probe](#browser-probe-dropped) |
+| `0017_report_request_site.sql` | `report_requests.site`: the site of the visitor, `isagentready` or `webmcpaudit` |
+
 ### New tables
 
 #### Durable crawl of a site audit (`0008_site_audit_crawl.sql`)
@@ -918,7 +939,7 @@ Field rules:
 - `scan` holds the scan row without `lead_id`, `error_message`, `updated_at` and the `ranking_*` columns. `lead_id` links a scan to a person, so it stays only in D1. `error_message` exists only for failed scans. The `ranking_*` columns are a projection: D1 is their source, and the application can compute them again from this document.
 - Timestamps are ISO 8601 UTC strings with microseconds. The document keeps the full PostgreSQL precision. D1 keeps milliseconds.
 - `categories` and `checkpoints` keep every PostgreSQL column except the surrogate ids and the row timestamps. Order: categories by name, checkpoints by `checkpoint_id`, so that the bytes and the SHA-256 do not depend on the database order.
-- `public_snapshot` is the locale-complete public report of the scan, or `null` for scans from before the snapshot migration. 3 668 completed scans have a snapshot and 10 931 do not (measured). The application builds the report of a scan without a snapshot from `scan` and `categories`, as the legacy projection in `PublicReport` does today.
+- `public_snapshot` is the locale-complete public report of the scan, or `null` for scans from before the snapshot migration. 3 668 completed scans have a snapshot and 10 931 do not (measured). The application builds the report of a scan without a snapshot from `scan` and `categories`, as the legacy projection in `PublicReport` did.
 - The document never changes after the D1 completion batch sets `scans.document_sha256`. The trigger `scans_document_immutable` rejects a second hash. This replaces the PostgreSQL trigger `scan_public_snapshot_immutable`.
 
 Write order at completion: the scan Workflow writes the R2 object first, then runs the D1 completion batch. A reader finds a scan as `completed` only after the batch, so a completed scan always has its object. The write is create-only (`onlyIf: { etagDoesNotMatch: "*" }`; on local R2 a second put returns `null`, measured). A Workflow retry, or a second attempt at the same time, thus keeps the first object and gets its SHA-256 for the batch. An orphan object from a scan that never completes is harmless. A monthly check can list objects without a completed row.
@@ -957,15 +978,16 @@ Write order at completion: the scan Workflow writes the R2 object first, then ru
 
 | Projection | Update rule | Query that it replaces |
 | --- | --- | --- |
-| `websites.latest_ranked_scan_id`, `latest_ranked_overall_score`, `latest_ranked_completed_at`, `latest_ranked_inserted_at` | The triggers `scans_latest_ranked_after_insert`, `_after_update` and `_after_delete` in `0002_triggers.sql` compute the newest completed scan with a ranking score for the website. Order: `completed_at DESC, inserted_at DESC, id DESC`. The update trigger fires only when `status`, `ranking_overall_score`, `completed_at`, `inserted_at` or `website_id` change. | The PostgreSQL triggers `maintain_latest_ranked_scan` and `refresh_latest_ranked_scan`. All ranking queries read these columns: `Scanning.ranking_websites_query/1`, `ranked_scan_page_query/1`, `rankings_stats/1`, `count_ranked_websites/0`, `fetch_ranked_badge/1`. |
-| `scans.ranking_overall_score`, `ranking_letter_grade`, `ranking_profile_results`, `ranking_v1_profile_results`, `ranking_projection_version` | The completion batch writes them. The application computes them from the scan document with the canonical projection (`PublicReport.canonical_scan_projection` today). A new projection version runs a backfill Workflow: it reads each document and writes `UPDATE scans SET ... WHERE id = ? AND ranking_projection_version < ?`. | `Scanning.stale_ranking_projections/1`, which projects old rows on read. All 14 599 completed scans have version 2 today (measured), so the read path never projects. The TypeScript port does not need the read fallback. |
+| `websites.latest_ranked_scan_id`, `latest_ranked_overall_score`, `latest_ranked_completed_at`, `latest_ranked_inserted_at` | The triggers `scans_latest_ranked_after_insert`, `_after_update` and `_after_delete` (now in `0013` and `0015`) take the newest completed scan of the website. Order: `completed_at DESC, inserted_at DESC, id DESC`. The columns are NULL unless that scan has methodology `2027-01`, projection version 3 or later, a `scored` headline and a ranking score. The update trigger fires only when the status, the website, the methodology, the ranking score, a time, the projection version or the headline changes. | The PostgreSQL triggers `maintain_latest_ranked_scan` and `refresh_latest_ranked_scan`. All ranking queries read these columns: `Scanning.ranking_websites_query/1`, `ranked_scan_page_query/1`, `rankings_stats/1`, `count_ranked_websites/0`, `fetch_ranked_badge/1`. |
+| `scans.ranking_overall_score`, `ranking_letter_grade`, `ranking_profile_results`, `ranking_v1_profile_results`, `ranking_projection_version` | The completion batch writes them. The application computes them from the scan document with the canonical projection (`rankingProjection` in `apps/api/src/scans/document.ts`). A scan with a report 4.0 headline gets version 3 and `ranking_headline`. Every other scan gets version 2. A Cron Trigger job (`apps/api/src/scans/backfill.ts`) reads the document of each `2027-01` scan below version 3 and writes its projection. When a document is not readable, `ranking_retry_at` holds the time of the next try. | `Scanning.stale_ranking_projections/1`, which projects old rows on read. All 14 599 converted scans had version 2 (measured), so the TypeScript port has no read fallback. |
 | `scans.stable_core_score` | The completion batch writes the integer `score_components.stable_core.score`, or NULL when the value is not an integer. | The fragment on `score_components` in `RecommendedBaseline.eligible/2`. The filter becomes `(overall_score IS NOT NULL OR stable_core_score IS NOT NULL)`. 7 100 scans have the value (measured). |
-| `benchmark_checkpoint_rates` | The publish batch: `INSERT INTO benchmark_checkpoint_rates SELECT ...` (see `09_checkpoint_catalog.sql`, statement `checkpoint_rates_build`) while the report is `ready`, then `UPDATE benchmark_reports SET status = 'published'`. Triggers reject rates for a report that is not `ready`, and any change after publication. | `CheckpointCatalog.Aggregate.load_rows/0`, which reads the complete `aggregate_snapshot` of the latest published report and keeps it in ETS for 10 minutes. A checkpoint page now reads one row. Production has no published report yet (measured). |
+| `ranking_score_counts` | Triggers on `websites` count the ranked websites per industry and score. The industry `''` is the total. | The totals and the statistics of the rankings pages |
+| `ranked_category_scores`, `ranking_category_counts` | Triggers on `websites` and `scan_categories` store the percentage of each category of a ranked website, and count these rows per category, industry and score. | The category sort and its totals |
+| `website_trigrams`, `trigram_counts` | Triggers on `websites` store the trigrams of each domain. `trigram_positions` holds the numbers that split a domain. | The domain search |
+| `unranked_results` | The trigger `websites_refresh_unranked` stores the newest completed scan of a website that does not rank, with its group (`not-measurable`, `incomplete` or `historical`) and reason. | The unranked lists |
+| `benchmark_checkpoint_rates` | The publish batch: `INSERT INTO benchmark_checkpoint_rates SELECT ...` (see `09_checkpoint_catalog.sql`, statement `checkpoint_rates_build`) while the report is `ready`, then `UPDATE benchmark_reports SET status = 'published'`. Triggers reject rates for a report that is not `ready`, and any change after publication. | `CheckpointCatalog.Aggregate.load_rows/0`, which reads the complete `aggregate_snapshot` of the latest published report and keeps it in ETS for 10 minutes. A checkpoint page now reads one row. |
 
-Aggregates that stay computed per request:
-
-- `rankings_stats` reads the covering index `websites_rankings_score_desc_index`. 5 137 rows. 0.3 to 0.4 ms (measured, see [Proof](#proof)).
-- The category sort of the rankings sorts all ranked websites by a computed percentage. 2.9 to 3.6 ms in SQLite and a median of 4 ms in local D1 (measured). The time grows with the number of ranked websites. Above about 50 000 ranked websites, store the five category percentages on `websites` and index them (inferred from the linear sort cost).
+The rankings pages read no aggregate over all ranked websites. [rankings-pages.md](rankings-pages.md) describes their read model.
 
 ## PostgreSQL features and their replacement
 
@@ -1012,7 +1034,7 @@ Kinds: **C** conditional write, **B** batch, **B+A** batch with a compare-and-se
 | `rankings_filter_search/2` | `ilike` | `instr(lower(domain), lower(?)) > 0`. D1 refuses a LIKE pattern over 50 bytes, so a search over 48 characters failed with LIKE (measured in local workerd). `instr` has no wildcard to escape. All stored domains are lower case (measured). | Q | Read only |
 | `list_scanned_domains_for_sitemap/0` | `INNER LATERAL JOIN` | Correlated subquery (`11_sitemap_badge.sql`) | Q | Read only |
 | `request_report/3` | Insert, rescue the unique error | `INSERT ... ON CONFLICT (scan_id, lead_id) DO NOTHING`, then `SELECT` | B | The unique index decides |
-| `complete_report_request/2` | `Ecto.Multi`, `FOR UPDATE`, Oban insert | Report Workflow step 1: batch `INSERT INTO reports ... ON CONFLICT (scan_id, lead_id) DO NOTHING`, `UPDATE report_requests SET status = 'completed' WHERE id = ?`. Step 2: send the e-mail. | B, W | The unique index makes step 1 idempotent. A crash between the send and the step result can send the e-mail twice (see open questions). |
+| `complete_report_request/2` | `Ecto.Multi`, `FOR UPDATE`, Oban insert | Report Workflow step 1: batch `INSERT INTO reports ... ON CONFLICT (scan_id, lead_id) DO NOTHING`, `UPDATE report_requests SET status = 'completed' WHERE id = ?`. Step 2: send the e-mail. | B, W | The unique index makes step 1 idempotent. The send step claims the send first, and a retry uses the same idempotency key at the mail provider (see open questions). |
 | `increment_download_count/1` | `update_all inc:` | `UPDATE reports SET download_count = download_count + 1 WHERE id = ?` | C | One statement |
 
 #### `lib/isagentready/rate_limit.ex`
@@ -1047,7 +1069,7 @@ All writes that change one monitored site go through the site Durable Object tha
 | `verify_email_channel/1`, `confirm_recovery_transaction` | Transaction, `FOR UPDATE` | Conditional UPDATE on the expected status and token version | C | One statement |
 | `create_or_replace_claim/2` | `FOR UPDATE` on a row that may not exist, unique error | `INSERT INTO monitored_sites ... ON CONFLICT (website_id) DO UPDATE SET ... WHERE monitored_sites.status IN (<replaceable>)` | C | The unique index and the condition decide in one statement |
 | `database_now/0` | `SELECT clock_timestamp()` | `CAST(unixepoch('subsec') * 1000 AS INTEGER)` in the statement | none | The database clock decides, as today |
-| `Accounts.ensure_account/1` | Upsert with RETURNING | `INSERT ... ON CONFLICT (email) DO UPDATE SET email_digest = excluded.email_digest RETURNING *` | C | One statement |
+| `Accounts.ensure_account/1` | Upsert with RETURNING | `INSERT ... ON CONFLICT (email_key) DO UPDATE SET email_digest = excluded.email_digest, ... RETURNING *` | C | One statement |
 | `Accounts.link_site/2`, `transfer_site*` | Nested transaction, `FOR UPDATE` | Batch: compare-and-set on the site, batch assertion, `INSERT INTO monitoring_memberships ... ON CONFLICT (monitored_site_id) DO UPDATE SET account_id = ? WHERE <transfer allowed>` | B+A | The unique index on `monitored_site_id` keeps one owner |
 | `Accounts.latest_runs_by_site/1` | `DISTINCT ON` | Window function (`10_monitoring_dashboard.sql`, `workspace_latest_runs`) | Q | Read only |
 | `Events.persist_subscription/3` | Transaction, two `FOR UPDATE`, count, HTTP verification inside the transaction | HTTP verification first. Then one batch: upsert `WHERE (SELECT count(*) ... status = 'active') < 64`, batch assertion | B+A | The count and the write are one statement |
@@ -1122,7 +1144,7 @@ No port. The browser probe is dropped (owner decision of 2026-12-03).
 
 | Call site | PostgreSQL feature | Replacement | Kind |
 | --- | --- | --- | --- |
-| `Leads.find_or_create_lead/2` | Insert with unique error recovery | `INSERT ... ON CONFLICT (email) DO NOTHING`, then `SELECT` | B |
+| `Leads.find_or_create_lead/2` | Insert with unique error recovery | `INSERT ... ON CONFLICT (email_key) DO NOTHING`, then `SELECT` | B |
 | `Leads.verify_lead/1`, `unsubscribe/1` | Read, then update | Conditional UPDATE | C |
 | `Leads.enqueue_verification_email/1` | Oban unique for 300 s | Queue message with a dedupe key in KV or in the rate limit Durable Object | W |
 | `HealthController.check_database/1` | `SELECT 1` | `SELECT 1` through the binding | Q |
@@ -1156,10 +1178,15 @@ SQLite has no index on a foreign key by default. A delete of a parent row scans 
 | `websites_latest_ranked_scan_id_index` (unique, partial) | One website per ranked scan. Count of ranked websites (covering). |
 | `websites_rankings_score_desc_index` (partial) | Default rankings order, grade range filter, rankings stats (covering) |
 | `websites_rankings_newest_index` (partial) | Rankings with sort `newest` |
-| `leads_email_index` (unique) | `find_or_create_lead` |
+| The other `websites_rankings_*` indexes (partial) | The other sort orders, with and without an industry ([rankings-pages.md](rankings-pages.md)) |
+| `ranked_category_scores_sort_index`, `ranked_category_scores_industry_sort_index` | Category sort, with and without an industry |
+| `unranked_results_by_group` | The unranked lists |
+| `leads_email_key_index` (unique) | `find_or_create_lead` |
 | `scans_website_id_active_unique` (unique, partial) | One pending or running scan per website |
 | `scans_website_id_inserted_at_index` | Latest scan by domain, active or recent scan, sitemap, compare, history; foreign key to `websites` |
-| `scans_latest_ranked_sort_index` (partial) | The ranking projection triggers |
+| `scans_latest_ranked_sort_index` (partial) | The ranking projection triggers of `0002`. The triggers since `0013` use `scans_completed_by_website`. |
+| `scans_completed_by_website` (partial) | The newest completed scan of a website, in the ranking views |
+| `scans_pending_headline_backfill` (partial) | The backfill of the ranking headlines |
 | `scans_lead_id_index` (partial) | Foreign key to `leads` |
 | `scans_active_index` (partial) | Stale scan cleanup, queue position |
 | `page_targets_origin_path_index` (unique) | One target per origin and path, `findOrCreateTarget`, the targets of a domain and a path |
@@ -1201,6 +1228,7 @@ The unique indexes keep their PostgreSQL definitions and rules. Four indexes hav
 | `outcome_import_batches_timeline_index` | `Timeline.select_batches` (latest batch per source type) |
 | `outcome_interventions_timeline_index` | `Timeline.load_interventions` |
 | `outcome_interventions_related_scan_id_index`, `outcome_daily_metrics_crawler_source_snapshot_id_index` | Foreign keys |
+| `site_audit_access_links_order_id` | Foreign key to `site_audit_orders` |
 | `discoverability_observations_batch_site_index` | Composite foreign key to `discoverability_observation_batches` |
 
 ### PostgreSQL indexes that are not in D1
@@ -1212,7 +1240,7 @@ The unique indexes keep their PostgreSQL definitions and rules. Four indexes hav
 | `scans_methodology_version_index` | No query filters on the methodology without the website |
 | `scans_completed_overall_score_index` | No reader |
 | `scans_completed_website_completed_at_index` | `Benchmarks.eligible_websites/1` is the only reader. It runs once per cohort over 15 000 rows. |
-| `scans_canonical_ranking_backfill_index` | All completed scans have projection version 2. The backfill Workflow reads by primary key pages. |
+| `scans_canonical_ranking_backfill_index` | `scans_pending_headline_backfill` serves the backfill of the current methodology. |
 | `scan_categories_scan_id_index`, `scan_checkpoints_scan_category_id_index` | Prefix of the primary key |
 | `scan_checkpoints_checkpoint_id_index` | No D1 query filters on the checkpoint id alone. The catalog rates are a projection. |
 | `reports_scan_id_index` | Prefix of `reports_scan_id_lead_id_index` |
@@ -1321,7 +1349,7 @@ Decided by the owner on 2026-12-02.
     - The Worker reads its own secret `ACCESS_DIGEST_KEYS` through `Config` as a redacted value (`apps/api/src/config/AccessDigestKeys.ts`): `id:base64url` entries of at least 32 bytes, comma separated. The first key signs; every key verifies. The data layer gets the key ring from its caller (`AccessDigests.ts`) and never reads the environment.
     - Each digest stores the identifier of its key (`*_digest_key_id`, migration `0006_access_digest_keys.sql`), so a rotation needs no rewrite of the rows: put the new key first and keep the old one until no stored digest uses it. A comparison matches the key identifier and the digest together; a digest with an unknown or missing key identifier matches nothing (fail closed). Triggers refuse a new digest without a key identifier.
     - The input of a digest is the canonical e-mail key.
-    - The conversion computes the digest of each site and each account again from the canonical key with the new key. It does not convert the rows whose digest belongs to a live credential: browser sessions, access requests and pending setups. People sign in again after the cutover (d1-data-conversion.md).
+    - The conversion computes the digest of each site and each account again from the canonical key with the new key. It does not convert the rows whose digest belongs to a live credential: browser sessions, access requests and pending setups. People sign in again after the cutover.
     - Token digests (`token_digest`) are not address digests. They belong to the rows that the conversion drops, and new rows use the signing key.
   - **Delivery for an existing identity.** Two entered forms can share a key but be two mailboxes, because a mail server may treat case or a mapped character differently. So a mail for an existing identity never goes to a new variant:
     - A request for a site, an account or a pending setup takes its delivery address from the stored row of that key (the access e-mail, or for a site without one the target of a verified e-mail channel; the account e-mail; the setup e-mail). An address with another key fails the batch. Only `change_email` uses the new entered form.
@@ -1338,12 +1366,12 @@ The port keeps these behaviours of the Elixir code. The owner decides whether th
 
 ## Open questions
 
-1. **E-mail delivery on a Workflow retry.** Decided: `0004_report_email_sent_at.sql` adds `report_requests.email_sent_at`. The step claims the send with a conditional UPDATE before it sends (`Scanning.claimReportEmail`), so the report e-mail goes out at most once. The access e-mail can claim again after its resend interval. Monitoring e-mails use the delivery claim (`Monitoring.claimDelivery`).
-2. **Remote D1 import speed.** The load time is measured on local D1 only. The remote import API has its own limits. A rehearsal on a preview D1 database must measure it before the cutover window is fixed.
+1. **E-mail delivery on a Workflow retry.** Decided: `0004_report_email_sent_at.sql` adds `report_requests.email_sent_at`. The step claims the send with a conditional UPDATE before it sends (`Scanning.claimReportEmail`). A retry can claim its own send again, with the same idempotency key at the mail provider. The access e-mail can claim again after its resend interval. Monitoring e-mails use the delivery claim (`Monitoring.claimDelivery`).
+2. **Remote D1 import speed.** Closed: the production data is on D1. The load times in this document are from local D1.
 3. **D1 engine version.** The proof uses the SQLite version of the local runtime (3.47.0). The remote engine version cannot be read (`sqlite_version()` is not allowed). The schema uses only features that 3.47 has.
 4. **R2 immutability.** Decided: no bucket lock rule. The trigger on `document_sha256` protects the link. `ScanDocumentStore.put` never replaces an existing object, so a retried step cannot change a document that D1 refers to.
-5. **Category sort at scale.** The category sort reads all ranked websites per request. Store category percentages on `websites` when the ranked count passes about 50 000.
-6. **`todos` table.** Decided: the conversion leaves it out.
+5. **Category sort at scale.** Decided: `0011_rankings_read_model.sql` stores the category percentages in `ranked_category_scores` with a sort index.
+6. **`todos` table.** Decided: the conversion left it out.
 
 ## Data layer (`packages/db`)
 
@@ -1353,16 +1381,18 @@ The package turns this model into typed services on `effect/sql`. Each module is
 | --- | --- |
 | `Scanning.ts` | Websites, scans, completion, stale cleanup, reports in `Scanning` |
 | `PageScanning.ts` | New: page targets and page scans (`0018_page_scans.sql`). No Elixir source. |
-| `Rankings.ts` | The ranking functions of `Scanning` |
+| `Rankings.ts`, `RankingsPageSql.ts` | The ranking functions of `Scanning` |
 | `Leads.ts` | `Leads` |
 | `Benchmarks.ts` | `Benchmarks` and the checkpoint rate projection |
 | `Outcomes.ts` | `Outcomes`, `Outcomes.Timeline` and the outcome jobs |
 | `Discoverability.ts` | `Discoverability` |
 | `SiteAudits.ts` | `SiteAudits` |
 | `Monitoring.ts` | Sites, schedule, policies, runs, alerts, channels and deliveries of `Monitoring` |
-| `MonitoringAccess.ts` | `Monitoring.Access` and `Monitoring.Accounts` |
+| `MonitoringAccess.ts`, `MonitoringAccessFlows.ts` | `Monitoring.Access` and `Monitoring.Accounts` |
 | `McpEvents.ts` | `Monitoring.Events` |
 | `ScanDocumentStore.ts` | The R2 scan documents |
+
+Helper modules without a service: `Addresses.ts` (e-mail keys), `AccessDigests.ts` (digest key ring), `ChannelEmails.ts`, `EmailChanges.ts`, `SiteActor.ts`, `Sql.ts`, `Rows.ts` and `Errors.ts`.
 
 Rules that the code enforces:
 

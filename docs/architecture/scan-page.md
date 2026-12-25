@@ -1,6 +1,6 @@
 # The scan page
 
-Status: phase 7 of the migration plan. Date: 2026-12-02.
+Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/...` and `*.exs`) are not in this repository.
 
 The scan page is the main page of the product. A visitor enters a URL, follows the scan, and reads the result. This document describes the port of `IsagentreadyWeb.ScanLive` to the web app: the states, the data of each state, the endpoints and their limits, the work that other units must do, and what the page needs for report contract 4.0.
 
@@ -75,7 +75,10 @@ The endpoints of the page are internal: `openapi.json` leaves them out, and the 
 | `GET /internal/web/scans/{id}/state` | The polling fallback | `web_read:<ip>` | 1 200 |
 | `GET /internal/web/scan-export` | Markdown, prompt | `web_read:<ip>` | 1 200 |
 | `GET /internal/web/scan-target` | The URL check while the visitor types. With page scans on, also the page of a URL with a path (see [page scans](page-scans.md#entry)) | `web_check:<ip>` | 600 |
+| `GET /internal/web/sitemap-domains` | The domains of the sitemap | `web_read:<ip>` | 1 200 |
 | `POST /internal/web/report-requests` | The report form | `lead:<ip>` | 20 (`leads_per_ip_per_hour`) |
+| `POST /internal/web/leads/verify` | The confirmation of an e-mail address | `email_link:<ip>` | 100 |
+| `POST /internal/web/leads/unsubscribe` | The end of the e-mails to an address | none | none |
 | `POST /internal/web/scans` | The scan form: the answer of `POST /api/v1/scan` plus `initiation` (`created` or `active`) for the `Scan requested` event | the limits of `POST /api/v1/scan` | 100 |
 | `GET /internal/web/page-scan` | The view model of a [page scan](page-scans.md) | `web_read:<ip>` | 1 200 |
 | `GET /internal/web/page-scans/{id}/state` | The polling fallback of a page scan | `web_read:<ip>` | 1 200 |
@@ -122,8 +125,6 @@ The internal endpoints read the client address from `cf-connecting-ip`. Through 
 
 The API Worker still has a public URL, so a caller can reach `/internal/*` without the web Worker. Such a caller skips the checks of the web Worker (the origin check of a form post, the body bound of the shell) and gets only the buckets above. The scan page unit and the site audits unit agreed on one answer, which the site audits unit built: the shared secret `INTERNAL_API_SECRET`, bound to both Workers. The API Worker answers 404 to each `/internal/*` request without the header `x-internal-secret` (`apps/api/src/http/frame/internal.ts`). The scan page sends it through `internalApi` (`apps/web/src/server/internal-api.ts`) on each call of its API client and of the Markdown answer of the pipeline. The stack lane sends the secret of the lane on its direct call of the seed route.
 
-Note for the API unit: the stage 3 public scan report endpoints did not exist when this unit started. These internal endpoints do not overlap with a public report endpoint. When the public endpoints exist, `scan-export` can move to them.
-
 ## Text from the scanned site
 
 Every title, URL, header value, JSON-LD value, tool name and error text of a scanned site is data.
@@ -161,7 +162,7 @@ Before `Scanning.requestReport`, the API spends one unit of the mailbox (5 per h
 
 The answer never tells whether an address or a request already exists.
 
-What the leads unit must fill: `ReportMailer` in `apps/api/src/scanPage/services.ts`. For a `pending` request, it sends the verification e-mail with a token bound to the lead and the request (`Leads.enqueue_verification_email/3`). For a `completed` request, it sends the access e-mail again (`Scanning.enqueue_report_access_email/1`). It must skip an unsubscribed lead without an error to the page. Until then, the stub fails, and the page shows the delivery error. The page never claims an e-mail that nobody sends.
+`LeadMailOutbox` (`apps/api/src/LeadMailOutbox.ts`) implements the service `ReportMailer` of `apps/api/src/scanPage/services.ts`. The workflow `LeadMail` (`apps/api/src/reportMail/workflow.ts`) sends the e-mail. For a `pending` request, it sends the verification e-mail with a token bound to the lead and the request. For a `completed` request, it sends the access e-mail again. It skips an unsubscribed lead without an error to the page. When the outbox does not accept the message, the page shows the delivery error. The page never claims an e-mail that nobody sends.
 
 The badge image `/badge/<domain>.svg`, the Open Graph image `/og/scan/<domain>` and the PDF download `/:locale/reports/<token>` come from the API Worker. The web routes pass each request through the service binding. The rendering unit owns the Open Graph image and the download ([rendering](rendering.md)).
 
@@ -199,7 +200,7 @@ The page shows no checkpoint rows and no panels: the scanner read a challenge or
 
 The view model (`packages/scan-page/src/report-v4.ts`) supplies every number and the order of the issues: `journey` (the step of each category and the counts), `share` and `points_lost` of each category, `profile_checkpoints`, `bot_protection`, and `reason`, the message of the reason code of a failing checkpoint. The page derives no score. The step of a category is the step that most of its checkpoints test. Two checkpoints test another step (Soft-404 hygiene in Find, aria-hidden misuse in Act); a footnote on the page says so.
 
-A snapshot reads the document of its scan ID. Only the latest page links to the latest 4.0 JSON for its domain and locale. The link says "Download the report as JSON"; its `title` names the contract version for developers. The exports use contract 3.2, but the visible text names no contract.
+A snapshot reads the document of its scan ID. Only the latest page links to the latest 4.0 JSON for its domain and locale. The link says "Download the report as JSON"; its `title` names the contract version for developers. The Markdown and prompt exports of a scan under `2027-01` use contract 4.0 (`renderMarkdownV4`, `buildPromptV4`). An older scan uses contract 3.2. The visible text names no contract.
 
 WebMCP Audit shows the frozen Agent interfaces category and protocol checkpoints from the panels. The link to the full report retains the scan ID and locale.
 
@@ -259,7 +260,7 @@ The browser tests use `playwright`. The root package has it as a `devDependency`
 
 ## Proof of equal pages
 
-`apps/web/scripts/scan-compare-cases.ts` writes the synthetic scans, `scan-compare.exs` stores them in Phoenix, and `scan-compare-seed.ts` stores them in a local stack with `SCAN_PAGE_TEST_SEED=1`. `compare-phoenix.ts --routes=<file>` then compares the two servers. Measured on 2026-12-02 (one run, load average 20 to 40) for the latest pages of a completed, hostile, older, failed (three kinds), canceled, pending and running scan and a domain without a scan, in both locales, and for the Markdown:
+`apps/web/scripts/scan-compare-cases.ts` writes the synthetic scans, a script of the former application stored them in Phoenix, and `scan-compare-seed.ts` stores them in a local stack with `SCAN_PAGE_TEST_SEED=1`. `compare-phoenix.ts --routes=<file>` then compares the two servers. Measured on 2026-12-02 (one run, load average 20 to 40) for the latest pages of a completed, hostile, older, failed (three kinds), canceled, pending and running scan and a domain without a scan, in both locales, and for the Markdown:
 
 | Aspect | Result | Cause of each difference |
 | --- | --- | --- |
@@ -283,8 +284,11 @@ One mechanism guards each switch that only a test lane may set: `requireTestLane
 | `RENDERING_TEST_FAIL_FIRST_PRINT=1` | Fails the first print when rendering hooks are active | `testHooksConfig` |
 | `SCAN_RUNNER_FIXTURES=1` | Enables fixture hosts for the runners and the audit checks | `siteAuditTestConfig` |
 | `SITE_AUDIT_STRIPE_API_BASE` | Selects the test Stripe service for site audits | `siteAuditTestConfig` |
+| `OUTBOUND_TEST_HOOKS=1` | Adds the test route of the outbound transport | `outboundTestHooksConfig` |
+| `TEST_QUOTA_CLOCK_PORT` | Reads the clock of the quota counters from the test machine | `config/quotaClock.ts` |
+| `MONITORING_TEST_HOOKS=1`, `MONITORING_TEST_HTTP_BASE`, `MONITORING_ALLOW_HTTP_WEBHOOKS=1` | The switches of the monitoring lane ([monitoring pages](monitoring-pages.md)) | `monitoringWeb/testHooks.ts`, `monitoring/testHttp.ts`, `monitoring/settings.ts` |
 
-## Cutover
+## Production settings
 
 Leave `ALCHEMY_TEST_STAGE` and every switch in this table unset in production. The lane-only tuning values (`SCAN_DEADLINE_MS`, `SCAN_NOT_READY_DELAY_MS`, `SCAN_QUEUE_POLL_MS`, `SCAN_RUNNER_CAPACITY`) keep their defaults in production.
 

@@ -1,6 +1,6 @@
 # API surface of the Worker
 
-Status: phase 6 of the migration plan. Date: 2026-12-03.
+Status: in production. First version: 2026-12-03. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/...` and `*.exs`) are not in this repository.
 
 This document lists each machine-facing endpoint of the API Worker (`apps/api`): its group, the package function that it calls, its authentication, its limit and its state. The Phoenix router (`lib/isagentready_web/router.ex`) and its controllers are the specification. [The scan pipeline](scan-pipeline.md) describes the scan endpoints in depth. [Page scans](page-scans.md) describes the page scan endpoints. They exist only with the flag `PAGE_SCANS_ENABLED`, which is off.
 
@@ -26,7 +26,18 @@ The Worker produces the public contract (`/openapi.json`) from its `HttpApi` def
 
 A Worker with page scans (`PAGE_SCANS_ENABLED`) adds paths and schemas to the document. `apps/api/contract/page-scans.json` holds them in full. The document of that Worker must be equal to the produced document plus this file. A change of a page scan endpoint thus needs a change of this file. The check writes the produced additions to `node_modules/.cache/oasdiff/page-scans.json`.
 
-The accepted differences today: the new cancel endpoint and its `cancel_token`, the `503` response of the scan start, the optional `crawler_identity` field of a daily outcome metric, and the shared parameter and response objects of the contract, which the produced document writes inline (`oasdiff` resolves the references, so it compares the operations in full). A parameter that each operation of a path shares moves to the path item, as the contract writes `site_id`.
+`accepted-differences.json` is the complete list of the accepted differences. The main groups are:
+
+- the new cancel endpoint and its `cancel_token`, and the new endpoint and schema of report contract 4.0;
+- new error responses, for example the `503` response of the scan start and the `429` and `503` responses of a channel creation;
+- new optional fields, for example `crawler_identity` of a daily outcome metric;
+- a secret in a response without the `writeOnly` flag, because the response returns it;
+- the fields of the dropped browser probe, marked as deprecated;
+- the new value `stable_core` of the policy profile;
+- changed descriptions, for example of the benchmark and of the methodology version;
+- the shared parameter and response objects of the contract, which the produced document writes inline. `oasdiff` resolves the references, so it compares the operations in full.
+
+A parameter that each operation of a path shares moves to the path item, as the contract writes `site_id`.
 
 Rules of the definition:
 
@@ -57,7 +68,7 @@ The quota and the pipeline rules read the path that the router matches (escapes 
 
 CORS: the Phoenix API sends no CORS headers. Only the well-known documents send `access-control-allow-origin: *` (stage 2).
 
-The client address is `cf-connecting-ip` (Phoenix read `fly-client-ip`).
+The client address is `cf-connecting-ip` (Phoenix read `fly-client-ip`). An IPv6 address counts by its /64 prefix (`apps/api/src/http/frame/clientKey.ts`).
 
 The outcome routes read the site through `Monitoring.getSite` of `packages/db` (`frame/monitoringAuth.ts`). The monitoring routes call `authorizeManagementToken` of `packages/monitoring`.
 

@@ -1,6 +1,6 @@
 # Methodology 2027-01: decisions and implementation
 
-Status: implementation of the approved proposal ([methodology-proposal.md](methodology-proposal.md), approved on 2026-12-02 with option A for D1 to D5). Branch `feat/methodology-2027-01`, based on `refactor/migrate-from-elixir`.
+Status: implementation of the approved proposal ([methodology-proposal.md](methodology-proposal.md), approved on 2026-12-02 with option A for D1 to D5). New scans in production use this version. The tool `methodology-review` and the reports `shadow-period.md` and the cutover runbook are private records. They are not in this repository.
 
 Labels: **P** the proposal decides. **O** my decision, where the proposal is silent; the evidence follows in one line. **M** measured. **I** inferred.
 
@@ -169,13 +169,12 @@ The scanner does not emit a retired checkpoint under `2027-01`. The catalog keep
 
 ### 1.10 Weak rules that the proposal keeps (candidates for the next version)
 
-The proposal decides "same rule" for these checkpoints. The methodology notes show a weakness. They stay as they are under `2027-01` (R13).
+The proposal decides "same rule" for these checkpoints. The methodology notes show a weakness. They stay as they are under `2027-01` (R13). The list had 3.14 and 3.15 too. Both now read the parsed document (`semanticsReading: "document"`), so their weakness is gone.
 
 | Id | Weak rule | Evidence |
 | --- | --- | --- |
 | 1.5 | `nofollow` alone gives partial, but it does not stop indexing. | PR 155 |
-| 3.11, 3.15 | The raw page scans also count text in scripts and comments. | PR 164 |
-| 3.14 | The hidden container ends at the first end tag of any name. The check then misses larger containers, mostly closed menus and dialogs that a style sheet hides. | PR 164 |
+| 3.11 | The raw page scan also counts text in scripts and comments. | PR 164 |
 | 3.7 | The vague link lists depend on the page language. | PR 164 |
 | 3.10 | The field name tokens are English only. | PR 164 |
 | 3.1 | A tracking pixel in `<noscript>` counts as a fallback. | PR 164 |
@@ -294,12 +293,12 @@ From `GET /api/v2/scans/{domain}/report` (contract 4.0), never from a fixed list
 - `issues[]`, sorted by `potential_gain`; `score_impact` is `null` when the scan has no score.
 - `profiles` (three, each with `state`).
 
-### What the rankings page reads (branch `feat/pages-rankings`)
+### What the rankings page reads
 
 - `GET /api/v2/rankings`: the rows of `2027-01` only, with `methodology_version` on each row. Colours from the bands above.
 - A site with only an older scan: `GET /api/v1/scan/{domain}` shows its result with its `methodology_version`; the page labels it "earlier methodology, not ranked".
-- A list of not-measurable sites without a rank (proposal, "Public pages") has no endpoint yet. The query is: completed scans under the current version with `overall_score` null and the gate failed. Section 7 lists it.
-- `packages/rankings-page` now takes the grade and colour bands of `2027-01` (`current-version.ts`). Still open for the pages unit (docs/architecture/rankings-pages.md, "What the next methodology needs"): the category tabs list the five evidence categories, while the headline categories of `2027-01` are not stored in D1; the compare page needs a reason and a text for a not-measurable side.
+- The sites without a rank have three lists: not measurable, incomplete and historical. The table `unranked_results` (migration 0015) holds their rows, and `/:locale/rankings/not-measurable` shows the first list.
+- `packages/rankings-page` now takes the grade and colour bands of `2027-01` (`current-version.ts`). The category tabs use the four headline categories. The column `scans.ranking_headline` (migration 0015) stores their percentages. The compare page shows the reason of a not-measurable side.
 
 ### What the PDF report and the OG card read (`packages/rendering`)
 
@@ -388,14 +387,16 @@ Each question has my recommendation; the code implements the recommendation.
 - Migration 0013 removes sites with an older latest scan from the ranking. Each scan keeps its historical score. On the first day the rankings are empty until sites are rescanned.
 - The methodology, scoring, changelog and checkpoint endpoints show `2027-01` and keep the older versions.
 
-### What the cutover must still do
+### The steps of the cutover
+
+The cutover is complete. This list is the record of its steps. Step 5 is open: the scanner does not sign its requests.
 
 1. Complete the conversion parity checks first. Run `packages/db/conversion/rebuild_projections.sql` after the data load. Check the current ranking with `packages/db/conversion/verify.sql`.
 2. Schedule a rescan of the ranked cohort (D5), so the rankings fill.
 3. Measure the 1.8 rate from the Cloudflare scan origin before the release (proposal, D1).
 4. Run the test-retest of the release procedure on an unloaded machine (at least 300 pairs) and check 1.3 and 4.20 against the 5 percent bound. Done on 2026-12-05 with 396 pairs: 1.3 4.3 percent, 4.20 2.4 percent (shadow-period.md, "Test-retest and access check"). The interval of 1.3 reaches 7.0 percent; the owner decides (cutover runbook, gap 8).
 5. Decide question 5 (Web Bot Auth).
-6. Give the rankings page a list of not-measurable sites (section 4).
+6. Give the rankings page a list of not-measurable sites (section 4). Done.
 7. Check the measured effect of MCP discovery before cutover. A catalog can affect headline checkpoint 4.20 and the applicability of Agent interfaces. Checkpoint 4.4 gives bonus points. AP2 and WebMCP are informational. Done on 2026-12-05: MCP is the only interface evidence in 8.8 percent of the scored scans, and the effect is stable between two scans (shadow-period.md).
 8. The discovery documents of the Worker (`/.well-known/*`, `llms.txt` texts) name `2027-01`. Done: the checkpoint index of `llms-full.txt` comes from the `2027-01` catalog (`apps/web/scripts/checkpoint-index.ts`).
 

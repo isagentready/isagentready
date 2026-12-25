@@ -1,6 +1,6 @@
 # Where a free tool request runs
 
-Status: phase 7 of the migration plan. Date: 2026-12-02.
+Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/...` and `*.exs`) are not in this repository.
 
 This document describes where a request of a free tool runs on Cloudflare, its limits and its measurements. The domain logic is in `packages/tools` ([product domains](product-domains.md), section "Free tools"). The pages are in `apps/web` ([web routes](web-routes.md), section "Free tools").
 
@@ -55,7 +55,7 @@ browser ── POST /:locale/tools/<tool> ──> web Worker
 | Quota in the container | The API Worker spends the unit on the Durable Object counters before the call. The container runs the entry point with `prepaidToolQuota`, which allows that one unit and refuses each later one. | The container has no binding to the counters. The entry points of `packages/tools` keep their order (input check, quota, fetch), so no code path skips the quota. |
 | Quota store | The same `ScanQuotaCounter` objects and the same `consume` function as the scan quota | The rule is the same: a fixed window of one hour per bucket, one call at a time per bucket. Only the bucket keys differ. |
 | What does the visitor see while a container starts? | The host tries to start a container for at most 20 s. Then the page shows "The free tools are busy. Please try again in a minute." (`503`, `Retry-After: 60`) and the unit comes back. | A scan can wait in a workflow for minutes. A tool answers a form post, so the visitor waits in the request. Phase 0 measured up to 3.5 minutes of provisioning after a deploy; a request cannot wait that long. With JavaScript, the submit button shows its loading state during the wait. |
-| Hard deadline | 40 s from the call to the container, enforced by the host (destroy). With the start wait, one request ends after at most 60 s (inferred). | The longest tool budget is 25 s for the fetch plus 5 s for the evaluation. The 10 s margin covers the RPC. |
+| Hard deadline | 40 s from the call to the container, enforced by the host (destroy). With the start wait, one request ends after at most 60 s. When the last run of the address still ends, the request first waits for its lease, at most about 6 s more (inferred). | The longest tool budget is 25 s for the fetch plus 5 s for the evaluation. The 10 s margin covers the RPC. |
 | When does the container end? | The host answers when the tool has its outcome. The runner then sends its function counts and its CPU profile to Fallow Cloud. The host waits for that send for at most 5 s, destroys the container, and then frees the lease of the address. A run without an outcome destroys the container at once. | No visitor waits for the send. The container holds one of the 3 instances until the destroy. |
 | Endpoints | `POST /internal/tools/...`, group `tools`, excluded from the OpenAPI document | The Phoenix router has no tool API. The browser pipeline of the web Worker does not forward `/internal/`. |
 

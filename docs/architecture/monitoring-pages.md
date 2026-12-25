@@ -1,6 +1,6 @@
 # Monitoring pages and runtime
 
-Phase 7 of the Cloudflare migration.
+Status: in production. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/...` and `*.exs`) are not in this repository.
 
 This document describes the monitoring pages of the web Worker, the internal endpoints that serve them, and the runtime of monitoring in the API Worker: the alarm of each site, the queue and its consumer, and the Cron Trigger jobs. The rules of monitoring live in `packages/monitoring` ([monitoring domain](monitoring-domain.md)). The service layers of the domain (secrets, mailer, resolvers, rate limits, transport) belong to the API unit (`apps/api/src/MonitoringServices.ts`, `apps/api/src/monitoring/`).
 
@@ -67,7 +67,7 @@ The access, recovery and channel links have the token in the query (`?token=`). 
 
 The paths with the token in the path (`/email/verify/:token`, `/recovery/:token`) exchange the token in the same way. A post to such a path uses the token of the path and renders the confirmation result on the same response, as Phoenix did. Invalid links answer `404`; rate-limited confirmations answer `429`. Legacy migration posts answer `202` when accepted and `422` on field errors.
 
-Limit: the request URL of the first request holds the token. Cloudflare can record request URLs. Before cutover, redact query strings and legacy token path segments for `/:locale/monitoring/access`, `/:locale/monitoring/recovery` and `/:locale/monitoring/email/verify` in Workers Logs and in the error tracker. A token in such a log still works only until it is used or for 30 minutes (access, recovery) or 24 hours (channel).
+Limit: the request URL of the first request holds the token. Cloudflare can record request URLs. For this reason, the Website Worker keeps no invocation log and no trace ([observability](../operations/observability.md)). A token in another log still works only until it is used or for 30 minutes (access, recovery) or 24 hours (channel).
 
 ## States of the pages
 
@@ -126,7 +126,7 @@ The web Worker holds the form in memory up to the bound before it sends the file
 | `POST /internal/web/monitoring/action` | `ActionRequest` | `ActionAnswer` | 300 (`monitoring-action`); 60 for the proof check (`monitoring-proof`) |
 | `POST /internal/web/monitoring/link` | `{ kind, token, locale }` | `LinkAnswer` | 60 (`monitoring-link`) |
 | `POST /internal/web/monitoring/legacy` | `{ siteId, managementToken, email, locale }` | `LegacyAnswer` | 20 (`monitoring-legacy`) |
-| `POST /internal/web/monitoring/outcome-import?siteId=&kind=&locale=` | the raw import | `ActionAnswer` | 300 (`monitoring-action`); 30 imports per address and 10 per site (`RateLimit.check_outcome_import/2`) |
+| `POST /internal/web/monitoring/outcome-import?siteId=&kind=&locale=[&check=1]` | the raw import, or nothing for the access check | `ActionAnswer` | 300 (`monitoring-action`); 30 imports per address and 10 per site (`RateLimit.check_outcome_import/2`) |
 | `POST /internal/test/monitoring/sites/:id/due` | none | `202` | test lane only |
 | `POST /internal/test/monitoring/sites/:id/end-pause` | none | `202`, or `409` when no counted proof failure is in its pause | test lane only |
 
@@ -192,16 +192,18 @@ The scan quota allows at most 1,440 scheduled scan admissions per site in a 30-d
 
 The two Cron Triggers run 8,640 and 720 times across the deployment in a 30-day month. Their cost is shared across sites. The scan quota does not bound manual traffic, delivery fan-out, or the duration of a container run. A worst-case monthly charge needs a delivery quota, runtime limits, and the prices of the target plan.
 
-## Secrets and configuration that the cutover must create
+## Secrets and configuration
 
 Names only: `ACCESS_DIGEST_KEYS`, `MONITORING_LINK_KEYS`, `OWNERSHIP_CHALLENGE_KEY`, `WEBHOOK_SECRET_KEY`, `EVENT_SECRET_KEYS`, `RESEND_API_KEY`, `INTERNAL_API_SECRET` (web and API Worker), `PUBLIC_BASE_URL`. Resources: the queues `MonitoringJobs` and `MonitoringJobsDeadLetters`, the Durable Object classes `MonitoringSiteClock` and `OutboundRunnerHost`, the Cron Triggers `*/5 * * * *` and `17 * * * *`. Set the three test switches (`MONITORING_TEST_HOOKS=1`, `MONITORING_TEST_HTTP_BASE`, and `MONITORING_ALLOW_HTTP_WEBHOOKS=1`) only in a test lane; Worker startup refuses any of them outside a test lane.
 
 ## Conversion and cutover of the 4 monitored production sites
 
+The cutover is complete. This list is its record.
+
 1. The conversion stores the Elixir challenge of each site without a stored challenge ([monitoring domain](monitoring-domain.md), "Conversion requirements"), so the published file or record stays valid.
 2. Browser sessions are not converted: the owners sign in again. An owner with a workspace uses "Open my workspace"; an owner without one uses the legacy link on the locked page (management token) or the recovery form (new e-mail address, new proof).
 3. After the data import, send `SiteAlarm` for each of the 4 sites (or wait for the late alarm job), so each site gets its alarm. Without it, a site with a slot in the future has no alarm until the late alarm job finds it, about 20 minutes after the slot at most. The bound has three parts: the alarm jitter of the site (up to 5 minutes, `ALARM_JITTER_MS`), the late threshold (10 minutes, `OUTBOX_RESEND_AFTER_MS`) and the wait for the next fire of `*/5 * * * *` (up to 5 minutes, plus the start delay of the platform). A run of the five-minute job that sends all its messages writes one log line with the counts, for example `Monitoring sweep sent work: outbox=0 deliveries=0 waiting=0 late=1`. When a queue send fails, the run writes `Monitoring five-minute job failed` instead. The messages of the batches before the failure were sent.
-4. Turn off or redact the query strings of the link paths in the platform logs (see "E-mail links").
+4. The Website Worker keeps no invocation log and no trace, so no platform log holds the query string of a link path (see "E-mail links").
 5. Links of e-mails that Phoenix sent before the cutover use `#token=`; the pages accept them for their remaining lifetime.
 
 ## Deliberate differences from Elixir

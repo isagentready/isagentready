@@ -1,6 +1,6 @@
 # Rendering: PDF reports, OG images, the badge and the dropped browser probe
 
-Status: phase 9 of the migration plan. Date: 2026-12-02. Branch `feat/rendering`.
+Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/...` and `*.exs`) are not in this repository.
 
 This document records the decision for each output that the product renders outside a normal page, the measurements behind each decision, the code, the storage rules, the limits and the cost. The Elixir sources stay the specification of the behaviour: `Isagentready.Rendering`, `ReportGenerator`, `OgImageGenerator`, `ReportJob`, `report.html.heex`, `og_image.html.heex`, `ReportController`, `OgImageController` and `BadgeSVG`. `BrowserProbe`, `BrowserTasks` and `BrowserProxy` have no port: the owner dropped the browser probe on 2026-12-03.
 
@@ -78,7 +78,7 @@ Option 1. It keeps the layout of the Phoenix report, makes a better tagged struc
 ### Options
 
 1. **SVG plus resvg in the Worker (chosen).** `ogCardSvg` (report v3) and `ogCardV4` (report 4.0, `packages/rendering`) draw the card with fixed coordinates in a frame of 1200 by 630 units. Both use the Grade Panel layout of `og-panel.ts` (see "The OG card"). `ogPng` rasterizes it with `@resvg/resvg-wasm` 2.6.2 at twice that size, 2400 by 1260 pixels, the density of the production image. resvg gets the two DM Sans TrueType files and the Archivo ExtraBold TrueType file as bytes, and loads no system font.
-2. **Browser Rendering screenshot** of the Phoenix card HTML, as production does today.
+2. **Browser Rendering screenshot** of the Phoenix card HTML, as Phoenix did.
 3. **Satori plus resvg.** Satori turns JSX with flexbox into SVG. The card has a fixed layout, so the flexbox engine adds size and no function.
 
 ### Measurements
@@ -139,7 +139,7 @@ The journey has four steps: Get in (the access gate), Find (Access and discovery
 | Grade scale | | Five bands with a marker at the score, with an accessible label |
 | Colors | Green from the second-highest band (75), orange from the third (60), red below. The category colors are the `--color-cat-*` tokens of `packages/ui`. | The same |
 | Category that does not apply | Left out of the step value | A row with the reason, for example "the site advertises no API or MCP server" |
-| What to fix first, detailed results, panels | | Starts on Page 2 right below the score breakdown, ordered by headline points lost with numbered fix steps and verification commands; `@page` margin boxes draw running headers and pinned footers with page counts (`REPORT_TEMPLATE_VERSION` 4) |
+| What to fix first, detailed results, panels | | Starts on Page 2 right below the score breakdown, ordered by headline points lost with numbered fix steps and verification commands; `@page` margin boxes draw running headers and pinned footers with page counts |
 
 ### The OG card
 
@@ -161,7 +161,7 @@ A change of the card must raise `OG_CARD_VERSION`. The route serves a stored ima
 
 The pages without a scan use a static image for each site (`SHARE_IMAGE_PATH` in `keys.ts`, files in `apps/web/public/images`). Give a new design a new file name, because social sites cache an image by its URL.
 
-A not-measurable scan read a challenge or an error page. The PDF shows the blocker and the one remedy of the report (texts of the `scanner` catalog in the locale of the report), the homepage access facts and "Let agents in, then rescan" on the cover. Page 2 has the category rows with "Not scored" and the robots.txt groups that AI crawlers follow, as robots.txt lines (each line cleaned and bounded on its own). An older report without a blocker or a remedy gets the general texts of the rendering catalog. It has no action plan, no checkpoint tables and no panels: contract 4.0 gives no checkpoint, issue or panel entry behind a failed gate, because they describe the challenge page. `REPORT_TEMPLATE_VERSION` is 3. An incomplete scan shows "Score unavailable".
+A not-measurable scan read a challenge or an error page. The PDF shows the blocker and the one remedy of the report (texts of the `scanner` catalog in the locale of the report), the homepage access facts and "Let agents in, then rescan" on the cover. Page 2 has the category rows with "Not scored" and the robots.txt groups that AI crawlers follow, as robots.txt lines (each line cleaned and bounded on its own). An older report without a blocker or a remedy gets the general texts of the rendering catalog. It has no action plan, no checkpoint tables and no panels: contract 4.0 gives no checkpoint, issue or panel entry behind a failed gate, because they describe the challenge page. An incomplete scan shows "Score unavailable".
 
 ### Proof of 2026-12-04
 
@@ -213,7 +213,7 @@ The TypeScript stack has no probe code, no probe table and no report field with 
 - The PDF report has no browser task section, and the scan page has no browser task panel.
 - Published contracts keep their fields with an empty value, marked as deprecated: `browser_tasks` and `browser_journeys` in API v1 and contracts 2 and 3.2, and the browser fields of the outcome timeline and the benchmark snapshot. Contract 4.0 has no browser field.
 
-The Elixir probe stays until phase 12 of the migration plan, which removes it. The measurements above stay as the record of the decision.
+The measurements above stay as the record of the decision.
 
 ## Fonts
 
@@ -258,7 +258,7 @@ The maintainer chose Archivo on 2026-12-07 (plan `ui-improvements-2026-12`, item
 | `resolveReportDownload(token)` | `apps/api/src/rendering/downloads.ts` | `ReportController.download/2` |
 | `ogImage({ domain, scanId, clientIp, holder })` | `apps/api/src/rendering/og.ts` | `OgImageController.show/2`, `get_or_generate/3` |
 | `RenderGate` Durable Object | `apps/api/src/RenderGate.ts`, rules in `rendering/gate.ts` | the Oban `reports` queue limit, new |
-| `GET /og/scan/:domain` (`?scan_id=`) | API Worker, and the web route `apps/web/src/routes/og/scan/$domain.ts` | `OgImageController` |
+| `GET /og/scan/:domain` (`?scan_id=`, `?site=webmcpaudit`) | API Worker, and the web route `apps/web/src/routes/og/scan/$domain.ts` | `OgImageController` |
 | `GET /internal/reports/download` (token in the `x-report-download-token` header) | API Worker | `ReportController.download/2` |
 | `GET /:locale/reports/:token` | web route `apps/web/src/routes/$locale/reports/$token.ts` | `ReportController` route |
 
@@ -276,7 +276,7 @@ All text for people comes from `packages/i18n`. The Gettext catalogs have no tex
 | `release` | Free the slot. A defect of the render step frees the slot first. | A release of a free slot changes nothing. |
 | `complete` | `Scanning.completeReportRequest`: the report row and the completed request in one batch. | The unique index and the status condition. |
 | `fail/<reason>` | `Scanning.failReportRequest`: records `failed_at` and the fixed `failure_reason` (`no_slot`, `render_failed`, or `no_report`) when the request is still pending at the current attempt. | Writes only while `status = 'pending'`, `attempt` matches, and `failed_at IS NULL`. |
-| `notify` | Sign a token and call `ReportReadyNotifier` with the download path. | The notifier (leads unit) claims the send with `claimReportEmail`. |
+| `notify` | Call `ReportMailer.send` with the kind `ready`, which stores the mail in the Durable Object `LeadMailOutbox`. Four more attempts when the outbox is not available. | The workflow `LeadMail` (`apps/api/src/reportMail/workflow.ts`) claims the send with `claimReportEmail`. |
 
 The idempotency key is `requestId` for attempt 1 (or an omitted attempt) and `${requestId}:${attempt}` for later attempts. A second start of the same attempt is the same run. A stale run whose attempt no longer matches the row skips with `attempt_replaced`. On an unexpected workflow failure, `Effect.tapError` records `workflow_failed` on a best-effort basis.
 
@@ -303,8 +303,8 @@ When the store of an OG image fails, the route logs `OG image store failed` and 
 | Request | Cache-Control | Validation |
 | --- | --- | --- |
 | `?scan_id=<id>`: a named scan | `public, max-age=31536000, immutable` | The image of a scan never changes. |
-| No `scan_id`: the latest scan of the domain | `public, max-age=300` | `ETag: "og-v<card version>-<scan id>"`; `If-None-Match` gets `304`. |
-| No completed scan, an invalid domain, a render that runs or is over a limit | `302` to the static image of the site, `public, max-age=60` | |
+| No `scan_id`: the latest scan of the domain | `public, max-age=300` | `ETag: "og-v<card version>-<scan id>"`, or `"og-v<card version>-webmcpaudit-<scan id>"` with `site=webmcpaudit`; `If-None-Match` gets `304`. |
+| No completed scan, a newer scan that is not completed (without `scan_id`), an invalid domain, a render that runs or is over a limit | `302` to the static image of the site, `public, max-age=60` | |
 
 Named invalidation: a new completed scan of the site. The URL without `scan_id` then resolves to the new scan id, so the `ETag` changes and a cache gets the new image within 5 minutes. The scan page links the URL with `scan_id`, which never needs an invalidation.
 
@@ -345,7 +345,7 @@ What this does not cover: a PDF viewer can show a URL in the text as a link of i
 
 ### Comparison with Phoenix
 
-`packages/rendering/test/parity/oracle.exs` builds four synthetic scans in Elixir, stores them in the test database inside a rolled-back transaction, and writes the scan document, the Phoenix report HTML (`render_report_html/2`, fonts inlined as the Cloudflare backend does) and the Phoenix OG HTML. The bench rendered both sides with the same Chromium and compared (measured, one run):
+A script of the former application (`oracle.exs`) built four synthetic scans in Elixir, stored them in the test database inside a rolled-back transaction, and wrote the scan document, the Phoenix report HTML (`render_report_html/2`, fonts inlined as the Cloudflare backend does) and the Phoenix OG HTML. The bench rendered both sides with the same Chromium and compared (measured, one run):
 
 | Case | Phoenix PDF | New PDF | Words in both | Only Phoenix | Only new |
 | --- | --- | --- | --- | --- | --- |
@@ -411,11 +411,10 @@ One review read the change and the Elixir sources without these conclusions. It 
 
 | Unit | Contract |
 | --- | --- |
-| Scan page (pull request 177) | It owns `/:locale/reports/:token` (web) and `/internal/web/report-downloads/:token` (API), with the stub `ReportDownloads.resolve(token): Effect<ReportDownload>`. Fill: `resolve: (token) => resolveReportDownload(token)` from `apps/api/src/rendering/downloads.ts`, with `Scanning`, `RenderBucket` and `DownloadSecrets` from `renderServicesLayer` (`RenderServices.ts`). The exact change of the stub: `resolveReportDownload` fails with `RenderStorageFailed` on an R2 error and with `QueryError` on a D1 error; the union needs `{ state: "unavailable" }` for those, answered with `503` (the review found that a bad-link answer during an outage is wrong). When 177 merges, its web route replaces `apps/web/src/routes/$locale/reports/$token.ts` of this change, and `/internal/reports/download/:token` of `RenderRoutes.ts` goes. The result page links `/og/scan/<domain>?scan_id=<id>`: this change serves it. |
-| Site audits (pull request 175) | Its PDF export answers `503` until now. Call `printPdfOnce({ key, html })` with the key `site-audits/<run id>/<generation>.pdf` and the HTML of `toHtml(report)`, from `apps/api/src/rendering/printOnce.ts`, with `renderServicesLayer`. It serves a stored PDF at once, else takes a slot of the render gate, prints within the time limit, checks `%PDF-` and stores create-only. `RenderBusy` (a full gate or day, with `retryAfterSeconds`) maps to `503` with `Retry-After`; `RenderFailed` and `RenderStorageFailed` map to `503`. The audit HTML must load nothing: the printer fails every request of the page. |
-| Leads | Start a render after the e-mail verification: `ReportWorkflow` client from `bindReportWorkflow`, `start({ requestId })`. Send the report-ready e-mail: fill `ReportReadyNotifier.notify` (the download path is in the argument) and claim the send with `Scanning.claimReportEmail`. Until then the step logs. A lead delete removes the objects of its reports (`RenderBucket.remove`). |
+| Scan page | It owns `/:locale/reports/:token` (web). The web route calls `GET /internal/reports/download` of `RenderRoutes.ts`, which calls `resolveReportDownload` (`apps/api/src/rendering/downloads.ts`). A storage or a database error gives `503`. The result page links `/og/scan/<domain>?scan_id=<id>`. |
+| Site audits | The PDF export calls `printPdfOnce({ key, html })` with the key `site-audits/<run id>/<generation>.pdf` and the HTML of `toHtml(report)`, from `apps/api/src/rendering/printOnce.ts`, with `renderServicesLayer`. It serves a stored PDF at once, else takes a slot of the render gate, prints within the time limit, checks `%PDF-` and stores create-only. `RenderBusy` (a full gate or day, with `retryAfterSeconds`) maps to `503` with `Retry-After`; `RenderFailed` and `RenderStorageFailed` map to `503`. The audit HTML must load nothing: the printer fails every request of the page. |
+| Leads | The e-mail verification starts the report workflow. The workflow `LeadMail` signs the download token, claims the send with `Scanning.claimReportEmail` and sends the report-ready e-mail. A lead delete removes the objects of its reports (`RenderBucket.remove`). |
 | API | The renders read a stored scan with `loadStoredScan` and build the report with `projectionBuilder` (`apps/api/src/reports/builder.ts`): no benchmark rates, so a retry gives the same report. |
-| ETL | Copy the converted PDFs from Tigris to R2 under the same keys (`reports/<date>/<id>.pdf`), and add the `sha256` metadata. |
 | Scan pipeline | A new fixture site `hostile.fixture.test` in `apps/scan-runner/src/fixtures/fixtureSites.ts`. |
 
 New resources and bindings: the Browser Rendering binding `BROWSER` on the API Worker, the Durable Object `RenderGate`, the workflow `Report`. New configuration: `REPORT_DOWNLOAD_SECRETS` (secret), `REPORT_RENDER_CAPACITY`, `REPORT_RENDERS_PER_DAY`, `REPORT_GATE_POLL_MS`, and the lane-only `RENDERING_TEST_HOOKS` and `RENDERING_TEST_FAIL_FIRST_PRINT`. New routes: `GET /og/scan/:domain` and `GET /internal/reports/download` (token in the `x-report-download-token` header) on the API Worker; the test routes `/internal/test/report-requests…` exist only in a test stage with `RENDERING_TEST_HOOKS=1`.

@@ -10,7 +10,7 @@ Architecture, feature specifications, development guides, and operations documen
 - [Methodology 2027-01](architecture/methodology-2027-01.md)
 - [Monitoring domain](architecture/monitoring-domain.md)
 - [Monitoring pages](architecture/monitoring-pages.md)
-- [Page scans (planned)](architecture/page-scans.md)
+- [Page scans (behind a flag)](architecture/page-scans.md)
 - [Product domains](architecture/product-domains.md)
 - [Public report and result contract](architecture/public-report.md)
 - [Rankings and compare pages](architecture/rankings-pages.md)

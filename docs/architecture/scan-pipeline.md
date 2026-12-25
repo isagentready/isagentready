@@ -1,10 +1,10 @@
 # Scan pipeline on Cloudflare
 
-Status: phase 6 of the migration plan. Date: 2026-12-02.
+Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/...` and `*.exs`) are not in this repository.
 
-This document describes how a scan runs on Cloudflare: from the API call to the stored document and the live progress. It replaces the Oban `ScanJob`, `StaleScanCleanupJob`, the scan part of `RateLimit` and the PubSub progress of the LiveView. The Elixir sources stay the specification of the behavior.
+This document describes how a scan runs on Cloudflare: from the API call to the stored document and the live progress. It replaces the Oban `ScanJob`, `StaleScanCleanupJob`, the scan part of `RateLimit` and the PubSub progress of the LiveView. The Elixir sources were the specification of the behavior.
 
-Page scans are a planned second scan stream with their own tables. They are not available yet. [Page scans](page-scans.md) describes the design.
+Page scans are a second scan stream with their own tables. They exist only with the flag `PAGE_SCANS_ENABLED`, which is off by default. They are not available to the public. [Page scans](page-scans.md) describes the design.
 
 Labels: "measured" is a number from a run that this document describes. "Inferred" follows from measured numbers or from the code. "Guess" has no measurement.
 
@@ -12,10 +12,10 @@ Labels: "measured" is a number from a run that this document describes. "Inferre
 
 | Part | Where | Replaces |
 | --- | --- | --- |
-| Scan API (`POST /api/v1/scan`, `GET /api/v1/scan/{domain}`, `POST /api/v1/scans/{id}/cancel`) | `apps/api/src/http/ScanApi.ts`, `scanHandlers.ts` | `Api.V1.ScanController` |
+| Scan API (`POST /api/v1/scan`, `GET /api/v1/scan/{domain}`, `POST /api/v1/scans/{id}/cancel`) | `apps/api/src/http/groups/ScanApi.ts`, `apps/api/src/http/handlers/scanHandlers.ts` | `Api.V1.ScanController` |
 | Initiation: plan, quota, one D1 batch, workflow start | `apps/api/src/scans/initiation.ts` | `Scanning.initiate_scans/3` |
 | Scan quota: one Durable Object per bucket | `apps/api/src/ScanQuotaCounter.ts`, `scans/quotaCounter.ts`, `scans/quota.ts` | `RateLimit` scan buckets, `scan_rate_limits` |
-| Initiation of a page scan. No public route calls it yet. | `apps/api/src/scans/pageInitiation.ts` | (new) |
+| Initiation of a page scan. With the flag, `POST /api/v2/page-scans`, the web form and the MCP tool `scan_page` call it. | `apps/api/src/scans/pageInitiation.ts` | (new) |
 | The reads and the writes of a site scan and of a page scan | `apps/api/src/scans/lifecycle.ts`, `pageLifecycle.ts` | (new) |
 | Burst limit per client address | Rate Limiting binding in `apps/api/src/ApiRuntime.ts` | `RateLimiter` plug (approximate) |
 | Scan workflow (`effect/workflow` on `NativeEngine`) | `apps/api/src/scans/pipeline.ts`, `ScanWorkflowLive.ts` | `ScanJob` |
@@ -112,7 +112,7 @@ The step result of a Cloudflare workflow has a size limit of 1 MiB. A scan docum
 | No answer of the scanner queue at a question for a slot | scanner queue object | Two more tries 1 s apart on a new stub, at most 1 minute. This limit is longer than the 35 s for which the stub of Alchemy tries again during a deployment. Then: `fail` ("The scanner is busy. Try again later."). The scan does not start an attempt without a slot. | No equivalent. |
 | No container ready (`RunnerNotReady`) | start or port wait | Progress `starting`, a durable sleep of 15 s, try again. Not an attempt. After 40 tries: `fail`. | No equivalent. |
 | Container crash (`RunnerCrashed`) | stream error after progress | One attempt. After 3 attempts: `fail` ("Scan failed: ..."). | `max_attempts: 3` |
-| Out of memory (`RunnerOutOfMemory`): exit 134 (V8 heap abort at the heap limit of 256 MB) or 137 (kill at the memory of the instance) | stream error, then the exit of the container | One attempt. After 3 attempts: `fail` ("The page needs more memory than a scan may use, so it cannot be scanned."). | `max_attempts: 3` |
+| Out of memory (`RunnerOutOfMemory`): exit 134 or 139 (V8 heap abort at the heap limit of 256 MB), exit 137 (kill at the memory of the instance), or the platform error "ran out of memory" without an exit code | stream error, then the exit of the container | One attempt. After 3 attempts: `fail` ("The page needs more memory than a scan may use, so it cannot be scanned."). | `max_attempts: 3` |
 | Deadline (`DeadlineExceeded`) | runner host | One attempt. After 3 attempts: `fail` ("The scan took too long and was stopped. Try again later."). | Job timeout of 150 s, then a retry |
 | D1 or R2 error | data layer | The step runs again after 2, 4, 8 and 16 s. Then the workflow fails, and the cron sweep fails the scan. | Oban retry |
 | Cancel | Worker | The next step finds the scan not running and stops. The runner host destroys the container. | `Oban.cancel_all_jobs/1` |
@@ -213,6 +213,8 @@ No endpoint starts work without a limit, and no endpoint reaches the runner dire
 | Endpoint | Starts work | Guard |
 | --- | --- | --- |
 | `POST /api/v1/scan` | A scan (workflow, container) | URL check, burst limit, hourly quota, dedupe per website, cooldown |
+| `POST /internal/web/scans`, MCP `scan_website` and `compare_websites`, A2A | The same scans | The same initiation, burst limit and quota. The internal endpoint also needs `INTERNAL_API_SECRET`. |
+| `POST /api/v2/page-scans`, `POST /internal/web/page-scans`, MCP `scan_page` (only with `PAGE_SCANS_ENABLED`) | A page scan | See [page scans](page-scans.md#abuse-limits) |
 | `GET /api/v1/scan/{domain}` | No | Read only |
 | `POST /api/v1/scans/{id}/cancel` | Stops a container | The cancel token of the scan (`Authorization: Bearer`), burst limit |
 | `GET /api/v1/scans/{id}/progress` | No (a hibernating socket) | The scan must exist in D1. Burst limit. |
@@ -252,7 +254,7 @@ The job reads the candidates in pages of 100, oldest change first, up to 20 page
 | Scoring | `Scanner.scan/2` scores with the methodology registry | The runner scores with `scoreRun` of `packages/scanner` | Same score, grade, profiles, score components and checkpoint metadata for an Elixir version. A checker that fails makes its category unavailable: the scan then has no overall score and no grade, as in Elixir. New scans use methodology `2027-01` (`current-version.ts`): its headline, outcome and profiles come from `headline-scoring.ts`. |
 | Ranking projection | `PublicReport.canonical_scan_projection` | `rankingProjection` from the document, as `ranking_projection/1` gives it for a scan of the current methodology without a public snapshot | A scan without an overall score does not reach the ranking (the D1 triggers skip it). The public report unit adds the snapshot case. From methodology `2027-01` (docs/architecture/methodology-2027-01.md) the projection ranks only a scored scan of the current version, and migration 0013 excludes a website if its latest completed scan has another version or has no ranking score (decision D5). |
 | Industry category | `WebsiteClassifier` in the scan | The same classifier in the runner; the `complete` step sets the category of a website without one | Same |
-| Report of a completed scan in API v1 | legacy fields merged with `PublicReport.build_v3/3` | legacy fields; the public report unit adds the v3 fields | Fewer fields until then |
+| Report of a completed scan in API v1 | legacy fields merged with `PublicReport.build_v3/3` | legacy fields merged with the v3 report (`buildV1` of `packages/report`) | Same |
 | Browser task scheduling | after completion | none | The owner dropped the browser probe on 2026-12-03 |
 | Cancel | internal only | owner endpoint with a token | New |
 
@@ -260,9 +262,8 @@ The job reads the candidates in pages of 100, oldest change first, up to 20 page
 
 | Limit | Effect | Why it stays | Next step |
 | --- | --- | --- | --- |
-| A cancel during a question to the queue | When a cancel frees the place of a scan between the D1 read and the question of its admit step, the question puts the scan back. The entry leaves the queue after 90 s without a question, and it holds back the scans behind it until then. A run that fails with a D1 or R2 error after its retries keeps its slot until the lease ends (405 s). | Both cases are rare and end by themselves. | A release in the cron job for each scan that it fails. |
+| A cancel during a question to the queue | When a cancel frees the place of a scan between the D1 read and the question of its admit step, the question puts the scan back. The entry leaves the queue after 90 s without a question, and it holds back the scans behind it until then. | The case is rare and ends by itself. | None |
 | One queue for all scan sources | A burst of monitor or benchmark scans can fill the queue in front of a visitor. | The Elixir queue had the same order. | Give visitor scans priority when the monitor unit moves. |
-| `RateLimit-*` headers | A `429` of the scan API has `Retry-After` and `retry_after`, but not the `RateLimit-Policy` and `RateLimit-*` headers of `RateLimiter.put_rate_limit_headers/3`. | The API rate limit for all endpoints belongs to the API unit. | Add the headers with the API-wide limit. |
 
 ## Measurements
 
@@ -329,7 +330,7 @@ Six scans at the same time on 4 instances: four started at once, two waited abou
 
 ## Stack lane
 
-`pnpm test:stack` deploys `alchemy.run.ts` in local `workerd` and Docker and runs `test/stack/scan.test.ts`:
+`pnpm test:stack` deploys `alchemy.run.ts` in local `workerd` and Docker and runs `test/stack/scan.test.ts` and `test/stack/scan-resilience.test.ts`. The second file has the tests of the start gate, `broken.fixture.test`, `heap.fixture.test` and `block.fixture.test`:
 
 | Test | Proves |
 | --- | --- |
@@ -342,9 +343,17 @@ Six scans at the same time on 4 instances: four started at once, two waited abou
 | Proof endpoints | `/probes`, `/egress` and `/probe-runs` give `404` |
 | Three `paced-<n>.fixture.test` scans with one slot | The scanner queue: the progress shows positions 1 and 2, and each scan completes |
 | `broken.fixture.test` | A checker that fails makes its category unavailable: the scan completes without an overall score and a grade, so the ranking skips it |
+| `heap.fixture.test` | The container starts with the heap limit of the runner |
 | `block.fixture.test` | A checker that blocks the thread past the deadline: the host destroys the container (Docker shows none of its containers after the failure), the scan fails as a timeout, and a next scan completes |
 
-The lane sets `SCAN_RUNNER_CAPACITY=1`, so the scanner queue has one slot. With `SCAN_RUNNER_FIXTURES=1` the container also installs two test hooks (`apps/scan-runner/src/fixtures/testHooks.ts`): a scan of `block.fixture.test` blocks the thread for 10 minutes in synchronous code before the first checker, and on `broken.fixture.test` the security checker fails. The container answers the `*.fixture.test` sites in memory (`apps/scan-runner/src/fixtures`). The resolver gives 127.0.0.1 for a fixture host and NXDOMAIN for any other host, the policy trusts only 127.0.0.1, and an in-memory HTTP client replaces the socket. The address policy, the redirects and the limits of the transport still run. A loopback server in the container does not work: in local `workerd` an egress proxy (`proxy-everything`) takes each outbound connection of the container. The runner unit tests serve the same sites over real TCP on the test machine. No test scans a third-party site.
+The lane sets `SCAN_RUNNER_CAPACITY=1`, so the scanner queue has one slot. With `SCAN_RUNNER_FIXTURES=1` the container also installs five test hooks (`apps/scan-runner/src/fixtures/testHooks.ts`):
+
+- `block.fixture.test`: the scan blocks the thread for 10 minutes in synchronous code before the first checker.
+- `broken.fixture.test`: the security checker fails.
+- `heap.fixture.test`: the security checker reports the heap limit of the process.
+- `oom-heap.fixture.test` and `oom-instance.fixture.test`: the first checker uses all memory of the V8 heap or of the instance. The local lane does not run these two. They are for a test stage on Cloudflare.
+
+The container answers the `*.fixture.test` sites in memory (`apps/scan-runner/src/fixtures`). The resolver gives 127.0.0.1 for a fixture host and NXDOMAIN for any other host, the policy trusts only 127.0.0.1, and an in-memory HTTP client replaces the socket. The address policy, the redirects and the limits of the transport still run. A loopback server in the container does not work: in local `workerd` an egress proxy (`proxy-everything`) takes each outbound connection of the container. The runner unit tests serve the same sites over real TCP on the test machine. No test scans a third-party site.
 
 `test/stack/page-scan.test.ts` runs a page scan to each end (completed, not measurable, failed, deadline, canceled), and a page scan next to a site scan of the same host.
 

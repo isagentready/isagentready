@@ -1,6 +1,6 @@
 # Product domains in TypeScript
 
-Status: phase 8 of the migration plan. Date: 2026-12-02.
+Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/...` and `*.exs`) are not in this repository.
 
 This document describes the domain logic of six product areas. Each area is one package. The Worker endpoints, the workflows and the pages call these packages. They do not repeat a rule of a package.
 
@@ -95,7 +95,7 @@ A pure evaluation runs in steps and checks one deadline on the Effect `Clock` be
 ### Open questions
 
 1. Answered: the page shows the reason codes with two messages of the `web` domain of `packages/i18n` ("unexpected character", "unexpected end of input"). The Elixir page showed the English parser text in both locales.
-2. The scan URL format rule (`validate_scan_url_format/1`) has two copies: `isScanUrlFormat` here and `scanTarget` in `apps/api`. One package should own it. See `SHARED-NEEDS.md`.
+2. The scan URL format rule (`validate_scan_url_format/1`) has two copies: `isScanUrlFormat` here and `scanTarget` in `apps/api`. One package should own it.
 
 ## Site audits (`packages/site-audits`)
 
@@ -150,7 +150,7 @@ Every owner action proves the owner: the token gives an owner hash, and the data
 ### Deliberate differences from Elixir
 
 - **Durable crawl.** Elixir ran an audit in one job and kept the crawl in memory. The port runs one page per workflow step and stores the step in D1 (`0008_site_audit_crawl.sql`). A restart continues at the last stored step.
-- **Response cache.** Elixir cached responses for the whole audit. The port caches them for one page step, because a step cannot share memory with the next step. The robots rules come from the crawl state, so a page does not read robots.txt again.
+- **Response cache.** Elixir cached responses for the whole audit. The port caches them for the whole run in the memory of the audit container (`AuditFetcher.ts`), with a limit on the entries and on the bytes. A new container starts with an empty cache. The robots rules come from the crawl state, so a page does not read robots.txt again.
 - **Compact pages.** Elixir stored the raw scan of each page in the report. A report of 500 raw scans is about 190 MB, more than a Worker can hold. A page of the report keeps its scores, its categories and its checkpoints; only a failed or partial checkpoint keeps its repair text.
 - **Webhook secrets.** The check accepts a list of endpoint secrets, so a secret can rotate.
 - **Access links.** Elixir signed a link with the Phoenix secret of the whole application. The port signs it with its own key ring (`SITE_AUDIT_ACCESS_KEYS`), with key identifiers for rotation.
@@ -163,7 +163,7 @@ Every owner action proves the owner: the token gives an owner hash, and the data
 
 ### Open questions
 
-1. Access links and owner sessions of Elixir stop to work at the cutover, because the new stack does not use the Phoenix secret. Owners can open their orders again only with a new link. A read-only check of the old Phoenix tokens during one year is possible, but it needs the Phoenix secret in the new stack.
+1. Closed: access links and owner sessions of Elixir do not work after the cutover, because the new stack does not use the Phoenix secret. Owners can open their orders again only with a new link.
 2. The order page shows the English failure message of a run (`failureMessage`), as Elixir did. The page can map the reason to a message of `packages/i18n` in place of the stored text.
 
 ## Benchmarks (`packages/benchmarks`)
@@ -206,9 +206,9 @@ The API Worker wires this runtime in `apps/api/src/BenchmarksOutcomesRuntime.ts`
 
 ### Reference comparisons
 
-- `test/reference/analyzer.exs` writes the answers of the Elixir analyzer for 300 generated waves and 600 snapshot pairs. `analyze` and `comparable` give the same answers (measured), except the browser probe difference below.
-- `test/reference/cli.exs` writes the answers of the argument parsing of the two Mix tasks for 99 create and 28 publish argument lists. The parsing gives the same answers (measured). The lists include each month length, leap years, offsets, values that start with `-`, and `--`.
-- Both scripts run in the Elixir container, as their headers show. They use no production data.
+- `analyzer.exs` of the former application wrote the answers of the Elixir analyzer for 300 generated waves and 600 snapshot pairs. `analyze` and `comparable` give the same answers (measured), except the browser probe difference below.
+- `cli.exs` of the former application wrote the answers of the argument parsing of the two Mix tasks for 99 create and 28 publish argument lists. The parsing gives the same answers (measured). The lists include each month length, leap years, offsets, values that start with `-`, and `--`.
+- Both scripts ran in the Elixir container. They used no production data.
 
 ### Deliberate differences from Elixir
 
@@ -397,7 +397,7 @@ It reports source or methodology mismatches. It makes no causal claim.
 
 ## Discoverability (`packages/discoverability`)
 
-The owner of a verified site imports observations of external AI search tools: did a tool find the site for a probe, at which position, and with which citation. The owner runs the probes with an own provider key, for example with the probe runner `priv/static/tools/discoverability-probe.mjs`. The evidence is experimental. It never changes a score and never supports a causal claim.
+The owner of a verified site imports observations of external AI search tools: did a tool find the site for a probe, at which position, and with which citation. The owner runs the probes with an own provider key, for example with the probe runner `apps/web/public/tools/discoverability-probe.mjs`. The evidence is experimental. It never changes a score and never supports a causal claim.
 
 ### Functions
 
@@ -435,7 +435,7 @@ The area has no Oban job.
 
 ### Reference comparisons
 
-The scripts in `packages/discoverability/test/reference/` run the Elixir code in its container on generated, synthetic input. They use no production data. `payload.exs` loads the module source with the private functions made public, so it runs the real checks without a database.
+The scripts of the former application ran the Elixir code in its container on generated, synthetic input. They used no production data. `payload.exs` loaded the module source with the private functions made public, so it ran the real checks without a database.
 
 | Script | Compares | Cases | Result |
 | --- | --- | --- | --- |
@@ -465,7 +465,7 @@ The review ran 386 more edge payloads and 10 984 more floats through both sides.
 | --- | --- |
 | `import_test.exs` (8) | `test/imports.test.ts` |
 | `probe_runner_payload_test.exs` (1) | `test/imports.test.ts`, with the fixture of the runner test |
-| `probe_sets_test.exs` (2) | `test/probe-sets.test.ts` (from the API unit). `test/imports.test.ts` also checks the manifest against `assets/scripts/fixtures/discoverability_probe_set.json`. |
+| `probe_sets_test.exs` (2) | `test/probe-sets.test.ts` (from the API unit). |
 | `schema_test.exs` (2) | The tenant check is in `test/imports.test.ts`. The immutability check is in `test/regression-review.test.ts`: the triggers of `0002_triggers.sql` refuse an update, as the PostgreSQL triggers did. |
 
 ### Mutation sample
@@ -487,7 +487,7 @@ An independent review read the diff and the Elixir sources. Each finding was rep
 
 ### Open questions
 
-1. **Probe runner.** The web app must serve `tools/discoverability-probe.mjs` after the cutover. The pages unit owns that route.
+1. **Probe runner.** Closed: the web app serves `/tools/discoverability-probe.mjs` from `apps/web/public`.
 
 ## Leads
 
@@ -529,4 +529,4 @@ Each report delivery reserves the request with its fixed issuance time. A retry 
 - The Worker uses the request locale in verification and results links.
 - A queue message cannot select the recipient address or supply a report URL.
 - The provider receives identical bytes and the same key after a retry, including after signing key rotation.
-- The conversion excludes Oban jobs. Elixir handles its old lead-only jobs before cutover. New jobs always name the durable request.
+- The conversion excluded Oban jobs. Elixir handled its old lead-only jobs before the cutover. New jobs always name the durable request.

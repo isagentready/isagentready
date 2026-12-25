@@ -1,6 +1,6 @@
 # Site audit pages, workflow and webhook
 
-Status: phase 8 of the migration plan. Date: 2026-12-02.
+Status: in production. First version: 2026-12-02. "Phoenix", "Elixir" and "Oban" name the former application and its parts. Its files (for example `lib/...` and `*.exs`) are not in this repository.
 
 This document describes the part of the site audits above the domain package (`packages/site-audits`, see [product domains](product-domains.md#site-audits-packagessite-audits)): the pages, the endpoints, the audit workflow, the audit runner and the Stripe webhook. The Elixir sources stay the specification of the behaviour: `SiteAuditLive`, `SiteAuditController`, `SiteAuditWebhookController`, `SiteAuditBodyReader`, `SiteAuditSession` and the `audits` queue.
 
@@ -197,7 +197,7 @@ Secret rotation: `SITE_AUDIT_STRIPE_WEBHOOK_SECRET` takes a comma-separated list
 
 Checkout: `stripeCheckoutLayer` of the domain package calls `POST https://api.stripe.com/v1/checkout/sessions` with `fetch` (`FetchHttpClient`), the idempotency key `site-audit-<order id>`, the price from the plan configuration, and decodes the answer with `Schema`. The project uses no Stripe SDK.
 
-## Configuration that the cutover creates
+## Configuration
 
 Names only. Alchemy binds each value that the Worker reads in its init phase; a secret becomes a secret binding.
 
@@ -215,14 +215,11 @@ Names only. Alchemy binds each value that the Worker reads in its init phase; a 
 
 Stack resources that this change adds: the container `AuditRunner` (one instance), the Durable Object class `AuditRunnerHost`, the workflow `SiteAudit`, the Cron Trigger `*/5 * * * *`, and the object `audits` of the existing admission class. The reports use the existing R2 bucket of the scan documents under the prefix `site-audits/`.
 
-### The API Worker at the cutover
+### Internal endpoints of the API Worker
 
-The API Worker has a public `workers.dev` URL today (the stack lane uses it). The web Worker reaches it through the service binding, and only `/api/*`, `/a2a/*`, `/mcp` and the agent files need a public route. Whether the cutover keeps a public route or only the binding, the internal endpoints are safe: the Worker answers `/internal/*` (the site audits and the free tools) only with the header `x-internal-secret` that holds `INTERNAL_API_SECRET`, compared in constant time on the decoded path. Any other request gets the 404 of an unknown path. Without a configured secret, no internal request passes. The guard sits in the dispatch of `apps/api/src/ApiRuntime.ts` in front of the frame (`http/frame/internal.ts`).
+The web Worker reaches the API Worker through the service binding, and only `/api/*`, `/a2a/*`, `/mcp` and the agent files need a public route. The internal endpoints are also safe on a public route: the Worker answers `/internal/*` (the site audits and the free tools) only with the header `x-internal-secret` that holds `INTERNAL_API_SECRET`, compared in constant time on the decoded path. Any other request gets the 404 of an unknown path. Without a configured secret, no internal request passes. The guard sits in the dispatch of `apps/api/src/ApiRuntime.ts` in front of the frame (`http/frame/internal.ts`).
 
-The cutover must also:
-
-- turn off the invocation logs of the web Worker, or redact the query of `/:locale/audits/access`, so a link token does not stay in a platform log (the token is single-use and lives 24 hours, so this is a second line of defense);
-- set `INTERNAL_API_SECRET` for both Workers.
+The Website Worker keeps no invocation log and no trace, so a link token of `/:locale/audits/access` does not stay in a platform log ([observability](../operations/observability.md)). The token is single-use and lives 24 hours, so this is a second line of defense.
 
 The test lanes also read `SITE_AUDIT_STRIPE_API_BASE` (a fake Stripe API) and let the fixture hosts pass the destination check. Both need `ALCHEMY_TEST_STAGE`; a deploy without it refuses `SITE_AUDIT_STRIPE_API_BASE`. The lane also shortens `AUDIT_STEP_DEADLINE_MS`, `AUDIT_QUEUE_POLL_MS`, `AUDIT_NOT_READY_DELAY_MS` and `AUDIT_MIN_INTERVAL_MS`.
 
@@ -270,11 +267,11 @@ One independent review read the diff and the Elixir sources. Each finding was re
 
 Not changed, with the reason:
 
-- The internal endpoints were reachable on the URL of the API Worker. Fixed after the review: they need the shared secret of the web Worker (see "The API Worker at the cutover").
+- The internal endpoints were reachable on the URL of the API Worker. Fixed after the review: they need the shared secret of the web Worker (see "Internal endpoints of the API Worker").
 - The order endpoints have no hourly limit per address. A read costs one D1 batch and needs a valid token to return data. A limit would also limit the poll of a visitor with more than one tab.
 
 ## Open questions
 
 1. The access link now lives 24 hours (ruling of the coordinator). An agency that hands the link to a client must send it within that day. A longer life with the same single exchange is a product choice.
-2. The old access links and owner sessions of Phoenix stop to work at the cutover (see [product domains](product-domains.md)).
+2. The old access links and owner sessions of Phoenix do not work after the cutover (see [product domains](product-domains.md)).
 3. One audit slot (as the Elixir `audits` queue) makes a second buyer wait for up to an hour. The page shows the place in the queue. `AUDIT_CAPACITY` can raise the slots up to the audit runner instances.

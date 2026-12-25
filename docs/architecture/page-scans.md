@@ -1,10 +1,10 @@
 # Page scans
 
-Status: planned. Page scans are not available yet. Date: 2026-12-22. Issue: #34.
+Status: built behind the flag `PAGE_SCANS_ENABLED`, which is off by default. Page scans are not available to the public. Date of the design: 2026-12-22. Issue: #34.
 
 This document describes the design of a page scan. A page scan is a scan of one URL with a path, for example a documentation section of a site.
 
-We plan to build the complete feature behind the flag `PAGE_SCANS_ENABLED`. The flag stays off in production until the design is final. Two parts are proposals, and they are not final until the maintainer agrees:
+The REST endpoints, the MCP tools, the page and the forms of the web app exist behind the flag. The CLI, the npm package and the public page score do not exist yet. The flag stays off in production until the design is final. Two parts are proposals, and they are not final until the maintainer agrees:
 
 - the scope of each checkpoint (section "Checkpoint scopes");
 - the page score rule (section "The page score").
