@@ -1,5 +1,7 @@
 # Security Checker Specification
 
+> **Historical note:** This document describes the superseded Elixir security checker. For the current `2027-01` TypeScript scanner specification, see [docs/architecture/methodology-2027-01.md](../architecture/methodology-2027-01.md).
+
 > Categorie 5: Security & Trust (15%). Checkt of de site voldoet aan de security baseline die AI agent protocollen vereisen. HTTPS is verplicht voor alle grote agent standards.
 
 ## Module

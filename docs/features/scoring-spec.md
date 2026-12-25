@@ -1,5 +1,7 @@
 # Scoring Specification
 
+> **Historical note:** This document describes the superseded Elixir scoring engine. For the current `2027-01` TypeScript methodology and scoring rules, see [docs/architecture/methodology-2027-01.md](../architecture/methodology-2027-01.md).
+
 > Berekent gewogen scores, score kleuren, en letter grades op basis van checker resultaten. Pure functies zonder side effects.
 
 ## Module

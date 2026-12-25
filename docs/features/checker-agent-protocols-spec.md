@@ -1,5 +1,7 @@
 # Agent Protocols Checker Contract
 
+> **Historical note:** This document describes the superseded Elixir agent protocols checker. For the current `2027-01` TypeScript scanner specification, see [docs/architecture/methodology-2027-01.md](../architecture/methodology-2027-01.md).
+
 Category 4 contributes 15% of the stable-core overall score when applicable surfaces are detected. `AgentProtocolChecker` is the public façade. It accepts the page URL, HTML, headers, and an optional injected fetcher, then returns one category result with the registered protocol checkpoints.
 
 ## Architecture

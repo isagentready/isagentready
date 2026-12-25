@@ -1,5 +1,7 @@
 # Semantics Checker Specification
 
+> **Historical note:** This document describes the superseded Elixir semantics checker. For the current `2027-01` TypeScript scanner specification, see [docs/architecture/methodology-2027-01.md](../architecture/methodology-2027-01.md).
+
 > Categorie 3: Content & Semantics (20%). Checkt de semantische signalen in de opgehaalde HTML. Algemene browseragents kunnen de DOM, accessibility tree en screenshots combineren. De accessibility-checks zijn vooral relevant voor compatibele en snapshot-afhankelijke browseragents.
 
 ## Module

@@ -1,5 +1,7 @@
 # Checker Behaviour Specification
 
+> **Historical note:** This document describes the superseded Elixir checker behaviour. For the current `2027-01` TypeScript scanner specification, see [docs/architecture/methodology-2027-01.md](../architecture/methodology-2027-01.md).
+
 > Gedeelde behaviour die alle 5 checkers implementeren. Definieert het contract tussen de Scanner orchestrator en individuele checkers.
 
 ## Module

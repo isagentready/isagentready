@@ -1,22 +1,20 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import { currentMethodologyVersion } from "@isagentready/scanner/current-version";
 import { checkpointIndex202701, indexEnd, indexStart } from "../scripts/checkpoint-index.ts";
 import { SHARE_IMAGE_PATH } from "@isagentready/rendering/keys";
-import { ownedFiles, phoenixFiles, shareImages, staticFiles } from "../scripts/static-files.ts";
+import { ownedFiles, shareImages, staticFiles } from "../scripts/static-files.ts";
 
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 
 describe("static files", () => {
-  const isPublicExport = existsSync(join(root, ".public-export"));
-
-  it.skipIf(isPublicExport).each(phoenixFiles)("%s equals the Phoenix file", (file) => {
-    const copy = readFileSync(join(root, "apps/web/public", file));
-    const source = readFileSync(join(root, "priv/static", file));
-    expect(copy.equals(source)).toBe(true);
+  it.each(staticFiles)("%s exists and is non-empty under apps/web/public", (file) => {
+    const stats = statSync(join(root, "apps/web/public", file));
+    expect(stats.isFile()).toBe(true);
+    expect(stats.size).toBeGreaterThan(0);
   });
 
   it.each(ownedFiles)("%s describes the methodology of new scans", (file) => {
@@ -48,8 +46,8 @@ describe("static files", () => {
     });
   });
 
-  // A copy that Git ignores exists only in the checkout that ran the sync script.
-  it("keeps no copy out of Git", () => {
+  // A file that Git ignores exists only in the local checkout.
+  it("keeps no static file out of Git", () => {
     const result = spawnSync(
       "git",
       ["check-ignore", "--no-index", ...staticFiles.map((file) => `apps/web/public/${file}`)],

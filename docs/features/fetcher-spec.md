@@ -1,5 +1,7 @@
 # Fetcher Specification
 
+> **Note:** The Elixir module names in this document are historical. The destination, redirect, and response limit policy still defines the boundary that `lib/outbound-transport` implements (see [docs/development/outbound-transport.md](../development/outbound-transport.md)).
+
 The scanner and favicon proxy share one outbound HTTP security boundary. The
 boundary accepts attacker-controlled URLs, so validation and connection setup
 must remain inseparable.

@@ -1,5 +1,7 @@
 # Scanner Orchestrator Contract
 
+> **Historical note:** This document describes the superseded Elixir scanner orchestrator. For the current `2027-01` TypeScript scanner and pipeline, see [docs/architecture/methodology-2027-01.md](../architecture/methodology-2027-01.md) and [docs/architecture/scan-pipeline.md](../architecture/scan-pipeline.md).
+
 The scan lifecycle is divided between `Scanning`, `ScanJob`, and `Scanner`. Each layer has one authority and terminal transitions are atomic.
 
 ## Initiation

@@ -44,10 +44,6 @@
         "patterns": ["tools/**"]
       },
       {
-        "name": "test-lanes",
-        "patterns": ["test/replay/**", "test/selfscan/**"]
-      },
-      {
         "name": "config",
         "patterns": ["**/vite.config.ts"]
       },
@@ -194,10 +190,6 @@
           "scan-page",
           "design-tokens"
         ]
-      },
-      {
-        "from": "test-lanes",
-        "allow": ["stack-tests", "app-code", "scanner", "lib"]
       },
       {
         "from": "tools",
