@@ -14,7 +14,7 @@ All versions are exact. The catalog in `pnpm-workspace.yaml` pins the shared ver
 | `effect`, `@effect/platform-*`, `@effect/vitest`, `@effect/sql-d1` | 4.2.0 | A pnpm override sets `@effect/sql-d1`, which Alchemy depends on |
 | `@effect/tsgo` | 0.74.1 | Supports tsrs `7.1.0-beta.tsrs4` and oxlint 1.94.0 |
 | `alchemy`, `@alchemy.run/*` | 2.0.0-beta.87 | |
-| `fallow` | 3.52.0 | |
+| `fallow` | 4.0.1 | |
 | `@tanstack/react-start` | 1.170.0 | |
 | `react`, `react-dom` | 19.3.1 | |
 | `storybook`, `@storybook/react-vite` | 11.0.0 | `packages/ui`. Builds on the Vite of Vite+ |
@@ -89,14 +89,14 @@ A test that needs a DOM sets `// @vitest-environment happy-dom` at the top of th
 
 ### Boundary rules
 
-`.fallowrc.json` defines the zones. `tooling/fallow/architecture.jsonc` defines the import bans. Each zone covers all the files of its folder, not only `src/`. A file in `packages/scanner/internal/` is therefore in the zone `scanner`. A file belongs to the first zone that matches it. The three tool zones come first, so they also hold the `vite.config.ts` files in their folders: `tools` (`tools/benchmarks`), `deploy-tool` (`tools/deploy`) and `other-tools` (the rest of `tools/`). The next zone, `config`, holds the other `vite.config.ts` files and has no rule.
+`.fallowrc.json` defines the zones. `tooling/fallow/architecture.jsonc` defines the import bans. Each zone covers all the files of its folder, not only `src/`. A file in `packages/scanner/internal/` is therefore in the zone `scanner`. A file belongs to the first zone that matches it. The three tool zones come first, so they also hold the `vite.config.ts` files in their folders: `tools` (`tools/benchmarks`), `deploy-tool` (`tools/deploy`) and `other-tools` (the rest of `tools/`). The next zone, `config`, holds the other `vite.config.ts` files and `commitlint.config.mjs` and has no rule. After `config`, `tooling-patches` covers `tooling/patches/**` and `tooling` covers the rest of `tooling/**`. `boundaries.coverage.requireAllFiles` ensures every analyzed file belongs to a zone.
 
 | Rule | Mechanism |
 | --- | --- |
 | `packages/scanner` imports only `effect` and `parse5` | Zone `scanner` may import no other zone. The rule `scanner-imports-only-effect-and-parse5` bans the packages that the root installs. `unlisted-dependency` catches each other package, because the scanner lists only `effect` and `parse5`. |
 | The scanner uses no Node built-in | The lint rules `import/no-nodejs-modules` and `no-restricted-globals` (`Buffer`, `process`, `global`) apply to `packages/scanner/src` (root `vite.config.ts`). The fallow rules do not catch an import such as `node:util`. |
 | The scanner does no I/O | The rule `scanner-has-no-io` bans the effect classes `read`, `write`, `network`, `storage`, `process`, `shell` and `database`. |
-| Alchemy only in `alchemy.run.ts` and in the entry modules of `apps/` | The rule `alchemy-only-in-entry-modules` bans `alchemy` and `@alchemy.run/*` in each zone of `packages/`, in `lib`, `app-code`, `tools`, `deploy-tool` and `other-tools`. An entry module is a file directly in `apps/*/src`. The stack tests in `test/stack` also import Alchemy. |
+| Alchemy only in `alchemy.run.ts`, in the entry modules of `apps/`, in `test/stack`, and in `tooling/patches` | The rule `alchemy-only-in-entry-modules` bans `alchemy` and `@alchemy.run/*` in each zone of `packages/`, in `lib`, `app-code`, `tools`, `deploy-tool`, `other-tools` and `tooling`. An entry module is a file directly in `apps/*/src`. The stack tests in `test/stack` and patch tests in `tooling/patches` also import Alchemy. |
 | `lib/` imports no product package | Zone `lib` may import no other zone. |
 | `tools/` imports only packages and libraries | Zone `tools` may import `packages` and `lib`. Zone `deploy-tool` may import `lib`, and `alchemy.run.ts` may import it. Zone `other-tools` has no import rule. The Alchemy rule covers all three tool zones. The runtime API rule also covers `tools`. |
 | Packages do not use the Workers runtime API | The rule `no-runtime-api-in-packages` bans `cloudflare:workers`, `cloudflare:sockets` and `@cloudflare/workers-types` in each zone of `packages/`, in `lib` and `tools`. |
@@ -105,7 +105,7 @@ A package with its own zone (`scanner`, `monitoring`, `report`, `scan-page`, `re
 
 A deliberate violation of each rule made fallow report a finding. This includes a file outside `src/`.
 
-Limits of fallow 3.52.0:
+Limits of fallow 4.0.1:
 
 - A rule pack can ban a list of imports. It cannot allow a list. The rule "imports only `effect` and `parse5`" therefore needs three mechanisms.
 - A specifier in a rule pack is not a glob. The rule pack cannot ban all `node:` modules with one entry.

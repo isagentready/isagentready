@@ -30,12 +30,182 @@
   ],
   "rulePacks": ["tooling/fallow/architecture.jsonc"],
   "health": {
-    "maxFileLines": 1900
+    "maxFileLines": 1900,
+    "thresholdOverrides": [
+      {
+        "files": ["packages/report/test/page-report.test.ts"],
+        "functions": ["it.effect(\"names the host of a page that comes befo...\")"],
+        "maxCrap": 64,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["packages/report/test/page-report.test.ts"],
+        "functions": ["it.effect(\"names the cause of a page that the scann...\")"],
+        "maxCrap": 32,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["packages/report/test/not-measurable.test.ts"],
+        "functions": ["it(\"gives no advice about a firewall for a p...\")"],
+        "maxCrap": 57,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["packages/outcomes/test/timeline.test.ts"],
+        "functions": ["it.effect(\"joins adjacent scans to stored profiles...\")"],
+        "maxCrap": 50,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["packages/ui/test/bar-chart-edges.test.ts"],
+        "functions": ["it(\"paints a hovered bar with the active gra...\")"],
+        "maxCrap": 50,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["apps/api/test/compare-build.test.ts"],
+        "functions": ["it(\"pairs categories and checkpoints of two...\")"],
+        "maxCrap": 44,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["apps/api/test/pages-benchmarks.test.ts"],
+        "functions": ["<anonymous>"],
+        "maxCrap": 44,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["apps/web/src/pages/tools/llms-page.tsx"],
+        "functions": ["useLlmsState"],
+        "maxCrap": 44,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["packages/scanner/test/checkpoint-catalog.test.ts"],
+        "functions": ["it(\"adds the outcome and a failure for a fai...\")"],
+        "maxCrap": 44,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["apps/api/test/monitoring-runtime.test.ts"],
+        "functions": ["it.effect(\"retries a failed alert e-mail as a delay...\")"],
+        "maxCrap": 38,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["apps/web/test/monitoring-email-wrap.test.tsx"],
+        "functions": ["result"],
+        "maxCrap": 38,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["apps/web/test/rankings-compare.test.tsx"],
+        "functions": ["it(\"adds focus rings, a caption and sort sta...\")"],
+        "maxCrap": 38,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["packages/scanner/test/html-parser.test.ts"],
+        "functions": ["it(\"deep-freezes cached trees under NODE_ENV...\")"],
+        "maxCrap": 38,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["packages/ui/test/result-v4.test.tsx"],
+        "functions": ["it(\"marks the score, and gives the active gr...\")"],
+        "maxCrap": 38,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["packages/ui/test/result-v4.test.tsx"],
+        "functions": ["it(\"puts the prose of a step above its code...\")"],
+        "maxCrap": 32,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["packages/ui/test/text-fit.test.tsx"],
+        "functions": ["readLines"],
+        "maxCrap": 38,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["apps/api/test/monitoring-web.test.ts"],
+        "functions": ["it.effect(\"imports, lists and deletes a Search Cons...\")"],
+        "maxCrap": 32,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["apps/scan-runner/src/fallowCloud/runnerCoverage.ts"],
+        "functions": ["start"],
+        "maxCrap": 32,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["apps/web/src/pages/tools/robots-page.tsx"],
+        "functions": ["<arrow>"],
+        "maxCrap": 32,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["packages/monitoring/test/mcp-webhook-rules.test.ts"],
+        "functions": ["it.effect(\"sends a signed verification request that...\")"],
+        "maxCrap": 32,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["packages/report/test/build.test.ts"],
+        "functions": [
+          "it(\"applies its explicit locale to categorie...\")",
+          "it(\"makes duplicate and foreign current chec...\")"
+        ],
+        "maxCrap": 32,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["packages/scanner/src/checkers/semantics/interaction.ts"],
+        "functions": ["hiddenState"],
+        "maxCrap": 32,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["apps/web/scripts/compare-phoenix.ts"],
+        "functions": ["main"],
+        "maxCrap": 31,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["apps/web/src/routes/$locale/audits/$id/index.tsx"],
+        "functions": ["<arrow>"],
+        "maxCrap": 31,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["packages/ui/scripts/compare-screenshots.ts"],
+        "functions": ["<arrow>"],
+        "maxCrap": 31,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      },
+      {
+        "files": ["test/stack/vite.config.ts"],
+        "functions": ["assignShard"],
+        "maxCrap": 31,
+        "reason": "Pre-existing function surfaced when Fallow 4 started counting optional chaining (?.) as a branch."
+      }
+    ]
   },
   "rules": {
-    "high-cyclomatic-complexity": "error",
+    "duplicate-export": "error",
+    "dynamic-segment-name-conflict": "error",
     "high-cognitive-complexity": "error",
-    "long-file": "error"
+    "high-crap-score": "error",
+    "high-cyclomatic-complexity": "error",
+    "long-file": "error",
+    "misconfigured-dependency-override": "error",
+    "route-collision": "error",
+    "unresolved-catalog-reference": "error",
+    "unresolved-import": "error",
+    "unused-class-member": "error",
+    "unused-enum-member": "error"
   },
   "boundaries": {
     "coverage": {
