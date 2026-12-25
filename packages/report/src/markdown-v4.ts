@@ -2,7 +2,9 @@
  * The Markdown of a site report in contract 4.0 (methodology `2027-01`).
  * Each report value is data: the renderer uses the escapes of `markdown.ts`.
  */
+import { requirementsHold } from "@isagentready/scanner/headline-scoring";
 import { profileLabel } from "@isagentready/scanner/methodology";
+import { version202701 } from "@isagentready/scanner/methodology-2027-01";
 import * as Arr from "effect/Array";
 import { checkpointFix, escape } from "./markdown.ts";
 import type { ReportV4 } from "./next/report-v4.ts";
@@ -13,7 +15,8 @@ type Checkpoint = Category["checkpoints"][number];
 type Issue = ReportV4["issues"][number];
 type Panel = ReportV4["panels"][number];
 type Profile = ReportV4["profiles"]["ai_search_visibility"];
-type RobotsGroup = NonNullable<ReportV4["access_gate"]["robots_policy"]>["groups"][number];
+type RobotsPolicy = NonNullable<ReportV4["access_gate"]["robots_policy"]>;
+type RobotsGroup = RobotsPolicy["groups"][number];
 
 const profileOrder = [
   "ai_search_visibility",
@@ -29,6 +32,16 @@ const outcomes: Readonly<Record<ReportV4["outcome"]["status"], string>> = {
   not_measurable: "Not measurable",
   incomplete: "Incomplete",
 };
+
+/** Stable ids of checkpoints whose surface requirements are not met by the site. */
+const outsideStableIds = (detected: ReadonlyArray<string> | null): ReadonlySet<string> =>
+  detected === null
+    ? new Set()
+    : new Set(
+        Arr.flatMap(version202701.checkpoints, (rule) =>
+          requirementsHold(rule, detected) ? [] : [rule.stableId],
+        ),
+      );
 
 const summary = (report: ReportV4): string => {
   const { letter_grade, outcome, overall_score } = report;
@@ -55,7 +68,18 @@ const robotsGroupLine = (group: RobotsGroup): string => {
     Arr.map(group.directives, ({ directive, path }) => `${escape(directive)} ${escape(path)}`),
     "; ",
   );
-  return `  - User-agent: ${agent} (${agents}): ${rules}\n`;
+  const note = group.truncated ? " (more rules omitted)" : "";
+  return `  - User-agent: ${agent} (${agents}): ${rules}${note}\n`;
+};
+
+const robotsPolicySection = (policy: RobotsPolicy | null): string => {
+  if (policy === null || (policy.groups.length === 0 && !policy.truncated)) {
+    return "";
+  }
+  const omitted = policy.truncated
+    ? "  - Note: Some robots.txt groups could not be read and were omitted.\n"
+    : "";
+  return `- Robots policy:\n${lines(policy.groups, robotsGroupLine)}${omitted}`;
 };
 
 const gate = ({ access_gate }: ReportV4): string => {
@@ -63,7 +87,6 @@ const gate = ({ access_gate }: ReportV4): string => {
     return "";
   }
   const { blocker, checkpoint, remedy, robots_policy } = access_gate;
-  const groups = robots_policy === null ? [] : robots_policy.groups;
   return (
     "## Access gate\n\n" +
     (blocker === null ? "" : `- Blocker: ${escape(blocker.message.text)}\n`) +
@@ -71,7 +94,7 @@ const gate = ({ access_gate }: ReportV4): string => {
     (checkpoint === null
       ? ""
       : `- Checkpoint: ${escape(checkpoint.checkpoint_id)}\n${checkpointFix(checkpoint)}`) +
-    (groups.length === 0 ? "" : `- Robots policy:\n${lines(groups, robotsGroupLine)}`) +
+    robotsPolicySection(robots_policy) +
     "\n"
   );
 };
@@ -125,12 +148,17 @@ const issueSection =
     ) +
     "\n";
 
+const emptyIssuesText = (status: ReportV4["outcome"]["status"]): string =>
+  status === "incomplete"
+    ? "The scan is incomplete, so prioritized issues are unavailable.\n"
+    : "No prioritized issues.\n";
+
 const issues = (report: ReportV4, categoryLabels: ReadonlyMap<string, string>): string =>
   report.access_gate.passed === false
     ? ""
     : "## Prioritized issues\n\n" +
       (report.issues.length === 0
-        ? "No prioritized issues.\n"
+        ? emptyIssuesText(report.outcome.status)
         : lines(report.issues, issueSection(categoryLabels))) +
       "\n";
 
@@ -140,8 +168,8 @@ const hasFix = (checkpoint: Checkpoint): boolean =>
 const isFailing = (checkpoint: Checkpoint): boolean =>
   checkpoint.status === "fail" || checkpoint.status === "partial";
 
-const checkpointStatus = (checkpoint: Checkpoint): string =>
-  checkpoint.applicable || !isFailing(checkpoint) ? escape(checkpoint.status) : "not applicable";
+const checkpointStatus = (checkpoint: Checkpoint, applies: boolean): string =>
+  applies || !isFailing(checkpoint) ? escape(checkpoint.status) : "not applicable";
 
 const checkpointPoints = (checkpoint: Checkpoint, showPoints: boolean): string =>
   showPoints && checkpoint.applicable && checkpoint.score !== null && checkpoint.max_score !== null
@@ -149,11 +177,12 @@ const checkpointPoints = (checkpoint: Checkpoint, showPoints: boolean): string =
     : "";
 
 const checkpointLine =
-  (showPoints: boolean) =>
+  (showPoints: boolean, outside: ReadonlySet<string>) =>
   (checkpoint: Checkpoint): string => {
-    const fix = checkpoint.applicable && hasFix(checkpoint) ? checkpointFix(checkpoint) : "";
+    const applies = !outside.has(checkpoint.checkpoint_id);
+    const fix = applies && hasFix(checkpoint) ? checkpointFix(checkpoint) : "";
     return (
-      `- ${escape(checkpoint.checkpoint_id)} ${escape(checkpoint.name)}: ${checkpointStatus(checkpoint)}${checkpointPoints(checkpoint, showPoints)}` +
+      `- ${escape(checkpoint.checkpoint_id)} ${escape(checkpoint.name)}: ${checkpointStatus(checkpoint, applies)}${checkpointPoints(checkpoint, showPoints)}` +
       `; stage ${escape(checkpoint.stage)}; strength ${escape(checkpoint.strength ?? "none")}\n` +
       fix
     );
@@ -177,35 +206,40 @@ const categoryScore = (category: Category): string => {
     : `Unavailable (${escape(category.unavailable_reason)})`;
 };
 
-const categorySection = (category: Category): string =>
-  `### ${escape(category.label)}` +
-  `\n\n- Weight: ${category.weight}%` +
-  `\n- Score: ${categoryScore(category)}\n` +
-  lines(category.checkpoints, checkpointLine(true)) +
-  "\n";
+const categorySection =
+  (outside: ReadonlySet<string>) =>
+  (category: Category): string =>
+    `### ${escape(category.label)}` +
+    `\n\n- Weight: ${category.weight}%` +
+    `\n- Score: ${categoryScore(category)}\n` +
+    lines(category.checkpoints, checkpointLine(true, outside)) +
+    "\n";
 
-const categories = (report: ReportV4): string =>
+const categories = (report: ReportV4, outside: ReadonlySet<string>): string =>
   "## Headline categories\n\n" +
   (report.categories.length === 0
     ? "No category results.\n\n"
-    : lines(report.categories, categorySection));
+    : lines(report.categories, categorySection(outside)));
 
-const panelSection = (panel: Panel): string =>
-  `### ${escape(panel.label)}` +
-  `\n\n- Note: ${escape(panel.note)}` +
-  (panel.adoption_percentage === null ? "" : `\n- Adoption: ${panel.adoption_percentage}%`) +
-  "\n" +
-  lines(panel.checkpoints, checkpointLine(false)) +
-  "\n";
+const panelSection =
+  (outside: ReadonlySet<string>) =>
+  (panel: Panel): string =>
+    `### ${escape(panel.label)}` +
+    `\n\n- Note: ${escape(panel.note)}` +
+    (panel.adoption_percentage === null ? "" : `\n- Adoption: ${panel.adoption_percentage}%`) +
+    "\n" +
+    lines(panel.checkpoints, checkpointLine(false, outside)) +
+    "\n";
 
-const panels = (report: ReportV4): string =>
-  report.panels.length === 0 ? "" : `## Panels\n\n${lines(report.panels, panelSection)}`;
+const panels = (report: ReportV4, outside: ReadonlySet<string>): string =>
+  report.panels.length === 0 ? "" : `## Panels\n\n${lines(report.panels, panelSection(outside))}`;
 
 /** A contract 4.0 site report as bounded, escaped Markdown. */
 export const renderMarkdownV4 = (report: ReportV4): string => {
   const categoryLabels: ReadonlyMap<string, string> = new Map(
     Arr.map(report.categories, (category) => [category.id, category.label] as const),
   );
+  const outside = outsideStableIds(report.surfaces.detected);
   const text = Arr.join(
     [
       "# AI Agent Readiness Report\n\n",
@@ -215,8 +249,8 @@ export const renderMarkdownV4 = (report: ReportV4): string => {
       surfaces(report),
       accessBlockers(report),
       issues(report, categoryLabels),
-      categories(report),
-      panels(report),
+      categories(report, outside),
+      panels(report, outside),
     ],
     "",
   );

@@ -49,8 +49,8 @@ const builder = makeReportBuilder({
 | `GET /api/v1/scan/{domain}`, MCP `get_scan_results`, A2A scan artifact | `builder.buildV3(scan, domain, { locale, checkpoints, includeContract })` | `build_v3/3` |
 | Immutable snapshot pages and their API | `builder.buildV3`, `builder.buildV2`. Elixir left the browser evidence out of a snapshot; without the browser probe the two builds are the same. | `build_snapshot_v3/3`, `build_snapshot_v2/3` |
 | Interactive scan page | `builder.buildV2`, then `present(report, { sourceCategories })` | `build_v2/3`, `ResultPresenter.present/2` |
-| `Accept: text/markdown` on the scan page | `renderMarkdown(report)` | `Markdown.render/1` |
-| "Copy prompt" on the scan page | `buildPrompt(report, selection)` | `Prompt.build/2` |
+| `Accept: text/markdown` and `?export=markdown` on the scan page | `renderMarkdownV4(report)` (`2027-01`), `renderMarkdown(report)` (older) | `Markdown.render/1` |
+| "Copy prompt" and `?export=prompt` on the scan page | `buildPromptV4(report, selection)` (`2027-01`), `buildPrompt(report, selection)` (older) | `Prompt.build/2` |
 | Scan completion (ranking projection), compare, monitoring | `builder.canonicalScanProjection(scan, domain)` | `canonical_scan_projection/3` |
 | Compare page | `buildComparison(builder, left, right)` | `Comparison.build/2` |
 | Monitoring evaluation and history | `compareScans(builder, left, right)` | `Diff.compare/2` |

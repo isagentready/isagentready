@@ -11,7 +11,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { renderMarkdown } from "../src/markdown.ts";
 import { ReportV4 } from "../src/next/report-v4.ts";
-import { buildGatePrompt, buildPrompt } from "../src/prompt.ts";
+import { buildPrompt, buildPromptV4 } from "../src/prompt.ts";
 import { buildV1 } from "../src/v1.ts";
 import { buildV4 } from "../src/v4.ts";
 import { isFields } from "../src/values.ts";
@@ -390,8 +390,8 @@ describe("the other outputs of a not-measurable scan", () => {
   });
 
   it("gives the prompt of a failed gate the one remedy and the fix of the gate", () => {
-    const prompt = buildGatePrompt(v3(notMeasurableScan()), v4(notMeasurableScan()).access_gate);
-    expect(prompt).toContain("Checkpoint 1.8");
+    const prompt = buildPromptV4(v4(notMeasurableScan()));
+    expect(prompt).toContain("Checkpoint ia.bot-accessibility");
     expect(prompt).toContain("Let verified agents fetch your public pages");
     expect(prompt).toContain("The homepage answered the scanner with a bot challenge.");
     expect(prompt).toContain("https://example.com/");
@@ -501,7 +501,7 @@ describe("the remedy of a homepage that the scanner did not receive", () => {
       expect(verify?.expect).toBe(expected);
       expect(verify?.rescan).toContain("ia.bot-accessibility");
     }
-    const prompt = buildGatePrompt(v3(wall), v4(wall).access_gate);
+    const prompt = buildPromptV4(v4(wall));
     expect(prompt).toContain("privacy.consent.test");
     for (const text of [checkpoint?.fix.summary, prompt, renderMarkdown(v3(wall))]) {
       expect(text).not.toMatch(/WAF|known AI|bot user agent/u);

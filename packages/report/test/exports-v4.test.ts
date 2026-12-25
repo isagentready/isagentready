@@ -140,6 +140,65 @@ describe("renderMarkdownV4", () => {
     expect(markdown).not.toContain("ia.server-rendered-content");
   });
 
+  it("renders failed hygiene panel checks as fail with their fix", () => {
+    const scan = scan2027({
+      "5.4": { status: "fail", reason: "csp_missing" },
+    });
+    const markdown = renderMarkdownV4(v4(scan));
+    const block = checkpointBlock(markdown, "ia.csp");
+    expect(block).toContain(": fail;");
+    expect(block).not.toContain("not applicable");
+    expect(block).toContain("  - Fix: ");
+    expect(block).toContain("  - Verify");
+  });
+
+  it("keeps failed checks in an incomplete category actionable and notes incomplete outcome", () => {
+    const scan = scan2027({
+      "3.1": { status: "skip", reason: "not_measured_timeout" },
+      "3.2": { status: "skip", reason: "not_measured_timeout" },
+      "ia.semantic-structure": { status: "skip", reason: "not_measured_timeout" },
+      "3.6": { status: "fail", reason: "lang_missing" },
+    });
+    const report = v4(scan);
+    expect(report.outcome.status).toBe("incomplete");
+    const markdown = renderMarkdownV4(report);
+    const block = checkpointBlock(markdown, "ia.lang-attribute");
+    expect(block).toContain(": fail;");
+    expect(block).not.toContain("not applicable");
+    expect(block).toContain("  - Fix: ");
+    expect(markdown).toContain("incomplete");
+    expect(markdown).not.toContain("No prioritized issues.");
+
+    const prompt = buildPromptV4(report);
+    expect(prompt).toContain("incomplete");
+    expect(prompt).not.toContain("No actionable issues were selected.");
+  });
+
+  it("includes truncation notes when robots policy groups or rules are truncated", () => {
+    const base = v4(notMeasurableScan());
+    const policy = base.access_gate.robots_policy;
+    expect(policy).not.toBeNull();
+    const withTruncated: ReportV4 = {
+      ...base,
+      access_gate: {
+        ...base.access_gate,
+        robots_policy:
+          policy === null
+            ? null
+            : {
+                ...policy,
+                truncated: true,
+                groups: Arr.map(policy.groups, (group, index) =>
+                  index === 0 ? { ...group, truncated: true } : group,
+                ),
+              },
+      },
+    };
+    const markdown = renderMarkdownV4(withTruncated);
+    expect(markdown).toContain("more rules omitted");
+    expect(markdown).toContain("Some robots.txt groups could not be read and were omitted.");
+  });
+
   it.each(hostile)("escapes hostile site values in contract 4.0 Markdown: %j", (value) => {
     const scan: StoredScan = {
       ...scan2027({
@@ -183,6 +242,14 @@ describe("buildPromptV4", () => {
     const byLegacy = buildPromptV4(report, ["2.2"]);
     expect(byLegacy).toContain("Checkpoint ia.site-identity-schema\n");
     expect(byLegacy).not.toContain("Checkpoint ia.semantic-structure\n");
+  });
+
+  it("includes catalog AR practice ids instead of AR none", () => {
+    const scan = scan2027({
+      "1.1": { status: "fail", reason: "robots_txt_missing" },
+    });
+    const prompt = buildPromptV4(v4(scan));
+    expect(prompt).toContain("Stable id: ia.robots-txt (stage find, strength MUST, AR AR-FIND-01)");
   });
 
   it("gives a failed access gate one entry with the blocker and remedy", () => {
