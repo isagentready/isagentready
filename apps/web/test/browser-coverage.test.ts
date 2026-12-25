@@ -115,30 +115,51 @@ const consentFixture = (options?: {
 };
 
 describe("browser coverage bindings and shell config", () => {
-  it("stays off when unset or when the key is not a publishable fallow_pub_k1_ key", () => {
+  it("stays off when unset, not opted in, or when the key is not a publishable fallow_pub_k1_ key", () => {
     const empty = bound({});
     expect(shellConfig(empty, "isagentready").browserCoverage).toBeNull();
+    for (const flag of [undefined, "", "false", "0", "yes"]) {
+      const stage: Record<string, string> = {
+        FALLOW_BROWSER_INGEST_KEY: PUB_KEY,
+        FALLOW_COMMIT_SHA: SHA,
+        ...(flag === undefined ? {} : { FALLOW_BROWSER_COVERAGE: flag }),
+      };
+      expect(shellConfig(bound(stage), "isagentready").browserCoverage).toBeNull();
+    }
     expect(
       shellConfig(
-        bound({ FALLOW_BROWSER_INGEST_KEY: SRV_KEY, FALLOW_COMMIT_SHA: SHA }),
-        "isagentready",
-      ).browserCoverage,
-    ).toBeNull();
-    expect(
-      shellConfig(
-        bound({ FALLOW_BROWSER_INGEST_KEY: LIVE_KEY, FALLOW_COMMIT_SHA: SHA }),
-        "isagentready",
-      ).browserCoverage,
-    ).toBeNull();
-    expect(
-      shellConfig(
-        bound({ FALLOW_BROWSER_INGEST_KEY: PUB_KEY, FALLOW_COMMIT_SHA: "not-a-sha" }),
+        bound({
+          FALLOW_BROWSER_COVERAGE: "true",
+          FALLOW_BROWSER_INGEST_KEY: SRV_KEY,
+          FALLOW_COMMIT_SHA: SHA,
+        }),
         "isagentready",
       ).browserCoverage,
     ).toBeNull();
     expect(
       shellConfig(
         bound({
+          FALLOW_BROWSER_COVERAGE: "true",
+          FALLOW_BROWSER_INGEST_KEY: LIVE_KEY,
+          FALLOW_COMMIT_SHA: SHA,
+        }),
+        "isagentready",
+      ).browserCoverage,
+    ).toBeNull();
+    expect(
+      shellConfig(
+        bound({
+          FALLOW_BROWSER_COVERAGE: "true",
+          FALLOW_BROWSER_INGEST_KEY: PUB_KEY,
+          FALLOW_COMMIT_SHA: "not-a-sha",
+        }),
+        "isagentready",
+      ).browserCoverage,
+    ).toBeNull();
+    expect(
+      shellConfig(
+        bound({
+          FALLOW_BROWSER_COVERAGE: "true",
           FALLOW_BROWSER_INGEST_KEY: PUB_KEY,
           FALLOW_COMMIT_SHA: SHA,
           FALLOW_API_URL: "https://evil.example.com",
@@ -148,13 +169,16 @@ describe("browser coverage bindings and shell config", () => {
     ).toBeNull();
   });
 
-  it("enables browser coverage on isagentready with a publishable key and 40-hex commit SHA", () => {
-    const env = bound({
-      FALLOW_BROWSER_INGEST_KEY: PUB_KEY,
-      FALLOW_COMMIT_SHA: SHA,
-    });
-    expect(shellConfig(env, "isagentready").browserCoverage).toEqual(COVERAGE_CONFIG);
-    expect(shellConfig(env, "webmcpaudit").browserCoverage).toBeNull();
+  it("enables browser coverage on isagentready only when opted in with a publishable key and 40-hex commit SHA", () => {
+    for (const flag of ["true", "1"]) {
+      const env = bound({
+        FALLOW_BROWSER_COVERAGE: flag,
+        FALLOW_BROWSER_INGEST_KEY: PUB_KEY,
+        FALLOW_COMMIT_SHA: SHA,
+      });
+      expect(shellConfig(env, "isagentready").browserCoverage).toEqual(COVERAGE_CONFIG);
+      expect(shellConfig(env, "webmcpaudit").browserCoverage).toBeNull();
+    }
   });
 
   it("adds Fallow Cloud to connect-src and sends Document-Policy: js-profiling when active", () => {
@@ -391,16 +415,44 @@ describe("browser coverage client lifecycle, sampling and sanitization", () => {
     expect(gpcEvents).toEqual([false, false]);
   });
 
-  it("enables Vite instrumentation only for a publishable key and 40-hex SHA", () => {
+  it("enables Vite instrumentation only when opted in with a publishable key and 40-hex SHA", () => {
     expect(isBrowserCoverageBuild({})).toBe(false);
+    for (const flag of [undefined, "", "false", "0", "yes"]) {
+      expect(
+        isBrowserCoverageBuild({
+          FALLOW_BROWSER_INGEST_KEY: PUB_KEY,
+          FALLOW_COMMIT_SHA: SHA,
+          ...(flag === undefined ? {} : { FALLOW_BROWSER_COVERAGE: flag }),
+        }),
+      ).toBe(false);
+    }
     expect(
-      isBrowserCoverageBuild({ FALLOW_BROWSER_INGEST_KEY: SRV_KEY, FALLOW_COMMIT_SHA: SHA }),
+      isBrowserCoverageBuild({
+        FALLOW_BROWSER_COVERAGE: "true",
+        FALLOW_BROWSER_INGEST_KEY: SRV_KEY,
+        FALLOW_COMMIT_SHA: SHA,
+      }),
     ).toBe(false);
     expect(
-      isBrowserCoverageBuild({ FALLOW_BROWSER_INGEST_KEY: PUB_KEY, FALLOW_COMMIT_SHA: "short" }),
+      isBrowserCoverageBuild({
+        FALLOW_BROWSER_COVERAGE: "true",
+        FALLOW_BROWSER_INGEST_KEY: PUB_KEY,
+        FALLOW_COMMIT_SHA: "short",
+      }),
     ).toBe(false);
     expect(
-      isBrowserCoverageBuild({ FALLOW_BROWSER_INGEST_KEY: PUB_KEY, FALLOW_COMMIT_SHA: SHA }),
+      isBrowserCoverageBuild({
+        FALLOW_BROWSER_COVERAGE: "true",
+        FALLOW_BROWSER_INGEST_KEY: PUB_KEY,
+        FALLOW_COMMIT_SHA: SHA,
+      }),
+    ).toBe(true);
+    expect(
+      isBrowserCoverageBuild({
+        FALLOW_BROWSER_COVERAGE: "1",
+        FALLOW_BROWSER_INGEST_KEY: PUB_KEY,
+        FALLOW_COMMIT_SHA: SHA,
+      }),
     ).toBe(true);
   });
 });
