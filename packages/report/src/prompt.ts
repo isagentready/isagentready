@@ -334,3 +334,62 @@ export const buildGatePrompt = (report: Fields, gate: ReportV4["access_gate"]): 
   };
   return buildPrompt({ ...report, issues: [issue] }, "all");
 };
+
+const matchesSelectionV4 = (
+  issue: ReportV4["issues"][number],
+  selection: PromptSelection,
+): boolean => {
+  if (selection === "recommended" || selection === "all") {
+    return true;
+  }
+  return (
+    Arr.contains(selection, issue.checkpoint_id) ||
+    Arr.some(issue.legacy_ids, (legacyId) => Arr.contains(selection, legacyId))
+  );
+};
+
+/**
+ * The prompt of a contract 4.0 site report. A failed access gate gives one
+ * entry with the blocker and the one remedy. Otherwise each selected headline
+ * issue goes into the brief with its catalog fix steps and verify command.
+ */
+export const buildPromptV4 = (
+  report: ReportV4,
+  selection: PromptSelection = "recommended",
+): string => {
+  const base: Fields = {
+    domain: report.domain,
+    report_url: report.report_url,
+    methodology_version: report.methodology_version,
+  };
+  if (report.access_gate.passed === false) {
+    const { blocker, checkpoint, remedy } = report.access_gate;
+    if (checkpoint === null || blocker === null || remedy === null) {
+      return buildPrompt({ ...base, issues: [] }, "all");
+    }
+    const issue: Fields = {
+      id: checkpoint.checkpoint_id,
+      checkpoint_id: checkpoint.checkpoint_id,
+      name: checkpoint.name,
+      priority: "high",
+      score_role: "core",
+      stage: checkpoint.stage,
+      strength: checkpoint.strength,
+      evidence: blocker.message.text,
+      recommendation: remedy.message.text,
+      references: checkpoint.references,
+      fix: checkpoint.fix,
+      verify: checkpoint.verify,
+    };
+    return buildPrompt({ ...base, issues: [issue] }, "all");
+  }
+  const issues: ReadonlyArray<Fields> = Arr.map(
+    Arr.filter(report.issues, (issue) => matchesSelectionV4(issue, selection)),
+    (issue) => ({
+      ...issue,
+      id: issue.checkpoint_id,
+      score_role: "core",
+    }),
+  );
+  return buildPrompt({ ...base, issues }, "all");
+};

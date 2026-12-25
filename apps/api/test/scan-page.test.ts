@@ -29,6 +29,7 @@ import {
   hostileText,
   olderScan,
 } from "../../../packages/scan-page/test/fixtures.ts";
+import { scan2027 } from "../../../packages/report/test/support/scan-2027.ts";
 import { completedWorkflowScan, completeResult } from "./support/results.ts";
 import { RequestQuota } from "../src/http/frame/rateLimit.ts";
 import { scanPageLimits } from "../src/http/handlers/webReads.ts";
@@ -548,6 +549,81 @@ describe("GET /internal/web/scan-export", () => {
       }),
     ),
   );
+
+  it.effect(
+    "renders 2027-01 exports from contract 4.0 and keeps contract 3.2 for older scans",
+    () =>
+      run(() =>
+        Effect.gen(function* () {
+          const v4Scan: StoredScan = {
+            ...scan2027({
+              "ia.semantic-structure": { status: "fail", reason: "semantic_structure_missing" },
+              "ia.site-identity-schema": { status: "fail", reason: "site_identity_missing" },
+              "ia.agent-auth-metadata": { status: "fail", reason: "agent_auth_missing" },
+            }),
+            surface_classification: { surfaces: ["website", "api", "auth"] },
+          };
+          yield* seedScan("v4.example", "completed", v4Scan);
+          const v4Markdown = String(
+            field(
+              yield* json(
+                yield* get("/internal/web/scan-export?domain=v4.example&format=markdown"),
+              ),
+              "text",
+            ),
+          );
+          expect(v4Markdown).toContain("## Summary");
+          expect(v4Markdown).toContain("## Headline categories");
+          expect(v4Markdown).toContain("### Access and discovery");
+          expect(v4Markdown).toContain("### Readable content");
+          expect(v4Markdown).toContain("### Interaction");
+          expect(v4Markdown).toContain("### Agent interfaces");
+          expect(v4Markdown).toContain("## Panels");
+          expect(v4Markdown).not.toMatch(/stable-core/iu);
+          for (const id of [
+            "ia.semantic-structure",
+            "ia.site-identity-schema",
+            "ia.agent-auth-metadata",
+          ]) {
+            const [, section = ""] = Str.split(`- ${id} `)(v4Markdown);
+            const [entry] = Str.split("\n- ia.")(section);
+            expect(entry).toContain("- Fix:");
+            expect(entry).toContain("- Verify");
+          }
+
+          const v4Prompt = String(
+            field(
+              yield* json(yield* get("/internal/web/scan-export?domain=v4.example&format=prompt")),
+              "text",
+            ),
+          );
+          for (const id of [
+            "ia.semantic-structure",
+            "ia.site-identity-schema",
+            "ia.agent-auth-metadata",
+          ]) {
+            expect(v4Prompt).toContain(`Checkpoint ${id}`);
+            const [, section = ""] = Str.split(`Checkpoint ${id}\n`)(v4Prompt);
+            const [block] = Str.split("\nCheckpoint ")(section);
+            expect(block).toContain("Fix steps:");
+            expect(block).toContain("Verification");
+            expect(block).toContain(`--checkpoint ${id}`);
+          }
+
+          yield* seedScan("legacy.example", "completed", olderScan());
+          const olderMarkdown = String(
+            field(
+              yield* json(
+                yield* get("/internal/web/scan-export?domain=legacy.example&format=markdown"),
+              ),
+              "text",
+            ),
+          );
+          expect(olderMarkdown).toContain("## General stable-core summary");
+          expect(olderMarkdown).toContain("## Category results");
+        }),
+      ),
+  );
 });
 
 describe("the exports of a scan whose access gate failed", () => {
@@ -565,13 +641,19 @@ describe("the exports of a scan whose access gate failed", () => {
             (body) => String(field(body, "text")),
           );
         const prompt = yield* exportOf("prompt", "nl");
-        expect(prompt).toContain("Checkpoint 1.8");
+        expect(prompt).toContain("Checkpoint ia.bot-accessibility");
         expect(prompt).toContain("Laat de homepage botverzoeken met HTTP 200 beantwoorden.");
         expect(prompt).not.toContain("No actionable issues were selected.");
-        expect(prompt).not.toMatch(/Checkpoint (2\.3|3\.1)/u);
+        expect(prompt).not.toMatch(
+          /Checkpoint (2\.3|3\.1|ia\.high-value-schema|ia\.server-rendered-content)/u,
+        );
         const markdown = yield* exportOf("markdown", "en");
-        expect(markdown).toContain("No prioritized issues.");
-        expect(markdown).not.toMatch(/Potential gain|### (2\.3|3\.1):/u);
+        expect(markdown).toContain("## Access gate");
+        expect(markdown).toContain("- Checkpoint: ia.bot-accessibility");
+        expect(markdown).not.toContain("## Prioritized issues");
+        expect(markdown).not.toMatch(
+          /Potential gain|### (2\.3|3\.1|ia\.high-value-schema|ia\.server-rendered-content):/u,
+        );
       }),
     ),
   );

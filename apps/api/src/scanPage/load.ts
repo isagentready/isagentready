@@ -7,9 +7,10 @@
 import type { QueryError, ScanDocumentError } from "@isagentready/db/Errors";
 import { ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
 import { Scanning, type ScanWithDomain } from "@isagentready/db/Scanning";
+import { isContractV4Scan } from "@isagentready/report/generation";
 import { renderMarkdown } from "@isagentready/report/markdown";
-import { failedGate } from "@isagentready/report/access-gate";
-import { buildGatePrompt, buildPrompt } from "@isagentready/report/prompt";
+import { renderMarkdownV4 } from "@isagentready/report/markdown-v4";
+import { buildPrompt, buildPromptV4 } from "@isagentready/report/prompt";
 import { buildV4 } from "@isagentready/report/v4";
 import type { Locale } from "@isagentready/report/routes";
 import { decodeStoredScan, type StoredScan } from "@isagentready/report/stored-scan";
@@ -225,30 +226,29 @@ export const loadScanExport = (
     const builder = yield* reportBuilder;
     const [scan, domain] = stored.value;
     const options = { locale: query.locale };
+    if (isContractV4Scan(scan)) {
+      const report = buildV4(
+        builder,
+        { texts: catalogTexts, catalog: yield* checkpointCatalog },
+        scan,
+        domain,
+        options,
+      );
+      if (Result.isFailure(report)) {
+        return Option.none();
+      }
+      return Option.some({
+        text:
+          format === "markdown" ? renderMarkdownV4(report.success) : buildPromptV4(report.success),
+        path: query.scanId === null ? report.success.report_url : report.success.snapshot_url,
+      });
+    }
     const report = builder.buildV3(scan, domain, options);
     if (Result.isFailure(report)) {
       return Option.none();
     }
-    // A scan whose access gate failed gets the one remedy, not an empty action list.
-    const gate =
-      format === "prompt" && failedGate(scan) !== undefined
-        ? Result.getOrNull(
-            buildV4(
-              builder,
-              { texts: catalogTexts, catalog: yield* checkpointCatalog },
-              scan,
-              domain,
-              options,
-            ),
-          )
-        : null;
     return Option.some({
-      text:
-        format === "markdown"
-          ? renderMarkdown(report.success)
-          : gate === null
-            ? buildPrompt(report.success)
-            : buildGatePrompt(report.success, gate.access_gate),
+      text: format === "markdown" ? renderMarkdown(report.success) : buildPrompt(report.success),
       path: query.scanId === null ? report.success.report_url : report.success.snapshot_url,
     });
   });

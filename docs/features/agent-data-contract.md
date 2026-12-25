@@ -85,6 +85,18 @@ A check that is new in `2027-01`, for example `ia.agent-auth-metadata`, has no `
 
 The `status` of the check does not change. `checkpoints=failing` selects on `status`, so it still returns a check that failed and does not apply. Read `applicable` to leave it out. The score and the grade of the site do not change. A stored scan gives the new values too.
 
+## Markdown and prompt exports of 2027-01 scans
+
+The Markdown export (`Accept: text/markdown` and `?export=markdown`) and the prompt export (`?export=prompt`) of a `2027-01` scan now read report contract 4.0. Clients that parse the Markdown headings of a `2027-01` scan must update to the new headings:
+
+| Section | Before (contract 3.2) | Now (contract 4.0) |
+|---|---|---|
+| Summary | `## General stable-core summary` | `## Summary` |
+| Categories | `## Category results` (five evidence categories) | `## Headline categories` (four headline categories with weights and points) and `## Panels` |
+| Failed access gate | `## Access blockers` and empty `## Prioritized issues` | `## Access gate` with blocker, remedy, gate checkpoint fix, and robots policy |
+
+Checks introduced in `2027-01` (`ia.semantic-structure`, `ia.site-identity-schema`, `ia.agent-auth-metadata`) now include their catalog fix steps and verify commands in both exports. Scans of older methodologies keep the contract 3.2 Markdown and prompt text.
+
 ## Surfaces
 
 ### REST
