@@ -42,6 +42,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { causeKind, type ScanQuota } from "../scans/quota.ts";
+import { defectLogFields } from "../http/frame/defect.ts";
 import { ApiRateLimit } from "../http/handlers/scanHandlers.ts";
 import type { ToolRunnerError } from "./errors.ts";
 import { ToolRunLeases } from "./lease.ts";
@@ -152,7 +153,7 @@ const runnerFailure = (
       return Effect.succeed(failed({ _tag: "ToolTimeout" }));
     case "@isagentready/api/ToolRunnerCrashed":
       return Effect.as(
-        Effect.logWarning("Tool run crashed").pipe(Effect.annotateLogs({ error })),
+        Effect.logWarning("Tool run crashed").pipe(Effect.annotateLogs(defectLogFields(error))),
         failed({ _tag: "RunFailed" }),
       );
     default: {

@@ -3,9 +3,12 @@
  * cancel of a scan, with the status and the error code of each answer.
  */
 import { describe, expect, it } from "@effect/vitest";
+import { DatabaseError } from "@isagentready/db/Errors";
 import { Scanning } from "@isagentready/db/Scanning";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Ref from "effect/Ref";
 import { jsonText } from "../src/http/frame/json.ts";
 import { ApiRateLimit } from "../src/http/handlers/scanHandlers.ts";
@@ -157,6 +160,48 @@ describe("POST /api/v1/scans/{id}/cancel", () => {
         });
         expect(refused.headers.get("retry-after")).toBe("60");
         expect(yield* Ref.get(recorder.stopped)).toEqual([]);
+      }),
+    ),
+  );
+
+  it.effect("logs only defectLogFields without raw error message when cancel fails", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const scan = yield* started("site.example.com");
+        const secretMessage = "D1 failed for alice@example.com?token=secret-cancel-token";
+        const lines: Array<string> = [];
+        const capture = Logger.layer([
+          Logger.map(Logger.formatJson, (line) => {
+            lines.push(line);
+          }),
+        ]);
+        const failingScanning = Layer.effect(
+          Scanning,
+          Effect.map(Effect.service(Scanning), (scanning) => ({
+            ...scanning,
+            cancelScan: () =>
+              Effect.fail(
+                new DatabaseError({
+                  operation: "scanning.cancelScan",
+                  message: secretMessage,
+                }),
+              ),
+          })),
+        );
+        const answer = yield* cancel(scan.id, scan.token).pipe(
+          Effect.provide(Layer.merge(failingScanning, capture)),
+        );
+        expect(answer).toMatchObject({
+          status: 503,
+          body: { error: "unavailable" },
+        });
+        const joined = Arr.join(lines, "\n");
+        expect(joined).toContain("Scan cancel failed");
+        expect(joined).toContain("@isagentready/db/DatabaseError");
+        expect(joined).toContain("scanning.cancelScan");
+        expect(joined).not.toContain(secretMessage);
+        expect(joined).not.toContain("alice@example.com");
+        expect(joined).not.toContain("secret-cancel-token");
       }),
     ),
   );
