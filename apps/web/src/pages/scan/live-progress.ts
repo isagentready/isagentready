@@ -99,6 +99,9 @@ const phaseOfStatus = (status: string): ScanPhase => {
   }
 };
 
+/** The polling mode: fallback replaces live progress; probe checks only for a terminal state. */
+type PollMode = "fallback" | "probe";
+
 /** The server function that gives the state of a scan. */
 export type PollScanState = (input: {
   readonly data: { readonly scanId: string };
@@ -128,7 +131,7 @@ export const useLiveProgress = (
     let pollTimer: ReturnType<typeof setTimeout> | undefined;
     let polls = 0;
     // The chain of polls that runs now, or `null` while the socket works.
-    let activeChain: symbol | null = null;
+    let activeChain: { readonly id: symbol; readonly mode: PollMode } | null = null;
     let delay = POLL_INTERVAL_MS;
     const close = { current: (): void => undefined };
     const finish = (phase: ScanPhase): void => {
@@ -141,52 +144,70 @@ export const useLiveProgress = (
         terminalHandler.current(phase);
       }
     };
-    const poll = async (chain: symbol): Promise<void> => {
+    const poll = async (chain: symbol, mode: PollMode): Promise<void> => {
       const state = await pollHandler.current({ data: { scanId } }).catch(() => null);
       // The socket recovered while this poll was in flight, so its chain ended. The socket can
       // drop again before this answer comes: then a new chain asks for the state.
-      if (stopped || chain !== activeChain) {
+      if (stopped || activeChain === null || chain !== activeChain.id) {
         return;
       }
       if (state !== null && state.ok) {
         const phase = phaseOfStatus(state.data.status);
-        setProgress((current) => ({
-          ...current,
-          phase: current.phase === "starting" && phase === "queued" ? current.phase : phase,
-          queuePosition: state.data.queue_position,
-          error: state.data.error_message,
-          polling: true,
-        }));
-        if (terminal(phase)) {
+        if (mode === "fallback") {
+          setProgress((current) => ({
+            ...current,
+            phase: current.phase === "starting" && phase === "queued" ? current.phase : phase,
+            queuePosition: state.data.queue_position,
+            error: state.data.error_message,
+            polling: true,
+          }));
+          if (terminal(phase)) {
+            finish(phase);
+            return;
+          }
+        } else if (terminal(phase)) {
+          setProgress((current) => ({
+            ...current,
+            phase,
+            error: state.data.error_message,
+          }));
           finish(phase);
           return;
         }
       }
       polls += 1;
       delay = nextPollDelay(state, polls, delay);
-      pollTimer = setTimeout(() => void poll(chain), delay);
+      pollTimer = setTimeout(() => void poll(chain, mode), delay);
     };
     /** The socket works again: the hook stops polling. */
     const stopPolling = (): void => {
       if (activeChain !== null) {
+        const wasFallback = activeChain.mode === "fallback";
         activeChain = null;
         clearTimeout(pollTimer);
         pollTimer = undefined;
-        setProgress((current) => ({ ...current, polling: false }));
+        if (wasFallback) {
+          setProgress((current) => ({ ...current, polling: false }));
+        }
       }
     };
-    const startPolling = (): void => {
-      if (activeChain === null && !stopped) {
-        clearTimeout(silenceTimer);
-        silenceTimer = undefined;
-        const chain = Symbol("polls");
-        activeChain = chain;
-        pollTimer = setTimeout(() => void poll(chain), 0);
+    const startPolling = (mode: PollMode): void => {
+      if (stopped) {
+        return;
       }
-    };
-    const armSilence = (ms: number): void => {
+      if (activeChain !== null && (activeChain.mode === mode || activeChain.mode === "fallback")) {
+        return;
+      }
       clearTimeout(silenceTimer);
-      silenceTimer = setTimeout(startPolling, ms);
+      silenceTimer = undefined;
+      clearTimeout(pollTimer);
+      const id = Symbol("polls");
+      activeChain = { id, mode };
+      pollTimer = setTimeout(() => void poll(id, mode), 0);
+    };
+    const armSilence = (ms: number, mode: PollMode): void => {
+      clearTimeout(silenceTimer);
+      silenceTimer = setTimeout(() => startPolling(mode), ms);
     };
     const subscription = subscribeToScanProgress({
       url: scanProgressUrl(window.location.origin, scanId),
@@ -207,17 +228,17 @@ export const useLiveProgress = (
         if (terminal(state.phase)) {
           finish(state.phase);
         } else {
-          armSilence(SOCKET_SILENCE_MS);
+          armSilence(SOCKET_SILENCE_MS, "probe");
         }
       },
       onConnectionChange: (status) => {
         if (status === "reconnecting") {
-          startPolling();
+          startPolling("fallback");
         }
       },
     });
     close.current = subscription.close;
-    armSilence(SOCKET_GRACE_MS);
+    armSilence(SOCKET_GRACE_MS, "fallback");
     return () => {
       stopped = true;
       clearTimeout(silenceTimer);

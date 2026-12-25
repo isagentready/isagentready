@@ -283,3 +283,52 @@ it("keeps one chain of polls when a silent socket recovers and goes silent again
   await vi.advanceTimersByTimeAsync(SOCKET_SILENCE_MS + POLL_INTERVAL_MS);
   expect(pollPage).toHaveBeenCalledTimes(3);
 });
+
+it("keeps queue position and hides outage banner during a quiet open-socket probe", async () => {
+  vi.useFakeTimers();
+  const invalidate = vi.spyOn(router, "invalidate").mockResolvedValue();
+  invalidate.mockClear();
+  pollPage
+    .mockReturnValueOnce({
+      ok: true,
+      data: { status: "pending", queue_position: 0, error_message: null },
+    })
+    .mockReturnValueOnce({
+      ok: true,
+      data: { status: "failed", queue_position: 0, error_message: "timed out" },
+    });
+  show(pageScanView({ status: "pending" }));
+  act(() =>
+    sockets[0]?.onState({
+      scan_id: scanId,
+      sequence: 1,
+      updated_at: 0,
+      error: null,
+      queue_position: 3,
+      message: "Queued, position 3",
+      phase: "queued",
+      checker: null,
+      percent: 0,
+      steps: {},
+    }),
+  );
+  expect(container.textContent).toContain("Position 3 in queue");
+  expect(container.querySelector("[data-scan-polling]")).toBeNull();
+
+  // First silence probe gets non-terminal pending: queue position stays, no outage banner.
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(SOCKET_SILENCE_MS + 10);
+  });
+  expect(pollPage).toHaveBeenCalledTimes(1);
+  expect(container.textContent).toContain("Position 3 in queue");
+  expect(container.querySelector("[data-scan-polling]")).toBeNull();
+  expect(container.textContent).not.toContain("Live updates are not available");
+  expect(invalidate).not.toHaveBeenCalled();
+
+  // Next probe gets terminal failed: transitions immediately.
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+  });
+  expect(pollPage).toHaveBeenCalledTimes(2);
+  expect(invalidate).toHaveBeenCalledTimes(1);
+});

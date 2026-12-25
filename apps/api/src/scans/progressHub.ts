@@ -96,10 +96,10 @@ export const makeProgressHub = <R>(storage: ProgressHubStorage<R>): ProgressHub<
         const existing = yield* storage.get(TOKEN_KEY);
         if (existing === undefined) {
           yield* storage.put(TOKEN_KEY, tokenHash);
-          if ((yield* storage.getAlarm) === null) {
-            const now = yield* Clock.currentTimeMillis;
-            yield* storage.setAlarm(now + ORPHAN_RETENTION_MS);
-          }
+        }
+        if ((yield* storage.getAlarm) === null) {
+          const now = yield* Clock.currentTimeMillis;
+          yield* storage.setAlarm(now + ORPHAN_RETENTION_MS);
         }
       }),
     isCancelToken: (tokenHash: string) =>

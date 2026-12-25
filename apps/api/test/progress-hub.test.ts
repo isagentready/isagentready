@@ -87,4 +87,20 @@ describe("ScanProgressHub cleanup alarms", () => {
       expect(yield* Ref.get(alarm)).toBe(5_000 + RETENTION_MS);
     }),
   );
+
+  it.effect("schedules the orphan alarm on retry when the token exists without an alarm", () =>
+    Effect.gen(function* () {
+      const { hub, entries, alarm } = yield* makeMemoryHub;
+      yield* Ref.update(entries, (map) => {
+        const next = new Map(map);
+        next.set("cancel-token-hash", "sha256-token-hash");
+        return next;
+      });
+      expect(yield* Ref.get(alarm)).toBeNull();
+
+      yield* TestClock.setTime(2_000);
+      yield* hub.registerCancelToken("sha256-token-hash");
+      expect(yield* Ref.get(alarm)).toBe(2_000 + ORPHAN_RETENTION_MS);
+    }),
+  );
 });
