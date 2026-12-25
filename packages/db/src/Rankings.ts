@@ -59,7 +59,7 @@ export interface RankingOptions {
   /**
    * The score colours of the ranking, from its methodology version. The
    * ranking scope (0013) decides which scans rank. Without colours, the grade
-   * filter uses `GRADE_RANGES`: the MCP tool `get_rankings` depends on it.
+   * filter falls back to `GRADE_RANGES`.
    */
   readonly colours?: ColourBands | undefined;
 }

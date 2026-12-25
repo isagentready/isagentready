@@ -18,6 +18,7 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
+import { rankedWebsite } from "../../../packages/db/test/support/fixtures.ts";
 import { DAY, verifiedSite } from "../../../packages/monitoring/test/fixtures.ts";
 import { ApiRateLimit } from "../src/http/handlers/scanHandlers.ts";
 import { faviconDoubles, memoryRequestQuota, serve } from "./support/app.ts";
@@ -501,6 +502,38 @@ describe("MCP design and safety audit", () => {
           Arr.some(checkpoints, (cp) => Arr.isArray(cp["ar_practice_ids"]) && "ar_mapping" in cp),
         ).toBe(true);
         expect(Arr.some(checkpoints, (cp) => typeof cp["retired"] === "string")).toBe(true);
+      }),
+    ),
+  );
+
+  it.effect("filters get_rankings grade_range with currentColourBands (75/60)", () =>
+    run(() =>
+      Effect.gen(function* () {
+        yield* rankedWebsite("score-75.example", 75, NOW - 4_000, {
+          methodologyVersion: "2027-01",
+        });
+        yield* rankedWebsite("score-74.example", 74, NOW - 3_000, {
+          methodologyVersion: "2027-01",
+        });
+        yield* rankedWebsite("score-60.example", 60, NOW - 2_000, {
+          methodologyVersion: "2027-01",
+        });
+        yield* rankedWebsite("score-59.example", 59, NOW - 1_000, {
+          methodologyVersion: "2027-01",
+        });
+
+        const domainsFor = (gradeRange: "high" | "mid" | "low") =>
+          Effect.map(callTool("get_rankings", { grade_range: gradeRange }), (result) => {
+            expect(result["isError"]).toBeUndefined();
+            const structured = fieldsOf(result["structuredContent"]);
+            return Arr.map(arrayOf(structured["rankings"]), (entry) =>
+              String(fieldsOf(entry)["domain"]),
+            );
+          });
+
+        expect(yield* domainsFor("high")).toEqual(["score-75.example"]);
+        expect(yield* domainsFor("mid")).toEqual(["score-74.example", "score-60.example"]);
+        expect(yield* domainsFor("low")).toEqual(["score-59.example"]);
       }),
     ),
   );
