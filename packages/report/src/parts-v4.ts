@@ -17,7 +17,6 @@ import type { ScanTarget } from "@isagentready/scanner/checker";
 import { reasonTermCause } from "@isagentready/scanner/reason-codes";
 import { causeMessage, reasonMessage } from "@isagentready/scanner/reason-messages";
 import * as Arr from "effect/Array";
-import * as Order from "effect/Order";
 import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
@@ -522,12 +521,6 @@ export const issueOf = (
     verify: checkpoint.verify,
   };
 };
-
-/** Issues by potential gain, highest first, then by stable id. */
-export const byGain: Order.Order<IssueV4> = Order.combine(
-  Order.mapInput(Order.flip(Order.Number), (issue: IssueV4) => issue.potential_gain),
-  Order.mapInput(Order.String, (issue: IssueV4) => issue.checkpoint_id),
-);
 
 /** The URL prefix of the checkpoint pages, from a definition of the catalog. */
 export const detailPrefixOf = (dependencies: ReportDependencies): string => {
