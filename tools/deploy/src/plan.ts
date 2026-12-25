@@ -67,24 +67,32 @@ type Variables = NodeJS.ProcessEnv;
 
 const value = (variables: Variables, name: string): string => variables[name] ?? "";
 
+const isBrowserCoverageOptedIn = (variables: Variables): boolean => {
+  const flag = value(variables, "FALLOW_BROWSER_COVERAGE");
+  return flag === "1" || flag === "true";
+};
+
 /**
  * The plan from the environment of `varlock run`.
  *
  * - Without `FALLOW_INGEST_KEY` and `FALLOW_API_KEY`, the deploy sends no coverage.
  * - With one of the two, both must be present with the correct prefix: the containers get only
  *   the ingest-only key, and the full key stays in this process.
+ * - Browser coverage, browser inventory entries, and client source-map uploads stay off unless
+ *   `FALLOW_BROWSER_COVERAGE` is `true` or `1` alongside a valid publishable key.
  */
 export const deployPlan = (variables: Variables): Effect.Effect<DeployPlan, DeployError> => {
   const apiKey = value(variables, "FALLOW_API_KEY");
   const ingestKey = value(variables, "FALLOW_INGEST_KEY");
   const browserIngestKey = value(variables, "FALLOW_BROWSER_INGEST_KEY");
-  if (apiKey === "" && ingestKey === "" && browserIngestKey === "") {
+  const browserOptIn = isBrowserCoverageOptedIn(variables);
+  if (apiKey === "" && ingestKey === "" && browserIngestKey === "" && !browserOptIn) {
     return Effect.succeed({ _tag: "WithoutCoverage" });
   }
   if (!Str.startsWith(FULL_KEY_PREFIX)(apiKey)) {
     return Effect.fail(
       new DeployError({
-        message: `FALLOW_API_KEY must be a full key (prefix ${FULL_KEY_PREFIX}) when FALLOW_INGEST_KEY or FALLOW_BROWSER_INGEST_KEY is set.`,
+        message: `FALLOW_API_KEY must be a full key (prefix ${FULL_KEY_PREFIX}) when FALLOW_INGEST_KEY, FALLOW_BROWSER_INGEST_KEY, or FALLOW_BROWSER_COVERAGE is set.`,
       }),
     );
   }
@@ -102,12 +110,19 @@ export const deployPlan = (variables: Variables): Effect.Effect<DeployPlan, Depl
       }),
     );
   }
+  if (browserOptIn && browserIngestKey === "") {
+    return Effect.fail(
+      new DeployError({
+        message: `FALLOW_BROWSER_INGEST_KEY must be a publishable key (prefix ${PUBLISHABLE_KEY_PREFIX}) when FALLOW_BROWSER_COVERAGE is enabled.`,
+      }),
+    );
+  }
   const endpoint = value(variables, "FALLOW_API_URL");
   return Effect.succeed({
     _tag: "WithCoverage",
     apiKey: Redacted.make(apiKey),
     endpoint: endpoint === "" ? DEFAULT_ENDPOINT : endpoint,
-    browserCoverage: browserIngestKey !== "",
+    browserCoverage: browserOptIn && browserIngestKey !== "",
   });
 };
 

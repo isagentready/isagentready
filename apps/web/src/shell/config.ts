@@ -48,13 +48,19 @@ const validCommitSha = (env: object): string | null => {
   return commitSha !== null && COMMIT_SHA.test(commitSha) ? commitSha : null;
 };
 
+const isBrowserCoverageOptedIn = (env: object): boolean => {
+  const flag = stringValue(env, "FALLOW_BROWSER_COVERAGE");
+  return flag === "1" || flag === "true";
+};
+
 /**
- * The Fallow Cloud browser coverage configuration: only the main site, a publishable ingest key
- * (`fallow_pub_k1_`), a 40-hex commit SHA and an allowed ingest endpoint. Server keys and full keys
- * are refused so they never reach page HTML.
+ * The Fallow Cloud browser coverage configuration: only the main site, an explicit opt-in
+ * (`FALLOW_BROWSER_COVERAGE` set to `true` or `1`), a publishable ingest key (`fallow_pub_k1_`),
+ * a 40-hex commit SHA, and an allowed ingest endpoint. Server keys and full keys are refused so
+ * they never reach page HTML.
  */
 const browserCoverageConfig = (env: object, siteKey: SiteKey): BrowserCoverageConfig | null => {
-  if (siteKey !== "isagentready") {
+  if (siteKey !== "isagentready" || !isBrowserCoverageOptedIn(env)) {
     return null;
   }
   const apiKey = validPublishableKey(env);
