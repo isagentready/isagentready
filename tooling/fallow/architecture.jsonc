@@ -23,6 +23,7 @@
         "tools",
         "deploy-tool",
         "other-tools",
+        "tooling",
       ],
       "message": "Import Alchemy only in alchemy.run.ts, in the top-level modules of apps/*/src, in test/stack and in tooling/patches.",
       "severity": "error",

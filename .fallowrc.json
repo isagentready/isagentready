@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
-  "minimumVersion": "3.52.0",
+  "minimumVersion": "4.0.1",
   "ignorePatterns": ["apps/web/src/routeTree.gen.ts", "**/.alchemy/**", "apps/web/public/**"],
   "supportEntry": [
     "tooling/d1/local.ts",
@@ -29,7 +29,18 @@
     "apps/api/contract/main.ts"
   ],
   "rulePacks": ["tooling/fallow/architecture.jsonc"],
+  "health": {
+    "maxFileLines": 1900
+  },
+  "rules": {
+    "high-cyclomatic-complexity": "error",
+    "high-cognitive-complexity": "error",
+    "long-file": "error"
+  },
   "boundaries": {
+    "coverage": {
+      "requireAllFiles": true
+    },
     "zones": [
       {
         "name": "tools",
@@ -45,7 +56,15 @@
       },
       {
         "name": "config",
-        "patterns": ["**/vite.config.ts"]
+        "patterns": ["**/vite.config.ts", "commitlint.config.mjs"]
+      },
+      {
+        "name": "tooling-patches",
+        "patterns": ["tooling/patches/**"]
+      },
+      {
+        "name": "tooling",
+        "patterns": ["tooling/**"]
       },
       {
         "name": "stack",
