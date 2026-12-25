@@ -55,7 +55,11 @@ export type RobotDirective = "allow" | "disallow";
 export type RobotRule = readonly [RobotDirective, string];
 
 /** The groups of a robots.txt body, keyed by the first spelling of each agent token. */
-export type RobotBlocks = ReadonlyMap<string, ReadonlyArray<RobotRule>>;
+export interface RobotBlocks {
+  readonly size: number;
+  keys(): IterableIterator<string>;
+  get(agent: string): ReadonlyArray<RobotRule> | undefined;
+}
 
 // RFC 9309 asks parsers to read at least 500 KiB. Google stops there too.
 const robotsMaxBytes = 500 * 1024;
@@ -129,6 +133,7 @@ const robotsLine = (state: RobotsState, line: string): void => {
  */
 const blocksFromGroups = (groups: ReadonlyArray<RobotsGroup>): RobotBlocks => {
   const keys = new Map<string, string>();
+  const bySpelling = new Map<string, string>();
   const memberships = new Map<string, Array<number>>();
   Arr.forEach(groups, (group, index) => {
     for (const lowered of new Set(Arr.map(group.agents, downcase))) {
@@ -141,15 +146,35 @@ const blocksFromGroups = (groups: ReadonlyArray<RobotsGroup>): RobotBlocks => {
     }
     for (const agent of group.agents) {
       const lowered = downcase(agent);
-      keys.set(lowered, keys.get(lowered) ?? agent);
+      if (!keys.has(lowered)) {
+        keys.set(lowered, agent);
+        bySpelling.set(agent, lowered);
+      }
     }
   });
-  return new Map(
-    Arr.map([...keys], ([lowered, key]) => [
-      key,
-      Arr.flatMap(memberships.get(lowered) ?? [], (index) => groups[index]?.rules ?? []),
-    ]),
-  );
+  const merged = new Map<string, ReadonlyArray<RobotRule>>();
+  return {
+    get size(): number {
+      return bySpelling.size;
+    },
+    keys: (): IterableIterator<string> => bySpelling.keys(),
+    get: (agent: string): ReadonlyArray<RobotRule> | undefined => {
+      const lowered = bySpelling.get(agent);
+      if (lowered === undefined) {
+        return undefined;
+      }
+      const cached = merged.get(lowered);
+      if (cached !== undefined) {
+        return cached;
+      }
+      const rules = Arr.flatMap(
+        memberships.get(lowered) ?? [],
+        (index) => groups[index]?.rules ?? [],
+      );
+      merged.set(lowered, rules);
+      return rules;
+    },
+  };
 };
 
 /**

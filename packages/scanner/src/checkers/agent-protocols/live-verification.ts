@@ -37,7 +37,7 @@ import { uriDecode } from "../../percent-decode.ts";
 import { sameOrigin } from "../../origin.ts";
 import { emptyRecord, setOwn } from "../../record.ts";
 import { endAnchor } from "../../regex.ts";
-import { mergeUri, strictUri, uriToString } from "../../uri.ts";
+import { mergeUri, strictUri, type Uri, uriToString } from "../../uri.ts";
 import { atom, boundedFetchError, inspectTerm, type ReasonTerm } from "./inspect.ts";
 import { decodeMcpResponse, isEventStream } from "./mcp-response.ts";
 import type { JsonObject, McpSession, Probe } from "./module.ts";
@@ -127,10 +127,23 @@ const resolveJsonPointer = (spec: JsonObject, ref: string): JsonValue | undefine
   return current;
 };
 
+const memoize = <K, V>(cache: Map<K, { readonly value: V }>, key: K, compute: () => V): V => {
+  const known = cache.get(key);
+  if (known !== undefined) {
+    return known.value;
+  }
+  const value = compute();
+  cache.set(key, { value });
+  return value;
+};
+
+type PointerCache = Map<string, { readonly value: JsonValue | undefined }>;
+
 /** `resolve_openapi_ref/2`: `{:ok, value}` or `undefined` for an error. */
 const resolveRef = (
   value: JsonValue | undefined,
   spec: JsonObject,
+  pointers: PointerCache,
 ): { readonly value: JsonValue | undefined } | undefined => {
   const seen = new Set<string>();
   let current = value;
@@ -147,7 +160,7 @@ const resolveRef = (
     ) {
       return undefined;
     }
-    const resolved = resolveJsonPointer(spec, ref);
+    const resolved = memoize(pointers, ref, () => resolveJsonPointer(spec, ref));
     if (resolved === undefined) {
       return undefined;
     }
@@ -156,8 +169,12 @@ const resolveRef = (
   }
 };
 
-const resolveObject = (value: JsonValue | undefined, spec: JsonObject): JsonObject | undefined => {
-  const resolved = resolveRef(value, spec);
+const resolveObject = (
+  value: JsonValue | undefined,
+  spec: JsonObject,
+  pointers: PointerCache,
+): JsonObject | undefined => {
+  const resolved = resolveRef(value, spec, pointers);
   return resolved !== undefined && isJsonObject(resolved.value) ? resolved.value : undefined;
 };
 
@@ -170,45 +187,22 @@ interface OpenapiOperation {
   readonly responses: ReadonlyMap<string, JsonObject>;
 }
 
-const effectiveParameters = (
-  pathItem: JsonObject,
-  operation: JsonObject,
+const parametersSafe = (
+  raw: JsonValue | undefined,
   spec: JsonObject,
-): ReadonlyArray<JsonObject> | undefined => {
-  const resolved: Array<JsonObject> = [];
-  for (const parameter of [
-    ...wrap(jsonField(pathItem, "parameters")),
-    ...wrap(jsonField(operation, "parameters")),
-  ]) {
-    const object = resolveObject(parameter, spec);
-    if (object === undefined) {
-      return undefined;
+  pointers: PointerCache,
+): boolean => {
+  for (const parameter of wrap(raw)) {
+    const object = resolveObject(parameter, spec, pointers);
+    if (
+      object === undefined ||
+      (jsonField(object, "required") ?? false) === true ||
+      jsonField(object, "in") === "path"
+    ) {
+      return false;
     }
-    resolved.push(object);
   }
-  return resolved;
-};
-
-const effectiveSecurity = (
-  operation: JsonObject,
-  spec: JsonObject,
-): ReadonlyArray<JsonObject> | undefined => {
-  const security = hasKey(operation, "security")
-    ? jsonField(operation, "security")
-    : fieldOr(spec, "security", []);
-  const resolved = resolveRef(security, spec);
-  if (resolved === undefined || !isJsonArray(resolved.value)) {
-    return undefined;
-  }
-  const requirements: Array<JsonObject> = [];
-  for (const requirement of resolved.value) {
-    const object = resolveObject(requirement, spec);
-    if (object === undefined) {
-      return undefined;
-    }
-    requirements.push(object);
-  }
-  return requirements;
+  return true;
 };
 
 const successKeyPattern = new RegExp(`^2[0-9][0-9]${endAnchor}`);
@@ -221,6 +215,7 @@ const byKey = Order.mapInput(Order.String, ([key]: readonly [string, JsonValue])
 const resolvedSuccessResponses = (
   operation: JsonObject,
   spec: JsonObject,
+  pointers: PointerCache,
 ): ReadonlyMap<string, JsonObject> | undefined => {
   const responses = fieldOr(operation, "responses", {});
   if (!isJsonObject(responses)) {
@@ -235,7 +230,7 @@ const resolvedSuccessResponses = (
   }
   const resolved = new Map<string, JsonObject>();
   for (const [key, response] of success) {
-    const object = resolveObject(response, spec);
+    const object = resolveObject(response, spec, pointers);
     // `valid_response_boundary?/1`: a JSON `content` has string keys only.
     if (object === undefined || !isJsonObject(fieldOr(object, "content", {}))) {
       return undefined;
@@ -245,21 +240,7 @@ const resolvedSuccessResponses = (
   return resolved;
 };
 
-const isSafeGet = (
-  path: string,
-  operation: JsonObject,
-  parameters: ReadonlyArray<JsonObject>,
-  security: ReadonlyArray<JsonObject>,
-): boolean =>
-  !Str.includes(path, "{") &&
-  !Str.includes(path, "}") &&
-  security.length === 0 &&
-  !hasKey(operation, "requestBody") &&
-  Arr.every(
-    parameters,
-    (parameter) =>
-      (jsonField(parameter, "required") ?? false) !== true && jsonField(parameter, "in") !== "path",
-  );
+const isSafePath = (path: string): boolean => !Str.includes(path, "{") && !Str.includes(path, "}");
 
 const siteAddress = /^([a-z]+):\/\/([^/?#]*)/i;
 
@@ -290,26 +271,46 @@ const swaggerServer = (
   return `${scheme}://${host === "" ? siteHost : host}${path}`;
 };
 
+/** Cached parts of a safe GET operation that depend only on the resolved operation. */
+interface SafeGetOperation {
+  readonly operationId: JsonValue | undefined;
+  readonly responses: ReadonlyMap<string, JsonObject>;
+}
+
+/** Per-document caches so shared pointers, path items, operations, security lists and servers run once. */
+interface OpenapiSelectionCache {
+  readonly pointers: PointerCache;
+  readonly pathItemParametersSafe: Map<JsonObject, { readonly value: boolean }>;
+  readonly safeOperations: Map<JsonObject, { readonly value: SafeGetOperation | undefined }>;
+  readonly securityEmpty: Map<JsonValue, { readonly value: boolean }>;
+  readonly openApiServers: Map<JsonValue, { readonly value: string | undefined }>;
+  readonly originServerUris: Map<string, { readonly value: Uri | undefined }>;
+}
+
 /** The first server URL of an OpenAPI 3 operation. */
 const openApiServer = (
   baseUrl: string,
   spec: JsonObject,
   pathItem: JsonObject,
   operation: JsonObject,
+  cache: OpenapiSelectionCache,
 ): string | undefined => {
   const servers =
     orElse(
       orElse(jsonField(operation, "servers"), jsonField(pathItem, "servers")),
       jsonField(spec, "servers"),
     ) ?? null;
-  const fallback: JsonValue = [{ url: baseUrl }];
-  const list = servers === null || servers === false ? fallback : servers;
-  if (!isJsonArray(list) || list.length === 0) {
-    return undefined;
+  if (servers === null || servers === false) {
+    return !Str.includes(baseUrl, "{") ? baseUrl : undefined;
   }
-  const server = resolveObject(list[0], spec);
-  const url = server === undefined ? undefined : jsonField(server, "url");
-  return typeof url === "string" && !Str.includes(url, "{") ? url : undefined;
+  return memoize(cache.openApiServers, servers, () => {
+    if (!isJsonArray(servers) || servers.length === 0) {
+      return undefined;
+    }
+    const server = resolveObject(servers[0], spec, cache.pointers);
+    const url = server === undefined ? undefined : jsonField(server, "url");
+    return typeof url === "string" && !Str.includes(url, "{") ? url : undefined;
+  });
 };
 
 const operationServer = (
@@ -317,10 +318,11 @@ const operationServer = (
   spec: JsonObject,
   pathItem: JsonObject,
   operation: JsonObject,
+  cache: OpenapiSelectionCache,
 ): string | undefined =>
   jsonField(spec, "swagger") === "2.0"
     ? swaggerServer(baseUrl, spec, operation)
-    : openApiServer(baseUrl, spec, pathItem, operation);
+    : openApiServer(baseUrl, spec, pathItem, operation, cache);
 
 /** `join_url_paths/2`: the server path and the operation path with one slash. */
 const joinUrlPaths = (basePath: string | undefined, operationPath: string): string => {
@@ -332,7 +334,6 @@ const joinUrlPaths = (basePath: string | undefined, operationPath: string): stri
   return operation === "" ? base : `${base}/${operation}`;
 };
 
-/** `resolve_same_origin/3`: the operation URL on the scanned origin. */
 /**
  * A reference resolved against the base URL with `URI.merge/2`, when both
  * are strict URIs, the reference has no user info, and the result stays on
@@ -349,10 +350,24 @@ const resolveOnOrigin = (baseUrl: string, reference: string): string | undefined
   return resolved !== undefined && sameOrigin(baseUrl, resolved) ? resolved : undefined;
 };
 
+const originServerUri = (
+  baseUrl: string,
+  server: string,
+  cache: OpenapiSelectionCache,
+): Uri | undefined =>
+  memoize(cache.originServerUris, server, () => {
+    const resolvedServer = resolveOnOrigin(baseUrl, server);
+    return resolvedServer === undefined ? undefined : strictUri(resolvedServer);
+  });
+
 /** `resolve_same_origin/3`: the operation URL on the scanned origin. */
-const resolveSameOrigin = (baseUrl: string, server: string, path: string): string | undefined => {
-  const resolvedServer = resolveOnOrigin(baseUrl, server);
-  const resolvedUri = resolvedServer === undefined ? undefined : strictUri(resolvedServer);
+const resolveSameOrigin = (
+  baseUrl: string,
+  server: string,
+  path: string,
+  cache: OpenapiSelectionCache,
+): string | undefined => {
+  const resolvedUri = originServerUri(baseUrl, server, cache);
   const target =
     resolvedUri === undefined
       ? undefined
@@ -364,53 +379,80 @@ const resolveSameOrigin = (baseUrl: string, server: string, path: string): strin
   return target !== undefined && sameOrigin(baseUrl, target) ? target : undefined;
 };
 
-/** The checks of a GET before its URL: inputs, security, documented success. */
-const safeGetParts = (
-  path: string,
-  pathItem: JsonObject,
+const hasEmptySecurity = (
   operation: JsonObject,
   spec: JsonObject,
-): ReadonlyMap<string, JsonObject> | undefined => {
-  const parameters = effectiveParameters(pathItem, operation, spec);
-  const security = effectiveSecurity(operation, spec);
-  const responses = resolvedSuccessResponses(operation, spec);
-  return parameters !== undefined &&
-    security !== undefined &&
-    isSafeGet(path, operation, parameters, security)
-    ? responses
-    : undefined;
+  cache: OpenapiSelectionCache,
+): boolean => {
+  const security = hasKey(operation, "security")
+    ? jsonField(operation, "security")
+    : fieldOr(spec, "security", []);
+  if (security === undefined) {
+    return false;
+  }
+  return memoize(cache.securityEmpty, security, () => {
+    const resolved = resolveRef(security, spec, cache.pointers);
+    return resolved !== undefined && isJsonArray(resolved.value) && resolved.value.length === 0;
+  });
 };
 
-/** The path item and its GET operation, after local references. */
-const getOperation = (
-  rawPathItem: JsonObject,
+const safeOperationOf = (
+  operation: JsonObject,
   spec: JsonObject,
-): { readonly pathItem: JsonObject; readonly operation: JsonObject } | undefined => {
-  const pathItem = resolveObject(rawPathItem, spec);
-  const operation =
-    pathItem === undefined ? undefined : resolveObject(jsonField(pathItem, "get"), spec);
-  return pathItem === undefined || operation === undefined ? undefined : { pathItem, operation };
-};
+  cache: OpenapiSelectionCache,
+): SafeGetOperation | undefined =>
+  memoize(cache.safeOperations, operation, () => {
+    if (hasKey(operation, "requestBody") || !hasEmptySecurity(operation, spec, cache)) {
+      return undefined;
+    }
+    if (!parametersSafe(jsonField(operation, "parameters"), spec, cache.pointers)) {
+      return undefined;
+    }
+    const responses = resolvedSuccessResponses(operation, spec, cache.pointers);
+    return responses === undefined
+      ? undefined
+      : { operationId: jsonField(operation, "operationId"), responses };
+  });
 
 const operationOf = (
   baseUrl: string,
   spec: JsonObject,
   path: string,
   rawPathItem: JsonObject,
+  cache: OpenapiSelectionCache,
 ): OpenapiOperation | undefined => {
-  const get = getOperation(rawPathItem, spec);
-  if (get === undefined) {
+  if (!isSafePath(path)) {
     return undefined;
   }
-  const responses = safeGetParts(path, get.pathItem, get.operation, spec);
-  const server =
-    responses === undefined
-      ? undefined
-      : operationServer(baseUrl, spec, get.pathItem, get.operation);
-  const url = server === undefined ? undefined : resolveSameOrigin(baseUrl, server, path);
-  return url === undefined || responses === undefined
+  const pathItem = resolveObject(rawPathItem, spec, cache.pointers);
+  if (pathItem === undefined) {
+    return undefined;
+  }
+  const operation = resolveObject(jsonField(pathItem, "get"), spec, cache.pointers);
+  if (operation === undefined) {
+    return undefined;
+  }
+  if (
+    !memoize(cache.pathItemParametersSafe, pathItem, () =>
+      parametersSafe(jsonField(pathItem, "parameters"), spec, cache.pointers),
+    )
+  ) {
+    return undefined;
+  }
+  const safeOperation = safeOperationOf(operation, spec, cache);
+  if (safeOperation === undefined) {
+    return undefined;
+  }
+  const server = operationServer(baseUrl, spec, pathItem, operation, cache);
+  const url = server === undefined ? undefined : resolveSameOrigin(baseUrl, server, path, cache);
+  return url === undefined
     ? undefined
-    : { url, path, operationId: jsonField(get.operation, "operationId"), responses };
+    : {
+        url,
+        path,
+        operationId: safeOperation.operationId,
+        responses: safeOperation.responses,
+      };
 };
 
 /** `safe_openapi_operation/2`: the first safe GET in path order. */
@@ -419,9 +461,17 @@ const safeOpenapiOperation = (baseUrl: string, spec: JsonObject): OpenapiOperati
   if (!isJsonObject(paths)) {
     return undefined;
   }
+  const cache: OpenapiSelectionCache = {
+    pointers: new Map(),
+    pathItemParametersSafe: new Map(),
+    safeOperations: new Map(),
+    securityEmpty: new Map(),
+    openApiServers: new Map(),
+    originServerUris: new Map(),
+  };
   for (const [path, pathItem] of elixirMapEntries(Rec.toEntries(paths))) {
     if (isJsonObject(pathItem)) {
-      const operation = operationOf(baseUrl, spec, path, pathItem);
+      const operation = operationOf(baseUrl, spec, path, pathItem, cache);
       if (operation !== undefined) {
         return operation;
       }
