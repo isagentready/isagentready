@@ -14,6 +14,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { causeLogFields } from "./http/frame/defect.ts";
 import { frame } from "./http/frame/frame.ts";
@@ -112,6 +113,12 @@ const deadlineConfig = Config.Int("SCAN_DEADLINE_MS").pipe(
 
 /** Turns the page scans on. Default: off (docs/architecture/page-scans.md). */
 const pageScansConfig = Config.Boolean("PAGE_SCANS_ENABLED").pipe(Config.withDefault(false));
+
+/** A stage can change the daily budget for page scans. */
+const pageBudgetConfig = Config.schema(
+  Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  "PAGE_SCANS_PER_DAY",
+).pipe(Config.withDefault(defaultScanLimits.pageScansGlobalPerDay));
 
 /** The wait before the next try when no container is ready. The stack lane shortens it. */
 const notReadyDelayConfig = Config.Int("SCAN_NOT_READY_DELAY_MS").pipe(
@@ -247,6 +254,7 @@ export const apiRuntime = Effect.gen(function* () {
   };
   const pageScansEnabled = yield* pageScansConfig;
   const ipLimit = yield* ipLimitConfig;
+  const pageScansGlobalPerDay = yield* pageBudgetConfig;
   const mcpApp = yield* mcpAppConfig;
   const limits = { ...requestLimits, api: yield* apiRequestLimitConfig };
   const auditPipelineSettings = yield* auditPipelineConfig;
@@ -355,7 +363,11 @@ export const apiRuntime = Effect.gen(function* () {
       pipeline: auditPipelineSettings,
     });
     const initiation: InitiationSettings = {
-      limits: { ...defaultScanLimits, scansPerIpPerHour: ipLimit },
+      limits: {
+        ...defaultScanLimits,
+        scansPerIpPerHour: ipLimit,
+        pageScansGlobalPerDay,
+      },
       startGraceMs: defaultCleanupSettings.repairAfterMs,
     };
 

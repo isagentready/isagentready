@@ -29,19 +29,22 @@ export const tooManyRequests = (
   request: HttpServerRequest.HttpServerRequest,
   detail: string,
   seconds: number,
-  limit?: number,
-  extra: Readonly<Record<string, string>> = {},
+  quota?: {
+    readonly limit: number;
+    readonly policy: "hourly" | "daily";
+    readonly extra?: Readonly<Record<string, string>>;
+  },
 ): HttpServerResponse.HttpServerResponse =>
   scanProblem(
     request,
     429,
     "rate_limited",
     detail,
-    { retry_after: seconds, ...extra },
+    { retry_after: seconds, ...quota?.extra },
     // `RateLimiter.put_rate_limit_headers/3` with the bucket of the limit.
     {
       "retry-after": String(seconds),
-      ...(limit === undefined ? {} : quotaHeaders(limit, 0, seconds)),
+      ...(quota === undefined ? {} : quotaHeaders(quota.limit, 0, seconds, quota.policy)),
     },
   );
 

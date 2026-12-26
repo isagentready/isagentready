@@ -506,7 +506,7 @@ The entry needs no flag of its own. While page scans are off, the URL check give
 | Failed, canceled, stale | The failed view of a site scan with the URL of the page, and "Try again" |
 | Completed, but the stored result is not readable | "We cannot read this result", the URL of the page and a button for a new scan. Inside the cooldown, a text in place of the button says when a new scan is possible. |
 | Cooldown | The stored result and "This page was scanned recently." |
-| Scan limit or page scan budget of the site | A text with the minutes to wait, rounded up (429 with `retry-after`) |
+| Scan limit or page scan budget for the site or the day | A text with the minutes to wait, rounded up (429 with `retry-after`) |
 | The scan service does not answer | A text that asks to try again (503) |
 | Refused URL or path | The form with the message (422) |
 | Unknown id, or an id of another domain | "Scan Not Found" with status 404 |
@@ -551,8 +551,9 @@ A page scan lets a stranger name a path on a third-party origin. The limits boun
 | Private address at connect time, each redirect checked | As today | The runner and the pinned transport | No |
 | Starts per address | 20 per minute, shared with site scans | Rate Limiting binding | No |
 | New scans per address | 100 per hour, shared with site scans (`scan:<ip>`) | `ScanQuotaCounter` | No |
-| New page scans per domain | 60 per hour (`page_scan_site:<domain>`) | `ScanQuotaCounter` | Yes |
-| New page scans per address and domain | 10 per hour (`page_scan_site_ip:<domain>:<ip>`) | `ScanQuotaCounter` | Yes |
+| New page scans across all domains | 10,000 per UTC day (`page_scan_global:<day>`) | `ScanQuotaCounter` | Yes |
+| New page scans per domain | 20 per hour (`page_scan_site:<domain>`) | `ScanQuotaCounter` | Yes |
+| New page scans per address and domain | 5 per hour (`page_scan_site_ip:<domain>:<ip>`) | `ScanQuotaCounter` | Yes |
 | Active page scans per target | 1 | D1 partial unique index | Yes |
 | Cooldown per target | 1 hour | D1 | Yes |
 | Page scans in the scanner queue | 2 of 4 slots | `admission.ts` | Yes |
@@ -560,16 +561,19 @@ A page scan lets a stranger name a path on a third-party origin. The limits boun
 | Deadline of one page scan | 60 s | Runner host | Yes |
 | Request bucket of the API | 100 per hour per address (`api`), 1000 for `mcp` | Frame | No |
 
-- The values are design values. They can change before the feature is available.
-- The buckets use the existing quota Durable Object class.
-- The Worker takes the units of all buckets in key order. A denial gives the units back, as today.
-- The quota uses fixed hourly windows. Let N be the HTTP requests of one page scan. The page scans that start for one domain in one window then send at most 60 × N requests. For N = 14, without redirects and retries, that is 840 requests. This is not a limit for a rolling hour. Starts at the end of one window and at the start of the next can add up. A redirect can also send requests to another domain. The requests of one scan come in a burst.
+- A stage can set `PAGE_SCANS_PER_DAY`. The default is 10,000. Zero stops new page scans.
+- The Worker uses one counter for each UTC day. The key contains the number of days since the Unix epoch.
+- The Worker reserves units in key order. It returns each unit if another counter refuses the scan or the database cancels the batch.
+- The API returns `429` with `page_scan_budget` for a domain limit or the daily limit. For the daily limit, `Retry-After` gives the seconds until midnight UTC.
+- The domain limits use fixed hours. For one domain, 20 scans can send 280 requests without redirects or retries. With redirects and retries, the maximum is 3,360 requests for those scans.
+- Starts near an hour boundary can use two consecutive budgets. Redirects can send requests to other domains.
 
 Known limits that stay:
 
 | Limit | Effect | Why it stays |
 | --- | --- | --- |
-| A person can use the hourly page budget of a domain | Six addresses can block new page scans of one domain for the hour. Stored results stay readable. | A site scan has the same property through its cooldown. A budget for a verified owner needs an ownership proof for a path. |
+| All users share the daily budget | When users exhaust the budget, new page scans stop until midnight UTC. | This limits storage growth. Site scans, active page scans and stored results stay available. |
+| A person can use the hourly page budget of a domain | Four addresses can block new page scans of one domain for the hour. Stored results stay readable. | A site scan has the same property through its cooldown. A budget for a verified owner needs an ownership proof for a path. |
 | A path can be a link with a side effect on GET | The scanner sends GET requests to a path that a stranger names: the page, a retry, and the Markdown request | Each link preview service does the same. The query is removed, and the scanner identity is public. |
 | A page report is public for a person who has its id, or who knows the exact page URL | A scan of a private path makes its report readable by that path | No list endpoint, `noindex`, and no path in a log line. The page says that results are public. |
 

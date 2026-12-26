@@ -72,7 +72,7 @@ export const PageScanLimited = open(
     reason: Schema.optionalKey(
       Schema.Literals(["scan_quota", "page_scan_budget"]).annotate({
         description:
-          "The limit that is used up: the scan quota of the client, or the page scan budget of the domain. Absent for the burst limit.",
+          "The client scan quota or a page scan budget for the domain or the UTC day. Absent for the burst limit.",
       }),
     ),
     retry_after: Schema.Int.annotate({

@@ -17,6 +17,7 @@ import { noTestRoutes } from "../src/config/testLane.ts";
 import { requestLimits, RequestQuota } from "../src/http/frame/rateLimit.ts";
 import { scanPageLimits } from "../src/http/handlers/webReads.ts";
 import { PageScansEnabled } from "../src/scans/kind.ts";
+import { ScanQuota } from "../src/scans/quota.ts";
 import { burstLimit, faviconDoubles, memoryRequestQuota, serve } from "./support/app.ts";
 import { makeRecorder, type Recorder, testServices } from "./support/harness.ts";
 import { completePageScan, completeWithoutDocument } from "./support/pageScans.ts";
@@ -140,12 +141,31 @@ describe("POST /internal/web/page-scans", () => {
         const refused = yield* start("https://example.com/%zz\u0000");
         expect(refused.status).toBe(422);
         expect(refused.body).toMatchObject({ detail: "URL has an invalid path" });
-        for (const number of Arr.range(1, 10)) {
+        for (const number of Arr.range(1, 5)) {
           expect((yield* start(`https://example.com/${number}`)).status).toBe(202);
         }
         const denied = yield* start(DOCS);
         expect(denied.status).toBe(429);
         expect(denied.body).toMatchObject({ reason: "page_scan_budget", retry_after: 3600 });
+      }),
+    ),
+  );
+
+  it.effect("distinguishes the daily budget from a site limit for the web form", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const quota = yield* ScanQuota;
+        yield* quota.consume(
+          { key: "page_scan_global:0", day: 0, limit: 10_000 },
+          { requestId: "earlier", units: 10_000 },
+        );
+        const denied = yield* start(DOCS);
+        expect(denied.status).toBe(429);
+        expect(denied.body).toMatchObject({
+          reason: "page_scan_budget",
+          scope: "daily",
+          retry_after: 86_400,
+        });
       }),
     ),
   );

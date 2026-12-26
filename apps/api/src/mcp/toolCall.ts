@@ -24,12 +24,12 @@ export const BURST_LIMITED = rateLimited(60);
 
 /**
  * Logs a tool call that a limit refused. The answer to the client is an HTTP 200 with a tool error,
- * so no status shows it. `hourly` is the scan quota of the client address, and `domain` is the budget of a domain for page
- * scans. The line holds no address and no domain.
+ * so no status shows it. Only page scans use the domain and daily budgets.
+ * The line holds no address and no domain.
  */
 export const logRefused = (
   tool: "scan_website" | "compare_websites" | "scan_page",
-  bucket: "burst" | "hourly" | "domain",
+  bucket: "burst" | "hourly" | "domain" | "daily",
 ): Effect.Effect<void> =>
   Effect.logInfo("MCP call refused").pipe(Effect.annotateLogs({ tool, bucket }));
 

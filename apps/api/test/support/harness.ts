@@ -176,7 +176,12 @@ export const memoryQuota = (
           semaphore.withPermits(1)(
             Effect.flatMap(now, (time) =>
               // A yield between the read and the write would let another call in without the lock.
-              consume(store(bucket.key), { ...request, limit: bucket.limit, now: time }),
+              consume(store(bucket.key), {
+                ...request,
+                limit: bucket.limit,
+                day: bucket.day,
+                now: time,
+              }),
             ),
           ),
         ),

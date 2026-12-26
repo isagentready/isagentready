@@ -85,10 +85,7 @@ const initiationError = (error: PageInitiationError) => {
     case "@isagentready/api/ScanValidationFailed":
       return Effect.succeed(invalidUrl(error.message));
     case "@isagentready/api/PageScanRateLimited":
-      return Effect.as(
-        logRefused("scan_page", error.reason === "scan_quota" ? "hourly" : "domain"),
-        rateLimited(error.retryAfterSeconds),
-      );
+      return Effect.as(logRefused("scan_page", error.scope), rateLimited(error.retryAfterSeconds));
     default:
       return notStarted(error);
   }

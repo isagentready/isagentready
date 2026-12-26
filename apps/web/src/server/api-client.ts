@@ -313,7 +313,9 @@ const pageScanStartOf = async (response: Response | null): Promise<PageScanStart
     return { kind: "not-found" };
   }
   const body = await readJson(response);
-  return response.status === 429 && textField(body, "reason") === "page_scan_budget"
+  return response.status === 429 &&
+    textField(body, "reason") === "page_scan_budget" &&
+    textField(body, "scope") !== "daily"
     ? { kind: "site-limit", retryAfterSeconds: retryAfterOf(response) }
     : (acceptedStart(response.status, body) ?? refusedStart(response, body));
 };

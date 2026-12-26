@@ -78,25 +78,31 @@ const unavailable = (error: unknown) =>
     );
   });
 
+const limitDetails = {
+  hourly: "Scan limit exceeded",
+  domain: "Page scan limit of this domain exceeded",
+  daily: "Daily page scan limit exceeded",
+};
+
 /** The response of a page scan that did not start. */
 const initiationProblem = (
   request: HttpServerRequest.HttpServerRequest,
   error: PageInitiationError,
+  client: "api" | "web",
 ) => {
   switch (error._tag) {
     case "@isagentready/api/ScanValidationFailed":
       return Effect.succeed(scanProblem(request, 422, "validation_error", error.message));
     case "@isagentready/api/PageScanRateLimited":
       return Effect.succeed(
-        tooManyRequests(
-          request,
-          error.reason === "scan_quota"
-            ? "Scan limit exceeded"
-            : "Page scan limit of this domain exceeded",
-          error.retryAfterSeconds,
-          error.limit,
-          { reason: error.reason },
-        ),
+        tooManyRequests(request, limitDetails[error.scope], error.retryAfterSeconds, {
+          limit: error.limit,
+          policy: error.scope === "daily" ? "daily" : "hourly",
+          extra:
+            client === "web" && error.scope === "daily"
+              ? { reason: error.reason, scope: error.scope }
+              : { reason: error.reason },
+        }),
       );
     default:
       return unavailable(error);
@@ -118,6 +124,7 @@ type StartServices =
  */
 const submitPageScan = <E, R>(
   settings: InitiationSettings,
+  client: "api" | "web",
   respond: (
     initiated: InitiatedPageScan,
   ) => Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
@@ -140,13 +147,13 @@ const submitPageScan = <E, R>(
       settings,
     ).pipe(Effect.result);
     if (initiated._tag === "Failure") {
-      return yield* initiationProblem(request, initiated.failure);
+      return yield* initiationProblem(request, initiated.failure, client);
     }
     return yield* respond(initiated.success);
   });
 
 const createPageScan = (settings: InitiationSettings) =>
-  submitPageScan(settings, (initiated) =>
+  submitPageScan(settings, "api", (initiated) =>
     Effect.gen(function* () {
       const { scan, state } = initiated;
       if (state === "cooldown") {
@@ -170,7 +177,7 @@ const createPageScan = (settings: InitiationSettings) =>
 export const startWebPageScan = (
   settings: InitiationSettings,
 ): Effect.Effect<HttpServerResponse.HttpServerResponse, never, StartServices> =>
-  submitPageScan(settings, ({ scan, state, target }) =>
+  submitPageScan(settings, "web", ({ scan, state, target }) =>
     Effect.succeed(
       jsonResponse(
         { id: scan.id, domain: target.domain, state },
