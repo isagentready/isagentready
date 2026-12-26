@@ -211,19 +211,25 @@ interface Observed {
   readonly sources: ReadonlyArray<string>;
 }
 
-const details = (status: CheckpointStatus): string => {
+type MeasuredStatus = Exclude<CheckpointStatus, "skip">;
+
+const details = (status: MeasuredStatus): string => {
   switch (status) {
     case "pass":
       return "Found an SDK publication link and CLI installation instructions: registries %{registries}; install commands %{install_commands}.";
     case "partial":
       return "Found SDK or CLI publication signals; both are not independently documented. No package was installed or executed.";
-    default:
+    case "fail":
       return "No package registry link, install command or SDK or CLI entry was found.";
+    default: {
+      const exhaustive: never = status;
+      return exhaustive;
+    }
   }
 };
 
 const build = (
-  status: CheckpointStatus,
+  status: MeasuredStatus,
   score: number,
   reasonCode: string | null,
   observed: Observed,
