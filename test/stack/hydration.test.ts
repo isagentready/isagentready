@@ -27,9 +27,13 @@ const gateScope = Scope.makeUnsafe();
 const context = beforeAll(
   Effect.gen(function* () {
     yield* startGate.pipe(Scope.provide(gateScope));
+    const browser = yield* Effect.acquireRelease(
+      Effect.promise(() => chromium.launch()),
+      (opened) => Effect.promise(() => opened.close()),
+    ).pipe(Scope.provide(gateScope));
     const { apiUrl, websiteUrl } = yield* deploy(Stack);
     yield* Test.getWhenReady(`${apiUrl}/health`);
-    return { websiteUrl };
+    return { websiteUrl, browser };
   }),
   { timeout: 900_000 },
 );
@@ -43,13 +47,14 @@ const routeChunk =
 
 const isScript = (request: Request): boolean => request.resourceType() === "script";
 
-/** A Chromium tab that records each hydration error and each uncaught error of the page. */
+/** A Chromium tab in an isolated browser context that records hydration and uncaught errors. */
 const hydrationTab = Effect.gen(function* () {
-  const browser = yield* Effect.acquireRelease(
-    Effect.promise(() => chromium.launch()),
+  const { browser } = yield* context;
+  const browserContext = yield* Effect.acquireRelease(
+    Effect.promise(() => browser.newContext()),
     (opened) => Effect.promise(() => opened.close()),
   );
-  const tab = yield* Effect.promise(() => browser.newPage());
+  const tab = yield* Effect.promise(() => browserContext.newPage());
   // Before `hold`, so a held request also goes through Node after the release.
   yield* loadThroughNode(tab);
   const errors: Array<string> = [];

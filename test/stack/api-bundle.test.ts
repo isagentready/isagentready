@@ -65,6 +65,8 @@ const bundleApi = (config: typeof onBuild) =>
     Effect.provide(NodeServices.layer),
   );
 
+const offBundle = Effect.runSync(Effect.cached(bundleApi(offBuild)));
+
 const assertLazyInitSplit = (
   files: ReadonlyArray<{ readonly name: string; readonly source: string }>,
 ): { readonly entrySource: string; readonly runtimeSource: string } => {
@@ -127,7 +129,7 @@ describe("the start of the light Durable Objects", () => {
     "loads no module of the HTTP API, also not in a shared chunk",
     () =>
       Effect.gen(function* () {
-        const { files, maps } = yield* bundleApi(offBuild);
+        const { files, maps } = yield* offBundle;
         const entry = Arr.findFirst(files, (file) => Str.startsWith("ObjectRuntime-")(file.name));
         const loaded = loadedWith(files, entry._tag === "Some" ? entry.value.name : "");
         const sources = yield* Effect.forEach(
@@ -202,7 +204,7 @@ describe("the API Worker bundle with coverage", () => {
     "adds no counters, drops workerCoverage, and keeps the lazy ApiRuntime import when coverage keys are absent",
     () =>
       Effect.gen(function* () {
-        const built = yield* bundleApi(offBuild);
+        const built = yield* offBundle;
         assertLazyInitSplit(built.files);
         for (const file of built.files) {
           expect(file.source).not.toContain("apps/api/src/ApiRuntime.ts");
