@@ -150,14 +150,6 @@ export const tableResolver = (
   return { layer, log };
 };
 
-/** A resolver that answers every host with one address. */
-export const constantResolver = (text: string): Layer.Layer<Resolver> => {
-  const answer = address(text);
-  return functionResolver((_host, family) =>
-    Effect.succeed(answer.family === family ? [answer] : []),
-  );
-};
-
 /** A resolver from a function of the host and the family. */
 export const functionResolver = (
   resolve: (

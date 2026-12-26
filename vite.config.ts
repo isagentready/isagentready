@@ -27,8 +27,7 @@ const testFiles = ["**/*.test.ts", "**/*.test.tsx", "**/test/**"];
  */
 const generatedOrFixturePaths = [
   "priv/**",
-  // Reference answers and synthetic recordings of the outbound transport.
-  "lib/outbound-transport/test/reference/*.json",
+  // Synthetic recordings of the outbound transport.
   "lib/outbound-transport/test/recordings/**",
 ];
 

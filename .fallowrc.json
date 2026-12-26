@@ -5,8 +5,7 @@
   "supportEntry": [
     "tooling/d1/local.ts",
     "tools/env/src/stage-keys.ts",
-    "test/stack/lane.ts",
-    "tools/parity/src/run.ts"
+    "test/stack/lane.ts"
   ],
   "entry": [
     "alchemy.run.ts",

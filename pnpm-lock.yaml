@@ -685,9 +685,6 @@ importers:
       happy-dom:
         specifier: 21.0.4
         version: 21.0.4
-      parse5:
-        specifier: 8.1.1
-        version: 8.1.1
       playwright:
         specifier: 1.66.0
         version: 1.66.0
@@ -757,24 +754,6 @@ importers:
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.0(effect@4.2.0)(redis@6.4.0)
-      effect:
-        specifier: 'catalog:'
-        version: 4.2.0
-
-  tools/parity:
-    dependencies:
-      '@effect/platform-node':
-        specifier: 'catalog:'
-        version: 4.2.0(effect@4.2.0)(redis@6.4.0)
-      '@isagentready/outbound-transport':
-        specifier: workspace:*
-        version: link:../../lib/outbound-transport
-      '@isagentready/scan-runner':
-        specifier: workspace:*
-        version: link:../../apps/scan-runner
-      '@isagentready/scanner':
-        specifier: workspace:*
-        version: link:../../packages/scanner
       effect:
         specifier: 'catalog:'
         version: 4.2.0

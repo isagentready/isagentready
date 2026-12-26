@@ -12,10 +12,8 @@
  * - The end of the text after a row end adds no empty row. An empty text has
  *   no rows.
  *
- * The parser reads each character once. A test compares it with NimbleCSV
- * on generated texts.
+ * The parser reads each character once.
  */
-import * as Option from "effect/Option";
 
 /**
  * The state between two parts:
@@ -166,14 +164,4 @@ export const makeCsvParser = (onRow: (row: ReadonlyArray<string>) => RowVerdict)
   };
 
   return { push, end };
-};
-
-/** The rows of a whole CSV text, or `None` for a text that NimbleCSV refuses. */
-export const parseCsv = (text: string): Option.Option<ReadonlyArray<ReadonlyArray<string>>> => {
-  const rows: Array<ReadonlyArray<string>> = [];
-  const parser = makeCsvParser((row) => {
-    rows.push(row);
-    return "continue";
-  });
-  return parser.push(text) && parser.end() ? Option.some(rows) : Option.none();
 };
