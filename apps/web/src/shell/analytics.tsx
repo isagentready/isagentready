@@ -312,7 +312,8 @@ export const AnalyticsPageElement = ({
 /**
  * Keeps the height of the open banner in `--consent-height` on the root element. A hidden banner
  * has the height 0. `styles.css` reserves that space, so the banner never covers the control with
- * the keyboard focus (WCAG 2.4.11) or the end of the page.
+ * the keyboard focus (WCAG 2.4.11) or the end of the page. In a short viewport the banner is not
+ * fixed, so nothing uses the height there.
  */
 export const trackConsentHeight = (banner: HTMLElement): (() => void) => {
   const root = document.documentElement;
@@ -337,8 +338,9 @@ export const AnalyticsConsent = ({ locale }: { readonly locale: Locale }): React
       id="analytics-consent"
       data-analytics-consent=""
       hidden
+      tabIndex={-1}
       aria-labelledby="analytics-consent-title"
-      className="fixed bottom-4 inset-x-4 z-50 mx-auto max-h-[60dvh] max-w-xl overflow-y-auto card bg-base-100 border border-base-300 shadow-xl"
+      className="fixed bottom-4 inset-x-4 z-50 mx-auto max-h-[60dvh] max-w-xl overflow-y-auto card bg-base-100 border border-base-300 shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring print:hidden"
     >
       <div className="card-body gap-3">
         <h2 id="analytics-consent-title" className="card-title text-lg">

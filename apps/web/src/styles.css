@@ -21,13 +21,27 @@
 /* The open consent banner is fixed at the bottom of the viewport. The scroll padding keeps a
    control with the keyboard focus above the banner. The space at the end of the page lets the
    footer scroll clear of it. `AnalyticsConsent` sets the height. 2rem is the gap below the banner
-   and the same gap above it. */
-:root:has([data-analytics-consent]:not([hidden])) {
-  --consent-space: calc(var(--consent-height, 0px) + 2rem);
+   and the same gap above it. A printed page has no banner and no space for it. */
+@media screen and (height >= 32rem) {
+  :root:has([data-analytics-consent]:not([hidden])) {
+    --consent-space: calc(var(--consent-height, 0px) + 2rem);
 
-  scroll-padding-bottom: var(--consent-space);
+    scroll-padding-bottom: var(--consent-space);
+  }
+
+  :root:has([data-analytics-consent]:not([hidden])) body {
+    padding-bottom: var(--consent-space);
+  }
 }
 
-:root:has([data-analytics-consent]:not([hidden])) body {
-  padding-bottom: var(--consent-space);
+/* A short viewport, for example a page at 400% zoom, has no room for the header, the banner and a
+   control with the focus. The banner is then a block at the end of the page. */
+@media (height < 32rem) {
+  [data-analytics-consent] {
+    position: static;
+    flex-shrink: 0;
+    width: calc(100% - 2rem);
+    max-height: none;
+    margin-block: 1rem;
+  }
 }

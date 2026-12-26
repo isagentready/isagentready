@@ -38,9 +38,8 @@ const StageCard = ({
         <div className="flex min-w-0 flex-1">
           <Link
             href={reportPath(locale, side)}
-            title={side.domain}
             className={cx(
-              "min-w-0 truncate rounded text-sm font-semibold leading-[18px] text-base-content underline-offset-[3px] hover:underline",
+              "min-w-0 rounded text-sm [overflow-wrap:anywhere] font-semibold leading-[18px] text-base-content underline-offset-[3px] hover:underline",
               FOCUS,
             )}
           >

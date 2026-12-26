@@ -33,22 +33,65 @@ const open = async (content: ReactElement, width: number, height = 844): Promise
     reducedMotion: "reduce",
   });
   await page.setContent(
-    `<!doctype html><html lang="en" data-theme="light"><head><style>${css}</style></head><body>${renderToStaticMarkup(content)}</body></html>`,
+    `<!doctype html><html lang="en" data-theme="light" class="scroll-pt-28"><head><style>${css}</style></head><body class="min-h-dvh flex flex-col">${renderToStaticMarkup(content)}</body></html>`,
   );
   return page;
 };
 
-/** Runs in the page: the overlap in pixels of the focused element and the banner. */
-const overlapWithBanner = (): number => {
-  const focused = document.activeElement?.getBoundingClientRect();
-  const banner = document.querySelector("#analytics-consent")?.getBoundingClientRect();
-  return focused === undefined || banner === undefined ? Infinity : focused.bottom - banner.top;
+/** Runs in the page: the center of the focused element is in the viewport and nothing covers it. */
+const focusIsVisible = (): boolean => {
+  const focused = document.activeElement;
+  if (focused === null || focused === document.body) {
+    return false;
+  }
+  const box = focused.getBoundingClientRect();
+  const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+  return top !== null && focused.contains(top);
+};
+
+/** Shows or hides the banner, as the analytics client does, and waits for its new height. */
+const setBanner = async (page: Page, visible: boolean): Promise<void> => {
+  await page.locator("#analytics-consent").evaluate((element: HTMLElement, show) => {
+    element.hidden = !show;
+  }, visible);
+  await page.waitForFunction((show) => {
+    const height = document.documentElement.style.getPropertyValue("--consent-height");
+    return show ? Number.parseInt(height, 10) > 0 : height === "0px";
+  }, visible);
+};
+
+const openWithBanner = async (width: number, height: number): Promise<Page> => {
+  const page = await open(<LinksWithBanner />, width, height);
+  await page.locator("#analytics-consent").evaluate(trackConsentHeight);
+  await setBanner(page, true);
+  return page;
+};
+
+/**
+ * Waits for the end of each transition. The reduced motion rule shortens the transitions but keeps
+ * them, so the first frame still has the old value.
+ */
+const settle = async (page: Page): Promise<void> => {
+  await page.evaluate(async () => {
+    document.body.getBoundingClientRect();
+    await Promise.all(document.getAnimations().map((animation) => animation.finished));
+  });
+};
+
+/** The space that the page reserves for the banner. */
+const reservedSpace = async (page: Page): Promise<ReadonlyArray<string>> => {
+  await settle(page);
+  return page.evaluate(() => [
+    getComputedStyle(document.body).paddingBottom,
+    getComputedStyle(document.documentElement).scrollPaddingBottom,
+  ]);
 };
 
 const rows = Array.from({ length: 40 }, (_, index) => `Link ${index}`);
 
 const LinksWithBanner = (): ReactElement => (
   <>
+    <header className="sticky top-0 z-40 h-20 shrink-0 bg-base-200">Header</header>
     <main>
       {rows.map((row) => (
         <a key={row} href={`#${row}`} className="block h-11">
@@ -62,45 +105,39 @@ const LinksWithBanner = (): ReactElement => (
 
 describe("the consent banner", () => {
   it.each([
+    [320, 256],
+    [320, 512],
     [390, 844],
+    [844, 390],
     [1440, 900],
-  ])("leaves each focused link visible at %i by %i px", async (width, height) => {
-    const page = await open(<LinksWithBanner />, width, height);
-    const banner = page.locator("#analytics-consent");
-    await banner.evaluate(trackConsentHeight);
-    await banner.evaluate((element: HTMLElement) => {
-      element.hidden = false;
-    });
-    await page.waitForFunction(
-      () => document.documentElement.style.getPropertyValue("--consent-height") > "0px",
-    );
-    const overlaps: Array<number> = [];
-    for (const _row of rows) {
+  ])("leaves each focused control visible at %i by %i px", async (width, height) => {
+    const page = await openWithBanner(width, height);
+    const hidden: Array<string> = [];
+    for (const row of rows) {
       await page.keyboard.press("Tab");
-      overlaps.push(await page.evaluate(overlapWithBanner));
+      if (!(await page.evaluate(focusIsVisible))) {
+        hidden.push(row);
+      }
     }
     await page.close();
-    expect(Math.max(...overlaps)).toBeLessThanOrEqual(0);
+    expect(hidden).toEqual([]);
   });
 
-  it("reserves no space after the visitor makes a choice", async () => {
-    const page = await open(<LinksWithBanner />, 390);
-    const space = await page.evaluate(() => [
-      getComputedStyle(document.body).paddingBottom,
-      getComputedStyle(document.documentElement).scrollPaddingBottom,
-    ]);
+  it("reserves its space only while it is open and on a screen", async () => {
+    const page = await openWithBanner(390, 844);
+    const opened = await reservedSpace(page);
+    await page.emulateMedia({ media: "print" });
+    const printed = await reservedSpace(page);
+    const bannerPrints = await page.locator("#analytics-consent").isVisible();
+    await page.emulateMedia({ media: "screen" });
+    await setBanner(page, false);
+    const closed = await reservedSpace(page);
     await page.close();
-    expect(space).toEqual(["0px", "auto"]);
-  });
-
-  it("stays inside a short viewport, so each part of its text can scroll into view", async () => {
-    const page = await open(<LinksWithBanner />, 320, 256);
-    const top = await page.locator("#analytics-consent").evaluate((element: HTMLElement) => {
-      element.hidden = false;
-      return element.getBoundingClientRect().top;
-    });
-    await page.close();
-    expect(top).toBeGreaterThanOrEqual(0);
+    expect(opened).not.toContain("0px");
+    expect(opened).not.toContain("auto");
+    expect(printed).toEqual(["0px", "auto"]);
+    expect(bannerPrints).toBe(false);
+    expect(closed).toEqual(["0px", "auto"]);
   });
 });
 
@@ -130,7 +167,7 @@ describe("the narrow layouts", () => {
     expect(width).toBe(320);
   });
 
-  it.each([390, 768])("shows the full name of each compared site at %i px", async (width) => {
+  it.each([320, 390, 768])("shows the full name of each compared site at %i px", async (width) => {
     const page = await open(
       <div className="px-4">
         <Stages
@@ -138,7 +175,7 @@ describe("the narrow layouts", () => {
           view={{
             state: "compare",
             a: side("cloudflare.com"),
-            b: side("developers.example.com"),
+            b: side("developer.documentation.example.com"),
             comparable: true,
             reason: null,
             methodologyVersion: "2027-01",
@@ -177,10 +214,7 @@ describe("the scan field", () => {
       width,
     );
     await page.locator("input").focus();
-    // The reduced motion rule shortens the transitions of the outline but keeps them.
-    await page.evaluate(() =>
-      Promise.all(document.getAnimations().map((animation) => animation.finished)),
-    );
+    await settle(page);
     const rings = await page.evaluate(() =>
       [...document.querySelectorAll("form *")]
         .filter((element) => getComputedStyle(element).outlineStyle === "solid")

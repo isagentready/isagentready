@@ -8,7 +8,7 @@ The TypeScript stack reads the same two values from the stage environment (`POST
 
 Before activation, select the EU region, set IP data capture to **discard**, verify the project's retention and free usage limit, and leave session replay, autocapture and person profiles disabled. No SDK or recording script is loaded. The native client sends explicit events through PostHog's public Capture API.
 
-The bilingual consent controls offer equal allow/decline buttons. The preference expires after 180 days. Analytics settings lets visitors withdraw permission. Do Not Track, Global Privacy Control and inaccessible storage suppress capture. Withdrawal removes this tab's analytics session and scan correlation.
+The bilingual consent controls offer equal allow/decline buttons. The preference expires after 180 days. Analytics settings lets visitors withdraw permission. It opens the banner and moves the keyboard focus to it. After a choice, the focus goes back to the settings button. Do Not Track, Global Privacy Control and inaccessible storage suppress capture. Withdrawal removes this tab's analytics session and scan correlation.
 
 Events:
 
