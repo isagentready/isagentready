@@ -7,7 +7,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTime, scalingTestOptions } from "@isagentready/test-support/scaling";
 import { elixirCheckerRules } from "../../src/checker-rules.ts";
 import { checkMetaRobots } from "../../src/checkers/discovery/page-signals.ts";
 import { checkStructuredData } from "../../src/checkers/structured-data.ts";
@@ -267,63 +267,51 @@ describe("the time to read hostile metadata", () => {
   it.each([
     ["X-Robots-Tag names", (size: number) => generalRobotsDirectives(Str.repeat("a", size))],
     ["X-Robots-Tag parts", (size: number) => generalRobotsDirectives(Str.repeat("a:b,", size))],
-  ])(
-    "is linear for %s",
-    (_name, read) => {
-      expectLinearTime(
-        20_000,
-        (size) => size,
-        (size) => read(size),
-      );
-    },
-    heavyTestTimeout,
-  );
+  ])("is linear for %s", scalingTestOptions, (_name, read) => {
+    expectLinearTime(
+      20_000,
+      (size) => size,
+      (size) => read(size),
+    );
+  });
 
-  it(
-    "is linear for a context with many terms",
-    () => {
-      expectLinearTime(
-        2_000,
-        (size) => {
-          const terms = Rec.fromEntries(Arr.makeBy(size, (index) => [`k${index}`, "x"] as const));
-          const author = {
-            "@context": ["https://schema.org", terms],
-            "@type": Arr.makeBy(size, () => "Person"),
-            name: "Ann Smith",
-          };
-          return pageHtml([schema("Article", { headline: "A", url, author })], articleBody);
-        },
-        (html) => both("2.8", html).next,
-      );
-    },
-    heavyTestTimeout,
-  );
+  it("is linear for a context with many terms", scalingTestOptions, () => {
+    expectLinearTime(
+      2_000,
+      (size) => {
+        const terms = Rec.fromEntries(Arr.makeBy(size, (index) => [`k${index}`, "x"] as const));
+        const author = {
+          "@context": ["https://schema.org", terms],
+          "@type": Arr.makeBy(size, () => "Person"),
+          name: "Ann Smith",
+        };
+        return pageHtml([schema("Article", { headline: "A", url, author })], articleBody);
+      },
+      (html) => both("2.8", html).next,
+    );
+  });
 
   it.each<readonly [string, Readonly<Record<string, JsonValue>>]>([
     ["many articles with one author", {}],
     ["many articles with one @id", { "@id": "#article", url }],
-  ])(
-    "is linear for %s",
-    (_name, fields) => {
-      expectLinearTime(
-        1_000,
-        (size) =>
-          pageHtml(
-            [
-              {
-                "@context": "https://schema.org",
-                "@graph": Arr.makeBy(size, () => ({
-                  "@type": "Article",
-                  author: { "@id": "#ann" },
-                  ...fields,
-                })),
-              },
-            ],
-            articleBody,
-          ),
-        (html) => both("2.8", html).next,
-      );
-    },
-    heavyTestTimeout,
-  );
+  ])("is linear for %s", scalingTestOptions, (_name, fields) => {
+    expectLinearTime(
+      1_000,
+      (size) =>
+        pageHtml(
+          [
+            {
+              "@context": "https://schema.org",
+              "@graph": Arr.makeBy(size, () => ({
+                "@type": "Article",
+                author: { "@id": "#ann" },
+                ...fields,
+              })),
+            },
+          ],
+          articleBody,
+        ),
+      (html) => both("2.8", html).next,
+    );
+  });
 });

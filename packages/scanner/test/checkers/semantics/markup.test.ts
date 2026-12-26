@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "@effect/vitest";
 import * as Str from "effect/String";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTime, scalingTestOptions } from "@isagentready/test-support/scaling";
 import { makeMarkup } from "../../../src/checkers/semantics/markup.ts";
 
 describe("makeMarkup", () => {
@@ -53,6 +53,7 @@ describe("makeMarkup", () => {
 
   it(
     "answers descending misses and dense multi-pass lookups in linear time",
+    scalingTestOptions,
     () => {
       expectLinearTime(
         2_000,
@@ -86,6 +87,5 @@ describe("makeMarkup", () => {
         },
       );
     },
-    heavyTestTimeout,
   );
 });

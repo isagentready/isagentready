@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
-import { expectLinearTimeAt, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTimeAt, scalingTestOptions } from "@isagentready/test-support/scaling";
 import { appendBody, bodyBlockSize, bodyBytes, emptyBody } from "../src/BodyBuffer.ts";
 
 const filled = (length: number, seed: number): Uint8Array => {
@@ -61,21 +61,17 @@ describe("BodyBuffer", () => {
     expect(bodyBytes(buffer)).toEqual(large);
   });
 
-  it(
-    "appends many one-byte pieces in linear time",
-    () => {
-      const byte = new Uint8Array([0x78]);
-      expectLinearTimeAt((scale) => {
-        const buffer = emptyBody();
-        const count = 50_000 * scale;
-        for (let i = 0; i < count; i += 1) {
-          appendBody(buffer, byte);
-        }
-        return bodyBytes(buffer);
-      });
-    },
-    heavyTestTimeout,
-  );
+  it("appends many one-byte pieces in linear time", scalingTestOptions, () => {
+    const byte = new Uint8Array([0x78]);
+    expectLinearTimeAt((scale) => {
+      const buffer = emptyBody();
+      const count = 50_000 * scale;
+      for (let i = 0; i < count; i += 1) {
+        appendBody(buffer, byte);
+      }
+      return bodyBytes(buffer);
+    });
+  });
 
   it("copies small pieces so later mutation of the source does not change the buffer", () => {
     const buffer = emptyBody();

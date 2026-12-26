@@ -9,7 +9,7 @@ import { jsonField } from "../../../src/checkers/agent-protocols/support.ts";
 import { isJsonObject, type JsonValue } from "../../../src/json.ts";
 import { repeat } from "../../support/text.ts";
 import { type LiveFetcher, makeLiveFetcher } from "./live-fetcher.ts";
-import { expectLinearTimeEffect, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTimeEffect, scalingTestOptions } from "@isagentready/test-support/scaling";
 
 const base = "https://example.com";
 
@@ -68,7 +68,7 @@ describe("4.19 Live OpenAPI verification scaling", () => {
           Effect.suspend(() => openapi(makeLiveFetcher(), docFor(scale))),
         );
       }),
-    heavyTestTimeout,
+    scalingTestOptions,
   );
 
   it.effect(
@@ -107,7 +107,7 @@ describe("4.19 Live OpenAPI verification scaling", () => {
           Effect.suspend(() => openapi(makeLiveFetcher(), docFor(scale))),
         );
       }),
-    heavyTestTimeout,
+    scalingTestOptions,
   );
 
   it.effect(
@@ -134,7 +134,7 @@ describe("4.19 Live OpenAPI verification scaling", () => {
           Effect.suspend(() => openapi(makeLiveFetcher(), docFor(scale))),
         );
       }),
-    heavyTestTimeout,
+    scalingTestOptions,
   );
 
   it.effect(
@@ -161,7 +161,7 @@ describe("4.19 Live OpenAPI verification scaling", () => {
           Effect.suspend(() => openapi(makeLiveFetcher(), docFor(scale))),
         );
       }),
-    heavyTestTimeout,
+    scalingTestOptions,
   );
 
   it.effect(
@@ -189,7 +189,7 @@ describe("4.19 Live OpenAPI verification scaling", () => {
           Effect.suspend(() => openapi(makeLiveFetcher(), docFor(scale))),
         );
       }),
-    heavyTestTimeout,
+    scalingTestOptions,
   );
 
   it.effect(
@@ -217,6 +217,6 @@ describe("4.19 Live OpenAPI verification scaling", () => {
           Effect.suspend(() => openapi(makeLiveFetcher(), docFor(scale))),
         );
       }),
-    heavyTestTimeout,
+    scalingTestOptions,
   );
 });

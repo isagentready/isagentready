@@ -7,7 +7,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTime, scalingTestOptions } from "@isagentready/test-support/scaling";
 import * as Str from "effect/String";
 import { elixirCheckerRules } from "../../src/checker-rules.ts";
 import { BodyTooLarge, type FetchError, StubFailure } from "../../src/fetch-errors.ts";
@@ -534,17 +534,13 @@ describe("the time to find the content of a sitemap response", () => {
     ["comments", "<!-- -->"],
     ["open comments", "<!--"],
     ["declarations", "<?a?>"],
-  ])(
-    "is linear for many %s",
-    (_name, unit) => {
-      expectLinearTime(
-        20_000,
-        (size) => Str.repeat(unit, size),
-        (body) => isWebPage({ body }),
-      );
-    },
-    heavyTestTimeout,
-  );
+  ])("is linear for many %s", scalingTestOptions, (_name, unit) => {
+    expectLinearTime(
+      20_000,
+      (size) => Str.repeat(unit, size),
+      (body) => isWebPage({ body }),
+    );
+  });
 });
 
 describe("1.3: gzip sitemaps", () => {

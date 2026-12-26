@@ -51,7 +51,11 @@ import { linksFromHeaders, parseLinkHeader } from "../src/link-header.ts";
 import { parseBareItem, parseDictionary } from "../src/structured-fields.ts";
 import { elementBlocks, elementStartsWith, replaceBlocks, replaceTags } from "../src/text-scan.ts";
 import { detectWaf } from "../src/waf.ts";
-import { expectLinearSteps, expectLinearTime } from "@isagentready/test-support/scaling";
+import {
+  expectLinearSteps,
+  expectLinearTime,
+  scalingTestOptions,
+} from "@isagentready/test-support/scaling";
 import { repeat } from "./support/text.ts";
 
 const bound = 120_000;
@@ -133,15 +137,11 @@ describe("the query layer scales linearly", () => {
     bound,
   );
   it("rawHtml", () => expectLinearSteps(5_000, wide, (doc) => rawHtml(doc)), bound);
-  it(
-    "parseDocument",
-    () => expectLinearTime(1_500, (size) => repeat("<p>x", size), parseDocument),
-    bound,
+  it("parseDocument", { ...scalingTestOptions, timeout: bound }, () =>
+    expectLinearTime(1_500, (size) => repeat("<p>x", size), parseDocument),
   );
-  it(
-    "compileSelector",
-    () => expectLinearTime(12_500, (size) => `a[title='${repeat("x", size)}']`, compileSelector),
-    bound,
+  it("compileSelector", { ...scalingTestOptions, timeout: bound }, () =>
+    expectLinearTime(12_500, (size) => `a[title='${repeat("x", size)}']`, compileSelector),
   );
 });
 
@@ -195,15 +195,12 @@ describe("the analyzer scales linearly", () => {
 });
 
 describe("the JSON and JSON-LD functions scale linearly", () => {
-  it(
-    "parseJsonLd",
-    () =>
-      expectLinearTime(
-        1_250,
-        (size) => repeat('<script type="application/ld+json">{"@type":"Thing"}</script>', size),
-        parseJsonLd,
-      ),
-    bound,
+  it("parseJsonLd", { ...scalingTestOptions, timeout: bound }, () =>
+    expectLinearTime(
+      1_250,
+      (size) => repeat('<script type="application/ld+json">{"@type":"Thing"}</script>', size),
+      parseJsonLd,
+    ),
   );
   const graph = (
     size: number,
@@ -215,84 +212,64 @@ describe("the JSON and JSON-LD functions scale linearly", () => {
   ];
   it("flattenEntities", () => expectLinearSteps(12_500, graph, flattenEntities), bound);
   it("flattenSchemaEntities", () => expectLinearSteps(12_500, graph, flattenSchemaEntities), bound);
-  it(
-    "decodeJson",
-    () =>
-      expectLinearTime(
-        12_500,
-        (size) =>
-          `[${Arr.join(
-            Arr.makeBy(size, () => '{"a":1}'),
-            ",",
-          )}]`,
-        decodeJson,
-      ),
-    bound,
+  it("decodeJson", { ...scalingTestOptions, timeout: bound }, () =>
+    expectLinearTime(
+      12_500,
+      (size) =>
+        `[${Arr.join(
+          Arr.makeBy(size, () => '{"a":1}'),
+          ",",
+        )}]`,
+      decodeJson,
+    ),
   );
 });
 
 describe("the text scans scale linearly", () => {
-  it(
-    "visibleText with open script tags",
-    () => expectLinearTime(12_500, (size) => repeat("<script>x", size), visibleText),
-    bound,
+  it("visibleText with open script tags", { ...scalingTestOptions, timeout: bound }, () =>
+    expectLinearTime(12_500, (size) => repeat("<script>x", size), visibleText),
   );
-  it(
-    "elementBlocks with open tags",
-    () =>
-      expectLinearTime(
-        25_000,
-        (size) => repeat("<title>x", size),
-        (html) => elementBlocks(html, "title"),
-      ),
-    bound,
+  it("elementBlocks with open tags", { ...scalingTestOptions, timeout: bound }, () =>
+    expectLinearTime(
+      25_000,
+      (size) => repeat("<title>x", size),
+      (html) => elementBlocks(html, "title"),
+    ),
   );
-  it(
-    "replaceBlocks",
-    () =>
-      expectLinearTime(
-        1_500,
-        (size) => repeat("<b>x</b>", size),
-        (html) => replaceBlocks(html, elementBlocks(html, "b"), " "),
-      ),
-    bound,
+  it("replaceBlocks", { ...scalingTestOptions, timeout: bound }, () =>
+    expectLinearTime(
+      1_500,
+      (size) => repeat("<b>x</b>", size),
+      (html) => replaceBlocks(html, elementBlocks(html, "b"), " "),
+    ),
   );
-  it(
-    "replaceTags with open brackets",
-    () =>
-      expectLinearTime(
-        25_000,
-        (size) => repeat("<a", size),
-        (html) => replaceTags(html, " "),
-      ),
-    bound,
+  it("replaceTags with open brackets", { ...scalingTestOptions, timeout: bound }, () =>
+    expectLinearTime(
+      25_000,
+      (size) => repeat("<a", size),
+      (html) => replaceTags(html, " "),
+    ),
   );
-  it(
-    "elementStartsWith",
-    () =>
-      expectLinearTime(
-        25_000,
-        (size) => repeat("<title>x", size),
-        (html) => elementStartsWith(html, "title", /\s*y/y),
-      ),
-    bound,
+  it("elementStartsWith", { ...scalingTestOptions, timeout: bound }, () =>
+    expectLinearTime(
+      25_000,
+      (size) => repeat("<title>x", size),
+      (html) => elementStartsWith(html, "title", /\s*y/y),
+    ),
   );
 });
 
 describe("the robots.txt functions scale linearly", () => {
-  it(
-    "parseRobotsBlocks",
-    () =>
-      expectLinearTime(
-        2_500,
-        (size) =>
-          Arr.join(
-            Arr.makeBy(size, (index) => `User-agent: bot${index}\nDisallow: /p${index}`),
-            "\n",
-          ),
-        parseRobotsBlocks,
-      ),
-    bound,
+  it("parseRobotsBlocks", { ...scalingTestOptions, timeout: bound }, () =>
+    expectLinearTime(
+      2_500,
+      (size) =>
+        Arr.join(
+          Arr.makeBy(size, (index) => `User-agent: bot${index}\nDisallow: /p${index}`),
+          "\n",
+        ),
+      parseRobotsBlocks,
+    ),
   );
   const rules = (size: number): ReadonlyArray<readonly ["allow" | "disallow", string]> =>
     Arr.makeBy(size, (index) => ["allow", `/p${index}*x`] as const);
@@ -322,42 +299,36 @@ describe("the robots.txt functions scale linearly", () => {
       ),
     bound,
   );
-  it(
-    "robotGroupForAgent",
-    () =>
-      expectLinearTime(
-        1_250,
-        (size) =>
-          parseRobotsBlocks(
-            Arr.join(
-              Arr.makeBy(size, (index) => `User-agent: Bot${index}\nDisallow: /`),
-              "\n",
-            ),
+  it("robotGroupForAgent", { ...scalingTestOptions, timeout: bound }, () =>
+    expectLinearTime(
+      1_250,
+      (size) =>
+        parseRobotsBlocks(
+          Arr.join(
+            Arr.makeBy(size, (index) => `User-agent: Bot${index}\nDisallow: /`),
+            "\n",
           ),
-        (blocks) => robotGroupForAgent(blocks, "bot1"),
-      ),
-    bound,
+        ),
+      (blocks) => robotGroupForAgent(blocks, "bot1"),
+    ),
   );
 });
 
 describe("the header parsers scale linearly", () => {
-  it(
-    "splitHeaderSegments",
-    () =>
-      expectLinearTime(
-        12_500,
-        (size) => repeat("a;", size),
-        (value) => splitHeaderSegments(value, ";"),
-      ),
-    bound,
+  it("splitHeaderSegments", { ...scalingTestOptions, timeout: bound }, () =>
+    expectLinearTime(
+      12_500,
+      (size) => repeat("a;", size),
+      (value) => splitHeaderSegments(value, ";"),
+    ),
   );
   // The parsers accept at most 32,768 bytes, so 16n stays below that.
   const links = (size: number): string => Str.slice(repeat("<a>;rel=x,", size), 0, size * 2);
-  it("parseLinkHeader", () => expectLinearTime(1_000, links, parseLinkHeader), bound);
-  it(
-    "linksFromHeaders",
-    () => expectLinearTime(1_000, (size) => ({ link: links(size) }), linksFromHeaders),
-    bound,
+  it("parseLinkHeader", { ...scalingTestOptions, timeout: bound }, () =>
+    expectLinearTime(1_000, links, parseLinkHeader),
+  );
+  it("linksFromHeaders", { ...scalingTestOptions, timeout: bound }, () =>
+    expectLinearTime(1_000, (size) => ({ link: links(size) }), linksFromHeaders),
   );
   // About `size` characters: 16n stays below the limit of 32,768 bytes.
   const dictionary = (size: number): string =>
@@ -365,23 +336,20 @@ describe("the header parsers scale linearly", () => {
       Arr.makeBy(Math.floor(size / 10), (index) => `k${index}=?1`),
       ", ",
     );
-  it("parseDictionary", () => expectLinearTime(1_750, dictionary, parseDictionary), bound);
-  it(
-    "parseBareItem",
-    () => expectLinearTime(2_000, (size) => `"${repeat("a", size)}"`, parseBareItem),
-    bound,
+  it("parseDictionary", { ...scalingTestOptions, timeout: bound }, () =>
+    expectLinearTime(1_750, dictionary, parseDictionary),
+  );
+  it("parseBareItem", { ...scalingTestOptions, timeout: bound }, () =>
+    expectLinearTime(2_000, (size) => `"${repeat("a", size)}"`, parseBareItem),
   );
 });
 
 describe("the WAF detection scales linearly", () => {
-  it(
-    "detectWaf",
-    () =>
-      expectLinearTime(
-        125_000,
-        (size) => ({ status: 403, headers: { server: "cloudflare" }, body: repeat("x", size) }),
-        detectWaf,
-      ),
-    bound,
+  it("detectWaf", { ...scalingTestOptions, timeout: bound }, () =>
+    expectLinearTime(
+      125_000,
+      (size) => ({ status: 403, headers: { server: "cloudflare" }, body: repeat("x", size) }),
+      detectWaf,
+    ),
   );
 });

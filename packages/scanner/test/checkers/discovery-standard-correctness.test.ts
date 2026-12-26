@@ -13,7 +13,7 @@ import {
   runCheckWith,
   text,
 } from "./discovery-support.ts";
-import { expectLinearTimeEffect, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTimeEffect, scalingTestOptions } from "@isagentready/test-support/scaling";
 
 const pageUrl = "https://example.com/articles/agent-ready";
 const robotsUrl = "https://example.com/robots.txt";
@@ -703,7 +703,7 @@ describe("hostile input", () => {
         expect(item.status).toBe("fail");
         yield* expectLinearTimeEffect((scale) => usage(robots(body(1_250 * scale))));
       }),
-    heavyTestTimeout,
+    scalingTestOptions,
   );
 
   it.effect(
@@ -718,6 +718,6 @@ describe("hostile input", () => {
           checkpoint("1.5", robots(), { html: page(1_875 * scale) }),
         );
       }),
-    heavyTestTimeout,
+    scalingTestOptions,
   );
 });

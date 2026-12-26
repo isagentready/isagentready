@@ -11,7 +11,9 @@
   "scripts": {
     "prepare": "effect-tsgo unpatch --no-typescript --oxlint --tsrs && effect-tsgo patch --no-typescript --oxlint --tsrs && node tooling/rendering/embed-fonts.ts && node packages/mcp-app/scripts/build.ts",
     "check": "pnpm generate && vp check --deny-warnings",
-    "test": "pnpm generate && vp test",
+    "test": "pnpm generate && vp test --tagsFilter '!scaling'",
+    "test:browser": "pnpm generate && vp test --config test/browser-unit/vite.config.ts",
+    "test:scaling": "pnpm generate && vp test --tagsFilter scaling",
     "test:stack": "pnpm generate && vp test --config test/stack/vite.config.ts",
     "test:ui-properties": "pnpm generate && vp test --config test/stack/ui-properties/vite.config.ts",
     "test:parity": "tooling/test-parity.sh",

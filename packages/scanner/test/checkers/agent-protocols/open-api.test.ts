@@ -22,7 +22,11 @@ import { jsonField } from "../../../src/checkers/agent-protocols/support.ts";
 import { repeat } from "../../support/text.ts";
 import { baseUrl, encodeJson, mockFetcher } from "./case.ts";
 import { cpuNow } from "@isagentready/test-support/cpu-time";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import {
+  expectLinearTime,
+  heavyTestTimeout,
+  scalingTestOptions,
+} from "@isagentready/test-support/scaling";
 
 const openapiJsonUrl = "https://example.com/openapi.json";
 const specUrl = openapiJsonUrl;
@@ -429,10 +433,10 @@ describe("4.5 OpenAPI / API documentation", () => {
     ["repeated sequence entries", 1_500, (size: number) => repeat("- ", size)],
   ] as const)(
     "parses a hostile YAML body (%s) in linear time",
+    scalingTestOptions,
     (_name, size, make) => {
       expectLinearTime(size, make, parseDocument);
     },
-    heavyTestTimeout,
   );
 
   it(
@@ -529,14 +533,10 @@ describe("many paths and wide parameters", () => {
     });
   });
 
-  it(
-    "checks many paths that reference one path item in linear time",
-    () => {
-      expectLinearTime(125, sharedPathItem, (document) => isUsableDocument(document));
-      expectLinearTime(125, sharedPathItem, (document) => openApiQuality(document, specUrl));
-    },
-    heavyTestTimeout,
-  );
+  it("checks many paths that reference one path item in linear time", scalingTestOptions, () => {
+    expectLinearTime(125, sharedPathItem, (document) => isUsableDocument(document));
+    expectLinearTime(125, sharedPathItem, (document) => openApiQuality(document, specUrl));
+  });
 });
 
 describe("4.17 OpenAPI actionability quality", () => {

@@ -2,11 +2,7 @@
   "$schema": "./node_modules/fallow/schema.json",
   "minimumVersion": "4.0.1",
   "ignorePatterns": ["apps/web/src/routeTree.gen.ts", "**/.alchemy/**", "apps/web/public/**"],
-  "supportEntry": [
-    "tooling/d1/local.ts",
-    "tools/env/src/stage-keys.ts",
-    "test/stack/lane.ts"
-  ],
+  "supportEntry": ["tooling/d1/local.ts", "tools/env/src/stage-keys.ts", "test/stack/lane.ts"],
   "entry": [
     "alchemy.run.ts",
     "test/stack/**/*.test.ts",

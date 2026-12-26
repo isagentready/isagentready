@@ -3,7 +3,7 @@ import * as Arr from "effect/Array";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 import { type BareItem, parseList, trimOws } from "../src/structured-fields.ts";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTime, scalingTestOptions } from "@isagentready/test-support/scaling";
 
 type Row = readonly [
   kind: string,
@@ -118,13 +118,9 @@ describe("trimOws", () => {
     expect(trimOws("\na\n")).toBe("\na\n");
   });
 
-  it(
-    "trims a value with a long inner space run in linear time",
-    () => {
-      expect(trimOws(`a${Str.repeat(" ", 32_760)}x`)).toBe(`a${Str.repeat(" ", 32_760)}x`);
-      // 16 times 2 047 stays below the field limit of 32 768 bytes.
-      expectLinearTime(2_047, (size) => `a${Str.repeat(" ", size)}x`, trimOws);
-    },
-    heavyTestTimeout,
-  );
+  it("trims a value with a long inner space run in linear time", scalingTestOptions, () => {
+    expect(trimOws(`a${Str.repeat(" ", 32_760)}x`)).toBe(`a${Str.repeat(" ", 32_760)}x`);
+    // 16 times 2 047 stays below the field limit of 32 768 bytes.
+    expectLinearTime(2_047, (size) => `a${Str.repeat(" ", size)}x`, trimOws);
+  });
 });

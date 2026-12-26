@@ -72,13 +72,38 @@ jobs:
         run: pnpm exec fallow
 
   test:
-    name: Unit tests (${{ matrix.shard }}/6)
+    name: Unit tests (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate assets
+        run: pnpm generate
+
+      - name: Test
+        run: pnpm exec vp test --tagsFilter '!scaling' --shard=${{ matrix.shard }}/4
+
+  browser-test:
+    name: Browser unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -104,15 +129,15 @@ jobs:
       - name: Generate assets
         run: pnpm generate
 
-      - name: Test
-        run: pnpm exec vp test --shard=${{ matrix.shard }}/6
+      - name: Browser unit tests
+        run: pnpm exec vp test --config test/browser-unit/vite.config.ts
 
   # Preserves the required "Check, test and fallow" status check name for branch
-  # protection while allowing lint and sharded unit tests to run in parallel.
+  # protection while allowing lint, sharded unit tests and browser tests to run in parallel.
   check:
     name: Check, test and fallow
     if: always()
-    needs: [lint, test]
+    needs: [lint, test, browser-test]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -159,13 +184,13 @@ jobs:
   # The full stack in local workerd and Docker, sharded across runners.
   # Required through CI gate.
   stack:
-    name: Stack tests (${{ matrix.shard }}/6)
+    name: Stack tests (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -187,6 +212,13 @@ jobs:
         with:
           browser: chromium-headless-shell
 
+      # Docker adds and removes a network interface for each container. Without IPv6,
+      # those interfaces get no address and Chromium avoids net::ERR_NETWORK_CHANGED.
+      - name: Keep the IP addresses of the host
+        run: |
+          sudo sysctl -w net.ipv6.conf.default.disable_ipv6=1
+          sudo sysctl -w net.ipv6.conf.docker0.disable_ipv6=1
+
       - name: Generate assets
         run: pnpm generate
 
@@ -195,7 +227,7 @@ jobs:
       - name: Stack tests
         env:
           STACK_MAX_WORKERS: "2"
-        run: pnpm exec vp test --config test/stack/vite.config.ts --shard=${{ matrix.shard }}/6
+        run: pnpm exec vp test --config test/stack/vite.config.ts --shard=${{ matrix.shard }}/4
 
   # The required check of this workflow. It passes only when check, contract
   # and all stack test shards pass. A skipped or cancelled job fails the gate.

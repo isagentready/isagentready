@@ -40,6 +40,15 @@ const growth = 16;
  * the timeout only stops a hang. The other tests keep the default timeout.
  */
 export const heavyTestTimeout = 60_000;
+/**
+ * Vitest options for wall-clock `expectLinearTime*` benchmarks. Tagged so the
+ * PR unit lane (`--tagsFilter '!scaling'`) skips wall-clock timing checks while
+ * `pnpm test:scaling` runs them in the dedicated benchmark workflow.
+ */
+export const scalingTestOptions: { readonly timeout: number; readonly tags: Array<string> } = {
+  timeout: heavyTestTimeout,
+  tags: ["scaling"],
+};
 export const maxStepRatio = 24;
 export const maxTimeRatio = 100;
 const runs = 7;

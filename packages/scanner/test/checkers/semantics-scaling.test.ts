@@ -9,7 +9,11 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import { checkSemantics } from "../../src/checkers/semantics.ts";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import {
+  expectLinearTime,
+  heavyTestTimeout,
+  scalingTestOptions,
+} from "@isagentready/test-support/scaling";
 import { repeat } from "../support/text.ts";
 
 const expectLinear = (size: number, page: (size: number) => string): void =>
@@ -19,94 +23,70 @@ const many = (size: number, part: (index: number) => string): string =>
   Arr.join(Arr.makeBy(size, part), "");
 
 describe("the semantics checker scales linearly", () => {
-  it(
-    "links with nested text",
-    () =>
-      expectLinear(200, (size) =>
-        many(size, (index) => `<a href="/p${index}"><span><b>Page ${index}</b></span></a>`),
-      ),
-    heavyTestTimeout,
+  it("links with nested text", scalingTestOptions, () =>
+    expectLinear(200, (size) =>
+      many(size, (index) => `<a href="/p${index}"><span><b>Page ${index}</b></span></a>`),
+    ),
   );
 
-  it(
-    "links that reference one large element with aria-labelledby",
-    () =>
-      expectLinear(
-        200,
-        (size) =>
-          `<section id="t"><button aria-labelledby="u">b</button>${repeat("word ", size * 5)}</section><span id="u">U</span>` +
-          many(size, (index) => `<a href="/x" id="l${index}" aria-labelledby="t">x</a>`) +
-          `<span aria-labelledby="${Arr.join(
-            Arr.makeBy(size, (index) => `l${index}`),
-            " ",
-          )}">r</span>`,
-      ),
-    heavyTestTimeout,
+  it("links that reference one large element with aria-labelledby", scalingTestOptions, () =>
+    expectLinear(
+      200,
+      (size) =>
+        `<section id="t"><button aria-labelledby="u">b</button>${repeat("word ", size * 5)}</section><span id="u">U</span>` +
+        many(size, (index) => `<a href="/x" id="l${index}" aria-labelledby="t">x</a>`) +
+        `<span aria-labelledby="${Arr.join(
+          Arr.makeBy(size, (index) => `l${index}`),
+          " ",
+        )}">r</span>`,
+    ),
   );
 
-  it(
-    "a chain of aria-labelledby references",
-    () =>
-      expectLinear(
-        200,
-        (size) =>
-          `<main>${many(size, (index) => `<button id="c${index}" aria-labelledby="c${index + 1}">b${index}</button>`)}${many(50, (index) => `<nav id="n${index}" aria-labelledby="c0 n${(index + 1) % 50}">x</nav>`)}</main>`,
-      ),
-    heavyTestTimeout,
+  it("a chain of aria-labelledby references", scalingTestOptions, () =>
+    expectLinear(
+      200,
+      (size) =>
+        `<main>${many(size, (index) => `<button id="c${index}" aria-labelledby="c${index + 1}">b${index}</button>`)}${many(50, (index) => `<nav id="n${index}" aria-labelledby="c0 n${(index + 1) % 50}">x</nav>`)}</main>`,
+    ),
   );
 
-  it(
-    "nested landmarks",
-    () =>
-      expectLinear(
-        200,
-        (size) => `${repeat("<nav><section>", size)}text${repeat("</section></nav>", size)}`,
-      ),
-    heavyTestTimeout,
+  it("nested landmarks", scalingTestOptions, () =>
+    expectLinear(
+      200,
+      (size) => `${repeat("<nav><section>", size)}text${repeat("</section></nav>", size)}`,
+    ),
   );
 
-  it(
-    "nested labels with form controls",
-    () =>
-      expectLinear(
-        200,
-        (size) => `${repeat("<label>a", size)}<input type=text>${repeat("</label>", size)}`,
-      ),
-    heavyTestTimeout,
+  it("nested labels with form controls", scalingTestOptions, () =>
+    expectLinear(
+      200,
+      (size) => `${repeat("<label>a", size)}<input type=text>${repeat("</label>", size)}`,
+    ),
   );
 
-  it(
-    "form fields with explicit labels",
-    () =>
-      expectLinear(200, (size) =>
-        many(
-          size,
-          (index) =>
-            `<label for="f${index}">Field</label><input id="f${index}" name="f${index}" autocomplete="email">`,
-        ),
+  it("form fields with explicit labels", scalingTestOptions, () =>
+    expectLinear(200, (size) =>
+      many(
+        size,
+        (index) =>
+          `<label for="f${index}">Field</label><input id="f${index}" name="f${index}" autocomplete="email">`,
       ),
-    heavyTestTimeout,
+    ),
   );
 
-  it(
-    "headings and images",
-    () =>
-      expectLinear(200, (size) =>
-        many(size, (index) => `<h2>Heading ${index}</h2><img src="${index}.png" alt="a">`),
-      ),
-    heavyTestTimeout,
+  it("headings and images", scalingTestOptions, () =>
+    expectLinear(200, (size) =>
+      many(size, (index) => `<h2>Heading ${index}</h2><img src="${index}.png" alt="a">`),
+    ),
   );
 
-  it(
-    "open tags without an end (raw page scans)",
-    () =>
-      expectLinear(500, (size) =>
-        repeat(
-          '<div onclick="x" <a href=1 <div aria-hidden="true" <button <title <x-y aria-expanded="',
-          size,
-        ),
+  it("open tags without an end (raw page scans)", scalingTestOptions, () =>
+    expectLinear(500, (size) =>
+      repeat(
+        '<div onclick="x" <a href=1 <div aria-hidden="true" <button <title <x-y aria-expanded="',
+        size,
       ),
-    heavyTestTimeout,
+    ),
   );
 });
 
@@ -123,29 +103,23 @@ describe("the semantics checker on repeated references", () => {
     heavyTestTimeout,
   );
 
-  it(
-    "many aria-labelledby words on an element with many attributes",
-    () =>
-      expectLinear(
-        250,
-        (size) =>
-          `<nav aria-labelledby="${repeat("a ", size)}" ${Arr.join(
-            Arr.makeBy(size, (index) => `x${index}`),
-            " ",
-          )}>text</nav>`,
-      ),
-    heavyTestTimeout,
+  it("many aria-labelledby words on an element with many attributes", scalingTestOptions, () =>
+    expectLinear(
+      250,
+      (size) =>
+        `<nav aria-labelledby="${repeat("a ", size)}" ${Arr.join(
+          Arr.makeBy(size, (index) => `x${index}`),
+          " ",
+        )}>text</nav>`,
+    ),
   );
 
-  it(
-    "many landmarks with one large label",
-    () =>
-      expectLinear(
-        125,
-        (size) =>
-          `<div id="big">${repeat("word ", size)}</div>${repeat('<nav aria-labelledby="big">x</nav>', size)}`,
-      ),
-    heavyTestTimeout,
+  it("many landmarks with one large label", scalingTestOptions, () =>
+    expectLinear(
+      125,
+      (size) =>
+        `<div id="big">${repeat("word ", size)}</div>${repeat('<nav aria-labelledby="big">x</nav>', size)}`,
+    ),
   );
 
   it(

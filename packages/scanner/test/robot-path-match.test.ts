@@ -7,7 +7,11 @@ import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 import { effectiveRobotRule, parseRobotsBlocks, robotPathMatch } from "../src/helpers.ts";
 import { cpuNow } from "@isagentready/test-support/cpu-time";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import {
+  expectLinearTime,
+  heavyTestTimeout,
+  scalingTestOptions,
+} from "@isagentready/test-support/scaling";
 
 /** A plain backtracking matcher over characters, for inputs without escapes. */
 const reference = (pattern: string, path: string): number | undefined => {
@@ -107,17 +111,13 @@ describe("robotPathMatch", () => {
 });
 
 describe("parseRobotsBlocks", () => {
-  it(
-    "parses many groups of one agent in linear time",
-    () => {
-      const body = (bytes: number): string =>
-        Str.repeat("User-agent:a\nAllow:/\n", Math.floor(bytes / 21));
-      expectLinearTime(32 * 1024, body, parseRobotsBlocks);
-      expect(parseRobotsBlocks(body(42)).get("a")).toEqual([
-        ["allow", "/"],
-        ["allow", "/"],
-      ]);
-    },
-    heavyTestTimeout,
-  );
+  it("parses many groups of one agent in linear time", scalingTestOptions, () => {
+    const body = (bytes: number): string =>
+      Str.repeat("User-agent:a\nAllow:/\n", Math.floor(bytes / 21));
+    expectLinearTime(32 * 1024, body, parseRobotsBlocks);
+    expect(parseRobotsBlocks(body(42)).get("a")).toEqual([
+      ["allow", "/"],
+      ["allow", "/"],
+    ]);
+  });
 });

@@ -6,7 +6,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTime, scalingTestOptions } from "@isagentready/test-support/scaling";
 import { elixirCheckerRules } from "../../../src/checker-rules.ts";
 import { checkStructuredData } from "../../../src/checkers/structured-data.ts";
 import { faqPlacement, passageOf } from "../../../src/checkers/structured-data/faq-position.ts";
@@ -408,19 +408,15 @@ describe("the place of the FAQ schema texts", () => {
         `<p>Q?</p><p>${Str.repeat(size * 20)("a")}</p>`,
       ],
     ],
-  ])(
-    "reads %s in linear time",
-    (_name, input) => {
-      expectLinearTime(
-        // At 16 times this size, the schema text stays below the limit of the check.
-        400,
-        (size) => {
-          const [declared, body] = input(size);
-          return pageHtml([faqSchema(declared)], `<main>${body}</main>`);
-        },
-        (html) => run(html),
-      );
-    },
-    heavyTestTimeout,
-  );
+  ])("reads %s in linear time", scalingTestOptions, (_name, input) => {
+    expectLinearTime(
+      // At 16 times this size, the schema text stays below the limit of the check.
+      400,
+      (size) => {
+        const [declared, body] = input(size);
+        return pageHtml([faqSchema(declared)], `<main>${body}</main>`);
+      },
+      (html) => run(html),
+    );
+  });
 });

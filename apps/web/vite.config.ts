@@ -7,6 +7,7 @@ import remarkMdxFrontmatter from "remark-mdx-frontmatter";
 import { defineConfig } from "vite-plus";
 import { browserCoverageViteConfig } from "./scripts/browser-coverage-plugin.ts";
 import { frontMatterPlugin } from "./vite-front-matter.ts";
+import { BROWSER_TEST_FILES } from "../../tooling/config/browser-tests.ts";
 
 const browserCoverage = browserCoverageViteConfig();
 
@@ -31,5 +32,6 @@ export default defineConfig({
   ],
   test: {
     include: ["test/**/*.test.ts", "test/**/*.test.tsx"],
+    exclude: [...BROWSER_TEST_FILES.web],
   },
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Str from "effect/String";
 import { newUri } from "../src/uri.ts";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTime, scalingTestOptions } from "@isagentready/test-support/scaling";
 
 // Each expectation is the output of `newUri` before the scheme regex became a loop.
 // The cases fix where the scheme ends and what a value without a scheme gives.
@@ -40,20 +40,17 @@ describe("newUri scheme detection", () => {
     expect(newUri(value)).toEqual({ ok: false, part });
   });
 
-  it(
-    "reads a long run of letters without a colon in linear time",
-    () => {
-      expectLinearTime(
-        20_000,
-        (size) => Str.repeat(size)("a"),
-        (value) => newUri(value),
-      );
-    },
-    heavyTestTimeout,
-  );
+  it("reads a long run of letters without a colon in linear time", scalingTestOptions, () => {
+    expectLinearTime(
+      20_000,
+      (size) => Str.repeat(size)("a"),
+      (value) => newUri(value),
+    );
+  });
 
   it(
     "reads a long run of letters before a late invalid character in linear time",
+    scalingTestOptions,
     () => {
       expectLinearTime(
         20_000,
@@ -61,6 +58,5 @@ describe("newUri scheme detection", () => {
         (value) => newUri(value),
       );
     },
-    heavyTestTimeout,
   );
 });

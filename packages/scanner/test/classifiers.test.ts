@@ -19,7 +19,7 @@ import {
 } from "../src/taxonomy.ts";
 import { classifyWebsite } from "../src/website-classifier.ts";
 import { repeat } from "./support/text.ts";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTime, scalingTestOptions } from "@isagentready/test-support/scaling";
 
 const category = (name: string, checkpoints: ReadonlyArray<unknown>): unknown => ({
   category: name,
@@ -208,11 +208,11 @@ describe("Commerce.site?/1", () => {
 
   it(
     "reads an action value without a closing quote in linear time (review finding)",
+    scalingTestOptions,
     () => {
       expectLinearTime(100_000, (size) => `<form action="${repeat("/", size)}`, isCommerceSite);
       expect(isCommerceSite(`<form x action="${repeat("/", 1_000)}/CART">data-shopify`)).toBe(true);
     },
-    heavyTestTimeout,
   );
 
   it.each([
@@ -222,11 +222,11 @@ describe("Commerce.site?/1", () => {
     ["trailing spaces after @type", 12_500, (size: number) => `"@type"${repeat(" ", size)}`],
   ] as const)(
     "scans hostile markup (%s) in linear time",
+    scalingTestOptions,
     (_name, size, make) => {
       expect(isCommerceSite(make(size * 16))).toBe(false);
       expectLinearTime(size, make, isCommerceSite);
     },
-    heavyTestTimeout,
   );
 });
 
@@ -363,11 +363,11 @@ describe("WebsiteClassifier.classify/2", () => {
     ["unclosed title tags", 6_250, (size: number) => repeat("<title>", size)],
   ] as const)(
     "scans hostile markup (%s) in linear time",
+    scalingTestOptions,
     (_name, size, make) => {
       expect(classifyWebsite(make(size * 16), "https://example.com")).toBeNull();
       expectLinearTime(size, make, (page) => classifyWebsite(page, "https://example.com"));
     },
-    heavyTestTimeout,
   );
 });
 

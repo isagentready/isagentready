@@ -11,7 +11,7 @@ import { type FetchError, StubFailure, TransportError } from "../../src/fetch-er
 import { Fetcher, type FetcherShape, type TextResult } from "../../src/fetcher.ts";
 import { limitCheckpoint, siteValueLimits, truncationMarker } from "../../src/site-values.ts";
 import { makeStubFetcher } from "../support/stub-fetcher.ts";
-import { expectLinearTimeEffect, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTimeEffect, scalingTestOptions } from "@isagentready/test-support/scaling";
 import { elixirCheckerRules } from "../../src/checker-rules.ts";
 import { checkerRules202701 } from "../../src/methodology-2027-01.ts";
 
@@ -466,7 +466,7 @@ describe("TDMRep assigners", () => {
         expect(item.status).toBe("found");
         yield* expectLinearTimeEffect((scale) => check(tdmrep(policies(1_250 * scale))));
       }),
-    heavyTestTimeout,
+    scalingTestOptions,
   );
 
   it.effect("prints a deeply nested list as iodata without a stack overflow", () =>

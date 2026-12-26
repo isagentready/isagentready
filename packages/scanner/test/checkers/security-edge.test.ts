@@ -40,7 +40,7 @@ import {
 import {
   expectLinearTime,
   expectLinearTimeEffect,
-  heavyTestTimeout,
+  scalingTestOptions,
 } from "@isagentready/test-support/scaling";
 
 const headerItem = (headers: Record<string, string>, id: string) =>
@@ -660,40 +660,28 @@ describe("5.14 PKCE values", () => {
 });
 
 describe("hostile input stays linear", () => {
-  it(
-    "scans many unclosed link brackets in linear time",
-    () => {
-      expect(markdownLinkTargets(repeat("[", 1_000_000))).toEqual([]);
-      expectLinearTime(62_500, (size) => repeat("[", size), markdownLinkTargets);
-      expectLinearTime(
-        31_250,
-        (size) => `${repeat("[", size)}a](${repeat("x", size)}`,
-        markdownLinkTargets,
-      );
-    },
-    heavyTestTimeout,
-  );
+  it("scans many unclosed link brackets in linear time", scalingTestOptions, () => {
+    expect(markdownLinkTargets(repeat("[", 1_000_000))).toEqual([]);
+    expectLinearTime(62_500, (size) => repeat("[", size), markdownLinkTargets);
+    expectLinearTime(
+      31_250,
+      (size) => `${repeat("[", size)}a](${repeat("x", size)}`,
+      markdownLinkTargets,
+    );
+  });
 
-  it(
-    "scans many repeated link starts in linear time",
-    () => {
-      // Each `](` starts a target run up to the next `)` or whitespace, which the runs share.
-      expect(markdownLinkTargets(repeat("[a](b", 40_000))).toEqual([]);
-      expectLinearTime(2_500, (size) => repeat("[a](b", size), markdownLinkTargets);
-      expect(markdownLinkTargets(`${repeat("[a](b", 3)})`)).toEqual(["b[a](b[a](b"]);
-    },
-    heavyTestTimeout,
-  );
+  it("scans many repeated link starts in linear time", scalingTestOptions, () => {
+    // Each `](` starts a target run up to the next `)` or whitespace, which the runs share.
+    expect(markdownLinkTargets(repeat("[a](b", 40_000))).toEqual([]);
+    expectLinearTime(2_500, (size) => repeat("[a](b", size), markdownLinkTargets);
+    expect(markdownLinkTargets(`${repeat("[a](b", 3)})`)).toEqual(["b[a](b[a](b"]);
+  });
 
-  it(
-    "scans many scope words and long code spans in linear time",
-    () => {
-      const body = (size: number): string => `${repeat("scope ", size)}\`${repeat("a", size * 5)}`;
-      expect(documentsScopes(body(200_000))).toBe(false);
-      expectLinearTime(12_500, body, documentsScopes);
-    },
-    heavyTestTimeout,
-  );
+  it("scans many scope words and long code spans in linear time", scalingTestOptions, () => {
+    const body = (size: number): string => `${repeat("scope ", size)}\`${repeat("a", size * 5)}`;
+    expect(documentsScopes(body(200_000))).toBe(false);
+    expectLinearTime(12_500, body, documentsScopes);
+  });
 
   it.effect(
     "parses a long page URL once for many links",
@@ -710,7 +698,7 @@ describe("hostile input stays linear", () => {
         expect(checkpoint(yield* scan(20_000), "5.12").status).toBe("skip");
         yield* expectLinearTimeEffect((scale) => scan(1_250 * scale));
       }),
-    heavyTestTimeout,
+    scalingTestOptions,
   );
 
   it.effect(
@@ -726,7 +714,7 @@ describe("hostile input stays linear", () => {
           );
         yield* expectLinearTimeEffect((scale) => scan(1_250 * scale));
       }),
-    heavyTestTimeout,
+    scalingTestOptions,
   );
 
   it.effect(
@@ -742,7 +730,7 @@ describe("hostile input stays linear", () => {
           );
         yield* expectLinearTimeEffect((scale) => scan(1_250 * scale));
       }),
-    heavyTestTimeout,
+    scalingTestOptions,
   );
 
   it.effect(
@@ -762,7 +750,7 @@ describe("hostile input stays linear", () => {
           );
         yield* expectLinearTimeEffect((scale) => scan(1_250 * scale));
       }),
-    heavyTestTimeout,
+    scalingTestOptions,
   );
 });
 

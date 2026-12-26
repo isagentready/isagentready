@@ -34,7 +34,7 @@ import {
   rpcError,
 } from "./live-fetcher.ts";
 import { siteValueLimits, truncationMarker } from "../../../src/site-values.ts";
-import { expectLinearTimeEffect, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTimeEffect, scalingTestOptions } from "@isagentready/test-support/scaling";
 import { reasonMessage } from "../../../src/reason-messages.ts";
 
 const base = "https://example.com";
@@ -1411,7 +1411,7 @@ describe("4.19 Live OpenAPI verification", () => {
           openapi(makeLiveFetcher(), document(2_500 * scale)),
         );
       }),
-    heavyTestTimeout,
+    scalingTestOptions,
   );
 
   it.effect("OpenAPI resolves local path item, server, security and parameter refs", () =>

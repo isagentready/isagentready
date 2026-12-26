@@ -7,7 +7,7 @@ import type { JsonValue } from "../../../src/json.ts";
 import type { PageResult } from "../../../src/fetcher.ts";
 import { makeStubFetcher, page } from "../../support/stub-fetcher.ts";
 import { repeat } from "../../support/text.ts";
-import { expectLinearTimeEffect, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTimeEffect, scalingTestOptions } from "@isagentready/test-support/scaling";
 
 const base = "https://shop.example";
 const home =
@@ -241,7 +241,7 @@ describe("AgentCheckout (4.27)", () => {
           run({}, repeat("payment_method_types: x ", 5_000 * scale)),
         );
       }),
-    heavyTestTimeout,
+    scalingTestOptions,
   );
 
   it.effect("an ACP manifest without checkout_sessions gives no signal", () =>

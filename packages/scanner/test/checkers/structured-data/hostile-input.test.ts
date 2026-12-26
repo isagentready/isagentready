@@ -15,7 +15,11 @@ import { interpolateCheckpoint } from "../../../src/messages.ts";
 import { check, checkpointOf, json } from "./support.ts";
 import { siteValueLimits, truncationMarker } from "../../../src/site-values.ts";
 import { cpuNow } from "@isagentready/test-support/cpu-time";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import {
+  expectLinearTime,
+  heavyTestTimeout,
+  scalingTestOptions,
+} from "@isagentready/test-support/scaling";
 
 const articleUrl = "https://example.com/articles/post";
 const depth = 100_000;
@@ -109,6 +113,7 @@ describe("deep JSON-LD", () => {
 describe("large JSON-LD", () => {
   it(
     "resolves many author references against many entities in linear time",
+    scalingTestOptions,
     () => {
       const page = (count: number): string => {
         const people = Arr.makeBy(count, (index) => ({
@@ -129,7 +134,6 @@ describe("large JSON-LD", () => {
       expect(statusOf(check(articleUrl, page(20_000)), "2.8")).toBe("fail");
       expectLinearTime(1_250, page, (html) => check(articleUrl, html));
     },
-    heavyTestTimeout,
   );
 
   it(
@@ -298,23 +302,20 @@ describe("hostile HTML", () => {
     );
   });
 
-  it(
-    "summarizes nested FAQ headings in linear time",
-    () => {
-      // The foundation parser overflows the call stack at about 2,000 levels, so the test stays below it.
-      const page = (size: number): string =>
-        pageWith(
-          [],
-          `<section id="faq">${Str.repeat("<h2><div>", 400)}${Str.repeat("x", size)} faq?${Str.repeat("</div></h2>", 400)}<h3>What is this?</h3><p>An example.</p></section>`,
-        );
-      expect(statusOf(check("https://example.com/page", page(1_000_000)), "2.7")).toBe("fail");
-      expectLinearTime(62_500, page, (html) => check("https://example.com/page", html));
-    },
-    heavyTestTimeout,
-  );
+  it("summarizes nested FAQ headings in linear time", scalingTestOptions, () => {
+    // The foundation parser overflows the call stack at about 2,000 levels, so the test stays below it.
+    const page = (size: number): string =>
+      pageWith(
+        [],
+        `<section id="faq">${Str.repeat("<h2><div>", 400)}${Str.repeat("x", size)} faq?${Str.repeat("</div></h2>", 400)}<h3>What is this?</h3><p>An example.</p></section>`,
+      );
+    expect(statusOf(check("https://example.com/page", page(1_000_000)), "2.7")).toBe("fail");
+    expectLinearTime(62_500, page, (html) => check("https://example.com/page", html));
+  });
 
   it(
     "reads long markers, long tags and long schema text in linear time",
+    scalingTestOptions,
     () => {
       const page = (size: number): string => {
         const faq = {
@@ -336,7 +337,6 @@ describe("hostile HTML", () => {
       expect(statusOf(check("https://example.com/page", page(200_000)), "2.7")).toBe("fail");
       expectLinearTime(12_500, page, (html) => check("https://example.com/page", html));
     },
-    heavyTestTimeout,
   );
 
   it("keeps a page value in a binding as data, not as a template", () => {
