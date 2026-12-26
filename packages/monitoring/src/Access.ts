@@ -36,7 +36,7 @@ import { recordName } from "./DnsOwnership.ts";
 import { accessEmail, accessEmailChanged } from "./Emails.ts";
 import { AccessDenied, firstDenial, InvalidInput, NotFound, RateLimited } from "./Errors.ts";
 import { accessEmailChangedEvent } from "./EventData.ts";
-import { deriveChallenge, proofUrl, siteProof } from "./Ownership.ts";
+import { deriveChallenge, isUnverifiedClaim, proofUrl, siteProof } from "./Ownership.ts";
 import { PROOF_CHALLENGE_LIFETIME_MS } from "./SessionPolicy.ts";
 import {
   ACCESS_REQUEST_LIFETIME_MS,
@@ -257,13 +257,9 @@ const accessTarget = (
       return { kind: "setup", purpose } as const;
     }
     const site = Option.getOrNull(yield* (yield* Monitoring).getSiteByWebsite(websiteId));
-    if (site === null) {
-      return { kind: "setup", purpose } as const;
-    }
-    // A pending site has no current proof. The setup continues as a recovery,
-    // so the proof of the visitor activates the site.
-    return site.status === "pending"
-      ? ({ kind: "setup", purpose: "recovery" } as const)
+    // Keep the setup purpose. A claim can pass its own proof before the visitor finishes.
+    return site === null || isUnverifiedClaim(site)
+      ? ({ kind: "setup", purpose } as const)
       : ({ kind: "site", site } as const);
   });
 

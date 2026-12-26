@@ -524,52 +524,47 @@ describe("MonitoringAccessFlows workspace and verification", () => {
     }).pipe(Effect.provide(layer)),
   );
 
-  const proofPending = Effect.gen(function* () {
-    const { access, sql, one } = yield* services;
-    const web = yield* website("a.example");
-    const { setup } = yield* access.issueSetupRequest({
-      websiteId: web.id,
-      email: "owner@example.com",
-      emailDigest: keyed(1),
-      locale: "en",
-      purpose: "recovery",
-      setupExpiresAt: 100_000,
-      tokenDigest: digest(10),
-      requestExpiresAt: 50_000,
-    });
-    yield* sql`UPDATE monitoring_pending_setups SET state = 'proof_pending', proof_method = 'file',
+  const proofPending = (purpose: "setup" | "recovery") =>
+    Effect.gen(function* () {
+      const { access, sql } = yield* services;
+      const web = yield* website("a.example");
+      const { setup } = yield* access.issueSetupRequest({
+        websiteId: web.id,
+        email: "owner@example.com",
+        emailDigest: keyed(1),
+        locale: "en",
+        purpose,
+        setupExpiresAt: 100_000,
+        tokenDigest: digest(10),
+        requestExpiresAt: 50_000,
+      });
+      yield* sql`UPDATE monitoring_pending_setups SET state = 'proof_pending', proof_method = 'file',
       challenge_expires_at = 90_000 WHERE id = ${setup.id}`;
-    const row = one(yield* sql`SELECT * FROM monitoring_pending_setups WHERE id = ${setup.id}`);
-    const sessionId = yield* access.newId;
-    yield* access.transact("test.session", [
-      access.statements.insertSession(
+      const sessionId = yield* access.newId;
+      yield* access.transact("test.session", [
+        access.statements.insertSession(
+          sessionId,
+          {
+            subject: { kind: "pending_setup", id: setup.id },
+            emailDigest: keyed(1),
+            tokenDigest: digest(30),
+            idleExpiresAt: 900_000,
+            expiresAt: 900_000,
+          },
+          0,
+        ),
+      ]);
+      return {
+        web,
         sessionId,
-        {
-          subject: { kind: "pending_setup", id: setup.id },
-          emailDigest: keyed(1),
-          tokenDigest: digest(30),
-          idleExpiresAt: 900_000,
-          expiresAt: 900_000,
-        },
-        0,
-      ),
-    ]);
-    return {
-      web,
-      sessionId,
-      setup: {
-        ...setup,
-        state: "proof_pending" as const,
-        proof_method: "file" as const,
-        updated_at: Number(row["updated_at"]),
-      },
-    };
-  });
+        setup: Option.getOrThrow(yield* access.pendingSetup(setup.id)),
+      };
+    });
 
   it.effect("activates a new site after a passed proof, once", () =>
     Effect.gen(function* () {
       const { flows, sql, newSession, one } = yield* services;
-      const { web, sessionId, setup } = yield* proofPending;
+      const { web, sessionId, setup } = yield* proofPending("recovery");
       const finalize = (byte: number) =>
         Effect.flatMap(newSession(byte), (session) =>
           flows.finalizePendingVerification({
@@ -611,10 +606,44 @@ describe("MonitoringAccessFlows workspace and verification", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  it.effect("replaces only a pending claim without a previous proof in the setup batch", () =>
+    Effect.gen(function* () {
+      const { flows, sql, newSession } = yield* services;
+      const monitoring = yield* Monitoring;
+      const { web, sessionId, setup } = yield* proofPending("setup");
+      const siteId = yield* monitoredSite(web.id, { status: "pending", ownershipExpiresAt: null });
+      const claim = Option.getOrThrow(yield* monitoring.getSite(siteId));
+      const finalize = flows.finalizePendingVerification({
+        sessionId,
+        setup,
+        website: web,
+        site: { kind: "existing", row: claim },
+        challenge: "challenge",
+        managementDigest: digest(50),
+        emailDigest: keyed(1),
+        channel: { id: "channel-new", requestId: "channel-request" },
+        accessEmailEvent: null,
+        session: yield* newSession(41),
+      });
+      for (const status of ["verified", "paused", "ownership_lost", "pending"]) {
+        yield* sql`UPDATE monitored_sites SET status = ${status}, ownership_verified_at = 1
+          WHERE id = ${siteId}`;
+        expect((yield* Effect.flip(finalize))._tag).toBe(CONFLICT);
+      }
+      yield* sql`UPDATE monitored_sites SET ownership_verified_at = NULL WHERE id = ${siteId}`;
+      yield* finalize;
+      expect(Option.getOrThrow(yield* monitoring.getSite(siteId))).toMatchObject({
+        status: "verified",
+        ownership_token_version: 2,
+        management_token_digest: digest(50),
+      });
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("recovers an existing site only with an unchanged authority snapshot", () =>
     Effect.gen(function* () {
       const { flows, sql, newSession, one } = yield* services;
-      const { web, sessionId, setup } = yield* proofPending;
+      const { web, sessionId, setup } = yield* proofPending("recovery");
       const siteId = yield* monitoredSite(web.id);
       yield* sql`UPDATE monitored_sites SET access_email = 'old@example.com', access_email_key = 'old@example.com',
         access_email_digest = ${digest(5)}, access_email_digest_key_id = 'k1', management_token_digest = ${digest(60)} WHERE id = ${siteId}`;
@@ -659,8 +688,7 @@ describe("MonitoringAccessFlows workspace and verification", () => {
 });
 
 describe("MonitoringAccessFlows checks of the stored rows", () => {
-  // Port of `exact_site_purpose?/2` on the locked setup: a setup with the
-  // stored purpose `setup` cannot replace the authority of an existing site.
+  // Only an explicit recovery can replace the authority of a verified site.
   it.effect("refuses a finalize whose setup purpose differs from the stored purpose", () =>
     Effect.gen(function* () {
       const { access, flows, sql, newSession, one } = yield* services;

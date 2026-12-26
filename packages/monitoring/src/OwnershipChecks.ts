@@ -15,7 +15,7 @@ import * as Clock from "effect/Clock";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import type { QueryError } from "@isagentready/db/Errors";
+import type { BatchError, QueryError } from "@isagentready/db/Errors";
 import { Monitoring, type NewDelivery } from "@isagentready/db/Monitoring";
 import { MonitoringAccess } from "@isagentready/db/MonitoringAccess";
 import { MonitoringAccessFlows, type SiteEvent } from "@isagentready/db/MonitoringAccessFlows";
@@ -26,7 +26,7 @@ import type {
   WebsiteRow,
 } from "@isagentready/db/Rows";
 import { Scanning } from "@isagentready/db/Scanning";
-import { emailKey } from "@isagentready/email-address";
+import { emailKey, type InvalidEmailAddress } from "@isagentready/email-address";
 import { OutboundTransport } from "@isagentready/outbound-transport";
 import * as Result from "effect/Result";
 import { constantTimeEqual } from "./Crypto.ts";
@@ -47,6 +47,7 @@ import {
   type RecheckOutcome,
   expiredChange,
   inRecheckPause,
+  isUnverifiedClaim,
   proofStillCounts,
   recheckChange,
   siteChallenge,
@@ -405,7 +406,7 @@ const sessionDenial = (
   return sameDigest ? null : "not_authorized";
 };
 
-/** The setup part of `authorize_pending_verification/4`, with `exact_site_purpose?/2`. */
+/** Only a recovery can replace an owner who already proved control. */
 const setupDenial = (
   setup: MonitoringPendingSetupRow,
   site: MonitoredSiteRow | null,
@@ -416,8 +417,7 @@ const setupDenial = (
     [setup.cancelled_at !== null || setup.consumed_at !== null, "expired"],
     [setup.state !== "proof_pending" || setup.proof_method === null, "not_authorized"],
     [(setup.challenge_expires_at ?? now) <= now || setup.expires_at <= now, "expired"],
-    // A setup needs a new site; a recovery takes either.
-    [setup.purpose === "setup" && site !== null, "not_authorized"],
+    [setup.purpose === "setup" && site !== null && !isUnverifiedClaim(site), "not_authorized"],
   ]);
 
 /** The checks of the session and the setup. Port of `authorize_pending_verification/4`. */
@@ -491,7 +491,23 @@ export const verifyPendingSetup = (
         ? denied("expired")
         : new ProofFailed({ reason: failure });
     }
-    return yield* finalize({ sessionId, setup, website, site, challenge });
+    const proof = { sessionId, setup, website, challenge };
+    return yield* finalize({ ...proof, site }).pipe(
+      Effect.catchTag("@isagentready/db/BatchConflict", (conflict) =>
+        Effect.gen(function* () {
+          // A claim can arrive during the proof request. Retry the write once with the same proof.
+          if (site !== null || setup.purpose !== "setup") {
+            return yield* conflict;
+          }
+          const claim = Option.getOrNull(yield* monitoring.getSiteByWebsite(website.id));
+          if (claim === null || !isUnverifiedClaim(claim)) {
+            return yield* conflict;
+          }
+          return yield* finalize({ ...proof, site: claim });
+        }),
+      ),
+      Effect.mapError(() => denied("not_authorized")),
+    );
   });
 
 const pendingProofFailure = (
@@ -554,7 +570,7 @@ const finalize = (input: {
   readonly challenge: string;
 }): Effect.Effect<
   PendingVerification,
-  AccessDenied,
+  BatchError | InvalidEmailAddress,
   MonitoringAccessFlows | SecureRandom.SecureRandom | MonitoringSecrets
 > =>
   Effect.gen(function* () {
@@ -569,20 +585,18 @@ const finalize = (input: {
       site === null
         ? { kind: "new" as const, id: yield* random.uuidV4() }
         : { kind: "existing" as const, row: site };
-    yield* (yield* MonitoringAccessFlows)
-      .finalizePendingVerification({
-        sessionId: input.sessionId,
-        setup,
-        website: { id: input.website.id, url: input.website.url, domain: input.website.domain },
-        site: target,
-        challenge: input.challenge,
-        managementDigest: management.digest,
-        emailDigest: yield* signAccessDigest(secrets.accessDigestKeys, key),
-        channel: { id: yield* random.uuidV4(), requestId: yield* random.uuidV4() },
-        accessEmailEvent: yield* accessEmailEventOf(site, setup, key),
-        session: browser.session,
-      })
-      .pipe(Effect.mapError(() => new AccessDenied({ reason: "not_authorized" })));
+    yield* (yield* MonitoringAccessFlows).finalizePendingVerification({
+      sessionId: input.sessionId,
+      setup,
+      website: { id: input.website.id, url: input.website.url, domain: input.website.domain },
+      site: target,
+      challenge: input.challenge,
+      managementDigest: management.digest,
+      emailDigest: yield* signAccessDigest(secrets.accessDigestKeys, key),
+      channel: { id: yield* random.uuidV4(), requestId: yield* random.uuidV4() },
+      accessEmailEvent: yield* accessEmailEventOf(site, setup, key),
+      session: browser.session,
+    });
     return {
       siteId: target.kind === "new" ? target.id : target.row.id,
       sessionToken: browser.rawToken,
