@@ -610,9 +610,6 @@ const dispatch = async (context: Context): Promise<Response> => {
   if (healthPaths.has(pathname)) {
     return health(context);
   }
-  if (isApiPath(pathname)) {
-    return withHeaders(await context.dependencies.api(context.request), context.links);
-  }
   // An outcome import carries files up to 25 MiB: it has its own bound (`monitoring-outcomes.ts`).
   const upload = context.request.method === "POST" ? outcomeImportTarget(pathname) : null;
   if (upload !== null) {
@@ -657,11 +654,58 @@ export const handleRequest = async (
   }
   const url = new URL(original);
   url.pathname = normalizedPath(original.pathname);
+  // Short-circuit read-only health checks before loading shell config, nonces, or benchmark flags.
+  if (healthPaths.has(url.pathname) && readOnlyMethods.has(request.method)) {
+    return new Response("ok", {
+      headers: {
+        "content-type": "text/plain; charset=utf-8",
+        "cache-control": defaultCacheControl,
+      },
+    });
+  }
   const site = siteForHost(url.hostname);
+  const links: ReadonlyArray<readonly [string, string]> = [["link", linkHeader(siteBaseUrl(site))]];
+  const forwarded = url.href === original.href ? request : new Request(url, request);
+  // Short-circuit API/MCP/discovery proxy routes before page-only middleware work.
+  if (isApiPath(url.pathname)) {
+    const proxyApi = async (): Promise<Response> =>
+      withHeaders(await dependencies.api(forwarded), links);
+    return proxyApi().catch(() => {
+      const baseShell: ShellConfig = {
+        ...shellConfig(dependencies.env, site.key),
+        publishedBenchmark: false,
+      };
+      const nonce = createNonce();
+      const browser = [
+        ...browserHeaders(nonce, baseShell.analytics, baseShell.browserCoverage),
+        ...links,
+      ];
+      const fallbackContext: Context = {
+        request: forwarded,
+        url,
+        site,
+        shell: baseShell,
+        nonce,
+        links,
+        browser,
+        dependencies,
+      };
+      return withSensitiveHeaders(
+        browserResponse(
+          fallbackContext,
+          new Response("Internal Server Error", {
+            status: 500,
+            headers: { "content-type": "text/html; charset=utf-8" },
+          }),
+        ),
+        url,
+        nonce,
+      );
+    });
+  }
   const needsBenchmarkFlag =
     site.key === "isagentready" &&
     !healthPaths.has(url.pathname) &&
-    !isApiPath(url.pathname) &&
     !url.pathname.startsWith(serverFunctionBase) &&
     dependencies.publishedBenchmark !== undefined;
   const publishedBenchmark = needsBenchmarkFlag
@@ -676,7 +720,6 @@ export const handleRequest = async (
   // analytics script reads `location.href`.
   const tokenRoute = leadRoute || isMonitoringTokenPath(url.pathname);
   const shell = tokenRoute ? { ...baseShell, analytics: null, browserCoverage: null } : baseShell;
-  const links: ReadonlyArray<readonly [string, string]> = [["link", linkHeader(siteBaseUrl(site))]];
   const nonce = createNonce();
   const browser = [
     ...browserHeaders(nonce, shell.analytics, shell.browserCoverage),
@@ -684,7 +727,7 @@ export const handleRequest = async (
     ...links,
   ];
   const context: Context = {
-    request: url.href === original.href ? request : new Request(url, request),
+    request: forwarded,
     url,
     site,
     shell,

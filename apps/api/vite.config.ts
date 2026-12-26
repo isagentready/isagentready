@@ -1,5 +1,6 @@
 import { defineConfig } from "vite-plus";
 import { mcpAppViews } from "../../packages/mcp-app/scripts/vite-plugin.ts";
+import { BROWSER_TEST_FILES } from "../../tooling/config/browser-tests.ts";
 import { renderingFontData } from "../../tooling/fonts/vite-plugin.ts";
 
 export default defineConfig({
@@ -10,6 +11,7 @@ export default defineConfig({
   plugins: [renderingFontData(), mcpAppViews()],
   test: {
     include: ["test/**/*.test.ts"],
+    exclude: [...BROWSER_TEST_FILES.api],
     passWithNoTests: true,
   },
 });

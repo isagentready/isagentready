@@ -721,6 +721,24 @@ describe("the monitoring queue consumer", () => {
       }).pipe(Effect.provide(flowLayer)),
   );
 
+  it.effect("skips short burst retries for scheduled ifDue operational rechecks", () =>
+    Effect.gen(function* () {
+      const { ports, layer } = yield* portsOf;
+      const harness = yield* Harness;
+      const setup = yield* verifiedSite("scheduled-fault.example.com");
+      const monitoring = yield* Monitoring;
+      const siteNow = Effect.map(monitoring.getSite(setup.site.id), Option.getOrThrow);
+      const start = ((yield* siteNow).ownership_expires_at ?? 0) - 6 * DAY;
+      yield* TestClock.setTime(start);
+      yield* Ref.set(
+        harness.replies,
+        new Map([[proofUrl("scheduled-fault.example.com"), [{ status: 503, body: "" }]]]),
+      );
+      yield* run({ _tag: "Recheck", siteId: setup.site.id, attempt: 1, ifDue: true }, layer);
+      expect(tags(yield* Ref.get(ports.sent))).toEqual([]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("writes nothing for a failure in the pause, so a proof in progress still counts", () =>
     Effect.gen(function* () {
       const { layer } = yield* portsOf;

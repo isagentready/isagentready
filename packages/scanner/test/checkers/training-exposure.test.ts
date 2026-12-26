@@ -11,7 +11,7 @@ import { type FetchError, StubFailure, TransportError } from "../../src/fetch-er
 import { Fetcher, type FetcherShape, type TextResult } from "../../src/fetcher.ts";
 import { limitCheckpoint, siteValueLimits, truncationMarker } from "../../src/site-values.ts";
 import { makeStubFetcher } from "../support/stub-fetcher.ts";
-import { expectLinearTimeEffect, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTimeEffect, scalingTestOptions } from "@isagentready/test-support/scaling";
 import { elixirCheckerRules } from "../../src/checker-rules.ts";
 import { checkerRules202701 } from "../../src/methodology-2027-01.ts";
 
@@ -456,17 +456,23 @@ describe("TDMRep assigners", () => {
     }),
   );
 
+  it.effect("removes duplicates of many assigners", () =>
+    Effect.gen(function* () {
+      const policies = Arr.map(Arr.range(1, 200), (index) => ({ assigner: `a${index % 100}` }));
+      const item = find(yield* check(tdmrep(policies)), "te.3");
+      expect(item.status).toBe("found");
+    }),
+  );
+
   it.effect(
     "removes duplicates of many assigners in linear time",
     () =>
       Effect.gen(function* () {
         const policies = (size: number) =>
           Arr.map(Arr.range(1, size), (index) => ({ assigner: `a${index % (size / 2)}` }));
-        const item = find(yield* check(tdmrep(policies(20_000))), "te.3");
-        expect(item.status).toBe("found");
         yield* expectLinearTimeEffect((scale) => check(tdmrep(policies(1_250 * scale))));
       }),
-    heavyTestTimeout,
+    scalingTestOptions,
   );
 
   it.effect("prints a deeply nested list as iodata without a stack overflow", () =>

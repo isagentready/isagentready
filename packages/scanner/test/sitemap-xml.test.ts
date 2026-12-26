@@ -5,7 +5,7 @@ import * as Str from "effect/String";
 import { decodeJson } from "../src/json.ts";
 import { parseSitemap, type SitemapParse } from "../src/sitemap-xml.ts";
 import fixtureText from "./fixtures/sitemap-xml-cases.json?raw";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTime, scalingTestOptions } from "@isagentready/test-support/scaling";
 
 interface Expected {
   readonly kind: "urlset" | "index" | "error";
@@ -103,9 +103,9 @@ describe("parseSitemap", () => {
     ],
   ] as const)(
     "reads hostile input (%s) in linear time",
+    scalingTestOptions,
     (_name, size, make) => {
       expectLinearTime(size, make, parseSitemap);
     },
-    heavyTestTimeout,
   );
 });

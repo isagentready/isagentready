@@ -21,7 +21,3 @@ export const loadFixture = <A, I>(
       return yield* Schema.decodeEffect(Schema.fromJsonString(schema))(text);
     }).pipe(Effect.provide(NodeFileSystem.layer)),
   );
-
-export const fromBase64 = (text: string): Uint8Array =>
-  Uint8Array.from(Buffer.from(text, "base64"));
-export const toBase64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString("base64");

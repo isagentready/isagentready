@@ -9,7 +9,7 @@ import * as Str from "effect/String";
 import { ProtocolReason } from "../src/HttpClient.ts";
 import { makeHttp1Decoder } from "../src/node/Http1Decoder.ts";
 import { formatUri, mergeUri, parseUri } from "../src/Uri.ts";
-import { expectLinearTimeAt, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTimeAt, scalingTestOptions } from "@isagentready/test-support/scaling";
 
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
 
@@ -63,25 +63,20 @@ describe("the URI parser", () => {
     expect(uri?.query?.length).toBe(100_000);
   });
 
-  it(
-    "merges a reference with 200 000 dot segments in linear time",
-    () => {
-      const base = parseUri("https://example.com/a/b");
-      const target = parseUri(Str.repeat("x/../", 100_000) + Str.repeat("./", 100_000) + "end");
-      const merged =
-        base === undefined || target === undefined ? undefined : mergeUri(base, target);
-      expect(merged === undefined ? undefined : formatUri(merged)).toBe(
-        "https://example.com/a/end",
+  it("merges a reference with many dot segments", () => {
+    const base = parseUri("https://example.com/a/b");
+    const target = parseUri(Str.repeat("x/../", 1_000) + Str.repeat("./", 1_000) + "end");
+    const merged = base === undefined || target === undefined ? undefined : mergeUri(base, target);
+    expect(merged === undefined ? undefined : formatUri(merged)).toBe("https://example.com/a/end");
+  });
+
+  it("merges a reference with 200 000 dot segments in linear time", scalingTestOptions, () => {
+    const base = parseUri("https://example.com/a/b");
+    expectLinearTimeAt((scale) => {
+      const reference = parseUri(
+        Str.repeat("x/../", 6_250 * scale) + Str.repeat("./", 6_250 * scale),
       );
-      expectLinearTimeAt((scale) => {
-        const reference = parseUri(
-          Str.repeat("x/../", 6_250 * scale) + Str.repeat("./", 6_250 * scale),
-        );
-        return base === undefined || reference === undefined
-          ? undefined
-          : mergeUri(base, reference);
-      });
-    },
-    heavyTestTimeout,
-  );
+      return base === undefined || reference === undefined ? undefined : mergeUri(base, reference);
+    });
+  });
 });

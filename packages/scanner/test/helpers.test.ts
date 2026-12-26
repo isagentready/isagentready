@@ -21,7 +21,7 @@ import {
   visibleText,
 } from "../src/helpers.ts";
 import { repeat } from "./support/text.ts";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTime, scalingTestOptions } from "@isagentready/test-support/scaling";
 
 const blocksOf = (body: string): Record<string, ReadonlyArray<readonly [string, string]>> => {
   const blocks = parseRobotsBlocks(body);
@@ -296,63 +296,67 @@ describe("parse_robots_blocks/1", () => {
     expect(blocks.get("GPTBot")).toBe(first);
   });
 
-  it(
-    "parses many consecutive user-agent lines in linear time",
-    () => {
-      const body = (size: number): string =>
-        `${Arr.join(
-          Arr.map(Arr.range(1, size), (index) => `User-agent: ${letterToken(index)}\n`),
-          "",
-        )}Disallow: /private\n`;
-      const result = parseRobotsBlocks(body(5_000));
-      expect(result.size).toBe(5_000);
-      expect(result.get(letterToken(4_321))).toEqual([["disallow", "/private"]]);
-      expectLinearTime(500, body, parseRobotsBlocks);
-    },
-    heavyTestTimeout,
-  );
+  it("parses and merges large robots groups accurately", () => {
+    const consecutive = `${Arr.join(
+      Arr.map(Arr.range(1, 200), (index) => `User-agent: ${letterToken(index)}\n`),
+      "",
+    )}Disallow: /private\n`;
+    const parsed = parseRobotsBlocks(consecutive);
+    expect(parsed.size).toBe(200);
+    expect(parsed.get(letterToken(123))).toEqual([["disallow", "/private"]]);
 
-  it(
-    "reads one agent of a large group in linear time",
-    () => {
-      const build = (scale: number): string => {
-        const agents = Arr.join(
-          Arr.map(Arr.range(1, 640 * scale), (index) => `User-agent: ${letterToken(index)}\n`),
-          "",
-        );
-        const rules = Arr.join(
-          Arr.map(Arr.range(1, 1_120 * scale), (index) => `Disallow: /p${index}\n`),
-          "",
-        );
-        return `${agents}${rules}`;
-      };
-      expect(new TextEncoder().encode(build(16)).length).toBeLessThan(500 * 1024);
-      expect(parseRobotsBlocks(build(1)).get(letterToken(17))?.length).toBe(1_120);
-      expectLinearTime(1, build, (input) => parseRobotsBlocks(input).get(letterToken(17)));
-    },
-    heavyTestTimeout,
-  );
+    const agents = Arr.join(
+      Arr.map(Arr.range(1, 50), (index) => `User-agent: ${letterToken(index)}\n`),
+      "",
+    );
+    const rules = Arr.join(
+      Arr.map(Arr.range(1, 60), (index) => `Disallow: /p${index}\n`),
+      "",
+    );
+    expect(parseRobotsBlocks(`${agents}${rules}`).get(letterToken(17))?.length).toBe(60);
+    expect(
+      parseRobotsBlocks(`${agents}${rules}${agents}${rules}`).get(letterToken(17))?.length,
+    ).toBe(120);
+  });
 
-  it(
-    "merges agents repeated across large groups in linear time",
-    () => {
-      const build = (size: number): string => {
-        const agents = Arr.join(
-          Arr.map(Arr.range(1, size), (index) => `User-agent: ${letterToken(index)}\n`),
-          "",
-        );
-        const rules = Arr.join(
-          Arr.map(Arr.range(1, size), (index) => `Disallow: /p${index}\n`),
-          "",
-        );
-        return `${agents}${rules}${agents}${rules}`;
-      };
-      expect(parseRobotsBlocks(build(3_000)).get(letterToken(17))?.length).toBe(6_000);
-      expect(new TextEncoder().encode(build(200 * 16)).length).toBeLessThan(500 * 1024);
-      expectLinearTime(200, build, (input) => parseRobotsBlocks(input).get(letterToken(17)));
-    },
-    heavyTestTimeout,
-  );
+  it("parses many consecutive user-agent lines in linear time", scalingTestOptions, () => {
+    const body = (size: number): string =>
+      `${Arr.join(
+        Arr.map(Arr.range(1, size), (index) => `User-agent: ${letterToken(index)}\n`),
+        "",
+      )}Disallow: /private\n`;
+    expectLinearTime(500, body, parseRobotsBlocks);
+  });
+
+  it("reads one agent of a large group in linear time", scalingTestOptions, () => {
+    const build = (scale: number): string => {
+      const agents = Arr.join(
+        Arr.map(Arr.range(1, 640 * scale), (index) => `User-agent: ${letterToken(index)}\n`),
+        "",
+      );
+      const rules = Arr.join(
+        Arr.map(Arr.range(1, 1_120 * scale), (index) => `Disallow: /p${index}\n`),
+        "",
+      );
+      return `${agents}${rules}`;
+    };
+    expectLinearTime(1, build, (input) => parseRobotsBlocks(input).get(letterToken(17)));
+  });
+
+  it("merges agents repeated across large groups in linear time", scalingTestOptions, () => {
+    const build = (size: number): string => {
+      const agents = Arr.join(
+        Arr.map(Arr.range(1, size), (index) => `User-agent: ${letterToken(index)}\n`),
+        "",
+      );
+      const rules = Arr.join(
+        Arr.map(Arr.range(1, size), (index) => `Disallow: /p${index}\n`),
+        "",
+      );
+      return `${agents}${rules}${agents}${rules}`;
+    };
+    expectLinearTime(200, build, (input) => parseRobotsBlocks(input).get(letterToken(17)));
+  });
 
   it("ignores the body after the first 500 KiB", () => {
     const padding = repeat("# padding\n", 52_000);

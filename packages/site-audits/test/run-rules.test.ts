@@ -450,16 +450,54 @@ describe("the stored crawl between steps", () => {
     ),
   );
 
-  it.effect("keeps an allow rule of robots.txt between two steps", () =>
+  it.effect(
+    "keeps an allow rule of robots.txt between two steps without calling nextPage on blocked URLs",
+    () =>
+      Effect.gen(function* () {
+        const { runId } = yield* purchase();
+        yield* claimAuditRun(runId, 1, 0);
+        const engine = yield* AuditEngine;
+        const calledUrls: Array<string> = [];
+        const tracking = AuditEngine.of({
+          prepare: engine.prepare,
+          nextPage: (input) => {
+            calledUrls.push(input.crawl.queue[0] ?? "");
+            return engine.nextPage(input);
+          },
+        });
+        yield* stepsToEnd(runId).pipe(Effect.provideService(AuditEngine, tracking));
+        const pages = yield* (yield* SiteAudits).crawlPages(runId, 0);
+        expect(pages).toMatchObject([
+          { url: "https://example.com/", status: "completed" },
+          { url: "https://example.com/one", status: "blocked" },
+        ]);
+        expect(calledUrls).not.toContain("https://example.com/one");
+      }).pipe(
+        Effect.provide(
+          layerWith({
+            "https://example.com/": html('<a href="/one">one</a>'),
+            "https://example.com/one": html("<p>one</p>"),
+            "https://example.com/robots.txt": text("User-agent: *\nDisallow: /\nAllow: /$"),
+          }),
+        ),
+      ),
+  );
+
+  it.effect("honors the crawl deadline before short-circuiting a robots-excluded URL", () =>
     Effect.gen(function* () {
       const { runId } = yield* purchase();
       yield* claimAuditRun(runId, 1, 0);
-      yield* stepsToEnd(runId);
+      // Prepare and scan the home page so `/one` (robots-excluded) is next in the queue.
+      expect(yield* auditStep(firstAttempt(runId))).toEqual({ kind: "continue" });
+      expect(yield* auditStep(firstAttempt(runId))).toEqual({ kind: "continue" });
+      // Advance past the crawl deadline; the step must finish with time_limit without saving `/one`.
+      yield* TestClock.adjust("2 hours");
+      expect(yield* auditStep(firstAttempt(runId))).toEqual({
+        kind: "finished",
+        status: "completed",
+      });
       const pages = yield* (yield* SiteAudits).crawlPages(runId, 0);
-      expect(pages).toMatchObject([
-        { url: "https://example.com/", status: "completed" },
-        { url: "https://example.com/one", status: "blocked" },
-      ]);
+      expect(pages).toMatchObject([{ url: "https://example.com/", status: "completed" }]);
     }).pipe(
       Effect.provide(
         layerWith({

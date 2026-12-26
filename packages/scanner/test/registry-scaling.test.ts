@@ -14,7 +14,7 @@ import type { Checker, CheckerInput } from "../src/checker.ts";
 import { trainingExposureChecker } from "../src/checkers/training-exposure.ts";
 import { defaultCheckers } from "../src/scanner.ts";
 import { type HostileSite, hostileFetcher } from "./registry/hostile.ts";
-import { expectLinearTimeEffect } from "@isagentready/test-support/scaling";
+import { expectLinearTimeEffect, scalingTestOptions } from "@isagentready/test-support/scaling";
 import { elixirCheckerRules } from "../src/checker-rules.ts";
 
 const block = (index: number): string =>
@@ -65,7 +65,7 @@ describe("each checker takes linear time in the size of the page", () => {
     it.effect(
       checker.category,
       () => expectLinearTimeEffect((scale) => checkerRun(checker)(128 * scale)),
-      300_000,
+      { ...scalingTestOptions, timeout: 300_000 },
     );
   }
 
@@ -83,7 +83,7 @@ describe("each checker takes linear time in the size of the page", () => {
           })
           .pipe(Effect.provide(hostileFetcher(site))),
       ),
-    300_000,
+    { ...scalingTestOptions, timeout: 300_000 },
   );
 
   it("the large page is close to the body limit of the fetcher", () => {

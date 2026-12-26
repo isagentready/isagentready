@@ -156,11 +156,15 @@ export const replaceTags = (input: string, replacement: string): string => {
 };
 
 /**
- * True when an element `<name[^>]*>` is followed at once by a match of the
- * sticky pattern `inner`, as in `<title[^>]*>\s*Text\s*<\/title>`. All
- * candidates that share one `>` share the result.
+ * True when an element `<name[^>]*>` is followed at once by a match of
+ * `match(input, offset)` starting immediately after `>`. All candidates that
+ * share one `>` share the result.
  */
-export const elementStartsWith = (input: string, name: string, inner: RegExp): boolean => {
+export const elementStartsWith = (
+  input: string,
+  name: string,
+  match: (input: string, offset: number) => boolean,
+): boolean => {
   const open = cachedPattern(openTagPatterns, name, `<${name}`);
   let greater = -1;
   for (
@@ -176,8 +180,7 @@ export const elementStartsWith = (input: string, name: string, inner: RegExp): b
     if (greater === -1) {
       return false;
     }
-    inner.lastIndex = greater + 1;
-    if (inner.test(input)) {
+    if (match(input, greater + 1)) {
       return true;
     }
   }

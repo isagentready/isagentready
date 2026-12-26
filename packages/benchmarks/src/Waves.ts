@@ -739,6 +739,73 @@ const resolveMissingDocuments = (
     return { rows, updates, observations };
   });
 
+type MissingWait = { readonly row: ObservationDetail; readonly since: number };
+
+const waitingObservation = (
+  row: ObservationDetail,
+  read: ObservationRead,
+  now: number,
+): MissingWait | null => {
+  const since = row.document_missing_since;
+  return read.kind === "missing" && since !== null && now < since + documentMissingGraceMillis
+    ? { row, since }
+    : null;
+};
+
+const latestWaiting = (
+  current: MissingWait | null,
+  candidate: MissingWait | null,
+): MissingWait | null =>
+  candidate === null
+    ? current
+    : current === null || candidate.since > current.since
+      ? candidate
+      : current;
+
+/**
+ * Re-checks observations that already recorded a missing document before reading the full wave.
+ * If any already-missing observation is still within its 24-hour grace window, fails immediately
+ * without reading healthy observations from D1 and R2.
+ */
+const precheckMissingObservations = (
+  rows: ReadonlyArray<ObservationDetail>,
+  profile: string,
+): Effect.Effect<
+  ReadonlyMap<string, ObservationRead>,
+  QueryError | ScanDocumentError,
+  Benchmarks | Scanning | ScanDocumentStore
+> =>
+  Effect.gen(function* () {
+    const prechecked = new Map<string, ObservationRead>();
+    const marked = Arr.filter(rows, (row) => row.document_missing_since !== null);
+    if (marked.length === 0) {
+      return prechecked;
+    }
+    const now = yield* Clock.currentTimeMillis;
+    const benchmarks = yield* Benchmarks;
+    const recoveredIds: Array<string> = [];
+    let waiting: MissingWait | null = null;
+    for (const row of marked) {
+      const read = yield* readObservation(row, profile);
+      prechecked.set(row.id, read);
+      if (read.kind !== "missing") {
+        recoveredIds.push(row.id);
+      }
+      waiting = latestWaiting(waiting, waitingObservation(row, read, now));
+    }
+    if (waiting !== null) {
+      for (const id of recoveredIds) {
+        yield* benchmarks.clearDocumentMissing(id);
+      }
+      return yield* new ScanDocumentError({
+        scanId: waiting.row.scan_id ?? waiting.row.id,
+        reason: "missing",
+        message: `the scan document is missing since ${isoMillis(waiting.since)}; the wave leaves the observation out at ${isoMillis(waiting.since + documentMissingGraceMillis)}`,
+      });
+    }
+    return prechecked;
+  });
+
 /** `finalize_report/1`: turns the exact terminal scan evidence of a wave into one draft snapshot. */
 export const finalizeWave = (
   version: string,
@@ -768,9 +835,13 @@ export const finalizeWave = (
     if (Option.isNone(cohort)) {
       return yield* new FinalizeRefused({ reason: "observation_cohort_mismatch" });
     }
-    const reads = yield* Effect.forEach(wave.rows, (row) =>
-      readObservation(row, report.value.profile),
-    );
+    const prechecked = yield* precheckMissingObservations(wave.rows, report.value.profile);
+    const reads = yield* Effect.forEach(wave.rows, (row) => {
+      const cached = prechecked.get(row.id);
+      return cached !== undefined
+        ? Effect.succeed(cached)
+        : readObservation(row, report.value.profile);
+    });
     const resolved = yield* resolveMissingDocuments(wave, reads);
     const { snapshot, start, end } = snapshotOf(
       cohort.value,

@@ -11,7 +11,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import { Command } from "effect/cli";
-import { replaySession } from "../../parity/src/replay.ts";
+import { replaySession } from "../src/replay.ts";
 import { nodeScanCommand } from "../src/command.ts";
 import { summaryLines } from "../src/summary.ts";
 

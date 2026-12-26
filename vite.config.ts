@@ -27,8 +27,7 @@ const testFiles = ["**/*.test.ts", "**/*.test.tsx", "**/test/**"];
  */
 const generatedOrFixturePaths = [
   "priv/**",
-  // Reference answers and synthetic recordings of the outbound transport.
-  "lib/outbound-transport/test/reference/*.json",
+  // Synthetic recordings of the outbound transport.
   "lib/outbound-transport/test/recordings/**",
 ];
 
@@ -292,6 +291,13 @@ export default defineConfig({
     ],
   },
   test: {
+    tags: [
+      {
+        name: "scaling",
+        description: "Wall-clock linear-time scaling benchmarks",
+        timeout: 60_000,
+      },
+    ],
     projects: [
       "lib/*/vite.config.ts",
       "packages/*/vite.config.ts",

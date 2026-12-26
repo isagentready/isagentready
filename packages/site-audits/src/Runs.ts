@@ -40,7 +40,7 @@ import * as Base64Url from "effect/encoding/Base64Url";
 import { sanitizeUtf8 } from "@isagentready/scanner/utf8";
 import { sha256, utf8 } from "./Crypto.ts";
 import { AuditEngine, type NextPageInput } from "./AuditEngine.ts";
-import { type CrawlState, coverage } from "./Crawler.ts";
+import { type CrawlState, coverage, nextUrl, recordPage } from "./Crawler.ts";
 import {
   type AuditContext,
   auditTimeoutMillis,
@@ -49,7 +49,7 @@ import {
   skipNextPage,
 } from "./Engine.ts";
 import type { AuditEngineUnavailable } from "./Errors.ts";
-import { type AuditReport, toJson } from "./Report.ts";
+import { type AuditReport, failedPage, toJson } from "./Report.ts";
 import type { StoredText } from "./ReportObjects.ts";
 import { AuditPage, decodeReportText } from "./ReportWire.ts";
 
@@ -410,7 +410,27 @@ export const auditStep = (
     return run.crawl_position === 0
       ? yield* firstStep(run)
       : yield* pageStep(run, urls, (input) =>
-          Effect.flatMap(Effect.service(AuditEngine), (engine) => engine.nextPage(input)),
+          Effect.gen(function* () {
+            const { context, crawl } = input;
+            const now = yield* Clock.currentTimeMillis;
+            if (
+              now < context.deadline &&
+              crawl.scanned + crawl.failed + crawl.blocked < crawl.limit
+            ) {
+              const next = nextUrl(crawl);
+              if (next !== null && !next.allowed) {
+                // Robots-excluded URLs need no container RPC or network I/O.
+                return {
+                  crawl: recordPage(next.state, "blocked"),
+                  page: failedPage(next.url, "blocked", "robots_excluded"),
+                  done: false,
+                };
+              }
+            }
+            return yield* Effect.flatMap(Effect.service(AuditEngine), (engine) =>
+              engine.nextPage(input),
+            );
+          }),
         );
   });
 

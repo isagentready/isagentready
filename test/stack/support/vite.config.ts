@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite-plus";
 import { parallelLaneConfig } from "../lane.ts";
 import { ISOLATE_CWD_SETUP } from "./isolateCwd.ts";
+import { BROWSER_TEST_FILES } from "../../../tooling/config/browser-tests.ts";
 
 /**
  * The unit tests of the stack lane support. They run with the settings of one parallel file of
@@ -25,6 +26,7 @@ export default defineConfig(() =>
         test: {
           ...projects[0]?.test,
           include: ["test/*.test.ts"],
+          exclude: [...BROWSER_TEST_FILES.stackSupport],
           name: "stack-support",
           root,
           pool,
