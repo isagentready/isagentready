@@ -448,7 +448,7 @@ describe("ogCardV4", () => {
     "draws each character of the %s card in %s with a glyph of its font",
     (_name, _locale, report, texts) => {
       const files: Readonly<Record<string, ReadonlyArray<string>>> = {
-        [OG_FONT_FAMILY]: ["DMSans-Medium.ttf", "DMSans-Bold.ttf"],
+        [OG_FONT_FAMILY]: ["DMSans-Medium.ttf"],
         [DISPLAY_FAMILY]: ["Archivo-ExtraBold.ttf"],
       };
       for (const run of textRuns(ogCardV4(reportV4Model(report()), texts))) {
@@ -468,10 +468,10 @@ describe("ogCardV4", () => {
       const svg = card(report());
       const weightOf = (part: string): string | undefined =>
         new RegExp(`<text data-part="${part}"[^>]*font-weight="(\\d+)"`).exec(svg)?.[1];
-      const loaded = Arr.filterMap(["Archivo-Bold.ttf", "Archivo-ExtraBold.ttf"], (file) =>
+      const loaded = Arr.filterMap(["Archivo-ExtraBold.ttf"], (file) =>
         Result.fromNullishOr(weightClassOf(fontBytes(file)), () => file),
       );
-      expect(Arr.sort(loaded, Order.Number)).toEqual([700, 800]);
+      expect(Arr.sort(loaded, Order.Number)).toEqual([800]);
       const archivoWeights = Arr.map(
         Arr.fromIterable(
           Str.matchAll(/<text[^>]*font-family="Archivo"[^>]*font-weight="(\d+)"/g)(svg),

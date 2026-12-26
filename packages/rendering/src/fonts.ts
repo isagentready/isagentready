@@ -16,11 +16,10 @@ export const reportFonts: ReadonlyArray<EmbeddedFont> = [
 ];
 
 /**
- * The TrueType bytes of the OG card fonts: DM Sans 500 and 700 for the text, Archivo 800 (a static
- * instance) for the domain, the score and the grade, and Archivo 700 for the smaller headings.
+ * The TrueType bytes of the OG card fonts: DM Sans 500 for the text and Archivo 800 (a static
+ * instance) for the domain, the score and the grade.
  */
 export const ogFontBytes = (): ReadonlyArray<Uint8Array> =>
-  Arr.filterMap(
-    ["DMSans-Medium.ttf", "DMSans-Bold.ttf", "Archivo-Bold.ttf", "Archivo-ExtraBold.ttf"],
-    (name) => Base64.decode(base64Of(name)),
+  Arr.filterMap(["DMSans-Medium.ttf", "Archivo-ExtraBold.ttf"], (name) =>
+    Base64.decode(base64Of(name)),
   );

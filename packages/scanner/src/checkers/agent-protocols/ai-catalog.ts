@@ -187,30 +187,40 @@ const responseBoundary = (
     : undefined;
 };
 
-const details = (status: CheckpointStatus): string => {
+type MeasuredStatus = Exclude<CheckpointStatus, "skip">;
+
+const details = (status: MeasuredStatus): string => {
   switch (status) {
     case "pass":
       return "Validated an AI Catalog at %{url}, advertised in the homepage head and HTTP Link header.";
     case "partial":
       return "Validated an AI Catalog at %{url}, but its homepage head or HTTP Link advertisement is missing.";
-    default:
+    case "fail":
       return "No valid AI Catalog was verified at %{url}; reason: %{reason}.";
+    default: {
+      const exhaustive: never = status;
+      return exhaustive;
+    }
   }
 };
 
-const recommendation = (status: CheckpointStatus): string | null => {
+const recommendation = (status: MeasuredStatus): string | null => {
   switch (status) {
     case "pass":
       return null;
     case "partial":
       return "Advertise the catalog from the homepage head with link rel=ai-catalog and an equivalent HTTP Link header.";
-    default:
+    case "fail":
       return "Publish a bounded same-origin AI Catalog at /.well-known/ai-catalog.json (Content-Type application/json) with specVersion and entries that each carry a urn:air identifier, a media type and exactly one url or inline data value.";
+    default: {
+      const exhaustive: never = status;
+      return exhaustive;
+    }
   }
 };
 
 const checkpoint = (
-  status: CheckpointStatus,
+  status: MeasuredStatus,
   score: number,
   url: string,
   reason: string | null,

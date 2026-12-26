@@ -6,7 +6,7 @@ import { legacyContentSignal } from "../../src/checkers/discovery/content-usage.
 import { tagTextContains } from "../../src/checkers/discovery/markup-scan.ts";
 import { hasMarkdownLink, isObviousErrorDocument } from "../../src/checkers/discovery/text.ts";
 import { checkMetaRobots } from "../../src/checkers/discovery/page-signals.ts";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTime, scalingTestOptions } from "@isagentready/test-support/scaling";
 
 // [input, `~r/\[[^\]]+\]\([^)]+\)/`]
 const markdownLinkRows: ReadonlyArray<readonly [string, boolean]> = [
@@ -130,13 +130,9 @@ describe("scans of fetched bodies", () => {
     make: (size: number) => string,
     read: (input: string) => unknown,
   ): void => {
-    it(
-      `reads ${name} in linear time`,
-      () => {
-        expectLinearTime(size, make, read);
-      },
-      heavyTestTimeout,
-    );
+    it(`reads ${name} in linear time`, scalingTestOptions, () => {
+      expectLinearTime(size, make, read);
+    });
   };
 
   linear(

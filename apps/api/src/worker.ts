@@ -47,6 +47,10 @@ export default class Api extends Cloudflare.Worker<Api>()(
   ),
 ) {
   static readonly exportEntrypoints = {
+    AuditRunnerHost: ApiObjects,
+    FallowCoverageRelay: ApiObjects,
+    MonitoringSiteClock: ApiObjects,
+    RenderGate: ApiObjects,
     ScanAdmissionQueue: ApiObjects,
     ScanProgressHub: ApiObjects,
     ScanQuotaCounter: ApiObjects,

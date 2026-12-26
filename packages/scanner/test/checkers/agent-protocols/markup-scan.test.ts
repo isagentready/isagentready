@@ -9,7 +9,7 @@ import {
   scanMarkdownLinkTexts,
 } from "../../../src/checkers/agent-protocols/markup-scan.ts";
 import { repeat } from "../../support/text.ts";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTime, scalingTestOptions } from "@isagentready/test-support/scaling";
 
 // The Elixir patterns with `\s` as ASCII whitespace. JavaScript gives the
 // same matches as PCRE for them; it is only slow on some inputs.
@@ -193,13 +193,9 @@ describe("linear body scans", () => {
       (size: number) => `${repeat("```", size)}\n`,
       scanMarkdownCode,
     ],
-  ] as const)(
-    "stays linear for %s",
-    (_name, size, make, run) => {
-      expectLinearTime(size, make, run);
-    },
-    heavyTestTimeout,
-  );
+  ] as const)("stays linear for %s", scalingTestOptions, (_name, size, make, run) => {
+    expectLinearTime(size, make, run);
+  });
 
   it("matches the PCRE patterns on hand-made edge cases", () => {
     for (const input of [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTime, scalingTestOptions } from "@isagentready/test-support/scaling";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -154,18 +154,21 @@ describe("ApiHygiene", () => {
       ).toEqual({ ok: true, url: "https://example.com/v1/x" });
     });
 
-    it(
-      "groups many paths with one first segment in linear time",
-      () => {
-        const build = (count: number): JsonObject => ({
-          servers: [{ url: base }],
-          paths: Rec.fromEntries(Arr.map(Arr.range(1, count), (index) => [`/api/r${index}`, {}])),
-        });
-        expect(apiBase(base, build(20))).toEqual({ ok: true, url: "https://example.com/api" });
-        expectLinearTime(2_000, build, (spec) => apiBase(base, spec));
-      },
-      heavyTestTimeout,
-    );
+    it("groups many paths with one first segment", () => {
+      const spec: JsonObject = {
+        servers: [{ url: base }],
+        paths: Rec.fromEntries(Arr.map(Arr.range(1, 20), (index) => [`/api/r${index}`, {}])),
+      };
+      expect(apiBase(base, spec)).toEqual({ ok: true, url: "https://example.com/api" });
+    });
+
+    it("groups many paths with one first segment in linear time", scalingTestOptions, () => {
+      const build = (count: number): JsonObject => ({
+        servers: [{ url: base }],
+        paths: Rec.fromEntries(Arr.map(Arr.range(1, count), (index) => [`/api/r${index}`, {}])),
+      });
+      expectLinearTime(2_000, build, (spec) => apiBase(base, spec));
+    });
   });
 
   describe("4.22 errorResponses", () => {

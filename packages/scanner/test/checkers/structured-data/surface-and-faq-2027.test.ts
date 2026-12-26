@@ -6,7 +6,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTime, scalingTestOptions } from "@isagentready/test-support/scaling";
 import { elixirCheckerRules } from "../../../src/checker-rules.ts";
 import { checkStructuredData } from "../../../src/checkers/structured-data.ts";
 import { visibleFaq } from "../../../src/checkers/structured-data/faq.ts";
@@ -132,46 +132,39 @@ describe("the page kind of 2.3", () => {
     expect(old?.status).toBe("pass");
   });
 
-  it(
-    "reads an entity with many types in linear time",
-    () => {
-      expectLinearTime(
-        500,
-        (size) => {
-          const types = Arr.makeBy(size, (index) => `Type${index}`);
-          return {
-            tree: buildTextTree(parseDocument("<main><h1>Page</h1></main>")),
-            entities: [{ "@type": ["Dentist", ...types], name: "Practice", url: home }],
-          };
-        },
-        ({ tree, entities }) => pageSurface(tree, entities, home, "schema_first"),
-      );
-    },
-    heavyTestTimeout,
-  );
+  it("reads an entity with many types in linear time", scalingTestOptions, () => {
+    expectLinearTime(
+      500,
+      (size) => {
+        const types = Arr.makeBy(size, (index) => `Type${index}`);
+        return {
+          tree: buildTextTree(parseDocument("<main><h1>Page</h1></main>")),
+          entities: [{ "@type": ["Dentist", ...types], name: "Practice", url: home }],
+        };
+      },
+      ({ tree, entities }) => pageSurface(tree, entities, home, "schema_first"),
+    );
+  });
 
-  it(
-    "reads a repeated type and a long blank name in linear time",
-    () => {
-      expectLinearTime(
-        300,
-        (size) => {
-          const entity = {
-            "@type": Arr.makeBy(size, () => "Product"),
-            name: Str.repeat(size)(" "),
-            url: home,
-          };
-          const tree = buildTextTree(parseDocument(article));
-          return pageSurface(tree, [entity], home, "schema_first");
-        },
-        primarySchemaCheckpoint,
-      );
-    },
-    heavyTestTimeout,
-  );
+  it("reads a repeated type and a long blank name in linear time", scalingTestOptions, () => {
+    expectLinearTime(
+      300,
+      (size) => {
+        const entity = {
+          "@type": Arr.makeBy(size, () => "Product"),
+          name: Str.repeat(size)(" "),
+          url: home,
+        };
+        const tree = buildTextTree(parseDocument(article));
+        return pageSurface(tree, [entity], home, "schema_first");
+      },
+      primarySchemaCheckpoint,
+    );
+  });
 
   it(
     "reads many references to one author with a long blank name in linear time",
+    scalingTestOptions,
     () => {
       expectLinearTime(
         300,
@@ -188,7 +181,6 @@ describe("the page kind of 2.3", () => {
           authorCheckpoint(entities, page, tree, "example.com", home, "document"),
       );
     },
-    heavyTestTimeout,
   );
 
   it("does not know a type outside schema.org", () => {
@@ -337,19 +329,14 @@ describe("the FAQ match of 2.7", () => {
     }
   });
 
-  it(
-    "counts the questions of a deep page in linear time",
-    () => {
-      expectLinearTime(
-        20_000,
-        (size) =>
-          parseDocument(
-            `<main class="faq">${Str.repeat(size)("<div><h3>How?</h3>")}${Str.repeat(size)("</div>")}</main>`,
-          ),
-        (document) =>
-          visibleFaq(document, { rule: "items", answers: "own_question", pageUrl: home }),
-      );
-    },
-    heavyTestTimeout,
-  );
+  it("counts the questions of a deep page in linear time", scalingTestOptions, () => {
+    expectLinearTime(
+      20_000,
+      (size) =>
+        parseDocument(
+          `<main class="faq">${Str.repeat(size)("<div><h3>How?</h3>")}${Str.repeat(size)("</div>")}</main>`,
+        ),
+      (document) => visibleFaq(document, { rule: "items", answers: "own_question", pageUrl: home }),
+    );
+  });
 });

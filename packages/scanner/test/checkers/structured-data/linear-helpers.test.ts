@@ -6,7 +6,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTime, scalingTestOptions } from "@isagentready/test-support/scaling";
 import {
   buildAutomaton,
   foundSubstrings,
@@ -85,38 +85,30 @@ describe("foundSubstrings", () => {
     ).toBeLessThanOrEqual(16 * codeUnits);
   });
 
-  it(
-    "takes linear time for needles of mixed length",
-    () => {
-      expectLinearTime(
-        200,
-        (size) => [
-          ...Arr.makeBy(size, (index) => `Answer ${index}.`),
-          Arr.join(
-            Arr.makeBy(size, (index) => `Page ${index}.`),
-            " ",
-          ),
-        ],
-        (needles) => foundSubstrings(Arr.join(needles, " "), needles),
-      );
-    },
-    heavyTestTimeout,
-  );
+  it("takes linear time for needles of mixed length", scalingTestOptions, () => {
+    expectLinearTime(
+      200,
+      (size) => [
+        ...Arr.makeBy(size, (index) => `Answer ${index}.`),
+        Arr.join(
+          Arr.makeBy(size, (index) => `Page ${index}.`),
+          " ",
+        ),
+      ],
+      (needles) => foundSubstrings(Arr.join(needles, " "), needles),
+    );
+  });
 
-  it(
-    "takes linear time for one long needle in a repetitive text",
-    () => {
-      expectLinearTime(
-        1_000,
-        (size) => {
-          const half = Str.repeat("a", size);
-          return { text: Str.repeat("a", size * 4), needle: `${half}b${half}` };
-        },
-        ({ text: haystack, needle }) => foundSubstrings(haystack, [needle]),
-      );
-    },
-    heavyTestTimeout,
-  );
+  it("takes linear time for one long needle in a repetitive text", scalingTestOptions, () => {
+    expectLinearTime(
+      1_000,
+      (size) => {
+        const half = Str.repeat("a", size);
+        return { text: Str.repeat("a", size * 4), needle: `${half}b${half}` };
+      },
+      ({ text: haystack, needle }) => foundSubstrings(haystack, [needle]),
+    );
+  });
 });
 
 describe("substringOccurrences", () => {

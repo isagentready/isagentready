@@ -7,7 +7,7 @@ import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 import { withoutInertSubtrees } from "../../../src/checkers/semantics/inert.ts";
 import { makeMarkup } from "../../../src/checkers/semantics/markup.ts";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTime, scalingTestOptions } from "@isagentready/test-support/scaling";
 
 const ws = "[\\t\\n\\v\\f\\r ]";
 const voidTags = ["area", "base", "br", "col", "embed", "hr", "img", "input"];
@@ -207,12 +207,8 @@ describe("withoutInertSubtrees", () => {
   ];
 
   for (const [name, size, page] of hostile) {
-    it(
-      `stays linear on ${name}`,
-      () => {
-        expectLinearTime(size, (scale) => makeMarkup(page(scale)), withoutInertSubtrees);
-      },
-      heavyTestTimeout,
-    );
+    it(`stays linear on ${name}`, scalingTestOptions, () => {
+      expectLinearTime(size, (scale) => makeMarkup(page(scale)), withoutInertSubtrees);
+    });
   }
 });

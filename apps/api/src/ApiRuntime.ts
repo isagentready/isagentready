@@ -42,7 +42,8 @@ import {
   reportWorkflowLive,
 } from "./RenderServices.ts";
 import { bindMonitoring, monitoringLayers } from "./MonitoringServices.ts";
-import { MonitoringSiteClockLive, monitoringPagesRuntime } from "./MonitoringPagesRuntime.ts";
+import { monitoringPagesRuntime } from "./MonitoringPagesRuntime.ts";
+import { MonitoringSiteClockLive } from "./MonitoringSiteClock.ts";
 import { benchmarksOutcomesRuntime } from "./BenchmarksOutcomesRuntime.ts";
 import { LeadMailOutbox, LeadMailOutboxLive, reportMailerLayer } from "./LeadMailOutbox.ts";
 import { leadMailWorkflowLive } from "./LeadMailServices.ts";
@@ -297,10 +298,6 @@ export const apiRuntime = Effect.gen(function* () {
             ).pipe(Effect.catchDefect(() => Effect.void));
       });
     const recordCoverage = scheduleCoverage((active, context) => active.recordRequest(context));
-    const flushCoverage = scheduleCoverage((active, context) => {
-      // `flush` gives its own work to `waitUntil`, so the returned promise is not needed.
-      void active.flush(context);
-    });
     const services = Layer.merge(
       apiServicesLayer(bindings, yield* bindScanWorkflow),
       reportMailerLayer(yield* LeadMailOutbox),
@@ -406,7 +403,6 @@ export const apiRuntime = Effect.gen(function* () {
           ),
         ),
         Effect.andThen(pageScansEnabled ? pageCleanup : Effect.void),
-        Effect.ensuring(flushCoverage),
       ),
     );
 
@@ -419,7 +415,6 @@ export const apiRuntime = Effect.gen(function* () {
             Effect.annotateLogs({ ...causeLogFields(cause) }),
           ),
         ),
-        Effect.ensuring(flushCoverage),
       ),
     );
 
@@ -433,7 +428,6 @@ export const apiRuntime = Effect.gen(function* () {
             Effect.annotateLogs({ ...causeLogFields(cause) }),
           ),
         ),
-        Effect.ensuring(flushCoverage),
       ),
     );
 

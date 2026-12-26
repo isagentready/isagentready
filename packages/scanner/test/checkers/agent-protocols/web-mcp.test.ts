@@ -25,7 +25,7 @@ import {
 } from "../../../src/checkers/agent-protocols/web-mcp.ts";
 import { repeat } from "../../support/text.ts";
 import { baseUrl, emptyHtml, mockFetcher } from "./case.ts";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTime, scalingTestOptions } from "@isagentready/test-support/scaling";
 
 const js = (body: string): TextResult => ({
   body,
@@ -1034,10 +1034,10 @@ describe("same-origin script selection", () => {
     ],
   ] as const)(
     "reads hostile script tags (%s) in linear time",
+    scalingTestOptions,
     (_name, size, make) => {
       expectLinearTime(size, make, scriptSources);
     },
-    heavyTestTimeout,
   );
 });
 
@@ -1153,6 +1153,7 @@ describe("same-origin script selection from the parsed page", () => {
 
   it(
     "reads a page with a large base element and many scripts in linear time",
+    scalingTestOptions,
     () => {
       const page = (size: number) => {
         const scripts = Arr.makeBy(size, (index) => `<script src="s${index}.js"></script>`);
@@ -1160,7 +1161,6 @@ describe("same-origin script selection from the parsed page", () => {
       };
       expectLinearTime(2_000, page, (doc) => documentScriptUrls(doc, "https://example.com/"));
     },
-    heavyTestTimeout,
   );
 
   it("applies the source limit before it trims or resolves the source", () => {

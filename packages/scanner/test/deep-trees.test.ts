@@ -37,7 +37,7 @@ import { maxSelectorNesting, maxSelectorTokens } from "../src/html/selector.ts";
 import { rawHtml } from "../src/html/serialize.ts";
 import { decodeJson } from "../src/json.ts";
 import { repeat } from "./support/text.ts";
-import { expectLinearTime } from "@isagentready/test-support/scaling";
+import { expectLinearTime, scalingTestOptions } from "@isagentready/test-support/scaling";
 
 /** The time bound of one test, for a machine under heavy load. */
 const bound = 60_000;
@@ -190,7 +190,12 @@ describe("a tree with 1,000,000 siblings", () => {
       Arr.makeBy(count, (index) => element("li", [`item ${index}`])),
     ),
   ];
-  const doc = siblings(1_000_000);
+  const smallDoc = siblings(200);
+  let largeDoc: ReadonlyArray<HtmlNode> | undefined;
+  const fullDoc = (): ReadonlyArray<HtmlNode> => {
+    largeDoc ??= siblings(1_000_000);
+    return largeDoc;
+  };
   // Each case would take hours with a walk over the siblings for each element.
   // The full tree checks the result and the stack. The time ratio on 2,000
   // and 32,000 siblings checks the growth. A count of reads does not see the
@@ -201,27 +206,38 @@ describe("a tree with 1,000,000 siblings", () => {
   it.each([
     ["li:first-child", 1],
     ["li:last-of-type", 1],
+    ["li:nth-child(2n)", 100],
+    ["li + li", 199],
+    ["li ~ li", 199],
+    ["ul:has(li)", 1],
+  ] as const)("matches %s across siblings", (selector, count) => {
+    expect(find(smallDoc, selector)).toHaveLength(count);
+  });
+
+  it("reads the text across siblings", () => {
+    expect(text(smallDoc)).toContain("item 199");
+  });
+
+  it.each([
+    ["li:first-child", 1],
+    ["li:last-of-type", 1],
     ["li:nth-child(2n)", 500_000],
     ["li + li", 999_999],
     ["li ~ li", 999_999],
     ["ul:has(li)", 1],
   ] as const)(
     "matches %s in linear time",
+    { ...scalingTestOptions, timeout: bound },
     (selector, count) => {
-      expect(find(doc, selector)).toHaveLength(count);
+      expect(find(fullDoc(), selector)).toHaveLength(count);
       expectLinearTime(2_000, siblings, (tree) => find(tree, selector));
     },
-    bound,
   );
 
-  it(
-    "reads the text in linear time",
-    () => {
-      expect(text(doc).length).toBeGreaterThan(1_000_000);
-      expectLinearTime(2_000, siblings, text);
-    },
-    bound,
-  );
+  it("reads the text in linear time", { ...scalingTestOptions, timeout: bound }, () => {
+    expect(text(fullDoc()).length).toBeGreaterThan(1_000_000);
+    expectLinearTime(2_000, siblings, text);
+  });
 });
 
 describe("deep JSON from a page", () => {

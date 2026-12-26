@@ -6,9 +6,18 @@
 import type { AuditRunnerAnswer } from "@isagentready/scan-runner/audit-protocol";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import { DeadlineExceeded, type RunnerError, RunnerNotReady } from "../scans/errors.ts";
 import { makeRunEnding } from "../scans/runnerStream.ts";
-import { AttemptReplaced, type AuditRunnerError, type AuditStepRequest } from "./engine.ts";
+import type { AuditStepRequest } from "./engine.ts";
+
+/** A later attempt of the run uses the container. The host refuses the step of the earlier one. */
+export class AttemptReplaced extends Schema.TaggedError<AttemptReplaced>()(
+  "@isagentready/api/AttemptReplaced",
+  {},
+) {}
+
+export type AuditRunnerError = RunnerError | AttemptReplaced;
 
 /** The runner container as the host program uses it. */
 export interface AuditRunnerPort<R> {

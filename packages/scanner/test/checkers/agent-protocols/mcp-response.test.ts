@@ -12,7 +12,7 @@ import {
   isEventStream,
 } from "../../../src/checkers/agent-protocols/mcp-response.ts";
 import { repeat } from "../../support/text.ts";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTime, scalingTestOptions } from "@isagentready/test-support/scaling";
 
 const response = (body: JsonValue, type = "text/event-stream"): JsonResponse => ({
   final_url: "https://example.com/mcp",
@@ -109,9 +109,9 @@ describe("MCPResponse", () => {
     ["many leading newlines", 12_500, (size: number) => `${repeat("\n", size)}data: x\n\n`],
   ] as const)(
     "reads a hostile stream (%s) in linear time",
+    scalingTestOptions,
     (_name, size, make) => {
       expectLinearTime(size, make, bodyOf);
     },
-    heavyTestTimeout,
   );
 });

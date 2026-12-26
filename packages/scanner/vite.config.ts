@@ -1,9 +1,8 @@
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
-  // The scoring parity fixture is a gzip file that a test imports with `?inline`.
-  assetsInclude: ["**/*.json.gz"],
   test: {
+    tags: [{ name: "scaling", timeout: 60_000 }],
     include: ["test/**/*.test.ts"],
     passWithNoTests: true,
   },

@@ -174,10 +174,11 @@ test(
       // The stack lane stage blocks indexing, so the `/*` rule still applies to the same file.
       expect(headers["x-robots-tag"], file).toBe("noindex, nofollow");
     }
-    // A file outside `/assets/` keeps the default of the asset layer.
+    // Static non-hashed assets (favicons, manifest, /images/*) cache for one day with a week of SWR.
     const { status, headers } = yield* page("/favicon.svg");
     expect(status).toBe(200);
-    expect(headers["cache-control"]).toBe("public, max-age=0, must-revalidate");
+    expect(headers["cache-control"]).toBe("public, max-age=86400, stale-while-revalidate=604800");
+    expect(headers["x-robots-tag"]).toBe("noindex, nofollow");
   }),
 );
 

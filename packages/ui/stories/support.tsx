@@ -4,7 +4,7 @@
  */
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 
-export type PhoenixStory = {
+type PhoenixStory = {
   readonly name?: string;
   readonly render: () => ReactElement;
   readonly parameters: { readonly phoenix: { readonly group: number } };

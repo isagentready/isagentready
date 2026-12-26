@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "@effect/vitest";
 import * as Str from "effect/String";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTime, scalingTestOptions } from "@isagentready/test-support/scaling";
 import { makeMarkup } from "../../../src/checkers/semantics/markup.ts";
 
 describe("makeMarkup", () => {
@@ -51,8 +51,18 @@ describe("makeMarkup", () => {
     expect(execSpy.mock.calls.length).toBeLessThanOrEqual(2);
   });
 
+  it("answers descending misses for both quotes and closing brackets", () => {
+    const html = Str.repeat("a", 64);
+    const markup = makeMarkup(html);
+    for (let index = html.length - 1; index >= 0; index -= 1) {
+      expect(markup.nextQuote(index)).toBe(-1);
+      expect(markup.nextGreater(index)).toBe(-1);
+    }
+  });
+
   it(
     "answers descending misses and dense multi-pass lookups in linear time",
+    scalingTestOptions,
     () => {
       expectLinearTime(
         2_000,
@@ -60,8 +70,8 @@ describe("makeMarkup", () => {
         (html) => {
           const markup = makeMarkup(html);
           for (let index = html.length - 1; index >= 0; index -= 1) {
-            expect(markup.nextQuote(index)).toBe(-1);
-            expect(markup.nextGreater(index)).toBe(-1);
+            markup.nextQuote(index);
+            markup.nextGreater(index);
           }
         },
       );
@@ -86,6 +96,5 @@ describe("makeMarkup", () => {
         },
       );
     },
-    heavyTestTimeout,
   );
 });

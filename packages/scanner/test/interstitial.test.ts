@@ -7,7 +7,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTime, scalingTestOptions } from "@isagentready/test-support/scaling";
 import type { ScanTarget } from "../src/checker.ts";
 import { discoveryChecker } from "../src/checkers/discovery.ts";
 import { interstitialHost } from "../src/interstitial.ts";
@@ -225,16 +225,12 @@ describe("the host of an interstitial page", () => {
     expect(interstitialHost("https://xn--bcher-kva.test/", login)).toBe("host.test");
   });
 
-  it(
-    "reads a long query in linear time",
-    () => {
-      expectLinearTime(
-        4_000,
-        (size) =>
-          `https://host.test/login?${Str.repeat(size)("next=/a%3Fnext=%252Fb%253Fnext%253Dc&")}`,
-        (final) => interstitialHost(url, final),
-      );
-    },
-    heavyTestTimeout,
-  );
+  it("reads a long query in linear time", scalingTestOptions, () => {
+    expectLinearTime(
+      4_000,
+      (size) =>
+        `https://host.test/login?${Str.repeat(size)("next=/a%3Fnext=%252Fb%253Fnext%253Dc&")}`,
+      (final) => interstitialHost(url, final),
+    );
+  });
 });

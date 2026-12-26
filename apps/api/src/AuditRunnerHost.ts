@@ -5,8 +5,12 @@ import type { RuntimeContext } from "alchemy/RuntimeContext";
 import * as Effect from "effect/Effect";
 import { DeadlineExceeded, RunnerCrashed, RunnerNotReady } from "./scans/errors.ts";
 import { describeError as describe, startRunner } from "./scans/runnerStart.ts";
-import { AttemptReplaced, type AuditRunnerError } from "./siteAudits/engine.ts";
-import { type AuditHostRequest, makeAuditHost } from "./siteAudits/host.ts";
+import {
+  AttemptReplaced,
+  type AuditHostRequest,
+  type AuditRunnerError,
+  makeAuditHost,
+} from "./siteAudits/host.ts";
 
 /**
  * The Durable Object in front of the audit runner container. The object

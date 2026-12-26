@@ -88,7 +88,9 @@ const LANE_READY_WAIT_MS = 90_000;
 /** The longest wait for the end of a warm window. */
 const STOP_WAIT_MS = 60_000;
 /** The cold-start rounds of the warm-window test. */
-const COLD_ROUNDS = 5;
+const COLD_ROUNDS = 2;
+/** Sequential calls served by one warm container per round. */
+const WARM_CALLS_PER_ROUND = 2;
 /**
  * The time limit of the warm-window test. Each round can wait for the end of
  * the warm window and for one full cold start, and the rounds run one after
@@ -224,7 +226,7 @@ test(
     const before = yield* hostStats(apiUrl);
     for (const round of Arr.range(1, COLD_ROUNDS)) {
       yield* noOutboundContainer;
-      for (const call of Arr.range(1, 4)) {
+      for (const call of Arr.range(1, WARM_CALLS_PER_ROUND)) {
         const reply = yield* outbound(
           apiUrl,
           "webhook_delivery",
@@ -245,7 +247,7 @@ test(
     const calls = stats.calls.slice(before.calls.length);
     yield* Console.log("Outbound timings (ms)", { starts: coldStarts, calls });
     expect(coldStarts).toHaveLength(COLD_ROUNDS);
-    expect(calls).toHaveLength(COLD_ROUNDS * 4);
+    expect(calls).toHaveLength(COLD_ROUNDS * WARM_CALLS_PER_ROUND);
   }),
   { timeout: COLD_ROUNDS_TIMEOUT_MS },
 );

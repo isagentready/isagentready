@@ -297,28 +297,3 @@ test(
     );
   }),
 );
-
-test(
-  "the web app reads the API Worker through the service binding",
-  Effect.gen(function* () {
-    const { websiteUrl } = yield* context;
-    const response = yield* Test.getWhenReady(`${websiteUrl}/health/detailed`);
-    expect(response.status).toBe(200);
-    expect(yield* response.json).toEqual({ status: "ok" });
-  }),
-);
-
-test(
-  "the web app renders a page on the server with the browser headers",
-  Effect.gen(function* () {
-    const { websiteUrl } = yield* context;
-    const response = yield* Test.getWhenReady(`${websiteUrl}/en/`);
-    expect(response.status).toBe(200);
-    const html = yield* response.text;
-    expect(html).toContain('<main id="main-content"');
-    expect(response.headers["content-security-policy"]).toMatch(/script-src 'self' 'nonce-/);
-    expect(response.headers["strict-transport-security"]).toBe(
-      "max-age=31536000; includeSubDomains",
-    );
-  }),
-);

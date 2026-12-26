@@ -3,7 +3,11 @@ import * as Arr from "effect/Array";
 import { registrations } from "../src/webmcp-registrations.ts";
 import { repeat } from "./support/text.ts";
 import { cpuNow } from "@isagentready/test-support/cpu-time";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import {
+  expectLinearTime,
+  heavyTestTimeout,
+  scalingTestOptions,
+} from "@isagentready/test-support/scaling";
 
 const only = (source: string) => {
   const found = registrations(source);
@@ -322,14 +326,13 @@ describe("registrations: the call pattern", () => {
 });
 
 describe("registrations: hostile input", () => {
-  it(
-    "scans a long identifier run in linear time",
-    () => {
-      expect(registrations(`${repeat("a", 2_000_000)}.registerTool`)).toEqual([]);
-      expectLinearTime(125_000, (size) => `${repeat("a", size)}.registerTool`, registrations);
-    },
-    heavyTestTimeout,
-  );
+  it("ignores a long identifier prefix before registerTool", () => {
+    expect(registrations(`${repeat("a", 1_000)}.registerTool`)).toEqual([]);
+  });
+
+  it("scans a long identifier run in linear time", scalingTestOptions, () => {
+    expectLinearTime(125_000, (size) => `${repeat("a", size)}.registerTool`, registrations);
+  });
 
   it("finds a valid call after many unclosed calls on a large page", () => {
     // Elixir 1.20 finds the valid registration here (5.10 partial, one tool).

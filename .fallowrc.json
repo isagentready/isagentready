@@ -2,12 +2,7 @@
   "$schema": "./node_modules/fallow/schema.json",
   "minimumVersion": "4.0.1",
   "ignorePatterns": ["apps/web/src/routeTree.gen.ts", "**/.alchemy/**", "apps/web/public/**"],
-  "supportEntry": [
-    "tooling/d1/local.ts",
-    "tools/env/src/stage-keys.ts",
-    "test/stack/lane.ts",
-    "tools/parity/src/run.ts"
-  ],
+  "supportEntry": ["tooling/d1/local.ts", "tools/env/src/stage-keys.ts", "test/stack/lane.ts"],
   "entry": [
     "alchemy.run.ts",
     "test/stack/**/*.test.ts",
@@ -26,6 +21,7 @@
     "tooling/transport/image-ja4.ts",
     "tooling/content-check/src/main.ts",
     "tools/github/src/*-main.ts",
+    "tools/scan/src/page-score-main.ts",
     "apps/api/contract/main.ts"
   ],
   "rulePacks": ["tooling/fallow/architecture.jsonc"],

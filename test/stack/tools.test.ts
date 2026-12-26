@@ -219,9 +219,9 @@ test(
       "198.51.100.12",
       busy,
     );
-    // The lane sets 6 fetches per address and hour (`TOOL_FETCH_LIMIT_PER_IP`).
-    const allowed = yield* Effect.all(Arr.makeBy(6, () => run));
-    expect(Arr.map(allowed, (response) => response.status)).toEqual([200, 200, 200, 200, 200, 200]);
+    // The lane sets 3 fetches per address and hour (`TOOL_FETCH_LIMIT_PER_IP`).
+    const allowed = yield* Effect.all(Arr.makeBy(3, () => run));
+    expect(Arr.map(allowed, (response) => response.status)).toEqual([200, 200, 200]);
     const refused = yield* tool(
       apiUrl,
       "robots-txt-tester/fetch",
@@ -231,7 +231,7 @@ test(
     expect(refused.status).toBe(429);
     expect(refused.body).toMatchObject({ _tag: "Failed", failure: { _tag: "ToolRateLimited" } });
     expect(refused.headers["retry-after"]).toBe("1");
-    // Six runs passed after every busy answer, so none of the busy answers spent a unit.
+    // Three runs passed after every busy answer, so none of the busy answers spent a unit.
     yield* Effect.logInfo("Busy answers before the quota").pipe(
       Effect.annotateLogs({ busy: yield* Ref.get(busy) }),
     );
@@ -299,9 +299,9 @@ test(
       { _tag: "Failed", failure: { _tag: "ToolsBusy" } },
     ]);
     expect(busy.headers["retry-after"]).toBe("60");
-    // The unit came back: all 6 fetches of the address are still free.
+    // The unit came back: all 3 fetches of the address are still free.
     const runs = yield* Effect.all(
-      Arr.makeBy(6, () =>
+      Arr.makeBy(3, () =>
         runTool(
           apiUrl,
           "structured-data-validator/fetch",
@@ -310,7 +310,7 @@ test(
         ),
       ),
     );
-    expect(Arr.map(runs, (response) => response.status)).toEqual([200, 200, 200, 200, 200, 200]);
+    expect(Arr.map(runs, (response) => response.status)).toEqual([200, 200, 200]);
   }),
 );
 
@@ -399,7 +399,7 @@ test(
       { _action: "fetch", "fetch[url]": "tools.fixture.test" },
       "198.51.100.22",
     );
-    const allowed = yield* Effect.all(Arr.makeBy(6, () => run));
+    const allowed = yield* Effect.all(Arr.makeBy(3, () => run));
     for (const response of allowed) {
       expect(response.html).toContain('id="schema-result"');
     }

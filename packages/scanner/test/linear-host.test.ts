@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTime, scalingTestOptions } from "@isagentready/test-support/scaling";
 import * as Str from "effect/String";
 import { sameSite } from "../src/origin.ts";
 import { trimTrailing, withoutBrackets } from "../src/text.ts";
@@ -20,6 +20,7 @@ describe("the host of a URL", () => {
   // A regex such as `/\.+$/` takes quadratic time on these values.
   it(
     "is read in linear time with a long run of brackets or dots inside",
+    scalingTestOptions,
     () => {
       const inside = (character: string) => (size: number) => `a${Str.repeat(character, size)}b`;
       const site = (host: string) => sameSite(parseUri(`https://${host}/`), "https://a.b/");
@@ -27,6 +28,5 @@ describe("the host of a URL", () => {
       expectLinearTime(20_000, inside("]"), site);
       expectLinearTime(20_000, inside("."), site);
     },
-    heavyTestTimeout,
   );
 });
