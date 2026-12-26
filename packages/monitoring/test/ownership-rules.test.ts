@@ -14,9 +14,10 @@ import { Monitoring } from "@isagentready/db/Monitoring";
 import { OutboundTransport } from "@isagentready/outbound-transport";
 import { selectProofMethod } from "../src/Access.ts";
 import { DnsLookupFailed, DnsResolver } from "../src/DnsOwnership.ts";
-import { OWNERSHIP_LIFETIME_MS } from "../src/Ownership.ts";
+import { OWNERSHIP_FAILURE_LIMIT, OWNERSHIP_LIFETIME_MS } from "../src/Ownership.ts";
 import { recheckOwnership, verifyPendingSetup } from "../src/OwnershipChecks.ts";
 import { RECHECK_INTERVAL_MS } from "../src/Schedule.ts";
+import { authorizeManagementToken, createClaim } from "../src/Sites.ts";
 import { sessionId, setupSession, tag } from "./access-helpers.ts";
 import { channels, runWithScan } from "./delivery-helpers.ts";
 import { DAY, verifiedSite } from "./fixtures.ts";
@@ -577,15 +578,156 @@ describe("Proof of a pending setup", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
-  it.effect("refuses a new setup for a website that got a site in the meantime", () =>
+  it.effect.each(["before", "after"] as const)(
+    "requires proof for an API claim made %s setup starts",
+    (when) =>
+      Effect.gen(function* () {
+        const domain = "setup-claim.example.com";
+        const create = createClaim({ url: `https://${domain}`, locale: "nl" });
+        const earlier = when === "before" ? yield* create : null;
+        const { id, instructions } = yield* pendingSetup(domain, "file");
+        const claim = earlier ?? (yield* create);
+        const harness = yield* Harness;
+        const reply = (body: string) =>
+          Ref.set(harness.replies, new Map([[claim.proofUrl, [{ status: 200, body }]]]));
+        const site = (yield* Monitoring).getSite(claim.site.id);
+        yield* reply(claim.challenge);
+        expect(yield* Effect.flip(verifyPendingSetup(id))).toMatchObject({
+          reason: "invalid_proof",
+        });
+        expect(Option.getOrThrow(yield* site)).toEqual(claim.site);
+
+        yield* reply(instructions.challenge);
+        const verified = yield* verifyPendingSetup(id);
+        expect(verified.siteId).toBe(claim.site.id);
+        const current = Option.getOrThrow(yield* site);
+        expect(current).toMatchObject({
+          status: "verified",
+          ownership_token_version: claim.site.ownership_token_version + 1,
+          ownership_challenge: instructions.challenge,
+          access_email_key: "owner@example.com",
+          locale: "en",
+          schedule: null,
+        });
+        expect(current.management_token_digest).not.toEqual(claim.site.management_token_digest);
+        const previous = authorizeManagementToken({
+          siteId: claim.site.id,
+          token: claim.managementToken,
+          requirement: "any",
+        });
+        expect(tag(yield* Effect.flip(previous))).toBe("NotFound");
+        expect(yield* Effect.flip(verifyPendingSetup(id))).toMatchObject({
+          reason: "not_authorized",
+        });
+      }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect.each(["before the claim", "after the claim", "after the failures"] as const)(
+    "accepts a setup started %s when no claim proof passed",
+    (when) =>
+      Effect.gen(function* () {
+        const domain = "setup-failed-claim.example.com";
+        const start = pendingSetup(domain, "dns");
+        const first = when === "before the claim" ? yield* start : null;
+        const claim = yield* createClaim({ url: `https://${domain}`, locale: "nl" });
+        const pending = when === "after the claim" ? yield* start : first;
+        for (let count = 0; count < OWNERSHIP_FAILURE_LIMIT; count++) {
+          yield* TestClock.adjust(RECHECK_INTERVAL_MS);
+          yield* recheckOwnership(claim.site.id);
+        }
+        const site = (yield* Monitoring).getSite(claim.site.id);
+        expect(Option.getOrThrow(yield* site)).toMatchObject({
+          status: "ownership_lost",
+          ownership_verified_at: null,
+        });
+        const { id, instructions } = pending ?? (yield* start);
+        const name = instructions.recordName ?? "";
+        yield* Ref.set(
+          (yield* Harness).dns,
+          new Map([[name, txtRecord(name, instructions.challenge)]]),
+        );
+        expect((yield* verifyPendingSetup(id)).siteId).toBe(claim.site.id);
+        expect(Option.getOrThrow(yield* site)).toMatchObject({
+          status: "verified",
+          ownership_failure_count: 0,
+          ownership_token_version: claim.site.ownership_token_version + 1,
+          ownership_method: "dns",
+          locale: "en",
+        });
+      }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("accepts a setup proof when an API claim arrives during the request", () =>
     Effect.gen(function* () {
-      const { id } = yield* pendingSetup("setup-taken.example.com", "file");
-      yield* verifiedSite("setup-taken.example.com");
-      yield* TestClock.setTime(1_000_000);
+      const domain = "setup-during.example.com";
+      const { id, instructions } = yield* pendingSetup(domain, "file");
+      const harness = yield* Harness;
+      const transport = yield* OutboundTransport;
+      const started = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      const reply = { status: 200, body: instructions.challenge };
+      yield* Ref.set(harness.replies, new Map([[proofUrl(domain), [reply]]]));
+      const check = yield* verifyPendingSetup(id).pipe(
+        Effect.provideService(OutboundTransport, {
+          ...transport,
+          request: (...input) =>
+            Effect.gen(function* () {
+              yield* Deferred.succeed(started, undefined);
+              yield* Deferred.await(release);
+              return yield* transport.request(...input);
+            }),
+        }),
+        Effect.forkChild,
+      );
+      yield* Deferred.await(started);
+      const claim = yield* createClaim({ url: `https://${domain}`, locale: "en" });
+      yield* Deferred.succeed(release, undefined);
+      expect((yield* Fiber.join(check)).siteId).toBe(claim.site.id);
+      expect(yield* Ref.get(harness.requests)).toHaveLength(1);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("refuses setup if the pending claim passed its own proof first", () =>
+    Effect.gen(function* () {
+      const domain = "setup-proven.example.com";
+      const claim = yield* createClaim({ url: `https://${domain}`, locale: "en" });
+      const { id, instructions } = yield* pendingSetup(domain, "file");
+      const harness = yield* Harness;
+      yield* Ref.set(
+        harness.replies,
+        new Map([
+          [
+            claim.proofUrl,
+            [
+              { status: 200, body: claim.challenge },
+              { status: 200, body: instructions.challenge },
+            ],
+          ],
+        ]),
+      );
+      expect(yield* recheckOwnership(claim.site.id)).toMatchObject({
+        site: { status: "verified" },
+      });
       expect(yield* Effect.flip(verifyPendingSetup(id))).toMatchObject({
         reason: "not_authorized",
       });
-      expect(yield* Ref.get((yield* Harness).requests)).toEqual([]);
+      expect(yield* Ref.get(harness.requests)).toHaveLength(1);
     }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect.each(["verified", "paused", "ownership_lost"] as const)(
+    "refuses setup after a previous proof when the site is %s",
+    (status) =>
+      Effect.gen(function* () {
+        const { id } = yield* pendingSetup("setup-taken.example.com", "file");
+        const { site } = yield* verifiedSite("setup-taken.example.com", { schedule: null });
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`UPDATE monitored_sites SET status = ${status} WHERE id = ${site.id}`;
+        yield* TestClock.setTime(1_000_000);
+        expect(yield* Effect.flip(verifyPendingSetup(id))).toMatchObject({
+          reason: "not_authorized",
+        });
+        expect(yield* Ref.get((yield* Harness).requests)).toEqual([]);
+      }).pipe(Effect.provide(flowLayer)),
   );
 });

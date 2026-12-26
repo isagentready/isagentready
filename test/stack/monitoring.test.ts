@@ -790,10 +790,26 @@ test(
     const setupPage = yield* fileOwner.get("/en/monitoring");
     const fileChallenge = codeOf(setupPage.text, "verification-file-content");
     expect(fileChallenge).toMatch(/^isagentready-domain-verification=/);
+    // An API client claims the domain after the owner starts the setup.
+    const pending = yield* send(`${apiUrl}/api/v1/monitoring/sites`, {
+      method: "POST",
+      json: { url: `https://${fileDomain}` },
+    });
+    expect(pending.status).toBe(201);
+    const claim = yield* decodeJson(pending.text);
+    const siteId = stringField(claim, "site", "id");
+    const token = stringField(claim, "management_token");
+    expect(token).toMatch(/^iar_mon_/);
     yield* gate.setProof(fileChallenge);
     const checked = yield* fileOwner.post("/en/monitoring/ownership/check", {});
     expect(checked.status).toBe(303);
     expect(checked.headers["location"]).toMatch(/^\/en\/monitoring\/[0-9a-f-]{36}$/);
+    expect(checked.headers["location"]).toBe(`/en/monitoring/${siteId}`);
+    expect(field(yield* viewOf(apiUrl, fileOwner, siteId), "view", "capability")).toBe("manage");
+    const previous = yield* send(`${apiUrl}/api/v1/monitoring/sites/${siteId}`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(previous.status).toBe(404);
 
     // API site verified by file proof through OutboundRunnerHost.
     const hookDomain = "hook-901.relay.fixture.test";

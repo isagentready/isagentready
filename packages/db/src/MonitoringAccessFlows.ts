@@ -672,10 +672,10 @@ const make = Effect.gen(function* () {
                     ${now})`,
             ]
           : [
-              // `exact_site_purpose?/2`: only a recovery replaces the authority of a site.
-              // The compare-and-set covers `site_authority_snapshot/1`.
+              // A setup can replace a claim only until the first proof, even after failed checks.
               sql`UPDATE monitored_sites SET
                     status = CASE WHEN status = 'paused' THEN 'paused' ELSE 'verified' END,
+                    locale = CASE WHEN ${setup.purpose} = 'setup' THEN ${setup.locale} ELSE locale END,
                     management_token_digest = ${input.managementDigest},
                     ownership_token_version = ownership_token_version + 1,
                     ownership_method = ${setup.proof_method}, ownership_challenge = ${input.challenge},
@@ -687,7 +687,8 @@ const make = Effect.gen(function* () {
                     access_email_digest = ${input.emailDigest.digest},
                     access_email_digest_key_id = ${input.emailDigest.keyId}, updated_at = max(${now}, updated_at + 1)
                   WHERE id = ${site.row.id} AND website_id = ${website.id}
-                    AND ${setup.purpose} = 'recovery'
+                    AND (${setup.purpose} = 'recovery' OR
+                      (status IN ('pending', 'ownership_lost') AND ownership_verified_at IS NULL))
                     -- The alarm can end an expired ownership during the proof request. The new proof wins.
                     AND status IN (${site.row.status}, 'ownership_lost')
                     AND management_token_digest IS ${site.row.management_token_digest}
