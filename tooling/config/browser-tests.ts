@@ -28,6 +28,7 @@ export const BROWSER_TEST_FILES = {
     "test/hydration-history-sequences.test.ts",
     "test/monitoring-email-wrap.test.tsx",
     "test/monitoring-wash.test.tsx",
+    "test/narrow-and-focus-browser.test.tsx",
     "test/page-start-browser.test.ts",
     "test/scroll-restoration-browser.test.ts",
     "test/theme-transition.test.ts",

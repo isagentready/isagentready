@@ -86,7 +86,12 @@ const fixture = (options: FixtureOptions = {}) => {
       },
     ]),
   );
-  const banner = { hidden: true };
+  const banner = {
+    hidden: true,
+    focus: () => {
+      focused.push("banner");
+    },
+  };
   const captures: Array<Capture> = [];
   const local = storage();
   const session = storage();
@@ -205,10 +210,12 @@ describe("analytics", () => {
     click(first.listeners, "decline");
     expect(first.focused).toEqual([]);
     click(first.listeners, "settings");
+    // The open banner can cover the settings button, so the banner has the focus.
+    expect(first.focused).toEqual(["banner"]);
     click(first.listeners, "allow");
-    expect(first.focused).toEqual(["settings"]);
+    expect(first.focused).toEqual(["banner", "settings"]);
     click(first.listeners, "decline");
-    expect(first.focused).toEqual(["settings"]);
+    expect(first.focused).toEqual(["banner", "settings"]);
   });
 
   it("does not focus a new settings button after a navigation replaced the opener", () => {
@@ -226,7 +233,7 @@ describe("analytics", () => {
     // A navigation renders a new footer, so the opener leaves the document.
     opener.isConnected = false;
     click(listeners, "decline");
-    expect(focused).toEqual([]);
+    expect(focused).toEqual(["banner"]);
   });
 
   it("ignores a click outside the settings button and hides the controls under GPC", () => {

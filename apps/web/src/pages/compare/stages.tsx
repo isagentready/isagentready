@@ -33,21 +33,20 @@ const StageCard = ({
   const scanDay = dayOf(side, locale);
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-[14px] rounded-[20px] border border-border bg-base-200 px-6 py-5">
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2 max-lg:flex-wrap">
         <FaviconTile domain={side.domain} size="xs" />
-        <div className="flex min-w-0 grow">
+        <div className="flex min-w-0 flex-1">
           <Link
             href={reportPath(locale, side)}
-            title={side.domain}
             className={cx(
-              "min-w-0 truncate rounded text-sm font-semibold leading-[18px] text-base-content underline-offset-[3px] hover:underline",
+              "min-w-0 rounded text-sm [overflow-wrap:anywhere] font-semibold leading-[18px] text-base-content underline-offset-[3px] hover:underline",
               FOCUS,
             )}
           >
             {side.domain}
           </Link>
         </div>
-        <p className="shrink-0 text-xs leading-4 text-muted">
+        <p className="shrink-0 text-xs leading-4 text-muted max-lg:basis-full">
           {scanDay === null
             ? m.default_results_per_stage_3267fa2e()
             : m.web_results_per_stage_date_e7c47b69({ date: scanDay })}
@@ -61,7 +60,7 @@ const StageCard = ({
           <div
             key={count.stage}
             data-stage={count.stage}
-            className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg bg-base-content/[0.03] px-3 py-2"
+            className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg bg-base-content/[0.03] px-3 py-2 max-sm:px-2"
           >
             <dt className="truncate text-xs leading-4 text-muted">
               {stageLabels[count.stage]?.()}

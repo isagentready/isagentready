@@ -36,10 +36,10 @@ describe("ReferenceList", () => {
     const links = html.match(/<a [^>]*class="([^"]*)"/g) ?? [];
     expect(links).toHaveLength(2);
     for (const link of links) {
-      // `truncate` needs a block box: in a flex box `text-overflow` gives no ellipsis.
       expect(link).toMatch(/\bmin-h-6\b/);
       expect(link).toMatch(/\bblock\b/);
-      expect(link).not.toMatch(/\b(inline-)?flex\b/);
+      // An ellipsis hides the end of a long title on a phone, so the title wraps.
+      expect(link).not.toMatch(/\btruncate\b/);
     }
   });
 

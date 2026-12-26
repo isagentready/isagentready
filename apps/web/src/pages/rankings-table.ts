@@ -27,7 +27,7 @@ import type { SortChoice } from "./rankings-sort.ts";
 const shortLabels: Readonly<Record<HeadlineCategory, () => string>> = {
   "access-discovery": m.web_access_94dc3a29,
   "readable-content": m.web_content_25617934,
-  interaction: m.web_interact_86ec9e85,
+  interaction: m.web_interaction_26d58a69,
   "agent-interfaces": m.web_interfaces_decba8a3,
 };
 

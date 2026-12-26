@@ -499,6 +499,8 @@ export const installAnalytics = (
     if (clicked !== null) {
       opener = clicked;
       show(true);
+      // The banner can cover the settings button, so the focus moves to the banner.
+      banner?.focus?.();
     }
   });
   doc.addEventListener?.(snippetCopiedEvent, (event) => {

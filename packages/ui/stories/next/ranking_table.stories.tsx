@@ -31,7 +31,7 @@ const categories = (active: string | null): ReadonlyArray<RankingTableCategory> 
     [
       ["access-discovery", "Access and discovery", "Access"],
       ["readable-content", "Readable content", "Content"],
-      ["interaction", "Interaction", "Interact."],
+      ["interaction", "Interaction", "Interaction"],
       ["agent-interfaces", "Agent interfaces", "Interfaces"],
     ] as const
   ).map(([slug, label, shortLabel]) => ({

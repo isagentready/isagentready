@@ -28,7 +28,7 @@ const categories: ReadonlyArray<RankingTableCategory> = [
   {
     slug: "interaction",
     label: "Interaction",
-    shortLabel: "Interact.",
+    shortLabel: "Interaction",
     href: "/c/interaction",
     active: "descending",
   },
@@ -113,8 +113,9 @@ describe("RankingTable", () => {
   it("shows the short name of a category and gives the full name to assistive technology", () => {
     const html = renderToStaticMarkup(<RankingTable {...props} />);
     const head = html.split("<thead")[1]?.split("</thead>")[0] ?? "";
-    expect(head).toContain("<span>Interact.</span>");
-    expect(head).toMatch(/href="\/c\/interaction" aria-label="Interaction"/);
+    expect(head).toContain("<span>Content</span>");
+    expect(head).toMatch(/href="\/c\/content" aria-label="Readable content"/);
+    expect(head).toMatch(/href="\/c\/interaction" class=/);
   });
 
   it("colors and names the grade", () => {

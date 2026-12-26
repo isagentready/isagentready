@@ -32,11 +32,11 @@ const safeHref = (url: string | null | undefined): string | null => {
 };
 
 /**
- * `min-h-6` keeps each link target 24 pixels high (WCAG 2.5.8, target size). The link is a block
- * with the line height of the target, so `truncate` still ends a long title with an ellipsis.
+ * `min-h-6` keeps each link target 24 pixels high (WCAG 2.5.8, target size). A long title wraps,
+ * because an ellipsis hides the end of the title on a phone.
  */
 const linkClass =
-  "block min-h-6 leading-6 min-w-0 text-xs text-base-content/65 hover:text-base-content/80 hover:underline transition-colors truncate";
+  "block min-h-6 min-w-0 py-1 text-xs leading-4 break-words text-base-content/65 hover:text-base-content/80 hover:underline transition-colors";
 
 /**
  * One source. A reference can come from a scanned site, so only an http, https, or internal
@@ -53,7 +53,10 @@ const Source = ({
   const title = reference.title ?? m.default_reference_79ba7698();
   if (href === null) {
     return (
-      <span data-reference-unlinked="" className="text-xs text-base-content/65 truncate">
+      <span
+        data-reference-unlinked=""
+        className="min-w-0 py-1 text-xs leading-4 break-words text-base-content/65"
+      >
         {title}
       </span>
     );
@@ -82,12 +85,12 @@ export const ReferenceList = ({
         const href = safeHref(reference.url);
         const internal = href !== null && href.startsWith("/");
         return (
-          <li key={`${index}-${reference.url ?? ""}`} className="flex items-center gap-1.5">
+          <li key={`${index}-${reference.url ?? ""}`} className="flex items-start gap-1.5">
             <span
               className={
                 internal
-                  ? "ph-book-open size-3 shrink-0 opacity-40"
-                  : "ph-arrow-square-out size-3 shrink-0 opacity-40"
+                  ? "ph-book-open mt-1.5 size-3 shrink-0 opacity-40"
+                  : "ph-arrow-square-out mt-1.5 size-3 shrink-0 opacity-40"
               }
             />
             <Source reference={reference} href={href} />
