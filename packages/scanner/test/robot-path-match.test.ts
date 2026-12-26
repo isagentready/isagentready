@@ -111,13 +111,16 @@ describe("robotPathMatch", () => {
 });
 
 describe("parseRobotsBlocks", () => {
+  it("parses repeated groups of one agent", () => {
+    expect(parseRobotsBlocks(Str.repeat("User-agent:a\nAllow:/\n", 2)).get("a")).toEqual([
+      ["allow", "/"],
+      ["allow", "/"],
+    ]);
+  });
+
   it("parses many groups of one agent in linear time", scalingTestOptions, () => {
     const body = (bytes: number): string =>
       Str.repeat("User-agent:a\nAllow:/\n", Math.floor(bytes / 21));
     expectLinearTime(32 * 1024, body, parseRobotsBlocks);
-    expect(parseRobotsBlocks(body(42)).get("a")).toEqual([
-      ["allow", "/"],
-      ["allow", "/"],
-    ]);
   });
 });

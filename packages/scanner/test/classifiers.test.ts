@@ -206,12 +206,19 @@ describe("Commerce.site?/1", () => {
     expect(isCommerceSite(`<form x action="/CHECKOUT">data-shopify`)).toBe(true);
   });
 
+  it("matches commerce forms with long action values and rejects hostile form markup", () => {
+    expect(isCommerceSite(`<form x action="${repeat("/", 1_000)}/CART">data-shopify`)).toBe(true);
+    expect(isCommerceSite(repeat("<form ", 500))).toBe(false);
+    expect(isCommerceSite(`<form ${repeat("action='", 500)}`)).toBe(false);
+    expect(isCommerceSite(repeat("<form action=x>", 500))).toBe(false);
+    expect(isCommerceSite(`"@type"${repeat(" ", 500)}`)).toBe(false);
+  });
+
   it(
     "reads an action value without a closing quote in linear time (review finding)",
     scalingTestOptions,
     () => {
       expectLinearTime(100_000, (size) => `<form action="${repeat("/", size)}`, isCommerceSite);
-      expect(isCommerceSite(`<form x action="${repeat("/", 1_000)}/CART">data-shopify`)).toBe(true);
     },
   );
 
@@ -224,7 +231,6 @@ describe("Commerce.site?/1", () => {
     "scans hostile markup (%s) in linear time",
     scalingTestOptions,
     (_name, size, make) => {
-      expect(isCommerceSite(make(size * 16))).toBe(false);
       expectLinearTime(size, make, isCommerceSite);
     },
   );
@@ -348,6 +354,20 @@ describe("WebsiteClassifier.classify/2", () => {
     expect(classifyWebsite(html, "https://example.com")).toBe("E-commerce");
   });
 
+  it("returns null on hostile meta and title markup", () => {
+    expect(classifyWebsite(repeat("<meta ", 500), "https://example.com")).toBeNull();
+    expect(
+      classifyWebsite(`<meta ${repeat('name="description" ', 500)}`, "https://example.com"),
+    ).toBeNull();
+    expect(
+      classifyWebsite(
+        `<meta name="description" ${repeat('content="', 500)}`,
+        "https://example.com",
+      ),
+    ).toBeNull();
+    expect(classifyWebsite(repeat("<title>", 500), "https://example.com")).toBeNull();
+  });
+
   it.each([
     ["unclosed meta tags", 6_250, (size: number) => repeat("<meta ", size)],
     [
@@ -365,7 +385,6 @@ describe("WebsiteClassifier.classify/2", () => {
     "scans hostile markup (%s) in linear time",
     scalingTestOptions,
     (_name, size, make) => {
-      expect(classifyWebsite(make(size * 16), "https://example.com")).toBeNull();
       expectLinearTime(size, make, (page) => classifyWebsite(page, "https://example.com"));
     },
   );

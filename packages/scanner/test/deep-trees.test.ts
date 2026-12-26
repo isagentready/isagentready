@@ -190,7 +190,12 @@ describe("a tree with 1,000,000 siblings", () => {
       Arr.makeBy(count, (index) => element("li", [`item ${index}`])),
     ),
   ];
-  const doc = siblings(1_000_000);
+  const smallDoc = siblings(200);
+  let largeDoc: ReadonlyArray<HtmlNode> | undefined;
+  const fullDoc = (): ReadonlyArray<HtmlNode> => {
+    largeDoc ??= siblings(1_000_000);
+    return largeDoc;
+  };
   // Each case would take hours with a walk over the siblings for each element.
   // The full tree checks the result and the stack. The time ratio on 2,000
   // and 32,000 siblings checks the growth. A count of reads does not see the
@@ -198,6 +203,21 @@ describe("a tree with 1,000,000 siblings", () => {
   // The time ratio catches a quadratic term that dominates at 32,000 siblings.
   // It can miss a mild term with a large constant divisor, such as a chunked
   // copy over 512 parts.
+  it.each([
+    ["li:first-child", 1],
+    ["li:last-of-type", 1],
+    ["li:nth-child(2n)", 100],
+    ["li + li", 199],
+    ["li ~ li", 199],
+    ["ul:has(li)", 1],
+  ] as const)("matches %s across siblings", (selector, count) => {
+    expect(find(smallDoc, selector)).toHaveLength(count);
+  });
+
+  it("reads the text across siblings", () => {
+    expect(text(smallDoc)).toContain("item 199");
+  });
+
   it.each([
     ["li:first-child", 1],
     ["li:last-of-type", 1],
@@ -209,13 +229,13 @@ describe("a tree with 1,000,000 siblings", () => {
     "matches %s in linear time",
     { ...scalingTestOptions, timeout: bound },
     (selector, count) => {
-      expect(find(doc, selector)).toHaveLength(count);
+      expect(find(fullDoc(), selector)).toHaveLength(count);
       expectLinearTime(2_000, siblings, (tree) => find(tree, selector));
     },
   );
 
   it("reads the text in linear time", { ...scalingTestOptions, timeout: bound }, () => {
-    expect(text(doc).length).toBeGreaterThan(1_000_000);
+    expect(text(fullDoc()).length).toBeGreaterThan(1_000_000);
     expectLinearTime(2_000, siblings, text);
   });
 });

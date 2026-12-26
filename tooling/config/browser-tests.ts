@@ -7,6 +7,7 @@ export const BROWSER_TEST_FILES = {
   api: ["test/mcp-scorecard-v2.test.ts"],
   emailAddress: ["test/runtimes.test.ts"],
   mcpApp: ["test/app-browser.test.ts", "test/fake-host.test.ts"],
+  stackSupport: ["test/node-network.test.ts"],
   ui: [
     "test/card-outlines.test.ts",
     "test/company-badge-domain.test.tsx",

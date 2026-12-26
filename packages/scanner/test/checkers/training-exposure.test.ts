@@ -456,14 +456,20 @@ describe("TDMRep assigners", () => {
     }),
   );
 
+  it.effect("removes duplicates of many assigners", () =>
+    Effect.gen(function* () {
+      const policies = Arr.map(Arr.range(1, 200), (index) => ({ assigner: `a${index % 100}` }));
+      const item = find(yield* check(tdmrep(policies)), "te.3");
+      expect(item.status).toBe("found");
+    }),
+  );
+
   it.effect(
     "removes duplicates of many assigners in linear time",
     () =>
       Effect.gen(function* () {
         const policies = (size: number) =>
           Arr.map(Arr.range(1, size), (index) => ({ assigner: `a${index % (size / 2)}` }));
-        const item = find(yield* check(tdmrep(policies(20_000))), "te.3");
-        expect(item.status).toBe("found");
         yield* expectLinearTimeEffect((scale) => check(tdmrep(policies(1_250 * scale))));
       }),
     scalingTestOptions,

@@ -33,190 +33,216 @@ const memoizeDoc = (build: (scale: number) => JsonObject): ((scale: number) => J
 };
 
 describe("4.19 Live OpenAPI verification scaling", () => {
+  const sharedPathItemDoc = memoizeDoc((scale) => {
+    const count = 500 * scale;
+    return {
+      openapi: "3.1.0",
+      components: {
+        pathItems: {
+          Shared: {
+            parameters: Arr.map(Arr.range(1, count), (index) => ({
+              name: `p${index}`,
+              in: "query",
+              required: true,
+            })),
+            get: { security: [], responses: { "200": {} } },
+          },
+        },
+      },
+      paths: Rec.fromEntries(
+        Arr.map(Arr.range(1, count), (index) => [
+          `/p${index}`,
+          { $ref: "#/components/pathItems/Shared" },
+        ]),
+      ),
+    };
+  });
+
+  it.effect("skips a shared path item whose required parameters block unauthenticated GET", () =>
+    Effect.gen(function* () {
+      const checkpoint = yield* openapi(makeLiveFetcher(), sharedPathItemDoc(1));
+      expect(checkpoint.status).toBe("skip");
+      expect(evidence(checkpoint, "skip_reason")).toBe("no_safe_unauthenticated_get");
+    }),
+  );
+
   it.effect(
     "resolves a shared path item once",
     () =>
+      expectLinearTimeEffect((scale) =>
+        Effect.suspend(() => openapi(makeLiveFetcher(), sharedPathItemDoc(scale))),
+      ),
+    scalingTestOptions,
+  );
+
+  const sharedGetOperationDoc = memoizeDoc((scale) => {
+    const count = 500 * scale;
+    return {
+      openapi: "3.1.0",
+      components: {
+        "x-operations": {
+          Shared: {
+            parameters: Arr.map(Arr.range(1, count), (index) => ({
+              name: `p${index}`,
+              in: "query",
+              required: true,
+            })),
+            security: [],
+            responses: { "200": {} },
+          },
+        },
+      },
+      paths: Rec.fromEntries(
+        Arr.map(Arr.range(1, count), (index) => [
+          `/p${index}`,
+          { get: { $ref: "#/components/x-operations/Shared" } },
+        ]),
+      ),
+    };
+  });
+
+  it.effect(
+    "skips a shared get operation whose required parameters block unauthenticated GET",
+    () =>
       Effect.gen(function* () {
-        const docFor = memoizeDoc((scale) => {
-          const count = 500 * scale;
-          return {
-            openapi: "3.1.0",
-            components: {
-              pathItems: {
-                Shared: {
-                  parameters: Arr.map(Arr.range(1, count), (index) => ({
-                    name: `p${index}`,
-                    in: "query",
-                    required: true,
-                  })),
-                  get: { security: [], responses: { "200": {} } },
-                },
-              },
-            },
-            paths: Rec.fromEntries(
-              Arr.map(Arr.range(1, count), (index) => [
-                `/p${index}`,
-                { $ref: "#/components/pathItems/Shared" },
-              ]),
-            ),
-          };
-        });
-        const checkpoint = yield* openapi(makeLiveFetcher(), docFor(1));
+        const checkpoint = yield* openapi(makeLiveFetcher(), sharedGetOperationDoc(1));
         expect(checkpoint.status).toBe("skip");
         expect(evidence(checkpoint, "skip_reason")).toBe("no_safe_unauthenticated_get");
-        yield* expectLinearTimeEffect((scale) =>
-          Effect.suspend(() => openapi(makeLiveFetcher(), docFor(scale))),
-        );
       }),
-    scalingTestOptions,
   );
 
   it.effect(
     "resolves a shared get operation once",
     () =>
-      Effect.gen(function* () {
-        const docFor = memoizeDoc((scale) => {
-          const count = 500 * scale;
-          return {
-            openapi: "3.1.0",
-            components: {
-              "x-operations": {
-                Shared: {
-                  parameters: Arr.map(Arr.range(1, count), (index) => ({
-                    name: `p${index}`,
-                    in: "query",
-                    required: true,
-                  })),
-                  security: [],
-                  responses: { "200": {} },
-                },
-              },
-            },
-            paths: Rec.fromEntries(
-              Arr.map(Arr.range(1, count), (index) => [
-                `/p${index}`,
-                { get: { $ref: "#/components/x-operations/Shared" } },
-              ]),
-            ),
-          };
-        });
-        const checkpoint = yield* openapi(makeLiveFetcher(), docFor(1));
-        expect(checkpoint.status).toBe("skip");
-        expect(evidence(checkpoint, "skip_reason")).toBe("no_safe_unauthenticated_get");
-        yield* expectLinearTimeEffect((scale) =>
-          Effect.suspend(() => openapi(makeLiveFetcher(), docFor(scale))),
-        );
-      }),
+      expectLinearTimeEffect((scale) =>
+        Effect.suspend(() => openapi(makeLiveFetcher(), sharedGetOperationDoc(scale))),
+      ),
     scalingTestOptions,
+  );
+
+  const sharedRootSecurityDoc = memoizeDoc((scale) => {
+    const count = 500 * scale;
+    return {
+      openapi: "3.1.0",
+      security: Arr.map(Arr.range(1, count), () => ({ apiKey: [] })),
+      paths: Rec.fromEntries(
+        Arr.map(Arr.range(1, count), (index) => [
+          `/p${index}`,
+          { get: { responses: { "200": {} } } },
+        ]),
+      ),
+    };
+  });
+
+  it.effect("skips operations guarded by a shared root security list", () =>
+    Effect.gen(function* () {
+      const checkpoint = yield* openapi(makeLiveFetcher(), sharedRootSecurityDoc(1));
+      expect(checkpoint.status).toBe("skip");
+      expect(evidence(checkpoint, "skip_reason")).toBe("no_safe_unauthenticated_get");
+    }),
   );
 
   it.effect(
     "checks a shared root security list once",
     () =>
-      Effect.gen(function* () {
-        const docFor = memoizeDoc((scale) => {
-          const count = 500 * scale;
-          return {
-            openapi: "3.1.0",
-            security: Arr.map(Arr.range(1, count), () => ({ apiKey: [] })),
-            paths: Rec.fromEntries(
-              Arr.map(Arr.range(1, count), (index) => [
-                `/p${index}`,
-                { get: { responses: { "200": {} } } },
-              ]),
-            ),
-          };
-        });
-        const checkpoint = yield* openapi(makeLiveFetcher(), docFor(1));
-        expect(checkpoint.status).toBe("skip");
-        expect(evidence(checkpoint, "skip_reason")).toBe("no_safe_unauthenticated_get");
-        yield* expectLinearTimeEffect((scale) =>
-          Effect.suspend(() => openapi(makeLiveFetcher(), docFor(scale))),
-        );
-      }),
+      expectLinearTimeEffect((scale) =>
+        Effect.suspend(() => openapi(makeLiveFetcher(), sharedRootSecurityDoc(scale))),
+      ),
     scalingTestOptions,
+  );
+
+  const sharedCrossOriginServerDoc = memoizeDoc((scale) => {
+    const count = 500 * scale;
+    return {
+      openapi: "3.1.0",
+      servers: [{ url: `https://other.example/${repeat("a", 4_000 * scale)}` }],
+      paths: Rec.fromEntries(
+        Arr.map(Arr.range(1, count), (index) => [
+          `/p${index}`,
+          { get: { security: [], responses: { "200": {} } } },
+        ]),
+      ),
+    };
+  });
+
+  it.effect("skips operations on a shared cross-origin server URL", () =>
+    Effect.gen(function* () {
+      const checkpoint = yield* openapi(makeLiveFetcher(), sharedCrossOriginServerDoc(1));
+      expect(checkpoint.status).toBe("skip");
+      expect(evidence(checkpoint, "skip_reason")).toBe("no_safe_unauthenticated_get");
+    }),
   );
 
   it.effect(
     "checks a shared cross-origin server URL once",
     () =>
-      Effect.gen(function* () {
-        const docFor = memoizeDoc((scale) => {
-          const count = 500 * scale;
-          return {
-            openapi: "3.1.0",
-            servers: [{ url: `https://other.example/${repeat("a", 4_000 * scale)}` }],
-            paths: Rec.fromEntries(
-              Arr.map(Arr.range(1, count), (index) => [
-                `/p${index}`,
-                { get: { security: [], responses: { "200": {} } } },
-              ]),
-            ),
-          };
-        });
-        const checkpoint = yield* openapi(makeLiveFetcher(), docFor(1));
-        expect(checkpoint.status).toBe("skip");
-        expect(evidence(checkpoint, "skip_reason")).toBe("no_safe_unauthenticated_get");
-        yield* expectLinearTimeEffect((scale) =>
-          Effect.suspend(() => openapi(makeLiveFetcher(), docFor(scale))),
-        );
-      }),
+      expectLinearTimeEffect((scale) =>
+        Effect.suspend(() => openapi(makeLiveFetcher(), sharedCrossOriginServerDoc(scale))),
+      ),
     scalingTestOptions,
+  );
+
+  const sharedGetRefPointerDoc = memoizeDoc((scale) => {
+    const count = 500 * scale;
+    const longRef = `#/${repeat("x/", count)}missing`;
+    return {
+      openapi: "3.1.0",
+      components: { "x-operations": { Shared: { $ref: longRef } } },
+      paths: Rec.fromEntries(
+        Arr.map(Arr.range(1, count), (index) => [
+          `/p${index}`,
+          { get: { $ref: "#/components/x-operations/Shared" } },
+        ]),
+      ),
+    };
+  });
+
+  it.effect("skips operations whose shared get ref pointer is unresolved", () =>
+    Effect.gen(function* () {
+      const checkpoint = yield* openapi(makeLiveFetcher(), sharedGetRefPointerDoc(1));
+      expect(checkpoint.status).toBe("skip");
+      expect(evidence(checkpoint, "skip_reason")).toBe("no_safe_unauthenticated_get");
+    }),
   );
 
   it.effect(
     "resolves a shared get ref pointer once",
     () =>
-      Effect.gen(function* () {
-        const docFor = memoizeDoc((scale) => {
-          const count = 500 * scale;
-          const longRef = `#/${repeat("x/", count)}missing`;
-          return {
-            openapi: "3.1.0",
-            components: { "x-operations": { Shared: { $ref: longRef } } },
-            paths: Rec.fromEntries(
-              Arr.map(Arr.range(1, count), (index) => [
-                `/p${index}`,
-                { get: { $ref: "#/components/x-operations/Shared" } },
-              ]),
-            ),
-          };
-        });
-        const checkpoint = yield* openapi(makeLiveFetcher(), docFor(1));
-        expect(checkpoint.status).toBe("skip");
-        expect(evidence(checkpoint, "skip_reason")).toBe("no_safe_unauthenticated_get");
-        yield* expectLinearTimeEffect((scale) =>
-          Effect.suspend(() => openapi(makeLiveFetcher(), docFor(scale))),
-        );
-      }),
+      expectLinearTimeEffect((scale) =>
+        Effect.suspend(() => openapi(makeLiveFetcher(), sharedGetRefPointerDoc(scale))),
+      ),
     scalingTestOptions,
+  );
+
+  const sharedPathItemRefPointerDoc = memoizeDoc((scale) => {
+    const count = 500 * scale;
+    const longRef = `#/${repeat("x/", count)}missing`;
+    return {
+      openapi: "3.1.0",
+      components: { pathItems: { Shared: { $ref: longRef } } },
+      paths: Rec.fromEntries(
+        Arr.map(Arr.range(1, count), (index) => [
+          `/p${index}`,
+          { $ref: "#/components/pathItems/Shared" },
+        ]),
+      ),
+    };
+  });
+
+  it.effect("skips paths whose shared path item ref pointer is unresolved", () =>
+    Effect.gen(function* () {
+      const checkpoint = yield* openapi(makeLiveFetcher(), sharedPathItemRefPointerDoc(1));
+      expect(checkpoint.status).toBe("skip");
+      expect(evidence(checkpoint, "skip_reason")).toBe("no_safe_unauthenticated_get");
+    }),
   );
 
   it.effect(
     "resolves a shared path item ref pointer once",
     () =>
-      Effect.gen(function* () {
-        const docFor = memoizeDoc((scale) => {
-          const count = 500 * scale;
-          const longRef = `#/${repeat("x/", count)}missing`;
-          return {
-            openapi: "3.1.0",
-            components: { pathItems: { Shared: { $ref: longRef } } },
-            paths: Rec.fromEntries(
-              Arr.map(Arr.range(1, count), (index) => [
-                `/p${index}`,
-                { $ref: "#/components/pathItems/Shared" },
-              ]),
-            ),
-          };
-        });
-        const checkpoint = yield* openapi(makeLiveFetcher(), docFor(1));
-        expect(checkpoint.status).toBe("skip");
-        expect(evidence(checkpoint, "skip_reason")).toBe("no_safe_unauthenticated_get");
-        yield* expectLinearTimeEffect((scale) =>
-          Effect.suspend(() => openapi(makeLiveFetcher(), docFor(scale))),
-        );
-      }),
+      expectLinearTimeEffect((scale) =>
+        Effect.suspend(() => openapi(makeLiveFetcher(), sharedPathItemRefPointerDoc(scale))),
+      ),
     scalingTestOptions,
   );
 });

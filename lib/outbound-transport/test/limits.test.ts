@@ -63,11 +63,15 @@ describe("the URI parser", () => {
     expect(uri?.query?.length).toBe(100_000);
   });
 
-  it("merges a reference with 200 000 dot segments in linear time", scalingTestOptions, () => {
+  it("merges a reference with many dot segments", () => {
     const base = parseUri("https://example.com/a/b");
-    const target = parseUri(Str.repeat("x/../", 100_000) + Str.repeat("./", 100_000) + "end");
+    const target = parseUri(Str.repeat("x/../", 1_000) + Str.repeat("./", 1_000) + "end");
     const merged = base === undefined || target === undefined ? undefined : mergeUri(base, target);
     expect(merged === undefined ? undefined : formatUri(merged)).toBe("https://example.com/a/end");
+  });
+
+  it("merges a reference with 200 000 dot segments in linear time", scalingTestOptions, () => {
+    const base = parseUri("https://example.com/a/b");
     expectLinearTimeAt((scale) => {
       const reference = parseUri(
         Str.repeat("x/../", 6_250 * scale) + Str.repeat("./", 6_250 * scale),

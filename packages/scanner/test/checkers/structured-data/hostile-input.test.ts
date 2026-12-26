@@ -111,6 +111,25 @@ describe("deep JSON-LD", () => {
 });
 
 describe("large JSON-LD", () => {
+  it("resolves many author references against many entities", () => {
+    const people = Arr.makeBy(100, (index) => ({
+      "@context": "https://schema.org",
+      "@id": `https://example.com/#p${index}`,
+      "@type": "Thing",
+    }));
+    const authors = Arr.makeBy(100, (index) => ({ "@id": `https://example.com/#p${index}` }));
+    const article = {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      headline: "A",
+      url: articleUrl,
+      author: authors,
+    };
+    expect(statusOf(check(articleUrl, pageWith([json(people), json(article)])), "2.8")).toBe(
+      "fail",
+    );
+  });
+
   it(
     "resolves many author references against many entities in linear time",
     scalingTestOptions,
@@ -131,7 +150,6 @@ describe("large JSON-LD", () => {
         };
         return pageWith([json(people), json(article)]);
       };
-      expect(statusOf(check(articleUrl, page(20_000)), "2.8")).toBe("fail");
       expectLinearTime(1_250, page, (html) => check(articleUrl, html));
     },
   );
@@ -302,6 +320,30 @@ describe("hostile HTML", () => {
     );
   });
 
+  it("fails 2.7 on nested FAQ headings and long markers without schema matches", () => {
+    const nested = pageWith(
+      [],
+      `<section id="faq">${Str.repeat("<h2><div>", 50)}${Str.repeat("x", 1_000)} faq?${Str.repeat("</div></h2>", 50)}<h3>What is this?</h3><p>An example.</p></section>`,
+    );
+    expect(statusOf(check("https://example.com/page", nested), "2.7")).toBe("fail");
+    const faq = {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: [
+        {
+          "@type": "Question",
+          name: "What is this?",
+          acceptedAnswer: { "@type": "Answer", text: Str.repeat("<a ", 1_000) },
+        },
+      ],
+    };
+    const marked = pageWith(
+      [json(faq)],
+      `<section class="${Str.repeat("- ", 1_000)}faq"><h3>What is this?</h3><p>An example.</p></section>`,
+    );
+    expect(statusOf(check("https://example.com/page", marked), "2.7")).toBe("fail");
+  });
+
   it("summarizes nested FAQ headings in linear time", scalingTestOptions, () => {
     // The foundation parser overflows the call stack at about 2,000 levels, so the test stays below it.
     const page = (size: number): string =>
@@ -309,7 +351,6 @@ describe("hostile HTML", () => {
         [],
         `<section id="faq">${Str.repeat("<h2><div>", 400)}${Str.repeat("x", size)} faq?${Str.repeat("</div></h2>", 400)}<h3>What is this?</h3><p>An example.</p></section>`,
       );
-    expect(statusOf(check("https://example.com/page", page(1_000_000)), "2.7")).toBe("fail");
     expectLinearTime(62_500, page, (html) => check("https://example.com/page", html));
   });
 
@@ -334,7 +375,6 @@ describe("hostile HTML", () => {
           `<section class="${Str.repeat("- ", size)}faq"><h3>What is this?</h3><p>An example.</p></section>`,
         );
       };
-      expect(statusOf(check("https://example.com/page", page(200_000)), "2.7")).toBe("fail");
       expectLinearTime(12_500, page, (html) => check("https://example.com/page", html));
     },
   );

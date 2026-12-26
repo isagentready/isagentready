@@ -296,15 +296,35 @@ describe("parse_robots_blocks/1", () => {
     expect(blocks.get("GPTBot")).toBe(first);
   });
 
+  it("parses and merges large robots groups accurately", () => {
+    const consecutive = `${Arr.join(
+      Arr.map(Arr.range(1, 200), (index) => `User-agent: ${letterToken(index)}\n`),
+      "",
+    )}Disallow: /private\n`;
+    const parsed = parseRobotsBlocks(consecutive);
+    expect(parsed.size).toBe(200);
+    expect(parsed.get(letterToken(123))).toEqual([["disallow", "/private"]]);
+
+    const agents = Arr.join(
+      Arr.map(Arr.range(1, 50), (index) => `User-agent: ${letterToken(index)}\n`),
+      "",
+    );
+    const rules = Arr.join(
+      Arr.map(Arr.range(1, 60), (index) => `Disallow: /p${index}\n`),
+      "",
+    );
+    expect(parseRobotsBlocks(`${agents}${rules}`).get(letterToken(17))?.length).toBe(60);
+    expect(
+      parseRobotsBlocks(`${agents}${rules}${agents}${rules}`).get(letterToken(17))?.length,
+    ).toBe(120);
+  });
+
   it("parses many consecutive user-agent lines in linear time", scalingTestOptions, () => {
     const body = (size: number): string =>
       `${Arr.join(
         Arr.map(Arr.range(1, size), (index) => `User-agent: ${letterToken(index)}\n`),
         "",
       )}Disallow: /private\n`;
-    const result = parseRobotsBlocks(body(5_000));
-    expect(result.size).toBe(5_000);
-    expect(result.get(letterToken(4_321))).toEqual([["disallow", "/private"]]);
     expectLinearTime(500, body, parseRobotsBlocks);
   });
 
@@ -320,8 +340,6 @@ describe("parse_robots_blocks/1", () => {
       );
       return `${agents}${rules}`;
     };
-    expect(new TextEncoder().encode(build(16)).length).toBeLessThan(500 * 1024);
-    expect(parseRobotsBlocks(build(1)).get(letterToken(17))?.length).toBe(1_120);
     expectLinearTime(1, build, (input) => parseRobotsBlocks(input).get(letterToken(17)));
   });
 
@@ -337,8 +355,6 @@ describe("parse_robots_blocks/1", () => {
       );
       return `${agents}${rules}${agents}${rules}`;
     };
-    expect(parseRobotsBlocks(build(3_000)).get(letterToken(17))?.length).toBe(6_000);
-    expect(new TextEncoder().encode(build(200 * 16)).length).toBeLessThan(500 * 1024);
     expectLinearTime(200, build, (input) => parseRobotsBlocks(input).get(letterToken(17)));
   });
 

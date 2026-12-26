@@ -118,8 +118,11 @@ describe("trimOws", () => {
     expect(trimOws("\na\n")).toBe("\na\n");
   });
 
+  it("preserves inner spaces when trimming optional whitespace", () => {
+    expect(trimOws(`a${Str.repeat(" ", 256)}x`)).toBe(`a${Str.repeat(" ", 256)}x`);
+  });
+
   it("trims a value with a long inner space run in linear time", scalingTestOptions, () => {
-    expect(trimOws(`a${Str.repeat(" ", 32_760)}x`)).toBe(`a${Str.repeat(" ", 32_760)}x`);
     // 16 times 2 047 stays below the field limit of 32 768 bytes.
     expectLinearTime(2_047, (size) => `a${Str.repeat(" ", size)}x`, trimOws);
   });

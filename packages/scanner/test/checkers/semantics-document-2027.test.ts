@@ -141,6 +141,18 @@ describe("3.14 aria-hidden misuse", () => {
     });
   });
 
+  it("counts hidden focusable buttons inside a container with many attributes", () => {
+    const attributes = Arr.join(
+      Arr.makeBy(10, (index) => `d${index}`),
+      " ",
+    );
+    const buttons = Str.repeat(10)("<button>x</button>");
+    const page = body(
+      `<p aria-hidden="true"><button>x</button></p><div ${attributes} aria-hidden="true">${buttons}</div>`,
+    );
+    expect(statusOf("3.14", page)[1]).toMatchObject({ focusable_hidden: 11 });
+  });
+
   it("reads the attributes of a container one time, not for each child", scalingTestOptions, () => {
     const page = (count: number): string => {
       const attributes = Arr.join(
@@ -152,7 +164,6 @@ describe("3.14 aria-hidden misuse", () => {
         `<p aria-hidden="true"><button>x</button></p><div ${attributes} aria-hidden="true">${buttons}</div>`,
       );
     };
-    expect(statusOf("3.14", page(10))[1]).toMatchObject({ focusable_hidden: 11 });
     expectLinearTime(2_000, page, (html) => checkSemantics(html, checkerRules202701));
   });
 
@@ -341,6 +352,22 @@ describe("3.13 button accessible names", () => {
     expect(status("3.13", body(html))).toEqual([old, next]);
   });
 
+  it("reads nested buttons and shadow templates accurately", () => {
+    const page = body(
+      `${Str.repeat(10)('<div role="button">')}<i title="x"></i>${Str.repeat(10)("</div>")}`,
+    );
+    const components = body(
+      `${Str.repeat(10)('<x-a><template shadowrootmode="open"><button><slot></slot></button>')}${Str.repeat(10)("</template><slot></slot></x-a>")}`,
+    );
+    const names = Arr.makeBy(10, (index) => `data-${index}`);
+    const attributes = body(
+      `<x-a><template ${Arr.join(names, " ")} shadowrootmode="open">${Str.repeat(10)('<button title="x"></button>')}</template></x-a>`,
+    );
+    expect(statusOf("3.13", page)[0]).toBe("pass");
+    expect(statusOf("3.13", components)).toEqual(["fail", { buttons: 10, named: 0, missing: 10 }]);
+    expect(statusOf("3.13", attributes)[1]).toMatchObject({ named: 10 });
+  });
+
   it("reads nested buttons in linear time", scalingTestOptions, () => {
     const page = (count: number): string =>
       body(
@@ -350,11 +377,6 @@ describe("3.13 button accessible names", () => {
       body(
         `${Str.repeat(count)('<x-a><template shadowrootmode="open"><button><slot></slot></button>')}${Str.repeat(count)("</template><slot></slot></x-a>")}`,
       );
-    expect(statusOf("3.13", page(10))[0]).toBe("pass");
-    expect(statusOf("3.13", components(10))).toEqual([
-      "fail",
-      { buttons: 10, named: 0, missing: 10 },
-    ]);
     expectLinearTime(2_000, page, (html) => checkSemantics(html, checkerRules202701));
     expectLinearTime(500, components, (html) => checkSemantics(html, checkerRules202701));
     const attributes = (count: number): string => {
@@ -364,7 +386,6 @@ describe("3.13 button accessible names", () => {
         `<x-a><template ${Arr.join(names, " ")} shadowrootmode="open">${buttons}</template></x-a>`,
       );
     };
-    expect(statusOf("3.13", attributes(10))[1]).toMatchObject({ named: 10 });
     expectLinearTime(2_000, attributes, (html) => checkSemantics(html, checkerRules202701));
   });
 });

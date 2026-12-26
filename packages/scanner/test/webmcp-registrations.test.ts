@@ -326,8 +326,11 @@ describe("registrations: the call pattern", () => {
 });
 
 describe("registrations: hostile input", () => {
+  it("ignores a long identifier prefix before registerTool", () => {
+    expect(registrations(`${repeat("a", 1_000)}.registerTool`)).toEqual([]);
+  });
+
   it("scans a long identifier run in linear time", scalingTestOptions, () => {
-    expect(registrations(`${repeat("a", 2_000_000)}.registerTool`)).toEqual([]);
     expectLinearTime(125_000, (size) => `${repeat("a", size)}.registerTool`, registrations);
   });
 

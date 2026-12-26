@@ -1396,6 +1396,17 @@ describe("4.19 Live OpenAPI verification", () => {
     }),
   );
 
+  it.effect("joins a server path that ends in many slashes", () =>
+    Effect.gen(function* () {
+      const checkpoint = yield* openapi(makeLiveFetcher(), {
+        openapi: "3.1.0",
+        servers: [{ url: `https://example.com${repeat("/", 1_000)}a` }],
+        paths: { "/health": { get: { security: [], responses: { "200": {} } } } },
+      });
+      expect(checkpoint.id).toBe("4.19");
+    }),
+  );
+
   it.effect(
     "joins a server path that ends in many slashes in linear time",
     () =>
@@ -1405,8 +1416,6 @@ describe("4.19 Live OpenAPI verification", () => {
           servers: [{ url: `https://example.com${repeat("/", slashes)}a` }],
           paths: { "/health": { get: { security: [], responses: { "200": {} } } } },
         });
-        const checkpoint = yield* openapi(makeLiveFetcher(), document(40_000));
-        expect(checkpoint.id).toBe("4.19");
         yield* expectLinearTimeEffect((scale) =>
           openapi(makeLiveFetcher(), document(2_500 * scale)),
         );

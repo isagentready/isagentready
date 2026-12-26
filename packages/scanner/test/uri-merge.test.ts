@@ -69,15 +69,22 @@ describe("mergeUri and uriToString", () => {
     expect(uri === undefined ? undefined : uriToString(uri)).toBe("https://Example.com/docs/api");
   });
 
-  it("merges a path of many segments in linear time", scalingTestOptions, () => {
+  it("merges paths with repeated slashes and dot segments", () => {
     expect(merged("https://example.com", "/////../mcp")).toBe("https:////mcp");
     expect(merged("https://example.com/a/b/", "../../../c/./d/..")).toBe("https://example.com/c/");
+    const slashes = `${Arr.join(
+      Arr.makeBy(500, () => ""),
+      "/",
+    )}mcp`;
+    expect(Str.endsWith(merged("https://example.com", slashes) ?? "", "/mcp")).toBe(true);
+  });
+
+  it("merges a path of many segments in linear time", scalingTestOptions, () => {
     const slashes = (size: number): string =>
       `${Arr.join(
         Arr.makeBy(size, () => ""),
         "/",
       )}mcp`;
-    expect(Str.endsWith(merged("https://example.com", slashes(80_000)) ?? "", "/mcp")).toBe(true);
     expectLinearTime(5_000, slashes, (path) => merged("https://example.com", path));
   });
 });

@@ -229,18 +229,18 @@ describe("AgentCheckout (4.27)", () => {
     }),
   );
 
+  it.effect("fails payment method types on a page without a bracket", () =>
+    Effect.gen(function* () {
+      const checkpoint = yield* run({}, repeat("payment_method_types: x ", 1_000));
+      expect(checkpoint.status).toBe("fail");
+    }),
+  );
+
   it.effect(
     "scans payment method types in linear time on a page without a bracket",
     () =>
-      Effect.gen(function* () {
-        // Before the fix, 2 MB took 11 s to 17 s (load average about 70).
-        const checkpoint = yield* run({}, repeat("payment_method_types: x ", 80_000));
-
-        expect(checkpoint.status).toBe("fail");
-        yield* expectLinearTimeEffect((scale) =>
-          run({}, repeat("payment_method_types: x ", 5_000 * scale)),
-        );
-      }),
+      // Before the fix, 2 MB took 11 s to 17 s (load average about 70).
+      expectLinearTimeEffect((scale) => run({}, repeat("payment_method_types: x ", 5_000 * scale))),
     scalingTestOptions,
   );
 

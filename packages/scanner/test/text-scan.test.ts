@@ -36,6 +36,15 @@ describe("linear body scans", () => {
     );
   });
 
+  it("trims and validates robots records", () => {
+    expect(parseRobotsRecord("Allow: /x \r")).toEqual({
+      kind: "record",
+      label: "allow",
+      value: "/x",
+    });
+    expect(parseRobotsRecord("Allow: /x\ny").kind).toBe("invalid");
+  });
+
   it(
     "trims and reads a robots record with a long inner space run in linear time",
     scalingTestOptions,
@@ -43,12 +52,6 @@ describe("linear body scans", () => {
       const line = (size: number): string => `Disallow: /a${repeat(" ", size)}b`;
       expectLinearTime(25_000, line, trim);
       expectLinearTime(25_000, line, parseRobotsRecord);
-      expect(parseRobotsRecord("Allow: /x \r")).toEqual({
-        kind: "record",
-        label: "allow",
-        value: "/x",
-      });
-      expect(parseRobotsRecord("Allow: /x\ny").kind).toBe("invalid");
     },
   );
 

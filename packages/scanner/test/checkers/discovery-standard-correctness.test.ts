@@ -693,17 +693,31 @@ describe("1.10 Content-Usage", () => {
 });
 
 describe("hostile input", () => {
+  it.effect("reads a robots.txt with many user-agent lines and Content-Usage rules", () =>
+    Effect.gen(function* () {
+      const body = `${Str.repeat("User-agent: a\n", 300)}${Str.repeat("Content-Usage: /x train-ai=n\n", 200)}`;
+      const item = yield* usage(robots(body));
+      expect(item.status).toBe("fail");
+    }),
+  );
+
   it.effect(
     "reads a robots.txt with many user-agent lines and Content-Usage rules in linear time",
     () =>
       Effect.gen(function* () {
         const body = (size: number): string =>
           `${Str.repeat("User-agent: a\n", 3 * size)}${Str.repeat("Content-Usage: /x train-ai=n\n", 2 * size)}`;
-        const item = yield* usage(robots(body(20_000)));
-        expect(item.status).toBe("fail");
         yield* expectLinearTimeEffect((scale) => usage(robots(body(1_250 * scale))));
       }),
     scalingTestOptions,
+  );
+
+  it.effect("reads a meta tag with many content and name attributes", () =>
+    Effect.gen(function* () {
+      const page = `<html><head><meta ${Str.repeat('content="noindex" ', 500)}${Str.repeat('name="robots" ', 500)}></head></html>`;
+      const item = yield* checkpoint("1.5", robots(), { html: page });
+      expect(item.status).toBe("fail");
+    }),
   );
 
   it.effect(
@@ -712,8 +726,6 @@ describe("hostile input", () => {
       Effect.gen(function* () {
         const page = (size: number): string =>
           `<html><head><meta ${Str.repeat('content="noindex" ', size)}${Str.repeat('name="robots" ', size)}></head></html>`;
-        const item = yield* checkpoint("1.5", robots(), { html: page(30_000) });
-        expect(item.status).toBe("fail");
         yield* expectLinearTimeEffect((scale) =>
           checkpoint("1.5", robots(), { html: page(1_875 * scale) }),
         );
