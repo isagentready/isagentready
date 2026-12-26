@@ -33,6 +33,13 @@ export const OWNERSHIP_LIFETIME_MS = 30 * 86_400_000;
 /** The third failed exact proof loses the ownership. */
 export const OWNERSHIP_FAILURE_LIMIT = 3;
 
+/** Failed checks can also move a claim that never passed a proof to `ownership_lost`. */
+export const isUnverifiedClaim = (
+  site: Pick<MonitoredSiteRow, "status" | "ownership_verified_at">,
+): boolean =>
+  site.ownership_verified_at === null &&
+  (site.status === "pending" || site.status === "ownership_lost");
+
 /** The limit of a proof response body. Port of `@ownership_response_limit`. */
 export const PROOF_RESPONSE_LIMIT = 16_384;
 

@@ -449,7 +449,23 @@ describe("browser recovery", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
-  it.effect("continues a setup for a pending site as a recovery", () =>
+  it.effect("restores a site that lost ownership through a recovery proof", () =>
+    Effect.gen(function* () {
+      const domain = "recover-lost.example.com";
+      const { site } = yield* verifiedSite(domain, { schedule: null });
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE monitored_sites SET status = 'ownership_lost' WHERE id = ${site.id}`;
+      const owner = yield* recover(domain, "new@example.com");
+      expect(owner.site).toMatchObject({
+        id: site.id,
+        status: "verified",
+        access_email_key: "new@example.com",
+        ownership_token_version: site.ownership_token_version + 1,
+      });
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("accepts a setup proof for an expired pending claim", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const { site } = yield* verifiedSite("pending.example.com");
