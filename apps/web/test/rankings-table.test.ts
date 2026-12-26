@@ -3,6 +3,7 @@
  * header links to the same URL as the control it replaces, so each link of today keeps its
  * result set.
  */
+import { m, overwriteGetLocale } from "@isagentready/i18n";
 import type { RankingsView } from "@isagentready/rankings-page/model";
 import { describe, expect, it } from "vite-plus/test";
 import { formFilter, scannedDate, tableHeaders, tableRows } from "../src/pages/rankings-table.ts";
@@ -49,6 +50,25 @@ describe("tableHeaders", () => {
     ]);
     expect(headers.categories.every((header) => header.active === null)).toBe(true);
   });
+
+  it.each(["en", "nl"] as const)(
+    "shows each short category name as a part of its full name in %s (WCAG 2.5.3)",
+    (locale) => {
+      overwriteGetLocale(() => locale);
+      const full = [
+        m.web_access_and_discovery_d295a9ee(),
+        m.web_readable_content_6d4d8afe(),
+        m.web_interaction_26d58a69(),
+        m.web_agent_interfaces_dc97bf10(),
+      ];
+      const short = tableHeaders(locale, view()).categories.map((header) => header.shortLabel);
+      overwriteGetLocale(() => "en");
+      expect(short).toHaveLength(full.length);
+      for (const [index, text] of short.entries()) {
+        expect(full[index]?.toLowerCase()).toContain(text.toLowerCase());
+      }
+    },
+  );
 
   it("keeps the industry, the search and the grade in each link", () => {
     const headers = tableHeaders(

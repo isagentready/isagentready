@@ -29,7 +29,7 @@ export const MoreRows = ({
       <span className="min-w-0 text-[13px] leading-4 text-muted sm:text-sm sm:leading-5">
         {summary}
       </span>
-      <span className="shrink-0 text-sm font-semibold leading-5 text-primary underline decoration-1 underline-offset-[3px] max-sm:rounded-full max-sm:border max-sm:border-[var(--field-border)] max-sm:px-4 max-sm:py-3 max-sm:leading-[18px] max-sm:no-underline">
+      <span className="max-w-[65%] shrink-0 text-sm font-semibold leading-5 text-primary underline decoration-1 underline-offset-[3px] max-sm:rounded-full max-sm:border max-sm:border-[var(--field-border)] max-sm:px-4 max-sm:py-3 max-sm:text-center max-sm:leading-[18px] max-sm:no-underline">
         {action}
       </span>
     </summary>

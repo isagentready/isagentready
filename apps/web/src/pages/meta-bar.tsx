@@ -4,7 +4,7 @@ import type { ReactElement, ReactNode } from "react";
 type MetaLink = { readonly href: string; readonly label: string };
 
 const linkClass =
-  "rounded text-sm leading-5 font-semibold text-primary underline decoration-1 underline-offset-[3px] transition-colors duration-150 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring pointer-coarse:py-3";
+  "rounded py-0.5 text-sm leading-5 font-semibold text-primary underline decoration-1 underline-offset-[3px] transition-colors duration-150 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring pointer-coarse:py-3";
 
 export const MetaBar = ({
   pill,

@@ -17,3 +17,17 @@
 :root[data-analytics-controls] [data-analytics-settings] {
   visibility: visible;
 }
+
+/* The open consent banner is fixed at the bottom of the viewport. The scroll padding keeps a
+   control with the keyboard focus above the banner. The space at the end of the page lets the
+   footer scroll clear of it. `AnalyticsConsent` sets the height. 2rem is the gap below the banner
+   and the same gap above it. */
+:root:has([data-analytics-consent]:not([hidden])) {
+  --consent-space: calc(var(--consent-height, 0px) + 2rem);
+
+  scroll-padding-bottom: var(--consent-space);
+}
+
+:root:has([data-analytics-consent]:not([hidden])) body {
+  padding-bottom: var(--consent-space);
+}

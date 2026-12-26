@@ -3039,21 +3039,7 @@
           "Content"
         ],
         "nl": [
-          "Content"
-        ]
-      }
-    },
-    {
-      "id": "web_interact_86ec9e85",
-      "context": null,
-      "msgid": "Interact.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "Interact."
-        ],
-        "nl": [
-          "Interactie"
+          "Inhoud"
         ]
       }
     },

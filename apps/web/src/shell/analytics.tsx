@@ -309,16 +309,36 @@ export const AnalyticsPageElement = ({
   );
 };
 
+/**
+ * Keeps the height of the open banner in `--consent-height` on the root element. A hidden banner
+ * has the height 0. `styles.css` reserves that space, so the banner never covers the control with
+ * the keyboard focus (WCAG 2.4.11) or the end of the page.
+ */
+export const trackConsentHeight = (banner: HTMLElement): (() => void) => {
+  const root = document.documentElement;
+  const observer = new ResizeObserver(() => {
+    root.style.setProperty("--consent-height", `${banner.offsetHeight}px`);
+  });
+  observer.observe(banner);
+  return () => {
+    observer.disconnect();
+    root.style.removeProperty("--consent-height");
+  };
+};
+
 /** The consent banner. The client shows it when consent is open. */
 export const AnalyticsConsent = ({ locale }: { readonly locale: Locale }): ReactElement => {
   const text = copy[locale];
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => (ref.current === null ? undefined : trackConsentHeight(ref.current)), []);
   return (
     <section
+      ref={ref}
       id="analytics-consent"
       data-analytics-consent=""
       hidden
       aria-labelledby="analytics-consent-title"
-      className="fixed bottom-4 inset-x-4 z-50 mx-auto max-w-xl card bg-base-100 border border-base-300 shadow-xl"
+      className="fixed bottom-4 inset-x-4 z-50 mx-auto max-h-[60dvh] max-w-xl overflow-y-auto card bg-base-100 border border-base-300 shadow-xl"
     >
       <div className="card-body gap-3">
         <h2 id="analytics-consent-title" className="card-title text-lg">

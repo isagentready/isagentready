@@ -2,7 +2,7 @@ import { m } from "@isagentready/i18n";
 import type { ComponentPropsWithoutRef, ReactElement, ReactNode } from "react";
 import { Button } from "../core/button.tsx";
 import { FaviconPreview, useFaviconPreview } from "../forms/favicon-preview.tsx";
-import { fieldAria, fieldFocusClass, FormError } from "../forms/shared.tsx";
+import { fieldAria, FormError } from "../forms/shared.tsx";
 import { UrlInput } from "../forms/url-input.tsx";
 import { cx } from "../lib/cx.ts";
 
@@ -78,6 +78,7 @@ const PillField = ({
       ref={ref}
       className={cx(
         "flex h-14 min-w-0 shrink-0 items-center gap-2.5 rounded-full border border-[var(--field-border)] px-5 sm:h-auto sm:flex-1 sm:shrink sm:gap-[14px] sm:border-0 sm:bg-transparent sm:px-0",
+        "max-sm:has-[input:focus-visible]:outline-2 max-sm:has-[input:focus-visible]:outline-offset-2 max-sm:has-[input:focus-visible]:outline-focus-ring",
         dark ? "bg-base-300" : "bg-white dark:bg-base-200",
       )}
     >
@@ -105,7 +106,6 @@ const PillField = ({
         className={cx(
           "min-w-0 w-full flex-1 bg-transparent -ml-1.5 sm:-ml-2 text-base text-base-content placeholder:text-muted sm:text-[19px]",
           "rounded-full outline-none",
-          fieldFocusClass,
         )}
         {...webmcpParamAttributes(toolName)}
       />
@@ -226,6 +226,8 @@ const PillForm = ({
     <div
       className={cx(
         "flex w-full flex-col gap-2.5 text-base-content sm:h-[76px] sm:flex-row sm:items-center sm:gap-[14px] sm:rounded-full sm:border sm:pl-7 sm:pr-2",
+        // The ring goes around the visible edge of the field, not around the bare input in it.
+        "sm:has-[input:focus-visible]:outline-2 sm:has-[input:focus-visible]:outline-offset-2 sm:has-[input:focus-visible]:outline-focus-ring",
         pillTones[tone],
       )}
     >
