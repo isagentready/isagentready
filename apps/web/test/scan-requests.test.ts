@@ -510,6 +510,10 @@ describe("the page scan posts", () => {
       kind: "site-limit",
       retryAfterSeconds: 120,
     });
+    expect(await start(429, { reason: "page_scan_budget", scope: "daily" })).toEqual({
+      kind: "rate-limited",
+      retryAfterSeconds: 120,
+    });
     expect(await start(429, { reason: "scan_quota" })).toMatchObject({ kind: "rate-limited" });
     expect(await start(404, {})).toEqual({ kind: "not-found" });
     expect(await start(503, {})).toEqual({ kind: "failed" });

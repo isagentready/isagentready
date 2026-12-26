@@ -1,7 +1,6 @@
 /**
- * The program of one quota counter object: the hourly windows of `quota.ts`, the windows of
- * `monitoring/counters.ts`, and the one alarm that deletes the values of ended windows. The alarm
- * also deletes the object when no value stays.
+ * Each counter uses the windows of `quota.ts` or `monitoring/counters.ts`.
+ * Its alarm removes expired windows and deletes the object when no value stays.
  * `ScanQuotaCounter.ts` connects the program to the storage of the Durable Object.
  */
 import * as Effect from "effect/Effect";
@@ -18,6 +17,7 @@ import {
   consume,
   type ConsumeResult,
   type CounterStore,
+  DAY_MS,
   expire,
   hit,
   type HitResult,
@@ -33,13 +33,18 @@ interface QuotaCounterStorage<R> extends CounterStore<R>, AtomicCounterStore<R> 
   readonly deleteAll: Effect.Effect<void, never, R>;
 }
 
-/** The calls of the counter object. */
+interface ReservationRequest {
+  readonly requestId: string;
+  readonly units: number;
+  readonly limit: number;
+}
+
 export interface QuotaCounterCalls<R> {
-  readonly consume: (request: {
-    readonly requestId: string;
-    readonly units: number;
-    readonly limit: number;
-  }) => Effect.Effect<ConsumeResult, never, R>;
+  readonly consume: (request: ReservationRequest) => Effect.Effect<ConsumeResult, never, R>;
+  /** An older object must reject this call because it only supports hourly scan limits. */
+  readonly consumeDay: (
+    request: ReservationRequest & { readonly day: number },
+  ) => Effect.Effect<ConsumeResult, never, R>;
   readonly refund: (requestId: string) => Effect.Effect<void, never, R>;
   /**
    * `refund` for a caller that repeats a failed call. It has its own name:
@@ -97,6 +102,17 @@ export const makeQuotaCounter = <R>(
         }
         return result;
       }),
+    consumeDay: (request) =>
+      Effect.gen(function* () {
+        const now = yield* currentTimeMillis;
+        const result = yield* consume(storage, { ...request, now });
+        if (result._tag === "Allowed" && (yield* storage.getAlarm) === null) {
+          const end = (request.day + 1) * DAY_MS;
+          yield* storage.put("day-end", end);
+          yield* storage.setAlarm(end + 1_000);
+        }
+        return result;
+      }),
     refund: giveBack,
     refundOnce: giveBack,
     hit: (request) =>
@@ -132,6 +148,11 @@ export const makeQuotaCounter = <R>(
     alarm: () =>
       Effect.gen(function* () {
         const now = yield* currentTimeMillis;
+        // A daily object holds only one day. Remove it without a read for each reservation.
+        const end = yield* storage.get("day-end");
+        if (typeof end === "number") {
+          return yield* now >= end ? storage.deleteAll : scheduleSpanExpiry(end);
+        }
         // A request in the first minute of an hour keeps the alarm of the hour before. That alarm
         // runs here, so the window of the current hour needs its own alarm.
         if (yield* expire(storage, now)) {

@@ -98,14 +98,17 @@ export const rateRule = (path: string, pageScans: boolean): RateRule | undefined
   return undefined;
 };
 
+const windowSeconds = { hourly: 3600, daily: 86_400 };
+
 /** `put_quota_headers/2`: the structured fields and the widely deployed triple. */
 export const quotaHeaders = (
   limit: number,
   remaining: number,
   reset: number,
+  policy: keyof typeof windowSeconds = "hourly",
 ): Readonly<Record<string, string>> => ({
-  "ratelimit-policy": `"hourly";q=${limit};w=3600`,
-  ratelimit: `"hourly";r=${remaining};t=${reset}`,
+  "ratelimit-policy": `"${policy}";q=${limit};w=${windowSeconds[policy]}`,
+  ratelimit: `"${policy}";r=${remaining};t=${reset}`,
   "ratelimit-limit": String(limit),
   "ratelimit-remaining": String(remaining),
   "ratelimit-reset": String(reset),

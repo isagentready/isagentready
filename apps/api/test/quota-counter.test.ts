@@ -48,6 +48,26 @@ const makeCounter = Effect.gen(function* () {
 });
 
 describe("the alarm of a quota counter", () => {
+  it.effect("keeps a daily reservation across hours and removes the object after midnight", () =>
+    Effect.gen(function* () {
+      const { counter, exists, runAlarm } = yield* makeCounter;
+      const day = Math.floor(at("00:00:00") / 86_400_000);
+      const take = (requestId: string) =>
+        counter.consumeDay({ requestId, day, units: 1, limit: 1 });
+      yield* TestClock.setTime(at("00:30:00"));
+      expect(yield* take("a")).toEqual({ _tag: "Allowed" });
+      yield* TestClock.setTime(at("22:30:00.500"));
+      expect(yield* take("a")).toEqual({ _tag: "Allowed" });
+      expect(yield* take("b")).toEqual({ _tag: "Denied", retryAfterSeconds: 5400 });
+      yield* counter.refund("a");
+      expect(yield* take("b")).toEqual({ _tag: "Allowed" });
+      expect(yield* runAlarm).toBe(Date.parse("2027-01-02T00:00:01Z"));
+      expect(yield* exists).toBe(false);
+      expect(yield* take("c")).toEqual({ _tag: "Denied", retryAfterSeconds: 1 });
+      expect(yield* exists).toBe(false);
+    }),
+  );
+
   it.effect("ends the object of a bucket without a later request", () =>
     Effect.gen(function* () {
       const { counter, exists, runAlarm } = yield* makeCounter;

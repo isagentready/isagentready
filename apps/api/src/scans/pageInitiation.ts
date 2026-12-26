@@ -7,8 +7,7 @@
  * 2. Plan: reuse an active page scan with a live workflow, reuse a page scan
  *    completed inside the cooldown, replace an active page scan without a
  *    live workflow, or create a new page scan.
- * 3. Take one unit from each bucket of the client and of the domain. A
- *    denial creates no row, so a denied path uses no storage.
+ * 3. Reserve the daily, domain and client units. A denial creates no row.
  * 4. Create the target and the page scan in one batch. The batch checks the
  *    plan again. When it rolls back, the units go back. After a lost race,
  *    the initiation plans again one time. After an error without a clear
@@ -27,6 +26,7 @@ import {
 import type { PageScanRow, PageTargetRow } from "@isagentready/db/Rows";
 import { currentMethodologyVersion as methodologyVersion } from "@isagentready/scanner/current-version";
 import * as Arr from "effect/Array";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -61,20 +61,19 @@ export class PageScanWorkflows extends Context.Service<PageScanWorkflows, Workfl
   "@isagentready/api/PageScanWorkflows",
 ) {}
 
-/**
- * A limit is used up. Nothing was created or counted. `scan_quota` is the
- * quota of the client, which site scans share. `page_scan_budget` is a
- * budget of the domain.
- */
+/** A denial creates no scan. The public reason covers both page budgets. */
 class PageScanRateLimited extends Schema.TaggedError<PageScanRateLimited>()(
   "@isagentready/api/PageScanRateLimited",
   {
-    reason: Schema.Literals(["scan_quota", "page_scan_budget"]),
+    scope: Schema.Literals(["hourly", "domain", "daily"]),
     retryAfterSeconds: Schema.Int,
-    /** The units of the used up bucket in one hour. */
     limit: Schema.Int,
   },
-) {}
+) {
+  get reason(): "scan_quota" | "page_scan_budget" {
+    return this.scope === "hourly" ? "scan_quota" : "page_scan_budget";
+  }
+}
 
 export type PageInitiationError =
   | ScanValidationFailed
@@ -163,7 +162,12 @@ const attempt = (page: Page, actor: ClientActor, settings: InitiationSettings) =
     if (prepared.kind === "reuse") {
       return { _tag: "Done", result: prepared.result } satisfies Attempt;
     }
-    const buckets = pageScanBuckets(actor, page.domain, settings.limits);
+    const buckets = pageScanBuckets(
+      actor,
+      page.domain,
+      settings.limits,
+      yield* Clock.currentTimeMillis,
+    );
     const requestId = yield* random.uuidV4();
     const reserved = yield* reserveUnits(buckets, requestId, 1).pipe(
       mapUnavailable("quota_consume"),
@@ -173,7 +177,7 @@ const attempt = (page: Page, actor: ClientActor, settings: InitiationSettings) =
       return {
         _tag: "Retry",
         error: new PageScanRateLimited({
-          reason: reserved.bucket.reason,
+          scope: reserved.bucket.scope,
           retryAfterSeconds: reserved.retryAfterSeconds,
           limit: reserved.bucket.limit,
         }),

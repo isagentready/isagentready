@@ -267,6 +267,61 @@ describe("page scan independence", () => {
 });
 
 describe("page scan quota", () => {
+  it.effect("all domains share one budget until midnight UTC", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const limits = settings({ pageScansGlobalPerDay: 1 });
+        const url = "https://example.org/other";
+        yield* TestClock.setTime(Date.parse("2027-01-01T10:30:00Z"));
+        const first = yield* initiatePageScan(DOCS, actor, limits);
+        yield* TestClock.adjust("1 hour");
+        const denied = yield* Effect.flip(initiatePageScan(url, other, limits));
+        expect(denied).toMatchObject({
+          _tag: "@isagentready/api/PageScanRateLimited",
+          reason: "page_scan_budget",
+          limit: 1,
+          retryAfterSeconds: 45_000,
+        });
+        expect(yield* countOf("page_targets")).toBe(1);
+        expect(yield* countOf("page_scans")).toBe(1);
+        expect(yield* Ref.get(recorder.startedPages)).toEqual([first.scan.id]);
+        expect(unitsTaken(recorder, "scan:203.0.113.9")).toBe(0);
+        expect(unitsTaken(recorder, "page_scan_site:example.org")).toBe(0);
+        expect((yield* initiatePageScan(DOCS, other, limits)).state).toBe("active");
+        yield* complete(first.scan.id);
+        expect((yield* initiatePageScan(DOCS, other, limits)).state).toBe("cooldown");
+        expect((yield* initiateScans([url], other, limits)).scans[0]?.state).toBe("created");
+
+        yield* TestClock.setTime(Date.parse("2027-01-01T23:59:59.999Z"));
+        expect(yield* Effect.flip(initiatePageScan(url, other, limits))).toMatchObject({
+          retryAfterSeconds: 1,
+        });
+        yield* TestClock.adjust("1 millis");
+        expect((yield* initiatePageScan(url, other, limits)).state).toBe("created");
+      }),
+    ),
+  );
+
+  it.effect("an hourly refusal returns the daily unit for another domain", () =>
+    withRecorder(() =>
+      Effect.gen(function* () {
+        const limits = settings({ pageScansGlobalPerDay: 2, pageScansPerDomainPerHour: 1 });
+        yield* initiatePageScan(DOCS, actor, limits);
+        const denied = yield* Effect.flip(
+          initiatePageScan("https://example.com/other", other, limits),
+        );
+        expect(denied).toMatchObject({ retryAfterSeconds: 3600 });
+        const next = yield* initiatePageScan("https://example.org/", other, limits);
+        expect(next.state).toBe("created");
+        expect(
+          yield* Effect.flip(initiatePageScan("https://example.net/", actor, limits)),
+        ).toMatchObject({
+          retryAfterSeconds: 86_400,
+        });
+      }),
+    ),
+  );
+
   const denials: ReadonlyArray<{
     readonly name: string;
     readonly limits: Partial<ScanLimits>;
@@ -366,6 +421,7 @@ describe("page scan quota", () => {
         const error = yield* Effect.flip(initiatePageScan(DOCS, actor, settings()));
         expect(error._tag).toBe("@isagentready/db/DatabaseError");
         expect(units(recorder)).toEqual([0, 0, 0]);
+        expect(unitsTaken(recorder, "page_scan_global:0")).toBe(0);
         expect(yield* countOf("page_targets")).toBe(0);
         expect(yield* Ref.get(recorder.startedPages)).toEqual([]);
       }),

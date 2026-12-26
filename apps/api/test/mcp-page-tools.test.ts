@@ -435,8 +435,9 @@ describe("scan_page and get_page_results with the SDK client", () => {
           const wrong = yield* call(name, { url: DOCS, contract_version: "4.0" });
           expect(answerText(wrong)).toContain("additional_property");
         }
-        for (const page of Arr.range(1, 10)) {
-          yield* call("scan_page", { url: `https://example.com/${page}` });
+        for (const page of Arr.range(1, 5)) {
+          const result = yield* call("scan_page", { url: `https://example.com/${page}` });
+          expect(contentOf(result)).toMatchObject({ state: "started" });
         }
         const budget = yield* call("scan_page", { url: DOCS });
         expect(budget).toMatchObject({
@@ -451,7 +452,7 @@ describe("scan_page and get_page_results with the SDK client", () => {
         // A read takes no burst token.
         const stored = yield* call("get_page_results", { url: "https://example.com/1" });
         expect(contentOf(stored)).toMatchObject({ state: "pending" });
-        expect(yield* Ref.get(recorder.startedPages)).toHaveLength(10);
+        expect(yield* Ref.get(recorder.startedPages)).toHaveLength(5);
       }),
     ),
   );

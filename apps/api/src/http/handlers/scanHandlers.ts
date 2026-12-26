@@ -92,12 +92,10 @@ const initiationProblem = (
       return Effect.succeed(scanProblem(request, 422, "validation_error", error.message));
     case "@isagentready/api/ScanRateLimited":
       return Effect.succeed(
-        tooManyRequests(
-          request,
-          "Scan limit exceeded",
-          error.retryAfterSeconds,
-          settings.limits.scansPerIpPerHour,
-        ),
+        tooManyRequests(request, "Scan limit exceeded", error.retryAfterSeconds, {
+          limit: settings.limits.scansPerIpPerHour,
+          policy: "hourly",
+        }),
       );
     case "@isagentready/api/ScanServiceUnavailable":
       return Effect.as(

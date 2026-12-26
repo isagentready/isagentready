@@ -2,6 +2,7 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Test from "@alchemy.run/test/Vitest";
 import { expect } from "@effect/vitest";
 import * as Arr from "effect/Array";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -13,6 +14,7 @@ import { startGate } from "./support/gate.ts";
 import {
   cancelScan,
   getScan,
+  postJson,
   postScan,
   recordProgress,
   request,
@@ -34,7 +36,10 @@ const gateScope = Scope.makeUnsafe();
 const context = beforeAll(
   Effect.gen(function* () {
     yield* startGate.pipe(Scope.provide(gateScope));
-    const { apiUrl, websiteUrl } = yield* deploy(Stack);
+    const budget = ConfigProvider.fromUnknown({ PAGE_SCANS_PER_DAY: "1" });
+    const { apiUrl, websiteUrl } = yield* deploy(Stack).pipe(
+      Effect.provide(ConfigProvider.layerAdd(budget, { asPrimary: true })),
+    );
     yield* Test.getWhenReady(`${apiUrl}/health`);
     return { apiUrl, websiteUrl };
   }),
@@ -295,5 +300,31 @@ test(
     expect(response.headers["strict-transport-security"]).toBe(
       "max-age=31536000; includeSubDomains",
     );
+  }),
+);
+
+test(
+  "the daily page budget covers all hosts and leaves the first result available",
+  Effect.gen(function* () {
+    const { apiUrl } = yield* context;
+    const endpoint = `${apiUrl}/api/v2/page-scans`;
+    const url = "http://docs.fixture.test/docs/budget";
+    const first = yield* postJson(endpoint, { url });
+    expect(first.status).toBe(202);
+    const denied = yield* postJson(endpoint, { url: "http://other.fixture.test/page" });
+    expect(denied).toMatchObject({ status: 429, body: { reason: "page_scan_budget" } });
+    expect(denied.headers["ratelimit-limit"]).toBe("1");
+    expect(denied.headers["ratelimit-policy"]).toBe('"daily";q=1;w=86400');
+    expect(denied.headers["ratelimit"]).toBe(`"daily";r=0;t=${denied.headers["retry-after"]}`);
+    expect(Number(denied.headers["retry-after"])).toBeGreaterThan(0);
+    expect(denied.body["retry_after"]).toBe(Number(denied.headers["retry-after"]));
+    const progress = yield* recordProgress(apiUrl, stringField(first.body, "id"));
+    const last = yield* progress.finished;
+    yield* progress.close;
+    expect(last.phase).toBe("completed");
+    expect(yield* postJson(endpoint, { url })).toMatchObject({
+      status: 200,
+      body: { id: first.body["id"] },
+    });
   }),
 );

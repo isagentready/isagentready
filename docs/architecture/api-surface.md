@@ -94,7 +94,7 @@ These endpoints exist only with the flag `PAGE_SCANS_ENABLED`. The cancel and th
 
 | Endpoint | Package function | Auth | Limit | State |
 | --- | --- | --- | --- | --- |
-| `POST /api/v2/page-scans` | `initiatePageScan` (`apps/api/src/scans`); a page scan in cooldown answers `buildPageReport` | none | `api`; burst 20 per minute, shared with `POST /api/v1/scan`; scan quota 100 per hour per address; 60 per hour per domain; 10 per hour per domain and address; one active page scan per target; cooldown | behind the flag |
+| `POST /api/v2/page-scans` | `initiatePageScan` (`apps/api/src/scans`); a page scan in cooldown answers `buildPageReport` | none | `api`; burst 20 per minute, shared with `POST /api/v1/scan`; scan quota 100 per hour per address; 20 per hour per domain, 5 per hour per domain and address, 10,000 per UTC day across all domains, one active page scan per target; cooldown | behind the flag |
 | `GET /api/v2/page-scans/{id}` | `PageScanning.getScanDetail`, `buildPageReport` (`packages/report`) | none | `api` | behind the flag |
 | `GET /api/v2/page-scans/latest` | `PageScanning.targetsByDomain`, `PageScanning.history`, `buildPageReport` | none | `api` | behind the flag |
 

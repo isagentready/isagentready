@@ -217,13 +217,15 @@ describe("POST /api/v2/page-scans", () => {
   it.effect("answers 429 with the budget of the domain, and an active page scan stays usable", () =>
     run(() =>
       Effect.gen(function* () {
-        for (const page of Arr.range(1, 10)) {
+        for (const page of Arr.range(1, 5)) {
           expect((yield* start(`https://example.com/${page}`)).status).toBe(202);
         }
-        const denied = yield* start("https://example.com/11");
+        const denied = yield* start("https://example.com/6");
         expect(denied.status).toBe(429);
         expect(denied.headers.get("retry-after")).toBe("3600");
-        expect(denied.headers.get("ratelimit-limit")).toBe("10");
+        expect(denied.headers.get("ratelimit-limit")).toBe("5");
+        expect(denied.headers.get("ratelimit-policy")).toBe('"hourly";q=5;w=3600');
+        expect(denied.headers.get("ratelimit")).toBe('"hourly";r=0;t=3600');
         expect(yield* decode(PageScanLimited, denied.body)).toMatchObject({
           error: "rate_limited",
           reason: "page_scan_budget",
@@ -231,8 +233,38 @@ describe("POST /api/v2/page-scans", () => {
           retry_after: 3600,
           instance: "/api/v2/page-scans",
         });
-        expect((yield* start("https://example.com/10")).status).toBe(202);
+        expect((yield* start("https://example.com/5")).status).toBe(202);
         expect((yield* start("https://other.example/1")).status).toBe(202);
+      }),
+    ),
+  );
+
+  it.effect("returns the time until midnight when the daily page budget is empty", () =>
+    run(({ recorder }) =>
+      Effect.gen(function* () {
+        yield* TestClock.adjust("8 hours");
+        const quota = yield* ScanQuota;
+        expect(
+          yield* quota.consume(
+            { key: "page_scan_global:0", day: 0, limit: 10_000 },
+            { requestId: "earlier", units: 10_000 },
+          ),
+        ).toEqual({ _tag: "Allowed" });
+        const denied = yield* start(DOCS);
+        expect(denied.status).toBe(429);
+        expect(denied.headers.get("retry-after")).toBe("57600");
+        expect(denied.headers.get("ratelimit-limit")).toBe("10000");
+        expect(denied.headers.get("ratelimit-policy")).toBe('"daily";q=10000;w=86400');
+        expect(denied.headers.get("ratelimit")).toBe('"daily";r=0;t=57600');
+        expect(yield* decode(PageScanLimited, denied.body)).toMatchObject({
+          reason: "page_scan_budget",
+          detail: "Daily page scan limit exceeded",
+          retry_after: 57_600,
+        });
+        const sql = yield* SqlClient.SqlClient;
+        expect(yield* sql`SELECT count(*) AS n FROM page_targets`).toEqual([{ n: 0 }]);
+        expect(yield* sql`SELECT count(*) AS n FROM page_scans`).toEqual([{ n: 0 }]);
+        expect(yield* Ref.get(recorder.startedPages)).toEqual([]);
       }),
     ),
   );

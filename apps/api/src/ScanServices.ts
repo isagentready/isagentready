@@ -314,11 +314,15 @@ const scanQuotaLayer = (bindings: ScanBindings) =>
     ScanQuota,
     Effect.map(Effect.context<RuntimeContext>(), (context) =>
       ScanQuota.of({
-        consume: (bucket, request) =>
-          bindings.counters
-            .getByName(bucket.key)
-            .consume({ ...request, limit: bucket.limit })
-            .pipe(Effect.orDie, Effect.provideContext(context)),
+        consume: (bucket, request) => {
+          const counter = bindings.counters.getByName(bucket.key);
+          const input = { ...request, limit: bucket.limit };
+          const result =
+            bucket.day === undefined
+              ? counter.consume(input)
+              : counter.consumeDay({ ...input, day: bucket.day });
+          return result.pipe(Effect.orDie, Effect.provideContext(context));
+        },
         refund: (bucketKey, requestId) =>
           bindings.counters
             .getByName(bucketKey)

@@ -41,18 +41,20 @@ describe("scanBuckets", () => {
 });
 
 describe("pageScanBuckets", () => {
-  it("adds the budgets of the domain to the buckets of the client, sorted by key", () => {
+  it("adds the daily and domain budgets to the client buckets in key order", () => {
     expect(
       pageScanBuckets(
         { kind: "browser", sessionId: "s", ip: "1.2.3.4" },
         "example.com",
         defaultScanLimits,
+        24 * HOUR_MS + at,
       ),
     ).toEqual([
-      { key: "page_scan_site:example.com", limit: 60, reason: "page_scan_budget" },
-      { key: "page_scan_site_ip:example.com:1.2.3.4", limit: 10, reason: "page_scan_budget" },
-      { key: "scan:1.2.3.4", limit: 100, reason: "scan_quota" },
-      { key: "scan_session:s", limit: 20, reason: "scan_quota" },
+      { key: "page_scan_global:1", limit: 10_000, day: 1, scope: "daily" },
+      { key: "page_scan_site:example.com", limit: 20, scope: "domain" },
+      { key: "page_scan_site_ip:example.com:1.2.3.4", limit: 5, scope: "domain" },
+      { key: "scan:1.2.3.4", limit: 100, scope: "hourly" },
+      { key: "scan_session:s", limit: 20, scope: "hourly" },
     ]);
   });
 });

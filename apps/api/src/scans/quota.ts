@@ -1,5 +1,5 @@
 /**
- * The scan quota: hourly fixed windows per bucket. Port of the scan part of
+ * The scan quota uses fixed hours and UTC days. Port of the scan part of
  * `Isagentready.RateLimit` (`scan_quota_preflight/4`, `scan_quota_consume/3`,
  * `scan_buckets/1`).
  *
@@ -19,6 +19,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 export const HOUR_MS = 3_600_000;
+export const DAY_MS = 24 * HOUR_MS;
 
 /** The default limits of `@default_limits`. */
 export interface ScanLimits {
@@ -27,6 +28,8 @@ export interface ScanLimits {
   readonly monitorScansPerSitePerHour: number;
   readonly monitorScansGlobalPerHour: number;
   readonly benchmarkScansGlobalPerHour: number;
+  /** New page scans across all domains in one UTC day. */
+  readonly pageScansGlobalPerDay: number;
   /** New page scans of one domain, over all clients. */
   readonly pageScansPerDomainPerHour: number;
   /** New page scans of one domain by one client address. */
@@ -39,8 +42,9 @@ export const defaultScanLimits: ScanLimits = {
   monitorScansPerSitePerHour: 2,
   monitorScansGlobalPerHour: 100,
   benchmarkScansGlobalPerHour: 25,
-  pageScansPerDomainPerHour: 60,
-  pageScansPerDomainAndIpPerHour: 10,
+  pageScansGlobalPerDay: 10_000,
+  pageScansPerDomainPerHour: 20,
+  pageScansPerDomainAndIpPerHour: 5,
 };
 
 /** `scan_actor()` of `RateLimit`. */
@@ -56,14 +60,12 @@ export type ClientActor = Extract<ScanActor, { readonly ip: string }>;
 interface QuotaBucket {
   readonly key: string;
   readonly limit: number;
+  /** Only a daily bucket has a UTC day number. Each day has its own object. */
+  readonly day?: number;
 }
 
-/** The limit that denies a page scan: the scan quota of the client, or a budget of the domain. */
-type PageScanLimit = "scan_quota" | "page_scan_budget";
-
-interface PageScanBucket extends QuotaBucket {
-  readonly reason: PageScanLimit;
-}
+type PageScanBucket = QuotaBucket &
+  ({ readonly scope: "daily"; readonly day: number } | { readonly scope: "domain" | "hourly" });
 
 const byKey = Order.mapInput(Order.String, (bucket: QuotaBucket) => bucket.key);
 
@@ -112,35 +114,38 @@ export const scanBuckets = (actor: ScanActor, limits: ScanLimits): ReadonlyArray
   }
 };
 
-/**
- * The buckets of a new page scan, sorted by key: the buckets of a site scan
- * of the client, the budget of the domain, and the budget of the domain for
- * the client address. A page scan and a site scan share the client buckets.
- */
+/** Only new page scans use the daily and domain budgets. Site scans share the client buckets. */
 export const pageScanBuckets = (
   actor: ClientActor,
   domain: string,
   limits: ScanLimits,
-): ReadonlyArray<PageScanBucket> =>
-  Arr.sort(
-    [
-      ...Arr.map(scanBuckets(actor, limits), (bucket): PageScanBucket => ({
-        ...bucket,
-        reason: "scan_quota",
-      })),
-      {
-        key: `page_scan_site:${domain}`,
-        limit: limits.pageScansPerDomainPerHour,
-        reason: "page_scan_budget" as const,
-      },
-      {
-        key: `page_scan_site_ip:${domain}:${actor.ip}`,
-        limit: limits.pageScansPerDomainAndIpPerHour,
-        reason: "page_scan_budget" as const,
-      },
-    ],
-    byKey,
-  );
+  now: number,
+): ReadonlyArray<PageScanBucket> => {
+  const day = Math.floor(now / DAY_MS);
+  const buckets: ReadonlyArray<PageScanBucket> = [
+    ...Arr.map(scanBuckets(actor, limits), (bucket): PageScanBucket => ({
+      ...bucket,
+      scope: "hourly",
+    })),
+    {
+      key: `page_scan_global:${day}`,
+      day,
+      limit: limits.pageScansGlobalPerDay,
+      scope: "daily",
+    },
+    {
+      key: `page_scan_site:${domain}`,
+      limit: limits.pageScansPerDomainPerHour,
+      scope: "domain",
+    },
+    {
+      key: `page_scan_site_ip:${domain}:${actor.ip}`,
+      limit: limits.pageScansPerDomainAndIpPerHour,
+      scope: "domain",
+    },
+  ];
+  return Arr.sort(buckets, byKey);
+};
 
 /** The answer of one counter. */
 const ConsumeResult = Schema.Union([
@@ -180,7 +185,7 @@ const readReservation = <R>(store: CounterStore<R>, requestId: string) =>
   );
 
 /**
- * Takes `units` from the current hour window when the count stays within
+ * Takes `units` from the current window when the count stays within
  * the limit. A second call with the same request id takes nothing more.
  * A denial gives the seconds until the window ends, at least 1.
  */
@@ -191,10 +196,17 @@ export const consume = <R>(
     readonly units: number;
     readonly limit: number;
     readonly now: number;
+    readonly day?: number | undefined;
   },
 ): Effect.Effect<ConsumeResult, never, R> =>
   Effect.gen(function* () {
-    const window = Math.floor(request.now / HOUR_MS) * HOUR_MS;
+    const length = request.day === undefined ? HOUR_MS : DAY_MS;
+    const index = Math.floor(request.now / length);
+    // Midnight can pass during the call. The next attempt selects the new object.
+    if (request.day !== undefined && request.day !== index) {
+      return { _tag: "Denied" as const, retryAfterSeconds: 1 };
+    }
+    const window = index * length;
     if (request.units <= 0) {
       return { _tag: "Allowed" as const };
     }
@@ -204,7 +216,7 @@ export const consume = <R>(
     }
     const count = yield* readCount(store, window);
     if (count + request.units > request.limit) {
-      const retryAfterSeconds = Math.max(Math.ceil((window + HOUR_MS - request.now) / 1000), 1);
+      const retryAfterSeconds = Math.max(Math.ceil((window + length - request.now) / 1000), 1);
       return { _tag: "Denied" as const, retryAfterSeconds };
     }
     yield* store.put(windowKey(window), count + request.units);
