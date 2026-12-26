@@ -4,11 +4,11 @@
  */
 import type { ApiFetcher } from "./internal-api.ts";
 
-/** The age at which an answer gets a refresh. */
-const REFRESH_AFTER_MS = 30_000;
+/** The age at which an answer gets a refresh (5 minutes). */
+const REFRESH_AFTER_MS = 300_000;
 
-/** The longest time that a page waits for the first answer. */
-const FIRST_ANSWER_MS = 1_000;
+/** The longest time that a page waits for the first answer before serving and refreshing in the background. */
+const FIRST_ANSWER_MS = 150;
 
 const BENCHMARK_URL = "https://api.internal/pages/en/benchmarks/state-of-agent-ready-web";
 
