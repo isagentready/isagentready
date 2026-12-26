@@ -34,7 +34,7 @@ describe("the render versions", () => {
         fonts: yield* sha256(ogFontBytes()),
       }).toEqual({
         version: 5,
-        fonts: "b35a68e0f13c922344c1223cb4af2cb754ff28b4ed9646ce3a2f1c60485112fa",
+        fonts: "dafd702bc29c221876bf0718cbfe1a7d3e8445817742ff6967392994fb43c6a2",
       });
     }),
   );

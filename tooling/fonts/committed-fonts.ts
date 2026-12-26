@@ -20,11 +20,9 @@ export const ALLOWED_FONT_OBJECTS: ReadonlyMap<string, string> = new Map([
   ["01383d7e5c4340847b8fe4570ad0458e6582989d", "DM Sans variable (OFL)"],
   ["d7898c9627f73364d1e6c40572390c05ce9613e8", "DM Sans variable italic (OFL)"],
   ["2d6e81659c15a2cac03228e54a430224bc45f733", "DM Sans 500, static instance (OFL)"],
-  ["fb32fe2b39fe5782768072a8fa89b670b5149095", "DM Sans 700, static instance (OFL)"],
   ["ac9681fe65a911f948679ade564e19b56b80d57c", "JetBrains Mono variable (OFL)"],
   ["d9be051ff5439a301162681fdf644a31d369a9c3", "Archivo variable, weight 700 to 800, Latin (OFL)"],
   ["cf9c7b94b8e91c13651aba4c23d8c12cf875cd26", "Archivo 800, static instance, Latin (OFL)"],
-  ["b54813aded9533447d5e4dbdf5237e413f9ba161", "Archivo 700, static instance, Latin (OFL)"],
 ]);
 
 /**

@@ -3,9 +3,9 @@
 | File | Source | Licence | Use |
 | --- | --- | --- | --- |
 | `Archivo-Variable.woff2` | Copy of `packages/ui/src/styles/fonts/archivo`, not changed | SIL Open Font License 1.1 | PDF report headings, scores and grades |
-| `Archivo-ExtraBold.ttf`, `Archivo-Bold.ttf` | Static instances of the same source file (weight 800 and 700, width 100, Latin subset) | SIL Open Font License 1.1 | OG image: 800 for the domain, the score and the grade, 700 for the step labels and the brand (resvg reads TrueType, not WOFF2) |
+| `Archivo-ExtraBold.ttf` | Static instance of the same source file (weight 800, width 100, Latin subset) | SIL Open Font License 1.1 | OG image: 800 for the domain, the score and the grade (resvg reads TrueType, not WOFF2) |
 | `DMSans-Variable.woff2` | Copy of `packages/ui/src/styles/fonts/dm-sans`, not changed | SIL Open Font License 1.1 | PDF report text |
-| `DMSans-Medium.ttf`, `DMSans-Bold.ttf` | Static instances of `DMSans-Variable.woff2` (weight 500 and 700) | SIL Open Font License 1.1 | OG image text |
+| `DMSans-Medium.ttf` | Static instance of `DMSans-Variable.woff2` (weight 500) | SIL Open Font License 1.1 | OG image text |
 
 `tooling/rendering/embed-fonts.ts` writes `src/font-data.ts` from these files. `pnpm install` and `pnpm generate` run it, and the Vite plugin `tooling/fonts/vite-plugin.ts` writes the module again before the tests when it is absent or old. Git ignores `src/font-data.ts`, because it is generated. `NOTICE.md` in the repository root lists each font.
 
