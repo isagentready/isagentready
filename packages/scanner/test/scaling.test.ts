@@ -254,7 +254,7 @@ describe("the text scans scale linearly", () => {
     expectLinearTime(
       25_000,
       (size) => repeat("<title>x", size),
-      (html) => elementStartsWith(html, "title", /\s*y/y),
+      (html) => elementStartsWith(html, "title", (text, offset) => text[offset] === "y"),
     ),
   );
 });

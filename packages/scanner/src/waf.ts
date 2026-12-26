@@ -81,10 +81,61 @@ const cookieRules: ReadonlyArray<Rule> = [
   [(e) => Str.includes(e.cookies, "_abck"), "Akamai", challenge, "medium"],
 ];
 
+const asciiCodeAt = (input: string, offset: number): number =>
+  Option.getOrElse(Str.charCodeAt(input, offset), () => -1);
+
+const skipAsciiSpaces = (input: string, offset: number): number => {
+  let pos = offset;
+  while (pos < input.length) {
+    const code = asciiCodeAt(input, pos);
+    if (code === 32 || (code >= 9 && code <= 13)) {
+      pos += 1;
+    } else {
+      break;
+    }
+  }
+  return pos;
+};
+
+const startsWithAsciiLower = (input: string, offset: number, lowerNeedle: string): boolean => {
+  if (offset + lowerNeedle.length > input.length) {
+    return false;
+  }
+  for (let index = 0; index < lowerNeedle.length; index += 1) {
+    const code = asciiCodeAt(input, offset + index);
+    const lower = code >= 65 && code <= 90 ? code + 32 : code;
+    if (lower !== asciiCodeAt(lowerNeedle, index)) {
+      return false;
+    }
+  }
+  return true;
+};
+
 // `~r/<title[^>]*>\s*Vercel Security Checkpoint\s*<\/title>/i` and
-// `~r/<title[^>]*>\s*Just a moment[^<]*<\/title>/i`, as linear scans.
-const vercelTitle = /[\t\n\v\f\r ]*Vercel Security Checkpoint[\t\n\v\f\r ]*<\/title>/iy;
-const justAMomentTitle = /[\t\n\v\f\r ]*Just a moment[^<]*<\/title>/iy;
+// `~r/<title[^>]*>\s*Just a moment[^<]*<\/title>/i`, as linear character scans.
+const matchVercelTitle = (input: string, offset: number): boolean => {
+  const afterLead = skipAsciiSpaces(input, offset);
+  const needle = "vercel security checkpoint";
+  if (!startsWithAsciiLower(input, afterLead, needle)) {
+    return false;
+  }
+  const afterText = skipAsciiSpaces(input, afterLead + needle.length);
+  return startsWithAsciiLower(input, afterText, "</title>");
+};
+
+const matchJustAMomentTitle = (input: string, offset: number): boolean => {
+  const afterLead = skipAsciiSpaces(input, offset);
+  const needle = "just a moment";
+  if (!startsWithAsciiLower(input, afterLead, needle)) {
+    return false;
+  }
+  let close = afterLead + needle.length;
+  while (close < input.length && input[close] !== "<") {
+    close += 1;
+  }
+  return close < input.length && startsWithAsciiLower(input, close, "</title>");
+};
+
 const cloudflareChallengeMarker = /cf-chl-|cf-challenge-running/i;
 
 const isGenericChallenge = (e: Evidence): boolean =>
@@ -113,7 +164,7 @@ const bodyRules: ReadonlyArray<Rule> = [
   ],
   [(e) => statusIn(403, 503, 202, 429)(e) && isGenericChallenge(e), "Unknown", challenge, "medium"],
   [
-    (e) => e.status === 200 && elementStartsWith(e.body, "title", vercelTitle),
+    (e) => e.status === 200 && elementStartsWith(e.body, "title", matchVercelTitle),
     "Vercel",
     javascript,
     "high",
@@ -121,7 +172,7 @@ const bodyRules: ReadonlyArray<Rule> = [
   [
     (e) =>
       e.status === 200 &&
-      elementStartsWith(e.body, "title", justAMomentTitle) &&
+      elementStartsWith(e.body, "title", matchJustAMomentTitle) &&
       cloudflareChallengeMarker.test(e.body),
     "Cloudflare",
     javascript,
