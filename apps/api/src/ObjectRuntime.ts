@@ -1,7 +1,6 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Logger from "effect/Logger";
 import { AuditRunnerHost, AuditRunnerHostLive } from "./AuditRunnerHost.ts";
 import { FallowCoverageRelay, FallowCoverageRelayLive } from "./FallowCoverageRelay.ts";
 import { MonitoringSiteClock, MonitoringSiteClockLive } from "./MonitoringSiteClock.ts";
@@ -27,7 +26,6 @@ const objectLayers = Layer.mergeAll(
       ToolRunLeaseLive,
       RenderGateLive,
       FallowCoverageRelayLive,
-      Logger.layer([Logger.consoleJson]),
     ),
   ),
 );

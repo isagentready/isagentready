@@ -1,11 +1,10 @@
 /**
- * Replay helper for scan CLI tests using synthetic recordings under
- * `lib/outbound-transport/test/recordings/`.
+ * Replay helper for scan CLI commands and tests using scan recordings.
  */
 import { outboundTransportLayer } from "@isagentready/outbound-transport";
 import type { HttpClient } from "@isagentready/outbound-transport/http-client";
 import type { IpAddress } from "@isagentready/outbound-transport/ip-address";
-import { makeReplay } from "@isagentready/outbound-transport/replay";
+import { makeReplay, type ReplayReport } from "@isagentready/outbound-transport/replay";
 import {
   loadRecording,
   type RecordingError,
@@ -15,15 +14,17 @@ import type { TcpProbe } from "@isagentready/outbound-transport/tcp-probe";
 import { scannerTransportLayer } from "@isagentready/scan-runner/transport-adapter";
 import { defaultFetcherConfig, type Fetcher, fetcherLayer } from "@isagentready/scanner/fetcher";
 import { decodeJson, isJsonArray, isJsonObject, type JsonValue } from "@isagentready/scanner/json";
-import type { NondeterminismShape } from "@isagentready/scanner/nondeterminism";
+import { Nondeterminism, type NondeterminismShape } from "@isagentready/scanner/nondeterminism";
 import { decodeUtf8 } from "@isagentready/scanner/utf8";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import type * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Order from "effect/Order";
 import * as Path from "effect/Path";
 import * as Rec from "effect/Record";
+import * as References from "effect/References";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 
@@ -36,6 +37,7 @@ interface ReplaySession {
   /** The scanner fetcher on the production transport, on the replay seams. */
   readonly fetcher: Layer.Layer<Fetcher>;
   readonly nondeterminism: NondeterminismShape;
+  readonly report: Effect.Effect<ReplayReport>;
 }
 
 const keysOf = (value: { readonly [key: string]: JsonValue }): ReadonlyArray<string> =>
@@ -86,9 +88,10 @@ const recordedNondeterminism = (raw: JsonObject): NondeterminismShape => {
   };
 };
 
-interface ReplayOptions {
+export interface ReplayOptions {
   readonly trustedAddresses?: ReadonlyArray<IpAddress>;
   readonly maxBodySize?: number;
+  readonly exactHeaders?: ReadonlyArray<string>;
 }
 
 const jsonBodyKey = (body: Uint8Array): string => {
@@ -109,6 +112,18 @@ const productionFetcher = <E, R>(
     Layer.provide(outboundTransportLayer),
     Layer.provide(seams),
   );
+
+/** Runs a scan effect against a loaded replay session without logs. */
+export const inReplay =
+  (session: ReplaySession) =>
+  <A, E>(scanEffect: Effect.Effect<A, E, Fetcher>): Effect.Effect<Exit.Exit<Result.Result<A, E>>> =>
+    scanEffect.pipe(
+      Effect.provide(session.fetcher),
+      Effect.provideService(Nondeterminism, session.nondeterminism),
+      Effect.provideService(References.MinimumLogLevel, "None"),
+      Effect.result,
+      Effect.exit,
+    );
 
 /** Loads the recording in `directory` and builds its replay. */
 export const replaySession = (
@@ -135,6 +150,7 @@ export const replaySession = (
     const replay = makeReplay(recording, {
       stall: "interrupt",
       bodyMatch: { key: jsonBodyKey, recorded },
+      ...(options.exactHeaders === undefined ? {} : { exactHeaders: options.exactHeaders }),
     });
     return {
       url: recording.file.url,
@@ -142,5 +158,6 @@ export const replaySession = (
         typeof raw["methodology_version"] === "string" ? raw["methodology_version"] : "",
       fetcher: productionFetcher(replay.layer, options),
       nondeterminism: recordedNondeterminism(raw),
+      report: replay.report,
     };
   });

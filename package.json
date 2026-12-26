@@ -23,6 +23,7 @@
     "stack:dev": "pnpm generate && varlock run -- alchemy dev",
     "env:scan": "varlock scan",
     "api:contract": "pnpm generate && node apps/api/contract/main.ts",
+    "page-score:measure": "node tools/scan/src/page-score-main.ts",
     "scan": "node tools/scan/src/main.ts"
   },
   "dependencies": {

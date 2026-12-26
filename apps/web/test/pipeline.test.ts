@@ -179,6 +179,27 @@ describe("handleRequest", () => {
     ]);
   });
 
+  it("returns the 500 fallback when the API proxy fails synchronously or asynchronously", async () => {
+    const { dependencies } = setup();
+    const syncFailure = await handleRequest(get("https://isagentready.com/api/v1/rankings"), {
+      ...dependencies,
+      api: () => {
+        // Trigger a synchronous TypeError without a `throw` statement.
+        void new URL("not a url");
+        return Promise.resolve(new Response("unreachable"));
+      },
+    });
+    expect(syncFailure.status).toBe(500);
+    expect(syncFailure.headers.get("content-security-policy")).toBeTruthy();
+
+    const asyncFailure = await handleRequest(get("https://isagentready.com/api/v1/rankings"), {
+      ...dependencies,
+      api: () => Promise.reject(new Error("async binding failure")),
+    });
+    expect(asyncFailure.status).toBe(500);
+    expect(asyncFailure.headers.get("content-security-policy")).toBeTruthy();
+  });
+
   it("redirects the root by Accept-Language with the body of Phoenix", async () => {
     const { dependencies } = setup();
     const response = await handleRequest(

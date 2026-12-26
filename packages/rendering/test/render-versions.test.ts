@@ -27,6 +27,9 @@ const sha256 = (parts: ReadonlyArray<string | Uint8Array>): Effect.Effect<string
 
 describe("the render versions", () => {
   // Version 5: every card has the Grade Panel layout.
+  // Removing unused Archivo-Bold (700) and DMSans-Bold (700) changed the font bundle hash without
+  // changing rendered output: og-panel.ts uses only Archivo 800 and DM Sans 500, and resvg emits
+  // byte-for-byte identical PNGs (scored: 117180 B, words: 95711 B), so version 5 stays unchanged.
   it.effect("raise the OG card version for the Archivo fonts", () =>
     Effect.gen(function* () {
       expect({

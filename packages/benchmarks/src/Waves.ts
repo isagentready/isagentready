@@ -783,16 +783,20 @@ const precheckMissingObservations = (
     }
     const now = yield* Clock.currentTimeMillis;
     const benchmarks = yield* Benchmarks;
+    const recoveredIds: Array<string> = [];
     let waiting: MissingWait | null = null;
     for (const row of marked) {
       const read = yield* readObservation(row, profile);
       prechecked.set(row.id, read);
       if (read.kind !== "missing") {
-        yield* benchmarks.clearDocumentMissing(row.id);
+        recoveredIds.push(row.id);
       }
       waiting = latestWaiting(waiting, waitingObservation(row, read, now));
     }
     if (waiting !== null) {
+      for (const id of recoveredIds) {
+        yield* benchmarks.clearDocumentMissing(id);
+      }
       return yield* new ScanDocumentError({
         scanId: waiting.row.scan_id ?? waiting.row.id,
         reason: "missing",

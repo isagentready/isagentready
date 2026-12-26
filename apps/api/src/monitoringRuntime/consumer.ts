@@ -184,11 +184,10 @@ const evaluate = (siteId: string, runId: string) =>
     }
   });
 
-const recheck = ({
-  siteId,
-  attempt,
-  ifDue = false,
-}: Extract<MonitoringMessage, { readonly _tag: "Recheck" }>) =>
+const recheck = (
+  { siteId, attempt, ifDue = false }: Extract<MonitoringMessage, { readonly _tag: "Recheck" }>,
+  burstRetry: boolean,
+) =>
   Effect.gen(function* () {
     const result = yield* recheckOwnership(siteId, { ifDue });
     if (result.kind === "missing" || result.kind === "not_due") {
@@ -196,8 +195,8 @@ const recheck = ({
     }
     yield* send([
       ...deliveryMessages(result),
-      // Scheduled alarms (`ifDue`) already retry on RECHECK_INTERVAL_MS; skip 60s burst retries.
-      ...(!ifDue &&
+      // Scheduled alarms already retry on RECHECK_INTERVAL_MS; skip 60s burst retries even after redelivery.
+      ...(burstRetry &&
       result.kind === "checked" &&
       result.outcome.kind === "operational" &&
       attempt < RECHECK_ATTEMPTS
@@ -259,6 +258,7 @@ const nextDelivery = ({
 
 export const handleMessage = (
   message: MonitoringMessage,
+  options: { readonly burstRetry?: boolean } = {},
 ): Effect.Effect<void, RuntimeError, RuntimeServices> => {
   switch (message._tag) {
     case "SiteAlarm":
@@ -266,7 +266,7 @@ export const handleMessage = (
     case "Evaluate":
       return evaluate(message.siteId, message.runId);
     case "Recheck":
-      return recheck(message);
+      return recheck(message, options.burstRetry ?? message.ifDue !== true);
     case "EmailDelivery":
       return Effect.flatMap(deliverEmail(message.deliveryId, message.seenAttempts), (step) =>
         send(deliveryFollowUp(step, nextDelivery(message))),
@@ -392,8 +392,10 @@ export const handleBody = (
       );
       return yield* (yield* DeadLetters).send(body);
     }
+    const scheduledRecheck = message._tag === "Recheck" && message.ifDue === true;
     return yield* handleMessage(
       message._tag === "Recheck" && redelivered ? { ...message, ifDue: false } : message,
+      { burstRetry: !scheduledRecheck },
     );
   });
 

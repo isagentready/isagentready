@@ -409,25 +409,29 @@ export const auditStep = (
     const { run, urls } = loaded;
     return run.crawl_position === 0
       ? yield* firstStep(run)
-      : yield* pageStep(run, urls, (input) => {
-          const { crawl } = input;
-          if (crawl.scanned + crawl.failed + crawl.blocked >= crawl.limit) {
-            return Effect.succeed({ crawl, page: null, done: true });
-          }
-          const next = nextUrl(crawl);
-          if (next === null) {
-            return Effect.succeed({ crawl, page: null, done: true });
-          }
-          if (!next.allowed) {
-            // Robots-excluded URLs need no container RPC or network I/O.
-            return Effect.succeed({
-              crawl: recordPage(next.state, "blocked"),
-              page: failedPage(next.url, "blocked", "robots_excluded"),
-              done: false,
-            });
-          }
-          return Effect.flatMap(Effect.service(AuditEngine), (engine) => engine.nextPage(input));
-        });
+      : yield* pageStep(run, urls, (input) =>
+          Effect.gen(function* () {
+            const { context, crawl } = input;
+            const now = yield* Clock.currentTimeMillis;
+            if (
+              now < context.deadline &&
+              crawl.scanned + crawl.failed + crawl.blocked < crawl.limit
+            ) {
+              const next = nextUrl(crawl);
+              if (next !== null && !next.allowed) {
+                // Robots-excluded URLs need no container RPC or network I/O.
+                return {
+                  crawl: recordPage(next.state, "blocked"),
+                  page: failedPage(next.url, "blocked", "robots_excluded"),
+                  done: false,
+                };
+              }
+            }
+            return yield* Effect.flatMap(Effect.service(AuditEngine), (engine) =>
+              engine.nextPage(input),
+            );
+          }),
+        );
   });
 
 /**

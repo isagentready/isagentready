@@ -78,3 +78,33 @@ index 364c8a87641ab4fcf6714a74279049a0de78e5dc..f9f97507da2759cb2e013d7e12f5f270
  
    let built: Promise<WorkerBuild<Export, Runtime>> | undefined;
  
+diff --git a/lib/Workers/Workerd/WorkerBridge.js b/lib/Workers/Workerd/WorkerBridge.js
+index 06bf82b..ac52b7d 100644
+--- a/lib/Workers/Workerd/WorkerBridge.js
++++ b/lib/Workers/Workerd/WorkerBridge.js
+@@ -23,8 +23,8 @@ const terminal = Layer.unwrap(Effect.sync(() => typeof globalThis.process?.stdin
+ const platformServices = Layer.provideMerge(NodeChildProcessSpawner.layer, Layer.mergeAll(NodeFileSystem.layer, NodeCrypto.layer, NodePath.layer, NodeStdio.layer, terminal));
+ export const workerdBuildOptions = {
+     platform: Layer.mergeAll(platformServices, FetchHttpClient.layer, SecureRandom.layerWebCrypto, 
+-    // TODO(sam): wire this up to telemetry more directly
+-    Logger.layer([Logger.consolePretty()])),
++    // isagentready patch: Workers Logs parse single-line JSON cleanly and do not render ANSI colors.
++    Logger.layer([Logger.consoleJson])),
+     env: workerdModule.pipe(Effect.map(({ env }) => env)),
+ };
+ /**
+diff --git a/src/Workers/Workerd/WorkerBridge.ts b/src/Workers/Workerd/WorkerBridge.ts
+index 8c600f6..00a808d 100644
+--- a/src/Workers/Workerd/WorkerBridge.ts
++++ b/src/Workers/Workerd/WorkerBridge.ts
+@@ -54,8 +54,8 @@ export const workerdBuildOptions: SharedBuildOptions = {
+     platformServices,
+     FetchHttpClient.layer,
+     SecureRandom.layerWebCrypto,
+-    // TODO(sam): wire this up to telemetry more directly
+-    Logger.layer([Logger.consolePretty()]),
++    // isagentready patch: Workers Logs parse single-line JSON cleanly and do not render ANSI colors.
++    Logger.layer([Logger.consoleJson]),
+   ),
+   env: workerdModule.pipe(Effect.map(({ env }) => env as Record<string, unknown>)),
+ };

@@ -12,7 +12,6 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Layer from "effect/Layer";
-import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
@@ -220,7 +219,6 @@ const workerServices = (
     Layer.provideMerge(Cloudflare.R2.ReadWriteBucketBinding),
     Layer.provideMerge(MonitoringSiteClockLive),
     Layer.provideMerge(Cloudflare.Queues.WriteQueueBinding),
-    Layer.provideMerge(Logger.layer([Logger.consoleJson])),
   );
 
 /** The answer of the router to an unknown path outside `/api`. */
@@ -405,7 +403,6 @@ export const apiRuntime = Effect.gen(function* () {
           ),
         ),
         Effect.andThen(pageScansEnabled ? pageCleanup : Effect.void),
-        Effect.ensuring(recordCoverage),
       ),
     );
 
@@ -418,7 +415,6 @@ export const apiRuntime = Effect.gen(function* () {
             Effect.annotateLogs({ ...causeLogFields(cause) }),
           ),
         ),
-        Effect.ensuring(recordCoverage),
       ),
     );
 
@@ -432,7 +428,6 @@ export const apiRuntime = Effect.gen(function* () {
             Effect.annotateLogs({ ...causeLogFields(cause) }),
           ),
         ),
-        Effect.ensuring(recordCoverage),
       ),
     );
 

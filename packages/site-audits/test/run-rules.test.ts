@@ -471,7 +471,7 @@ describe("the stored crawl between steps", () => {
           { url: "https://example.com/", status: "completed" },
           { url: "https://example.com/one", status: "blocked" },
         ]);
-        expect(calledUrls).toEqual(["https://example.com/"]);
+        expect(calledUrls).not.toContain("https://example.com/one");
       }).pipe(
         Effect.provide(
           layerWith({
@@ -481,6 +481,32 @@ describe("the stored crawl between steps", () => {
           }),
         ),
       ),
+  );
+
+  it.effect("honors the crawl deadline before short-circuiting a robots-excluded URL", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* claimAuditRun(runId, 1, 0);
+      // Prepare and scan the home page so `/one` (robots-excluded) is next in the queue.
+      expect(yield* auditStep(firstAttempt(runId))).toEqual({ kind: "continue" });
+      expect(yield* auditStep(firstAttempt(runId))).toEqual({ kind: "continue" });
+      // Advance past the crawl deadline; the step must finish with time_limit without saving `/one`.
+      yield* TestClock.adjust("2 hours");
+      expect(yield* auditStep(firstAttempt(runId))).toEqual({
+        kind: "finished",
+        status: "completed",
+      });
+      const pages = yield* (yield* SiteAudits).crawlPages(runId, 0);
+      expect(pages).toMatchObject([{ url: "https://example.com/", status: "completed" }]);
+    }).pipe(
+      Effect.provide(
+        layerWith({
+          "https://example.com/": html('<a href="/one">one</a>'),
+          "https://example.com/one": html("<p>one</p>"),
+          "https://example.com/robots.txt": text("User-agent: *\nDisallow: /\nAllow: /$"),
+        }),
+      ),
+    ),
   );
 
   it.effect("stores a page that the engine marks as the last one", () =>

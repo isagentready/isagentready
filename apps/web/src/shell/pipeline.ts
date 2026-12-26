@@ -668,41 +668,40 @@ export const handleRequest = async (
   const forwarded = url.href === original.href ? request : new Request(url, request);
   // Short-circuit API/MCP/discovery proxy routes before page-only middleware work.
   if (isApiPath(url.pathname)) {
-    return dependencies.api(forwarded).then(
-      (response) => withHeaders(response, links),
-      () => {
-        const baseShell: ShellConfig = {
-          ...shellConfig(dependencies.env, site.key),
-          publishedBenchmark: false,
-        };
-        const nonce = createNonce();
-        const browser = [
-          ...browserHeaders(nonce, baseShell.analytics, baseShell.browserCoverage),
-          ...links,
-        ];
-        const fallbackContext: Context = {
-          request: forwarded,
-          url,
-          site,
-          shell: baseShell,
-          nonce,
-          links,
-          browser,
-          dependencies,
-        };
-        return withSensitiveHeaders(
-          browserResponse(
-            fallbackContext,
-            new Response("Internal Server Error", {
-              status: 500,
-              headers: { "content-type": "text/html; charset=utf-8" },
-            }),
-          ),
-          url,
-          nonce,
-        );
-      },
-    );
+    const proxyApi = async (): Promise<Response> =>
+      withHeaders(await dependencies.api(forwarded), links);
+    return proxyApi().catch(() => {
+      const baseShell: ShellConfig = {
+        ...shellConfig(dependencies.env, site.key),
+        publishedBenchmark: false,
+      };
+      const nonce = createNonce();
+      const browser = [
+        ...browserHeaders(nonce, baseShell.analytics, baseShell.browserCoverage),
+        ...links,
+      ];
+      const fallbackContext: Context = {
+        request: forwarded,
+        url,
+        site,
+        shell: baseShell,
+        nonce,
+        links,
+        browser,
+        dependencies,
+      };
+      return withSensitiveHeaders(
+        browserResponse(
+          fallbackContext,
+          new Response("Internal Server Error", {
+            status: 500,
+            headers: { "content-type": "text/html; charset=utf-8" },
+          }),
+        ),
+        url,
+        nonce,
+      );
+    });
   }
   const needsBenchmarkFlag =
     site.key === "isagentready" &&

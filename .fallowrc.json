@@ -21,6 +21,7 @@
     "tooling/transport/image-ja4.ts",
     "tooling/content-check/src/main.ts",
     "tools/github/src/*-main.ts",
+    "tools/scan/src/page-score-main.ts",
     "apps/api/contract/main.ts"
   ],
   "rulePacks": ["tooling/fallow/architecture.jsonc"],

@@ -50,7 +50,7 @@ patchedDependencies:
   '@alchemy.run/cloudflare-runtime@2.0.0-beta.87': e1ce20b6a14ef0d72d84c7d59173052f9036535037571887e1eb24fa4ffe4abd
   '@alchemy.run/cloudflare@2.0.0-beta.87': b026ecd2781ad1929a2510a54efa7a267b1f391f7b58c4b3b3f12f1007e9a88a
   '@tanstack/router-core@1.171.39': c0b90840139c3066541f94416c928dd3aec8535579117a1f265138f98c144f67
-  alchemy@2.0.0-beta.87: 6414f39f65771c69f2b114dfd6b741c693f5f0b059a9086873c7436bf129feb7
+  alchemy@2.0.0-beta.87: 5fe8c1ab8e25dd6d0640237b4e9fccff265ef611f0b67a70481efd5d3f3ae3f5
 
 importers:
 
@@ -58,10 +58,10 @@ importers:
     dependencies:
       '@alchemy.run/cloudflare':
         specifier: 'catalog:'
-        version: 2.0.0-beta.87(patch_hash=b026ecd2781ad1929a2510a54efa7a267b1f391f7b58c4b3b3f12f1007e9a88a)(d0a0674e60481c6f1db27d1351b33203)
+        version: 2.0.0-beta.87(patch_hash=b026ecd2781ad1929a2510a54efa7a267b1f391f7b58c4b3b3f12f1007e9a88a)(e8ccb679f068bccb40f49599eaeede9e)
       alchemy:
         specifier: 'catalog:'
-        version: 2.0.0-beta.87(patch_hash=6414f39f65771c69f2b114dfd6b741c693f5f0b059a9086873c7436bf129feb7)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(ws@8.23.1)
+        version: 2.0.0-beta.87(patch_hash=5fe8c1ab8e25dd6d0640237b4e9fccff265ef611f0b67a70481efd5d3f3ae3f5)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(ws@8.23.1)
       effect:
         specifier: 'catalog:'
         version: 4.2.0
@@ -71,7 +71,7 @@ importers:
         version: 2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)
       '@alchemy.run/test':
         specifier: 'catalog:'
-        version: 2.0.0-beta.87(@effect/vitest@4.2.0(effect@4.2.0)(vitest@5.1.1))(alchemy@2.0.0-beta.87(patch_hash=6414f39f65771c69f2b114dfd6b741c693f5f0b059a9086873c7436bf129feb7)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(ws@8.23.1))(effect@4.2.0)(vitest@5.1.1)
+        version: 2.0.0-beta.87(@effect/vitest@4.2.0(effect@4.2.0)(vitest@5.1.1))(alchemy@2.0.0-beta.87(patch_hash=5fe8c1ab8e25dd6d0640237b4e9fccff265ef611f0b67a70481efd5d3f3ae3f5)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(ws@8.23.1))(effect@4.2.0)(vitest@5.1.1)
       '@antithesishq/bombadil':
         specifier: 0.8.1
         version: 0.8.1
@@ -128,7 +128,7 @@ importers:
     dependencies:
       '@alchemy.run/cloudflare':
         specifier: 'catalog:'
-        version: 2.0.0-beta.87(patch_hash=b026ecd2781ad1929a2510a54efa7a267b1f391f7b58c4b3b3f12f1007e9a88a)(d0a0674e60481c6f1db27d1351b33203)
+        version: 2.0.0-beta.87(patch_hash=b026ecd2781ad1929a2510a54efa7a267b1f391f7b58c4b3b3f12f1007e9a88a)(e8ccb679f068bccb40f49599eaeede9e)
       '@fallow-cli/beacon':
         specifier: 0.16.0
         version: 0.16.0(oxc-coverage-instrument@0.22.0(@babel/core@7.29.16(supports-color@10.2.2)))
@@ -203,7 +203,7 @@ importers:
         version: 2.6.2
       alchemy:
         specifier: 'catalog:'
-        version: 2.0.0-beta.87(patch_hash=6414f39f65771c69f2b114dfd6b741c693f5f0b059a9086873c7436bf129feb7)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(ws@8.23.1)
+        version: 2.0.0-beta.87(patch_hash=5fe8c1ab8e25dd6d0640237b4e9fccff265ef611f0b67a70481efd5d3f3ae3f5)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(ws@8.23.1)
       effect:
         specifier: 'catalog:'
         version: 4.2.0
@@ -222,7 +222,7 @@ importers:
     dependencies:
       '@alchemy.run/cloudflare':
         specifier: 'catalog:'
-        version: 2.0.0-beta.87(patch_hash=b026ecd2781ad1929a2510a54efa7a267b1f391f7b58c4b3b3f12f1007e9a88a)(d0a0674e60481c6f1db27d1351b33203)
+        version: 2.0.0-beta.87(patch_hash=b026ecd2781ad1929a2510a54efa7a267b1f391f7b58c4b3b3f12f1007e9a88a)(e8ccb679f068bccb40f49599eaeede9e)
       '@fallow-cli/beacon':
         specifier: 0.16.0
         version: 0.16.0(oxc-coverage-instrument@0.22.0(@babel/core@7.29.16(supports-color@10.2.2)))
@@ -249,7 +249,7 @@ importers:
     dependencies:
       '@alchemy.run/cloudflare':
         specifier: 'catalog:'
-        version: 2.0.0-beta.87(patch_hash=b026ecd2781ad1929a2510a54efa7a267b1f391f7b58c4b3b3f12f1007e9a88a)(d0a0674e60481c6f1db27d1351b33203)
+        version: 2.0.0-beta.87(patch_hash=b026ecd2781ad1929a2510a54efa7a267b1f391f7b58c4b3b3f12f1007e9a88a)(e8ccb679f068bccb40f49599eaeede9e)
       '@fallow-cli/beacon':
         specifier: 0.16.0
         version: 0.16.0(oxc-coverage-instrument@0.22.0(@babel/core@7.29.16(supports-color@10.2.2)))
@@ -5945,10 +5945,10 @@ packages:
 
 snapshots:
 
-  '@alchemy.run/acme@2.0.0-beta.87(alchemy@2.0.0-beta.87(patch_hash=6414f39f65771c69f2b114dfd6b741c693f5f0b059a9086873c7436bf129feb7)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(ws@8.23.1))(effect@4.2.0)':
+  '@alchemy.run/acme@2.0.0-beta.87(alchemy@2.0.0-beta.87(patch_hash=5fe8c1ab8e25dd6d0640237b4e9fccff265ef611f0b67a70481efd5d3f3ae3f5)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(ws@8.23.1))(effect@4.2.0)':
     dependencies:
       '@distilled.cloud/acme': 1.0.0-rc.20(effect@4.2.0)
-      alchemy: 2.0.0-beta.87(patch_hash=6414f39f65771c69f2b114dfd6b741c693f5f0b059a9086873c7436bf129feb7)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(ws@8.23.1)
+      alchemy: 2.0.0-beta.87(patch_hash=5fe8c1ab8e25dd6d0640237b4e9fccff265ef611f0b67a70481efd5d3f3ae3f5)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(ws@8.23.1)
       effect: 4.2.0
 
   '@alchemy.run/cloudflare-runtime@2.0.0-beta.87(patch_hash=e1ce20b6a14ef0d72d84c7d59173052f9036535037571887e1eb24fa4ffe4abd)(@distilled.cloud/cloudflare@1.0.0-rc.20(effect@4.2.0))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(rolldown@1.2.16)(typescript@7.0.2)(yaml@2.9.1)':
@@ -5994,19 +5994,19 @@ snapshots:
       - vue-tsc
       - yaml
 
-  '@alchemy.run/cloudflare@2.0.0-beta.87(patch_hash=b026ecd2781ad1929a2510a54efa7a267b1f391f7b58c4b3b3f12f1007e9a88a)(d0a0674e60481c6f1db27d1351b33203)':
+  '@alchemy.run/cloudflare@2.0.0-beta.87(patch_hash=b026ecd2781ad1929a2510a54efa7a267b1f391f7b58c4b3b3f12f1007e9a88a)(e8ccb679f068bccb40f49599eaeede9e)':
     dependencies:
-      '@alchemy.run/acme': 2.0.0-beta.87(alchemy@2.0.0-beta.87(patch_hash=6414f39f65771c69f2b114dfd6b741c693f5f0b059a9086873c7436bf129feb7)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(ws@8.23.1))(effect@4.2.0)
+      '@alchemy.run/acme': 2.0.0-beta.87(alchemy@2.0.0-beta.87(patch_hash=5fe8c1ab8e25dd6d0640237b4e9fccff265ef611f0b67a70481efd5d3f3ae3f5)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(ws@8.23.1))(effect@4.2.0)
       '@alchemy.run/cloudflare-runtime': 2.0.0-beta.87(patch_hash=e1ce20b6a14ef0d72d84c7d59173052f9036535037571887e1eb24fa4ffe4abd)(@distilled.cloud/cloudflare@1.0.0-rc.20(effect@4.2.0))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(rolldown@1.2.16)(typescript@7.0.2)(yaml@2.9.1)
-      '@alchemy.run/docker': 2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(alchemy@2.0.0-beta.87(patch_hash=6414f39f65771c69f2b114dfd6b741c693f5f0b059a9086873c7436bf129feb7)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(ws@8.23.1))(effect@4.2.0)
-      '@alchemy.run/sql': 2.0.0-beta.87(@effect/sql-pg@4.2.0(effect@4.2.0))(alchemy@2.0.0-beta.87(patch_hash=6414f39f65771c69f2b114dfd6b741c693f5f0b059a9086873c7436bf129feb7)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(ws@8.23.1))(effect@4.2.0)
+      '@alchemy.run/docker': 2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(alchemy@2.0.0-beta.87(patch_hash=5fe8c1ab8e25dd6d0640237b4e9fccff265ef611f0b67a70481efd5d3f3ae3f5)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(ws@8.23.1))(effect@4.2.0)
+      '@alchemy.run/sql': 2.0.0-beta.87(@effect/sql-pg@4.2.0(effect@4.2.0))(alchemy@2.0.0-beta.87(patch_hash=5fe8c1ab8e25dd6d0640237b4e9fccff265ef611f0b67a70481efd5d3f3ae3f5)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(ws@8.23.1))(effect@4.2.0)
       '@distilled.cloud/aws': 1.0.0-rc.20(effect@4.2.0)
       '@distilled.cloud/aws4signer': 1.0.0-rc.20(effect@4.2.0)
       '@distilled.cloud/cloudflare': 1.0.0-rc.20(effect@4.2.0)
       '@distilled.cloud/core': 1.0.0-rc.20(effect@4.2.0)
       '@distilled.cloud/iceberg': 1.0.0-rc.20(effect@4.2.0)
       '@effect/sql-d1': 4.2.0(effect@4.2.0)
-      alchemy: 2.0.0-beta.87(patch_hash=6414f39f65771c69f2b114dfd6b741c693f5f0b059a9086873c7436bf129feb7)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(ws@8.23.1)
+      alchemy: 2.0.0-beta.87(patch_hash=5fe8c1ab8e25dd6d0640237b4e9fccff265ef611f0b67a70481efd5d3f3ae3f5)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(ws@8.23.1)
       effect: 4.2.0
       pathe: 2.0.3
       picomatch: 4.0.7
@@ -6046,9 +6046,9 @@ snapshots:
       - vue-tsc
       - yaml
 
-  '@alchemy.run/docker@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(alchemy@2.0.0-beta.87(patch_hash=6414f39f65771c69f2b114dfd6b741c693f5f0b059a9086873c7436bf129feb7)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(ws@8.23.1))(effect@4.2.0)':
+  '@alchemy.run/docker@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(alchemy@2.0.0-beta.87(patch_hash=5fe8c1ab8e25dd6d0640237b4e9fccff265ef611f0b67a70481efd5d3f3ae3f5)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(ws@8.23.1))(effect@4.2.0)':
     dependencies:
-      alchemy: 2.0.0-beta.87(patch_hash=6414f39f65771c69f2b114dfd6b741c693f5f0b059a9086873c7436bf129feb7)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(ws@8.23.1)
+      alchemy: 2.0.0-beta.87(patch_hash=5fe8c1ab8e25dd6d0640237b4e9fccff265ef611f0b67a70481efd5d3f3ae3f5)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(ws@8.23.1)
       effect: 4.2.0
       rolldown: 1.2.16
     optionalDependencies:
@@ -6107,20 +6107,20 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.3
 
-  '@alchemy.run/sql@2.0.0-beta.87(@effect/sql-pg@4.2.0(effect@4.2.0))(alchemy@2.0.0-beta.87(patch_hash=6414f39f65771c69f2b114dfd6b741c693f5f0b059a9086873c7436bf129feb7)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(ws@8.23.1))(effect@4.2.0)':
+  '@alchemy.run/sql@2.0.0-beta.87(@effect/sql-pg@4.2.0(effect@4.2.0))(alchemy@2.0.0-beta.87(patch_hash=5fe8c1ab8e25dd6d0640237b4e9fccff265ef611f0b67a70481efd5d3f3ae3f5)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(ws@8.23.1))(effect@4.2.0)':
     dependencies:
-      alchemy: 2.0.0-beta.87(patch_hash=6414f39f65771c69f2b114dfd6b741c693f5f0b059a9086873c7436bf129feb7)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(ws@8.23.1)
+      alchemy: 2.0.0-beta.87(patch_hash=5fe8c1ab8e25dd6d0640237b4e9fccff265ef611f0b67a70481efd5d3f3ae3f5)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(ws@8.23.1)
       effect: 4.2.0
     optionalDependencies:
       '@effect/sql-pg': 4.2.0(effect@4.2.0)
 
-  '@alchemy.run/test@2.0.0-beta.87(@effect/vitest@4.2.0(effect@4.2.0)(vitest@5.1.1))(alchemy@2.0.0-beta.87(patch_hash=6414f39f65771c69f2b114dfd6b741c693f5f0b059a9086873c7436bf129feb7)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(ws@8.23.1))(effect@4.2.0)(vitest@5.1.1)':
+  '@alchemy.run/test@2.0.0-beta.87(@effect/vitest@4.2.0(effect@4.2.0)(vitest@5.1.1))(alchemy@2.0.0-beta.87(patch_hash=5fe8c1ab8e25dd6d0640237b4e9fccff265ef611f0b67a70481efd5d3f3ae3f5)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(ws@8.23.1))(effect@4.2.0)(vitest@5.1.1)':
     dependencies:
       '@effect/platform-bun': 4.2.0(effect@4.2.0)
       effect: 4.2.0
     optionalDependencies:
       '@effect/vitest': 4.2.0(effect@4.2.0)(vitest@5.1.1)
-      alchemy: 2.0.0-beta.87(patch_hash=6414f39f65771c69f2b114dfd6b741c693f5f0b059a9086873c7436bf129feb7)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(ws@8.23.1)
+      alchemy: 2.0.0-beta.87(patch_hash=5fe8c1ab8e25dd6d0640237b4e9fccff265ef611f0b67a70481efd5d3f3ae3f5)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(ws@8.23.1)
       vitest: 5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1(vitest@5.1.1))(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)
     transitivePeerDependencies:
       - bufferutil
@@ -8648,7 +8648,7 @@ snapshots:
       json-schema-traverse: 1.0.0
       require-from-string: 2.0.2
 
-  alchemy@2.0.0-beta.87(patch_hash=6414f39f65771c69f2b114dfd6b741c693f5f0b059a9086873c7436bf129feb7)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(ws@8.23.1):
+  alchemy@2.0.0-beta.87(patch_hash=5fe8c1ab8e25dd6d0640237b4e9fccff265ef611f0b67a70481efd5d3f3ae3f5)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.27)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(ws@8.23.1):
     dependencies:
       '@alchemy.run/node-utils': 2.0.0-beta.87
       '@alchemy.run/sigil': 0.1.0-alpha.4(@types/react@19.3.3)
