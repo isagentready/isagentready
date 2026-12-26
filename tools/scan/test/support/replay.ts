@@ -25,6 +25,7 @@ import * as Order from "effect/Order";
 import * as Path from "effect/Path";
 import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
+import * as Str from "effect/String";
 
 type JsonObject = Readonly<Record<string, JsonValue>>;
 
@@ -37,18 +38,23 @@ interface ReplaySession {
   readonly nondeterminism: NondeterminismShape;
 }
 
+const keysOf = (value: { readonly [key: string]: JsonValue }): ReadonlyArray<string> =>
+  Rec.keys(value);
+
 const canonicalJson = (value: JsonValue): string => {
   if (isJsonArray(value)) {
     return `[${Arr.join(Arr.map(value, canonicalJson), ",")}]`;
   }
   if (isJsonObject(value)) {
-    const keys = Arr.sort(Rec.keys(value), Order.String);
+    const keys = Arr.sort(keysOf(value), Order.String);
     return `{${Arr.join(
-      Arr.map(keys, (key) => `${JSON.stringify(key)}:${canonicalJson(value[key] ?? null)}`),
+      Arr.map(keys, (key) => `${canonicalJson(key)}:${canonicalJson(value[key] ?? null)}`),
       ",",
     )}}`;
   }
-  return JSON.stringify(value);
+  return typeof value === "string"
+    ? `"${Str.replace(Str.replace(value, /\\/g, "\\\\"), /"/g, '\\"')}"`
+    : String(value);
 };
 
 const objectOf = (text: string): JsonObject | undefined => {

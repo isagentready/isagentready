@@ -450,25 +450,37 @@ describe("the stored crawl between steps", () => {
     ),
   );
 
-  it.effect("keeps an allow rule of robots.txt between two steps", () =>
-    Effect.gen(function* () {
-      const { runId } = yield* purchase();
-      yield* claimAuditRun(runId, 1, 0);
-      yield* stepsToEnd(runId);
-      const pages = yield* (yield* SiteAudits).crawlPages(runId, 0);
-      expect(pages).toMatchObject([
-        { url: "https://example.com/", status: "completed" },
-        { url: "https://example.com/one", status: "blocked" },
-      ]);
-    }).pipe(
-      Effect.provide(
-        layerWith({
-          "https://example.com/": html('<a href="/one">one</a>'),
-          "https://example.com/one": html("<p>one</p>"),
-          "https://example.com/robots.txt": text("User-agent: *\nDisallow: /\nAllow: /$"),
-        }),
+  it.effect(
+    "keeps an allow rule of robots.txt between two steps without calling nextPage on blocked URLs",
+    () =>
+      Effect.gen(function* () {
+        const { runId } = yield* purchase();
+        yield* claimAuditRun(runId, 1, 0);
+        const engine = yield* AuditEngine;
+        const calledUrls: Array<string> = [];
+        const tracking = AuditEngine.of({
+          prepare: engine.prepare,
+          nextPage: (input) => {
+            calledUrls.push(input.crawl.queue[0] ?? "");
+            return engine.nextPage(input);
+          },
+        });
+        yield* stepsToEnd(runId).pipe(Effect.provideService(AuditEngine, tracking));
+        const pages = yield* (yield* SiteAudits).crawlPages(runId, 0);
+        expect(pages).toMatchObject([
+          { url: "https://example.com/", status: "completed" },
+          { url: "https://example.com/one", status: "blocked" },
+        ]);
+        expect(calledUrls).toEqual(["https://example.com/"]);
+      }).pipe(
+        Effect.provide(
+          layerWith({
+            "https://example.com/": html('<a href="/one">one</a>'),
+            "https://example.com/one": html("<p>one</p>"),
+            "https://example.com/robots.txt": text("User-agent: *\nDisallow: /\nAllow: /$"),
+          }),
+        ),
       ),
-    ),
   );
 
   it.effect("stores a page that the engine marks as the last one", () =>

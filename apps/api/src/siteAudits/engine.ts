@@ -22,7 +22,9 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import type { RunnerError } from "../scans/errors.ts";
+import { AttemptReplaced, type AuditRunnerError } from "./host.ts";
+
+export { AttemptReplaced, type AuditRunnerError };
 
 /**
  * One attempt of a run. The attempts of a run share its slot and its
@@ -43,14 +45,6 @@ export interface AuditStepRequest extends AuditAttempt {
   /** The least time between the starts of two steps of the run. */
   readonly minIntervalMs: number;
 }
-
-/** A later attempt of the run uses the container. The host refuses the step of the earlier one. */
-export class AttemptReplaced extends Schema.TaggedError<AttemptReplaced>()(
-  "@isagentready/api/AttemptReplaced",
-  {},
-) {}
-
-export type AuditRunnerError = RunnerError | AttemptReplaced;
 
 /** The host of the audit runner of each run. */
 export class AuditRunnerGateway extends Context.Service<

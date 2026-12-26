@@ -12,6 +12,7 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
@@ -42,7 +43,8 @@ import {
   reportWorkflowLive,
 } from "./RenderServices.ts";
 import { bindMonitoring, monitoringLayers } from "./MonitoringServices.ts";
-import { MonitoringSiteClockLive, monitoringPagesRuntime } from "./MonitoringPagesRuntime.ts";
+import { monitoringPagesRuntime } from "./MonitoringPagesRuntime.ts";
+import { MonitoringSiteClockLive } from "./MonitoringSiteClock.ts";
 import { benchmarksOutcomesRuntime } from "./BenchmarksOutcomesRuntime.ts";
 import { LeadMailOutbox, LeadMailOutboxLive, reportMailerLayer } from "./LeadMailOutbox.ts";
 import { leadMailWorkflowLive } from "./LeadMailServices.ts";
@@ -218,6 +220,7 @@ const workerServices = (
     Layer.provideMerge(Cloudflare.R2.ReadWriteBucketBinding),
     Layer.provideMerge(MonitoringSiteClockLive),
     Layer.provideMerge(Cloudflare.Queues.WriteQueueBinding),
+    Layer.provideMerge(Logger.layer([Logger.consoleJson])),
   );
 
 /** The answer of the router to an unknown path outside `/api`. */
@@ -297,10 +300,6 @@ export const apiRuntime = Effect.gen(function* () {
             ).pipe(Effect.catchDefect(() => Effect.void));
       });
     const recordCoverage = scheduleCoverage((active, context) => active.recordRequest(context));
-    const flushCoverage = scheduleCoverage((active, context) => {
-      // `flush` gives its own work to `waitUntil`, so the returned promise is not needed.
-      void active.flush(context);
-    });
     const services = Layer.merge(
       apiServicesLayer(bindings, yield* bindScanWorkflow),
       reportMailerLayer(yield* LeadMailOutbox),
@@ -406,7 +405,7 @@ export const apiRuntime = Effect.gen(function* () {
           ),
         ),
         Effect.andThen(pageScansEnabled ? pageCleanup : Effect.void),
-        Effect.ensuring(flushCoverage),
+        Effect.ensuring(recordCoverage),
       ),
     );
 
@@ -419,7 +418,7 @@ export const apiRuntime = Effect.gen(function* () {
             Effect.annotateLogs({ ...causeLogFields(cause) }),
           ),
         ),
-        Effect.ensuring(flushCoverage),
+        Effect.ensuring(recordCoverage),
       ),
     );
 
@@ -433,7 +432,7 @@ export const apiRuntime = Effect.gen(function* () {
             Effect.annotateLogs({ ...causeLogFields(cause) }),
           ),
         ),
-        Effect.ensuring(flushCoverage),
+        Effect.ensuring(recordCoverage),
       ),
     );
 

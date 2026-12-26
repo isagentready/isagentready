@@ -196,7 +196,9 @@ const recheck = ({
     }
     yield* send([
       ...deliveryMessages(result),
-      ...(result.kind === "checked" &&
+      // Scheduled alarms (`ifDue`) already retry on RECHECK_INTERVAL_MS; skip 60s burst retries.
+      ...(!ifDue &&
+      result.kind === "checked" &&
       result.outcome.kind === "operational" &&
       attempt < RECHECK_ATTEMPTS
         ? [after({ _tag: "Recheck", siteId, attempt: attempt + 1 }, SHORT_RETRY_SECONDS)]
