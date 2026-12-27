@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@alchemy.run/cloudflare": "catalog:",
-    "@fallow-cli/beacon": "0.16.0",
+    "@fallow-cli/beacon": "0.18.0",
     "@isagentready/benchmarks": "workspace:*",
     "@isagentready/db": "workspace:*",
     "@isagentready/discoverability": "workspace:*",
@@ -37,7 +37,7 @@
     "@resvg/resvg-wasm": "2.6.2",
     "alchemy": "catalog:",
     "effect": "catalog:",
-    "oxc-coverage-instrument": "0.22.0"
+    "oxc-coverage-instrument": "0.23.0"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

@@ -31,7 +31,7 @@ loglevel: warn
 # These versions are younger than the minimum release age of pnpm.
 # - effect 4.2.0 and its packages: the migration plan pins Effect 4.2.0, and
 #   the Effect packages release together.
-# - fallow 4.0.1: the workspace uses the v4 boundary coverage and file-length gates of this release.
+# - fallow 4.1.0: the workspace uses the v4 boundary coverage and file-length gates of this release.
 # - storybook 11.0.0 and its packages: the design system uses the current Storybook.
 minimumReleaseAgeExclude:
   - "@effect/platform-bun@4.2.0"
@@ -41,20 +41,21 @@ minimumReleaseAgeExclude:
   - "@effect/sql-pg@4.2.0"
   - "@effect/vitest@4.2.0"
   - effect@4.2.0
-  - "@fallow-cli/darwin-arm64@4.0.1"
-  - "@fallow-cli/darwin-x64@4.0.1"
-  - "@fallow-cli/linux-arm64-gnu@4.0.1"
-  - "@fallow-cli/linux-arm64-musl@4.0.1"
-  - "@fallow-cli/linux-x64-gnu@4.0.1"
-  - "@fallow-cli/linux-x64-musl@4.0.1"
-  - "@fallow-cli/win32-arm64-msvc@4.0.1"
-  - "@fallow-cli/win32-x64-msvc@4.0.1"
-  - fallow@4.0.1
+  - "@fallow-cli/darwin-arm64@4.1.0"
+  - "@fallow-cli/darwin-x64@4.1.0"
+  - "@fallow-cli/linux-arm64-gnu@4.1.0"
+  - "@fallow-cli/linux-arm64-musl@4.1.0"
+  - "@fallow-cli/linux-x64-gnu@4.1.0"
+  - "@fallow-cli/linux-x64-musl@4.1.0"
+  - "@fallow-cli/win32-arm64-msvc@4.1.0"
+  - "@fallow-cli/win32-x64-msvc@4.1.0"
+  - fallow@4.1.0
   - "@storybook/builder-vite@11.0.0"
   - "@storybook/react-vite@11.0.0"
   - "@storybook/react@11.0.0"
   - storybook@11.0.0
-  - "@fallow-cli/beacon@0.16.0"
+  - "@fallow-cli/beacon@0.18.0"
+  - "oxc-coverage-instrument@0.23.0"
 
 # Alchemy depends on @effect/sql-d1 ^4.1.4. The override keeps it in step with effect.
 overrides:
