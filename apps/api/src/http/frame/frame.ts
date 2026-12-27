@@ -24,6 +24,7 @@ import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import { PageScansEnabled } from "../../scans/kind.ts";
+import { captureApiRequestError } from "../../config/apiCoverage.ts";
 import { linkHeader } from "../../discovery/agentResources.ts";
 import { baseUrlOf, siteForHost } from "../../discovery/sites.ts";
 import { ParsedBody, parseBody } from "./body.ts";
@@ -105,11 +106,15 @@ const route = <E, R>(
       ),
     ),
     Effect.catchDefect((defect) =>
-      Effect.as(
-        Effect.logError("Request failed").pipe(
-          Effect.annotateLogs({ ...defectLogFields(defect), path: redactPath(path) }),
+      Effect.sync(() => {
+        captureApiRequestError(defect, request.method, path);
+      }).pipe(
+        Effect.andThen(
+          Effect.logError("Request failed").pipe(
+            Effect.annotateLogs({ ...defectLogFields(defect), path: redactPath(path) }),
+          ),
         ),
-        internalError(request),
+        Effect.as(internalError(request)),
       ),
     ),
   );

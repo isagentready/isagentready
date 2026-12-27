@@ -1,7 +1,7 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { SCAN_RUNNER_SLOTS } from "@isagentready/scan-runner";
 import { AUDIT_RUNNER_MAX_INSTANCES } from "@isagentready/scan-runner/audit";
-import type { CloudflareBeacon, CloudflareExecutionContext } from "@fallow-cli/beacon/cloudflare";
+import type { CloudflareExecutionContext } from "@fallow-cli/beacon/cloudflare";
 import { RuntimeContext } from "alchemy/RuntimeContext";
 import * as Config from "effect/Config";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -84,7 +84,7 @@ import {
 import { siteAuditTestConfig, testRoutesConfig } from "./config/testLane.ts";
 import { ToolQuotaLimits } from "./tools/quota.ts";
 import { searchIndexing } from "./config/indexing.ts";
-import { apiCoverageBeacon, readApiCoverageSettings } from "./config/apiCoverage.ts";
+import { apiCoverageBeacon, apiRouteUsage, readApiCoverageSettings } from "./config/apiCoverage.ts";
 import {
   FallowCoverageRelay,
   FallowCoverageRelayLive,
@@ -281,16 +281,14 @@ export const apiRuntime = Effect.gen(function* () {
     // Binds the relay namespace. The beacon uses its native binding (`FallowCoverageRelay.ts`).
     yield* FallowCoverageRelay;
     const beacon = apiCoverageBeacon(coverageSettings, yield* relayNamespace);
-    /** Runs one beacon call and gives its network work to `waitUntil`. */
-    const scheduleCoverage = (
-      drive: (active: CloudflareBeacon, context: CloudflareExecutionContext) => void,
+    const routes = apiRouteUsage(coverageSettings);
+    /** Runs one beacon or route call and gives its network work to `waitUntil`. */
+    const scheduleWaitUntil = (
+      drive: (context: CloudflareExecutionContext) => void,
     ): Effect.Effect<void, never, RuntimeContext> =>
       Effect.suspend(() => {
-        if (beacon === null) {
-          return Effect.void;
-        }
         const pending: Array<Promise<unknown>> = [];
-        drive(beacon, {
+        drive({
           waitUntil: (promise) => {
             pending.push(promise);
           },
@@ -305,7 +303,16 @@ export const apiRuntime = Effect.gen(function* () {
               ),
             ).pipe(Effect.catchDefect(() => Effect.void));
       });
-    const recordCoverage = scheduleCoverage((active, context) => active.recordRequest(context));
+    const recordCoverage =
+      beacon === null ? Effect.void : scheduleWaitUntil((context) => beacon.recordRequest(context));
+    const recordRoute = (
+      method: string,
+      path: string,
+      status: number,
+    ): Effect.Effect<void, never, RuntimeContext> =>
+      routes === null
+        ? Effect.void
+        : scheduleWaitUntil((context) => routes.record(method, path, status, context));
     const services = Layer.merge(
       apiServicesLayer(bindings, yield* bindScanWorkflow),
       reportMailerLayer(yield* LeadMailOutbox),
@@ -507,20 +514,23 @@ export const apiRuntime = Effect.gen(function* () {
             onNone: () => request.url,
             onSome: (url) => url.pathname,
           });
-          if (path === WEBHOOK_PATH) {
-            return Effect.map(webhook, indexed);
-          }
-          return internalAllowed(
-            routePath(path),
-            request.headers[INTERNAL_SECRET_HEADER],
-            internalSecret,
-          )
-            ? frame(httpApp).pipe(
-                Effect.provide(requestServices),
-                Effect.provideService(RequestLimits, limits),
-                Effect.map(indexed),
-              )
-            : Effect.succeed(indexed(INTERNAL_NOT_FOUND));
+          const response =
+            path === WEBHOOK_PATH
+              ? Effect.map(webhook, indexed)
+              : internalAllowed(
+                    routePath(path),
+                    request.headers[INTERNAL_SECRET_HEADER],
+                    internalSecret,
+                  )
+                ? frame(httpApp).pipe(
+                    Effect.provide(requestServices),
+                    Effect.provideService(RequestLimits, limits),
+                    Effect.map(indexed),
+                  )
+                : Effect.succeed(indexed(INTERNAL_NOT_FOUND));
+          return Effect.tap(response, (answered) =>
+            recordRoute(request.method, path, answered.status),
+          );
         }).pipe(Effect.ensuring(recordCoverage)),
       ),
     };

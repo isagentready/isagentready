@@ -6,14 +6,19 @@ import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
+import { gunzipSync } from "node:zlib";
 import { vi } from "vite-plus/test";
 import {
   apiCoverageBeacon,
   apiCoverageConfig,
   apiCoverageSettings,
+  apiRouteUsage,
+  captureApiRequestError,
   FALLOW_PROJECT_ID,
   gatedCoverageRelay,
   hasValidCoverageEnv,
+  normalizeApiRoutePattern,
+  sanitizeApiErrorGroup,
 } from "../src/config/apiCoverage.ts";
 import { workerCoverageBuild } from "../src/config/workerCoverage.ts";
 
@@ -43,6 +48,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(globalThis, "__coverage__");
+  Reflect.deleteProperty(globalThis, "__fallow_wall_time__");
 });
 
 describe("workerCoverageBuild", () => {
@@ -389,6 +395,121 @@ describe("gatedCoverageRelay", () => {
       // Without the gate, the relay sends the stored batch at this time.
       yield* Effect.promise(() => relay.alarm());
       expect(sent.length).toBe(2);
+    }),
+  );
+});
+
+describe("API Worker error capture, wall time, and route usage", () => {
+  it("sanitizes free-text error messages while keeping the error type and normalized route", () => {
+    const sanitized = sanitizeApiErrorGroup({
+      fingerprint: "fp-api-1",
+      type: "Error",
+      message: "Token secret123 failed for user@example.com on https://target.example/?q=1",
+      count: 1,
+      firstSeenAt: "2026-12-27T18:00:00.000Z",
+      lastSeenAt: "2026-12-27T18:00:00.000Z",
+      handled: false,
+      source: "framework",
+      route: "POST /api/v1/scans",
+      stack: [{ url: "apps/api/src/http/routes.ts", line: 42, column: 4 }],
+    });
+    expect(sanitized.message).toBe("Error");
+    expect(sanitized.route).toBe("POST /api/v1/scans");
+  });
+
+  it.live("sends sanitized request errors to ingest when captureApiRequestError is called", () =>
+    Effect.gen(function* () {
+      const ingestRequests: Array<{ readonly url: string; readonly body: string }> = [];
+      vi.stubGlobal("fetch", (input: string, init?: RequestInit): Promise<Response> => {
+        const raw =
+          typeof init?.body === "string"
+            ? Buffer.from(init.body)
+            : Buffer.from(init?.body instanceof Uint8Array ? init.body : []);
+        const gzip = new Headers(init?.headers).get("content-encoding") === "gzip";
+        const body = (gzip ? gunzipSync(raw) : raw).toString();
+        ingestRequests.push({ url: String(input), body });
+        return Promise.resolve(new Response(null, { status: 202 }));
+      });
+      installCounters({ "apps/api/src/sample.ts": 1 });
+      const { relay } = recordingRelay();
+      const beacon = apiCoverageBeacon(onSettings, relay);
+      expect(beacon).not.toBeNull();
+      captureApiRequestError(
+        new TypeError("Leaked email@example.com on https://private.example/secret"),
+        "GET",
+        "/api/v1/scans/019abc123",
+      );
+      yield* drive((context) => beacon?.flush(context));
+      beacon?.stop();
+      expect(ingestRequests.length).toBeGreaterThan(0);
+      const body = ingestRequests[0]?.body ?? "";
+      expect(body).toContain('"type":"TypeError"');
+      expect(body).toContain('"message":"TypeError"');
+      expect(body).toContain('"route":"GET /api/v1/scans/:id"');
+      expect(body).not.toContain("email@example.com");
+      expect(body).not.toContain("private.example");
+      expect(body).not.toContain("019abc123");
+    }),
+  );
+
+  it("normalizes known API routes without leaking domains, scan IDs, or tokens and drops unknown paths", () => {
+    expect(normalizeApiRoutePattern("/api/v1/scans")).toBe("/api/v1/scans");
+    expect(normalizeApiRoutePattern("/api/v1/scans/019abcdef")).toBe("/api/v1/scans/:id");
+    expect(normalizeApiRoutePattern("/api/v1/scans/019abcdef/progress")).toBe(
+      "/api/v1/scans/:id/progress",
+    );
+    expect(normalizeApiRoutePattern("/api/v1/sites/private.example.com")).toBe(
+      "/api/v1/sites/:domain",
+    );
+    expect(normalizeApiRoutePattern("/badge/private.example.com.svg")).toBe("/badge/:domain");
+    expect(normalizeApiRoutePattern("/mcp")).toBe("/mcp");
+    expect(normalizeApiRoutePattern("/health/detailed")).toBe("/health/detailed");
+    expect(normalizeApiRoutePattern("/.well-known/agent-card.json")).toBe(
+      "/.well-known/agent-card.json",
+    );
+    expect(normalizeApiRoutePattern("/api/v1/unknown-random-probe/secret.com")).toBeNull();
+    expect(normalizeApiRoutePattern("/wp-login.php")).toBeNull();
+  });
+
+  it.live("tracks route counts and 5xx serverErrors and flushes on throttle without timers", () =>
+    Effect.gen(function* () {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(1_800_000_000_000);
+      const sent: Array<{ readonly url: string; readonly body: string }> = [];
+      vi.stubGlobal("fetch", (input: string, init?: RequestInit): Promise<Response> => {
+        const body = typeof init?.body === "string" ? init.body : "";
+        sent.push({ url: String(input), body });
+        return Promise.resolve(new Response(null, { status: 202 }));
+      });
+      const routes = apiRouteUsage(onSettings);
+      expect(routes).not.toBeNull();
+      yield* drive((context) => {
+        routes?.record("GET", "/api/v1/scans/019abcdef", 200, context);
+        routes?.record("GET", "/api/v1/scans/019xyz", 500, context);
+        routes?.record("GET", "/wp-login.php", 404, context);
+      });
+      expect(sent.length).toBe(1);
+      const firstBody = sent[0]?.body ?? "";
+      expect(firstBody).toContain('"routeUsage"');
+      expect(firstBody).toContain('"/api/v1/scans/:id"');
+      expect(firstBody).toContain('"serverErrors":1');
+      expect(firstBody).not.toContain("019abcdef");
+      expect(firstBody).not.toContain("wp-login.php");
+
+      // Within 30s throttle window, no second flush is scheduled yet.
+      vi.setSystemTime(1_800_000_010_000);
+      yield* drive((context) => {
+        routes?.record("POST", "/api/v1/scans", 202, context);
+      });
+      expect(sent.length).toBe(1);
+
+      // After 30s, the next request flushes the buffered route counts.
+      vi.setSystemTime(1_800_000_031_000);
+      yield* drive((context) => {
+        routes?.record("POST", "/api/v1/scans", 202, context);
+      });
+      expect(sent.length).toBe(2);
+      routes?.stop();
     }),
   );
 });

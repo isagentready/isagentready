@@ -15,6 +15,8 @@ import {
   resolveFallowProjectId,
   sourceMapsArgs,
   sourceMapsFailure,
+  staticFindingsArgs,
+  staticFindingsFailure,
   waitCommand,
 } from "../src/plan.ts";
 
@@ -283,6 +285,26 @@ describe("sourceMapsArgs and sourceMapsFailure", () => {
   it("maps documented exit codes on client source-map upload failure", () => {
     expect(
       sourceMapsFailure(
+        SHA,
+        new DeployError({ message: "fallow coverage ended with exit code 12.", exitCode: 12 }),
+      ).message,
+    ).toContain("ended with exit code 12 (authentication rejected).");
+  });
+});
+
+describe("staticFindingsArgs and staticFindingsFailure", () => {
+  it("builds upload-static-findings arguments for the deployed SHA", () => {
+    expect(staticFindingsArgs("owner/repo", SHA)).toEqual([
+      "coverage",
+      "upload-static-findings",
+      `--project-id=owner/repo`,
+      `--git-sha=${SHA}`,
+    ]);
+  });
+
+  it("maps documented exit codes on static-findings upload failure", () => {
+    expect(
+      staticFindingsFailure(
         SHA,
         new DeployError({ message: "fallow coverage ended with exit code 12.", exitCode: 12 }),
       ).message,

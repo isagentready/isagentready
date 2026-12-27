@@ -9,12 +9,19 @@
  *   Cloud at most once per 30 seconds (or slower when ingest sets a longer pace), so the ingest
  *   rate does not grow with the number of isolates.
  */
+import type { BeaconConfig } from "@fallow-cli/beacon";
 import {
   type CloudflareBeacon,
+  type CloudflareExecutionContext,
   type CloudflareRelayNamespace,
   createCloudflareBeacon,
 } from "@fallow-cli/beacon/cloudflare";
+import { captureRequestError, stopErrorCapture, withErrorCapture } from "@fallow-cli/beacon/errors";
+import { withErrorBreakdown } from "@fallow-cli/beacon/errors-breakdown";
+import { createRouteUsage, type RouteUsage } from "@fallow-cli/beacon/routes";
+import { withWallTime } from "@fallow-cli/beacon/wall-time";
 import * as Arr from "effect/Array";
+import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -138,34 +145,199 @@ export const readApiCoverageSettings: Effect.Effect<
   return yield* apiCoverageConfig;
 });
 
+type ErrorGroupPayload = NonNullable<ReturnType<NonNullable<BeaconConfig["beforeSendError"]>>>;
+
+const STATIC_API_ROUTES: ReadonlySet<string> = new Set([
+  "/api/v1/scans",
+  "/api/v1/page-scans",
+  "/api/v1/rankings",
+  "/api/v1/compare",
+  "/api/v1/health",
+  "/api/v1/audits",
+  "/api/v1/benchmarks",
+  "/health",
+  "/health/detailed",
+  "/mcp",
+  "/mcp/server-card",
+  "/a2a",
+  "/agents.md",
+  "/auth.md",
+  "/.well-known/agent-card.json",
+  "/.well-known/agent.json",
+  "/.well-known/api-catalog",
+  "/.well-known/mcp/server-card.json",
+  "/.well-known/oauth-protected-resource",
+  "/.well-known/openid-configuration",
+]);
+
+const DYNAMIC_API_ROUTES: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^\/api\/v1\/scans\/[^/]+\/progress$/, "/api/v1/scans/:id/progress"],
+  [/^\/api\/v1\/scans\/[^/]+\/export$/, "/api/v1/scans/:id/export"],
+  [/^\/api\/v1\/scans\/[^/]+$/, "/api/v1/scans/:id"],
+  [/^\/api\/v1\/page-scans\/[^/]+$/, "/api/v1/page-scans/:id"],
+  [/^\/api\/v1\/sites\/[^/]+\/badge$/, "/api/v1/sites/:domain/badge"],
+  [/^\/api\/v1\/sites\/[^/]+$/, "/api/v1/sites/:domain"],
+  [/^\/api\/v1\/audits\/[^/]+\/report$/, "/api/v1/audits/:id/report"],
+  [/^\/api\/v1\/audits\/[^/]+$/, "/api/v1/audits/:id"],
+  [/^\/api\/v1\/reports\/[^/]+$/, "/api/v1/reports/:id"],
+  [/^\/badge\/[^/]+$/, "/badge/:domain"],
+  [/^\/favicon\/[^/]+$/, "/favicon/:domain"],
+  [/^\/a2a\/[^/]+$/, "/a2a/:action"],
+];
+
+/**
+ * Normalizes a request pathname into a low-cardinality route pattern without domains, scan IDs,
+ * or tokens. Unknown paths return null so probe traffic never pollutes route analytics.
+ */
+export const normalizeApiRoutePattern = (rawPath: string): string | null => {
+  const withoutQuery = Str.split(rawPath, "?")[0] ?? rawPath;
+  const trimmed = withoutQuery.length > 1 ? Str.replace(/\/+$/u, "")(withoutQuery) : withoutQuery;
+  const lower = Str.toLowerCase(trimmed);
+  if (STATIC_API_ROUTES.has(lower)) {
+    return lower;
+  }
+  const matched = Arr.findFirst(DYNAMIC_API_ROUTES, ([pattern]) => pattern.test(lower));
+  return Option.match(matched, {
+    onNone: () => null,
+    onSome: ([, template]) => template,
+  });
+};
+
+/**
+ * Strips free-text error messages from API Worker error groups so tokens, e-mail addresses,
+ * query strings, and scanned domains never leave the Worker.
+ */
+export const sanitizeApiErrorGroup = (group: ErrorGroupPayload): ErrorGroupPayload => ({
+  ...group,
+  message: group.type,
+});
+
+/** Records an unhandled request defect under its HTTP method and normalized route pattern. */
+export const captureApiRequestError = (defect: unknown, method: string, path: string): void => {
+  const pattern = normalizeApiRoutePattern(path);
+  captureRequestError(defect, pattern === null ? undefined : { route: `${method} ${pattern}` });
+};
+
+const ISOLATE_FLUSH_INTERVAL_MS = 30_000;
+
 /**
  * The isolate beacon of the API Worker, or null when coverage is off. Without a relay binding
- * the Worker sends nothing: no isolate sends to ingest directly.
+ * the Worker sends nothing: no isolate sends coverage to ingest directly. Error groups travel
+ * directly to ingest as required by `@fallow-cli/beacon/cloudflare`.
  */
 export const apiCoverageBeacon = (
   settings: ApiCoverageSettings | null,
   relay: CloudflareRelayNamespace | null,
-): CloudflareBeacon | null =>
-  settings === null || relay === null
-    ? null
-    : createCloudflareBeacon({
+): CloudflareBeacon | null => {
+  if (settings === null || relay === null) {
+    return null;
+  }
+  const onRuntimeMismatch: NonNullable<BeaconConfig["onRuntimeMismatch"]> = (detail) => {
+    // Cloudflare Workers lack process.on and window.addEventListener; captureRequestError still works.
+    if (detail.reason === "error-capture-unavailable") {
+      return;
+    }
+    Effect.runSync(Effect.logError(`Fallow Cloud coverage is off in api-worker: ${detail.reason}`));
+  };
+  const enhanced = withWallTime(
+    withErrorCapture(
+      withErrorBreakdown({
         apiKey: settings.ingestKey,
         commitSha: settings.commitSha,
         projectId: settings.projectId,
         endpoint: settings.endpoint,
         coverageOrigin: "production",
         runtimeSurface: "api-worker",
-        relay,
-        // One push in each interval for each isolate, matching the 30-second minimum relay interval.
-        minFlushIntervalMs: 30_000,
-        neverCalledPaths: FETCH_ONLY_PATHS,
-        // Workers Logs keep this line. It names the reason, never the key.
-        onRuntimeMismatch: (detail) => {
-          Effect.runSync(
-            Effect.logError(`Fallow Cloud coverage is off in api-worker: ${detail.reason}`),
-          );
-        },
-      });
+        beforeSendError: sanitizeApiErrorGroup,
+        onRuntimeMismatch,
+      }),
+    ),
+  );
+  const beacon = createCloudflareBeacon({
+    apiKey: settings.ingestKey,
+    commitSha: settings.commitSha,
+    projectId: settings.projectId,
+    endpoint: settings.endpoint,
+    coverageOrigin: "production",
+    runtimeSurface: "api-worker",
+    relay,
+    // One push in each interval for each isolate, matching the 30-second minimum relay interval.
+    minFlushIntervalMs: ISOLATE_FLUSH_INTERVAL_MS,
+    neverCalledPaths: FETCH_ONLY_PATHS,
+    ...(enhanced.errorSource === undefined ? {} : { errorSource: enhanced.errorSource }),
+    ...(enhanced.hasPendingErrors === undefined
+      ? {}
+      : { hasPendingErrors: enhanced.hasPendingErrors }),
+    ...(enhanced.wallTimeSource === undefined ? {} : { wallTimeSource: enhanced.wallTimeSource }),
+    onRuntimeMismatch,
+  });
+  return {
+    recordRequest: (context) => beacon.recordRequest(context),
+    flush: (context) => beacon.flush(context),
+    stop: () => {
+      stopErrorCapture(enhanced);
+      beacon.stop();
+    },
+  };
+};
+
+/** Isolate-scoped route traffic and 5xx counter for the API Worker. */
+type ApiRouteTracker = {
+  readonly record: (
+    method: string,
+    path: string,
+    status: number,
+    context: CloudflareExecutionContext,
+  ) => void;
+  readonly stop: () => void;
+};
+
+/**
+ * Tracks normalized API Worker route counts and 5xx responses without background timers, flushing
+ * inside `ctx.waitUntil` at most once per 30 seconds per isolate.
+ */
+export const apiRouteUsage = (settings: ApiCoverageSettings | null): ApiRouteTracker | null => {
+  if (settings === null) {
+    return null;
+  }
+  const usage: RouteUsage = createRouteUsage({
+    apiKey: settings.ingestKey,
+    commitSha: settings.commitSha,
+    projectId: settings.projectId,
+    endpoint: settings.endpoint,
+    coverageOrigin: "production",
+    runtimeSurface: "api-worker",
+    flushIntervalMs: 0,
+    onRuntimeMismatch: (detail) => {
+      Effect.runSync(
+        Effect.logError(`Fallow Cloud route usage is off in api-worker: ${detail.reason}`),
+      );
+    },
+  });
+  usage.start();
+  let lastFlushAt: number | null = null;
+  return {
+    record: (method, path, status, context) => {
+      const pattern = normalizeApiRoutePattern(path);
+      if (pattern === null) {
+        return;
+      }
+      usage.trackRoute(pattern, method, status);
+      const now = Effect.runSync(Clock.currentTimeMillis);
+      if (lastFlushAt === null || now - lastFlushAt >= ISOLATE_FLUSH_INTERVAL_MS) {
+        lastFlushAt = now;
+        context.waitUntil(
+          Promise.resolve()
+            .then(() => usage.flush())
+            .catch(() => undefined),
+        );
+      }
+    },
+    stop: () => {
+      usage.stop();
+    },
+  };
+};
 
 /** The two entry points of the relay object of `@fallow-cli/beacon/cloudflare-relay`. */
 type CoverageRelayHandlers = {

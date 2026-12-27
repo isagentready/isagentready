@@ -138,6 +138,7 @@ let coverageControllerKey: string | null = null;
 let coverageLoadId = 0;
 let sessionCoverageSampled: boolean | null = null;
 let hadUnconsentedState = false;
+let pendingCoverageRoute: string | null = null;
 
 export const isPrivateTokenPath = (pathname: string): boolean =>
   isLeadPath(pathname) || isMonitoringTokenPath(pathname);
@@ -156,6 +157,7 @@ const syncBrowserCoverage = (): void => {
   const config = activeCoverageConfig;
   if (!isCoverageCurrentlyPermitted() || config === null) {
     hadUnconsentedState = true;
+    pendingCoverageRoute = null;
     coverageLoadId += 1;
     coverageController?.setEnabled(false);
     return;
@@ -190,8 +192,26 @@ const syncBrowserCoverage = (): void => {
       });
       coverageControllerKey = key;
       coverageController.setEnabled(true);
+      if (pendingCoverageRoute !== null) {
+        coverageController.trackRoute(pendingCoverageRoute);
+        pendingCoverageRoute = null;
+      }
     })
     .catch(() => undefined);
+};
+
+const recordBrowserCoverageRoute = (
+  effectiveCoverage: BrowserCoverageConfig | null,
+  pagePath: string | null,
+): void => {
+  if (effectiveCoverage === null || pagePath === null) {
+    return;
+  }
+  if (coverageController !== null) {
+    coverageController.trackRoute(pagePath);
+    return;
+  }
+  pendingCoverageRoute = pagePath;
 };
 
 /** The bridge of the analytics client. The first call installs the consent controls. */
@@ -273,6 +293,7 @@ export const AnalyticsPageElement = ({
   const ref = useRef<HTMLDivElement>(null);
   const encoded = JSON.stringify(page);
   const encodedScreen = JSON.stringify(screen);
+  const pagePath = page?.path ?? null;
   useEffect(() => {
     const element = ref.current;
     const currentPath = pageKey ?? location.pathname;
@@ -295,7 +316,8 @@ export const AnalyticsPageElement = ({
       },
       currentPath,
     );
-  }, [config, browserCoverage, encoded, encodedScreen, pageKey, scanId, scanStatus]);
+    recordBrowserCoverageRoute(effectiveCoverage, pagePath);
+  }, [config, browserCoverage, encoded, encodedScreen, pageKey, pagePath, scanId, scanStatus]);
   return (
     <div
       id="analytics-page"

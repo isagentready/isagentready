@@ -29,6 +29,8 @@ import {
   fallowCoveragePlugin,
   type FallowCoveragePlugin,
 } from "@fallow-cli/beacon/coverage-plugin";
+import { captureError, stopErrorCapture, withErrorCapture } from "@fallow-cli/beacon/errors";
+import { withErrorBreakdown } from "@fallow-cli/beacon/errors-breakdown";
 import {
   createCpuProfiler,
   type CpuProfiler,
@@ -101,8 +103,24 @@ const SEND_PLANS: Record<
   "outbound-runner": { snapshotSchedule: "interval", flushIntervalMs: 10_000 },
 };
 
-/** The beacon configuration of one runner. It reads only the counters of the bundle. */
-const beaconConfig = (settings: CoverageSettings, surface: RunnerSurface): BeaconConfig => ({
+type ErrorGroupPayload = NonNullable<ReturnType<NonNullable<BeaconConfig["beforeSendError"]>>>;
+
+/**
+ * Strips free-text error messages before sending runner errors to Fallow Cloud so scanned URLs,
+ * domains, headers, and query strings never leave the container.
+ */
+export const sanitizeRunnerErrorGroup = (group: ErrorGroupPayload): ErrorGroupPayload => ({
+  ...group,
+  message: group.type,
+});
+
+/** Records an error caught in a runner container under its runtime surface name. */
+export const captureRunnerError = (error: unknown, surface: RunnerSurface): void => {
+  captureError(error, { route: surface });
+};
+
+/** The base beacon configuration of one runner without global error hook side effects. */
+const baseBeaconConfig = (settings: CoverageSettings, surface: RunnerSurface): BeaconConfig => ({
   apiKey: settings.ingestKey,
   projectId: settings.projectId,
   endpoint: settings.endpoint,
@@ -110,9 +128,12 @@ const beaconConfig = (settings: CoverageSettings, surface: RunnerSurface): Beaco
   coverageOrigin: "production",
   coverageSource: "istanbul",
   runtimeSurface: surface,
+  captureBlocks: true,
+  captureWallTime: true,
   ...SEND_PLANS[surface],
   // Only the runner files run in the containers alone. Other unhit functions go out as `untracked`.
   neverCalledPaths: [/^apps\/scan-runner\//],
+  beforeSendError: sanitizeRunnerErrorGroup,
   // Workers Logs keep these lines. They name the reason, never the key.
   onRuntimeMismatch: (detail) => {
     Effect.runSync(Effect.logError(`Fallow Cloud coverage is off in ${surface}: ${detail.reason}`));
@@ -129,13 +150,26 @@ export const coverageBeacon = (
   settings: CoverageSettings | null,
   surface: RunnerSurface,
   flushIntervalMs?: number,
-): NodeBeacon | null =>
-  settings === null
-    ? null
-    : createNodeBeacon({
-        ...beaconConfig(settings, surface),
-        ...(flushIntervalMs === undefined ? {} : { flushIntervalMs }),
-      });
+): NodeBeacon | null => {
+  if (settings === null) {
+    return null;
+  }
+  const config = withErrorCapture(
+    withErrorBreakdown({
+      ...baseBeaconConfig(settings, surface),
+      ...(flushIntervalMs === undefined ? {} : { flushIntervalMs }),
+    }),
+  );
+  const beacon = createNodeBeacon(config);
+  return {
+    start: () => beacon.start(),
+    flush: () => beacon.flush(),
+    stop: () => {
+      stopErrorCapture(config);
+      return beacon.stop();
+    },
+  };
+};
 
 const shouldProfile = (settings: CoverageSettings | null, surface: RunnerSurface): boolean =>
   settings !== null && settings.cpuProfile && SEND_PLANS[surface].snapshotSchedule === "manual";
@@ -246,7 +280,7 @@ const coverageProfiler = (
 ): CpuProfiler =>
   createCpuProfiler(
     {
-      ...beaconConfig(settings, surface),
+      ...baseBeaconConfig(settings, surface),
       schedule: "manual",
       maxManualWindowMs: MAX_MANUAL_WINDOW_MS,
       remapPosition,

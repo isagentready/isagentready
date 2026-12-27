@@ -453,16 +453,20 @@ describe("stack-deploy with the Fallow Cloud keys", () => {
         expect(result.fallowCloudPaths).toEqual(["/v1/deployments"]);
         expect(result.alchemyArgs).toBe(DEPLOYED);
         expect(result.websitePaths).toEqual(["/health/detailed"]);
-        // The inventory holds the runner and API Worker modules and excludes the Website Worker.
-        expect(result.fallowArgs.slice(0, 4)).toEqual([
+        // The inventory holds the runner and API Worker modules and excludes the Website Worker,
+        // followed by the static dead-code findings upload for the same SHA.
+        expect(result.fallowArgs).toEqual([
           "coverage",
           "upload-inventory",
           "--with-callers",
           "--project-id=isagentready/isagentready",
-        ]);
-        expect(result.fallowArgs.slice(5)).toEqual([
+          `--git-sha=${result.sha}`,
           "--exclude-paths=alchemy.run.ts",
           "--exclude-paths=apps/web/**",
+          "coverage",
+          "upload-static-findings",
+          "--project-id=isagentready/isagentready",
+          `--git-sha=${result.sha}`,
         ]);
       }).pipe(Effect.provide(NodeServices.layer)),
     30_000,
@@ -476,7 +480,7 @@ describe("stack-deploy with the Fallow Cloud keys", () => {
         const result = yield* runCoverageDeploy({ fallow: 7 }, REGISTERED);
         expect(result.exitCode).toBe(DEPLOYED_WITH_COVERAGE_FAILURE);
         expect(occurrences(result.stderr, INVENTORY_FAILED)).toBe(1);
-        expect(occurrences(result.stderr, "exit code 7 (network error;")).toBe(1);
+        expect(occurrences(result.stderr, "exit code 7 (network error;")).toBe(2);
         expect(occurrences(result.stderr, "did not take")).toBe(0);
         expect(occurrences(result.stderr, NOT_REGISTERED)).toBe(0);
         expect(occurrences(result.stderr, COVERAGE_SUMMARY)).toBe(1);
@@ -496,6 +500,7 @@ describe("stack-deploy with the Fallow Cloud keys", () => {
         expect(result.exitCode).toBe(DEPLOYED_WITH_COVERAGE_FAILURE);
         expect(Str.split("\n")(Str.trim(result.stderr))).toEqual([
           `The inventory upload of ${result.sha} did not complete: ChildProcess.spawn failed (NotFound). The entry does not print the details, because they can hold an argument. The deploy continues. Upload the inventory again with a new deploy.`,
+          `The static findings upload of ${result.sha} did not complete: ChildProcess.spawn failed (NotFound). The entry does not print the details, because they can hold an argument. The deploy continues. Upload the static findings again with a new deploy.`,
           `The requested deploy and the check passed for ${result.sha}. A Fallow Cloud step failed, so the script ends with exit code ${DEPLOYED_WITH_COVERAGE_FAILURE}.`,
         ]);
         expect(result.stderr).not.toContain("--project-id=");
@@ -550,7 +555,12 @@ describe("stack-deploy with the Fallow Cloud keys", () => {
         expect(occurrences(result.stderr, "oxc-parser does not load")).toBe(1);
         expect(occurrences(result.stderr, "Cannot find native binding")).toBe(1);
         expect(occurrences(result.stderr, COVERAGE_SUMMARY)).toBe(1);
-        expect(result.fallowArgs).toEqual([]);
+        expect(result.fallowArgs).toEqual([
+          "coverage",
+          "upload-static-findings",
+          "--project-id=isagentready/isagentready",
+          `--git-sha=${result.sha}`,
+        ]);
         expect(result.alchemyArgs).toBe(DEPLOYED);
         expect(result.fallowCloudPaths).toEqual(["/v1/deployments"]);
         expect(result.websitePaths).toEqual(["/health/detailed"]);

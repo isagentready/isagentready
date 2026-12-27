@@ -219,6 +219,7 @@ describe("browser coverage client lifecycle, sampling and sanitization", () => {
     expect(Reflect.get(cfg, "scriptChunkSource")).toBeDefined();
     expect(Reflect.get(cfg, "errorSource")).toBeDefined();
     expect(Reflect.get(cfg, "errorBreakdown")).toBeDefined();
+    expect(Reflect.get(cfg, "wallTimeSource")).toBeDefined();
     expect(cfg.budgetStateStorage).toBeDefined();
     void cfg.budgetStateStorage?.write("k", "v");
     expect(cfg.budgetStateStorage?.read("k")).toBe("v");
@@ -454,5 +455,28 @@ describe("browser coverage client lifecycle, sampling and sanitization", () => {
         FALLOW_COMMIT_SHA: SHA,
       }),
     ).toBe(true);
+  });
+
+  it("tracks sanitized browser routes only while enabled and sampled", () => {
+    const tracked: Array<string> = [];
+    const controller = createBrowserCoverageController(COVERAGE_CONFIG, {
+      sampleRate: 1,
+      startCollectors: () => ({
+        trackRoute: (route) => {
+          if (route !== null && route !== undefined) {
+            tracked.push(route);
+          }
+        },
+        stop: () => undefined,
+      }),
+    });
+    controller.trackRoute("/en/");
+    expect(tracked).toEqual([]);
+    controller.setEnabled(true);
+    controller.trackRoute("/en/rankings");
+    controller.trackRoute(null);
+    controller.setEnabled(false);
+    controller.trackRoute("/en/scan");
+    expect(tracked).toEqual(["/en/rankings"]);
   });
 });
