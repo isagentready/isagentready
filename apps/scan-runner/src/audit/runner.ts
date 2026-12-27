@@ -35,12 +35,12 @@ export const makeAuditRunner = (
   options: AuditRunnerOptions = {},
 ): Effect.Effect<AuditRunnerShape, never, Fetcher | OutboundTransport> =>
   Effect.gen(function* () {
-    const { onWorkStart, onWorkFinish, ...scanOptions } = options;
+    const { onWorkStart, onWorkError, onWorkFinish, ...scanOptions } = options;
     const engine = yield* Effect.provide(
       Effect.service(AuditEngine),
       localAuditEngine(scanOptions),
     );
-    const gate = yield* makeWorkGate({ onWorkStart, onWorkFinish });
+    const gate = yield* makeWorkGate({ onWorkStart, onWorkError, onWorkFinish });
     const exclusive = (step: Effect.Effect<AuditRunnerAnswer>): Effect.Effect<AuditRunnerAnswer> =>
       Effect.map(
         gate.run(step),

@@ -26,6 +26,7 @@ const scanRunnerProgram = Effect.gen(function* () {
     trustedAddresses,
     ...(fixtures ? { checkers: withTestHooks(defaultCheckers) } : {}),
     onWorkStart: coverage.beginWindow,
+    onWorkError: coverage.captureError,
     onWorkFinish: coverage.flush,
   }).pipe(Effect.provide(layer));
   return ScanRunner.of({

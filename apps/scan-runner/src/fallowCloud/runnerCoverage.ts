@@ -6,9 +6,10 @@
  *   `fallow_pub_k1_` or `fallow_srv_k1_`) and the full commit SHA (`FALLOW_COMMIT_SHA`).
  *   `tools/deploy` sets the SHA. Local development, the test lanes and the preview stage have no
  *   key, so the runners build no counters and send nothing.
- * - With coverage on, `fallowCoveragePlugin` adds counters to the bundle, and the beacon sends the
- *   function counts. A payload holds file paths, function names, counts, the commit SHA and the
- *   runner name. It holds no request, URL, address or scanned domain.
+ * - With coverage on, `fallowCoveragePlugin` adds counters to the bundle, and the beacon sends
+ *   function counts, branch block ranges, and sanitized error groups. A payload holds file paths,
+ *   function names, counts, error types, the commit SHA and the runner name. It holds no request,
+ *   URL, address or scanned domain.
  * - When `FALLOW_INGEST_KEY` is a server-ingest key (`fallow_srv_k1_`), the scan, tool and audit
  *   runners also emit inline source maps without embedded source text and run `createCpuProfiler`
  *   in manual window mode (`beginWindow` / `endWindow`). Inline maps travel inside `index.mjs` and
@@ -129,7 +130,6 @@ const baseBeaconConfig = (settings: CoverageSettings, surface: RunnerSurface): B
   coverageSource: "istanbul",
   runtimeSurface: surface,
   captureBlocks: true,
-  captureWallTime: true,
   ...SEND_PLANS[surface],
   // Only the runner files run in the containers alone. Other unhit functions go out as `untracked`.
   neverCalledPaths: [/^apps\/scan-runner\//],
@@ -305,6 +305,8 @@ type RunnerCoverage = {
   readonly start: Effect.Effect<void>;
   /** Starts one manual CPU profile window when CPU profiling is active. It never fails. */
   readonly beginWindow: Effect.Effect<void>;
+  /** Records an unhandled runner defect under this runtime surface before flushing. It never fails. */
+  readonly captureError: (defect: unknown) => Effect.Effect<void>;
   /** Ends any active CPU window and sends counts and profiles, waiting at most the `flushLimit` of the runner. It never fails. */
   readonly flush: Effect.Effect<void>;
   /** Stops the beacon and CPU profiler and releases the inspector guard. It never fails. */
@@ -318,7 +320,13 @@ export const runnerCoverage = (
   options?: RunnerCoverageOptions,
 ): RunnerCoverage => {
   if (settings === null) {
-    return { start: Effect.void, beginWindow: Effect.void, flush: Effect.void, stop: Effect.void };
+    return {
+      start: Effect.void,
+      beginWindow: Effect.void,
+      captureError: () => Effect.void,
+      flush: Effect.void,
+      stop: Effect.void,
+    };
   }
   const { loadMaps, flushLimit } = SEND_LIMITS[surface];
   /** Runs a promise of the beacon with a time limit. It never fails. */
@@ -391,7 +399,11 @@ export const runnerCoverage = (
       { concurrency: "unbounded", discard: true },
     );
   });
-  return { start, beginWindow, flush, stop };
+  const captureDefect = (defect: unknown): Effect.Effect<void> =>
+    Effect.sync(() => {
+      captureRunnerError(defect, surface);
+    });
+  return { start, beginWindow, captureError: captureDefect, flush, stop };
 };
 
 /** The root of the repository: the counters use paths relative to it. */

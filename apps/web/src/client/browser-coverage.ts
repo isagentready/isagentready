@@ -21,14 +21,12 @@ import {
   type BrowserPerformance,
   type PerformanceHost,
 } from "@fallow-cli/beacon/performance";
-import { browserRoutes, createRouteUsage, type RouteUsage } from "@fallow-cli/beacon/routes";
 import { withScriptChunks } from "@fallow-cli/beacon/script-chunks";
 import {
   createSelfProfiler,
   type SelfProfiler,
   type SelfProfilerHost,
 } from "@fallow-cli/beacon/self-profiler";
-import { withWallTime } from "@fallow-cli/beacon/wall-time";
 import type { BrowserCoverageConfig } from "../shell/context.ts";
 
 /** Fraction of consented sessions sampled for browser runtime coverage and client signals. */
@@ -214,7 +212,6 @@ const nonBufferedPerformanceHost = (): PerformanceHost | undefined => {
 
 /** The running collectors of one consented browser session. */
 type ActiveBrowserCollectors = {
-  readonly trackRoute?: (route: string | null | undefined) => void;
   readonly stop: () => void;
 };
 
@@ -255,28 +252,26 @@ export const browserBeaconConfig = (
       : typeof location === "undefined"
         ? null
         : location.origin;
-  return withWallTime(
-    withBlockCapture(
-      withScriptChunks(
-        withErrorCapture(
-          withErrorBreakdown({
-            apiKey: config.apiKey,
-            projectId: config.projectId,
-            endpoint: config.endpoint,
-            commitSha: config.commitSha,
-            environment: "production",
-            coverageOrigin: "production",
-            runtimeSurface: "browser",
-            sampleRate: 1,
-            flushIntervalMs: FLUSH_INTERVAL_MS,
-            budgetStateStorage: options?.budgetStateStorage ?? createMemoryBudgetStorage(),
-            beforeSend: (payload) =>
-              isAllowed() ? filterBaselineChunks(payload, baselineScripts) : null,
-            beforeSendError: (group) =>
-              isAllowed() ? sanitizeBrowserErrorGroup(group, origin) : null,
-            onRuntimeMismatch: ignoreMismatch,
-          }),
-        ),
+  return withBlockCapture(
+    withScriptChunks(
+      withErrorCapture(
+        withErrorBreakdown({
+          apiKey: config.apiKey,
+          projectId: config.projectId,
+          endpoint: config.endpoint,
+          commitSha: config.commitSha,
+          environment: "production",
+          coverageOrigin: "production",
+          runtimeSurface: "browser",
+          sampleRate: 1,
+          flushIntervalMs: FLUSH_INTERVAL_MS,
+          budgetStateStorage: options?.budgetStateStorage ?? createMemoryBudgetStorage(),
+          beforeSend: (payload) =>
+            isAllowed() ? filterBaselineChunks(payload, baselineScripts) : null,
+          beforeSendError: (group) =>
+            isAllowed() ? sanitizeBrowserErrorGroup(group, origin) : null,
+          onRuntimeMismatch: ignoreMismatch,
+        }),
       ),
     ),
   );
@@ -315,28 +310,16 @@ const startDefaultCollectors: BrowserCollectorsFactory = (config, session) => {
     session.performanceHost ?? (session.resetBaseline ? nonBufferedPerformanceHost() : undefined);
   const performance: BrowserPerformance = createBrowserPerformance(baseSignalConfig, perfHost);
   const profiler: SelfProfiler = createSelfProfiler(baseSignalConfig, session.profilerHost);
-  const routes: RouteUsage = createRouteUsage({
-    ...baseSignalConfig,
-    flushIntervalMs: FLUSH_INTERVAL_MS,
-  });
-  const onRoute = browserRoutes(routes);
   beacon.start();
   performance.start();
   profiler.start();
-  routes.start();
   return {
-    trackRoute: (route) => {
-      if (isAllowed()) {
-        onRoute(route);
-      }
-    },
     stop: () => {
       // Close the per-instance gate before stopping so profiler.stop() cannot flush post-withdrawal.
       open = false;
       beacon.stop();
       stopErrorCapture(beaconConfig);
       performance.stop();
-      routes.stop();
       void profiler.stop().catch(() => undefined);
     },
   };
@@ -344,7 +327,6 @@ const startDefaultCollectors: BrowserCollectorsFactory = (config, session) => {
 
 export type BrowserCoverageController = {
   readonly setEnabled: (enabled: boolean) => void;
-  readonly trackRoute: (route: string | null | undefined) => void;
 };
 
 /** Options for `createBrowserCoverageController`. */
@@ -404,11 +386,6 @@ export const createBrowserCoverageController = (
         performanceHost: options.performanceHost,
         profilerHost: options.profilerHost,
       });
-    },
-    trackRoute: (route) => {
-      if (active !== null && isPermitted()) {
-        active.trackRoute?.(route);
-      }
     },
   };
 };

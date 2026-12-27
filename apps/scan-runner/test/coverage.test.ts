@@ -24,6 +24,7 @@ import {
   runnerCoverage,
   sanitizeRunnerErrorGroup,
 } from "../src/fallowCloud/runnerCoverage.ts";
+import { makeWorkGate } from "../src/work/gate.ts";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 /** Test values with the prefixes of ingest keys. They are not keys of Fallow Cloud. */
@@ -123,14 +124,12 @@ const observed = (sent: ReadonlyArray<Sent>) =>
 
 beforeEach(() => {
   Reflect.deleteProperty(globalThis, "__coverage__");
-  Reflect.deleteProperty(globalThis, "__fallow_wall_time__");
 });
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(globalThis, "__coverage__");
-  Reflect.deleteProperty(globalThis, "__fallow_wall_time__");
 });
 
 describe("coverageSettings", () => {
@@ -708,47 +707,40 @@ describe("runnerCoverage", () => {
     expect(sanitized.route).toBe("scan-runner");
   });
 
-  it.live("captures wall-time histograms when __fallow_wall_time__ is present", () =>
+  it.live("records and flushes sanitized errors when a gated work item dies with a defect", () =>
     Effect.gen(function* () {
       const sent = recordFetch();
       const counted = yield* loadCountedModule;
-      const cov = Reflect.get(globalThis, "__coverage__");
-      const entry =
-        typeof cov === "object" && cov !== null
-          ? Reflect.get(cov, "packages/sample/src/counted.ts")
-          : null;
-      const hash =
-        typeof entry === "object" &&
-        entry !== null &&
-        typeof Reflect.get(entry, "hash") === "string"
-          ? String(Reflect.get(entry, "hash"))
-          : "";
-      Reflect.set(globalThis, "__fallow_wall_time__", {
-        "packages/sample/src/counted.ts": {
-          path: "packages/sample/src/counted.ts",
-          hash,
-          sampleRate: 1,
-          sampleEvery: 1,
-          f: {
-            "0": {
-              samples: 2,
-              totalMs: 4.5,
-              maxMs: 3,
-              buckets: [0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            },
-          },
-        },
+      const coverage = runnerCoverage(onSettings, "tool-runner");
+      const gate = yield* makeWorkGate({
+        onWorkStart: coverage.beginWindow,
+        onWorkError: coverage.captureError,
+        onWorkFinish: coverage.flush,
       });
-      const coverage = runnerCoverage(onSettings, "scan-runner");
       yield* Effect.ensuring(
         Effect.gen(function* () {
           yield* coverage.start;
           counted();
-          yield* coverage.flush;
+          const exit = yield* Effect.exit(
+            gate.run(
+              Effect.die(
+                new TypeError("Failed fetching https://private.example.com/path?token=secret"),
+              ),
+            ),
+          );
+          expect(exit._tag).toBe("Failure");
+          yield* gate.settled;
         }),
         coverage.stop,
       );
-      expect(Arr.some(sent, (request) => Str.includes('"wallTime"')(request.body))).toBe(true);
+      const errorPayloads = Arr.filter(sent, (request) => Str.includes('"errors"')(request.body));
+      expect(errorPayloads.length).toBeGreaterThan(0);
+      const body = errorPayloads[0]?.body ?? "";
+      expect(body).toContain('"type":"TypeError"');
+      expect(body).toContain('"message":"TypeError"');
+      expect(body).toContain('"route":"tool-runner"');
+      expect(body).not.toContain("private.example.com");
+      expect(body).not.toContain("token=secret");
     }),
   );
 });

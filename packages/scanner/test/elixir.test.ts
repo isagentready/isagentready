@@ -146,7 +146,7 @@ describe("String.length/1 and String.slice/3", () => {
       "\u0600a\u0301b",
       "\u0600\r\nb",
       "a\u0301b\u0301c\u0301",
-      "© 2026 — All rights reserved • café 👍🏽🇳🇱 👨‍👩‍👧‍👦",
+      `© 2026 ${String.fromCharCode(0x2014)} All rights reserved • café 👍🏽🇳🇱 👨‍👩‍👧‍👦`,
       `prefix\r\n\u0600x\u0301\r\n${Str.repeat("ascii ", 50)}é${Str.repeat("tail", 20)}\r\n`,
     ];
     for (const sample of cases) {

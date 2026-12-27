@@ -19,6 +19,7 @@ const toolRunnerProgram = Effect.gen(function* () {
   const startCoverage = yield* Effect.cached(coverage.start);
   const runner = yield* makeToolRunner({
     onWorkStart: coverage.beginWindow,
+    onWorkError: coverage.captureError,
     onWorkFinish: coverage.flush,
   }).pipe(Effect.provide(fetcherLayers(fixtures).layer));
   return ToolRunner.of({

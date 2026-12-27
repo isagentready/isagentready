@@ -6,8 +6,11 @@
  *   SHA (`FALLOW_COMMIT_SHA`). Local development, test lanes and preview stages have no key.
  * - The beacon of `@fallow-cli/beacon/cloudflare` reads the counters in each isolate and pushes
  *   the deltas to the one `FallowCoverageRelay` Durable Object. The relay sends them to Fallow
- *   Cloud at most once per 30 seconds (or slower when ingest sets a longer pace), so the ingest
- *   rate does not grow with the number of isolates.
+ *   Cloud at most once per 30 seconds (or slower when ingest sets a longer pace), so the coverage
+ *   ingest rate does not grow with the number of isolates.
+ * - Sanitized error groups (from `captureApiRequestError`) and normalized route/5xx counts (from
+ *   `apiRouteUsage`) flush directly to ingest on a 30-second isolate throttle with a 5-second
+ *   flush timeout so a stalled ingest request never holds `waitUntil` or wedges an isolate.
  */
 import type { BeaconConfig } from "@fallow-cli/beacon";
 import {
@@ -18,12 +21,15 @@ import {
 } from "@fallow-cli/beacon/cloudflare";
 import { captureRequestError, stopErrorCapture, withErrorCapture } from "@fallow-cli/beacon/errors";
 import { withErrorBreakdown } from "@fallow-cli/beacon/errors-breakdown";
-import { createRouteUsage, type RouteUsage } from "@fallow-cli/beacon/routes";
-import { withWallTime } from "@fallow-cli/beacon/wall-time";
+import type { RouteRequestCount, RouteUsageSample } from "@fallow-cli/beacon/routes";
 import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Str from "effect/String";
@@ -148,41 +154,176 @@ export const readApiCoverageSettings: Effect.Effect<
 type ErrorGroupPayload = NonNullable<ReturnType<NonNullable<BeaconConfig["beforeSendError"]>>>;
 
 const STATIC_API_ROUTES: ReadonlySet<string> = new Set([
-  "/api/v1/scans",
-  "/api/v1/page-scans",
-  "/api/v1/rankings",
-  "/api/v1/compare",
-  "/api/v1/health",
-  "/api/v1/audits",
-  "/api/v1/benchmarks",
   "/health",
-  "/health/detailed",
   "/mcp",
   "/mcp/server-card",
-  "/a2a",
+  "/openapi.json",
   "/agents.md",
   "/auth.md",
-  "/.well-known/agent-card.json",
   "/.well-known/agent.json",
+  "/.well-known/agent-card.json",
+  "/.well-known/agents.json",
+  "/.well-known/ai-catalog.json",
   "/.well-known/api-catalog",
+  "/.well-known/mcp.json",
   "/.well-known/mcp/server-card.json",
-  "/.well-known/oauth-protected-resource",
-  "/.well-known/openid-configuration",
+  "/.well-known/agent-skills/index.json",
+  "/.well-known/skills/index.json",
+  "/api/v1/scan",
+  "/api/v1/rankings",
+  "/api/v1/discoverability/probe-set",
+  "/api/v1/monitoring/sites",
+  "/api/v2/rankings",
+  "/api/v2/checkpoints",
+  "/api/v2/methodology",
+  "/api/v2/methodology/changelog",
+  "/api/v2/page-scans",
+  "/api/v2/page-scans/latest",
+  "/a2a/v1/tasks",
+  "/a2a/v1/extendedagentcard",
+  "/billing/site-audits/webhook",
+  "/internal/reports/download",
+  "/internal/web/scans",
+  "/internal/web/scan-page",
+  "/internal/web/scan-target",
+  "/internal/web/scan-export",
+  "/internal/web/sitemap-domains",
+  "/internal/web/report-requests",
+  "/internal/web/leads/verify",
+  "/internal/web/leads/unsubscribe",
+  "/internal/web/page-scan",
+  "/internal/web/page-scan-export",
+  "/internal/web/page-scans",
+  "/internal/web/monitoring/view",
+  "/internal/web/monitoring/action",
+  "/internal/web/monitoring/link",
+  "/internal/web/monitoring/legacy",
+  "/internal/web/monitoring/outcome-import",
+  "/internal/web/site-audits/offer",
+  "/internal/web/site-audits/checkout",
+  "/internal/web/site-audits/access",
+  "/internal/tools/robots-txt-tester/fetch",
+  "/internal/tools/robots-txt-tester/paste",
+  "/internal/tools/llms-txt-generator/draft",
+  "/internal/tools/structured-data-validator/fetch",
+  "/internal/tools/structured-data-validator/paste",
 ]);
 
 const DYNAMIC_API_ROUTES: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^\/api\/v1\/scan\/[^/]+$/, "/api/v1/scan/:domain"],
   [/^\/api\/v1\/scans\/[^/]+\/progress$/, "/api/v1/scans/:id/progress"],
-  [/^\/api\/v1\/scans\/[^/]+\/export$/, "/api/v1/scans/:id/export"],
-  [/^\/api\/v1\/scans\/[^/]+$/, "/api/v1/scans/:id"],
-  [/^\/api\/v1\/page-scans\/[^/]+$/, "/api/v1/page-scans/:id"],
-  [/^\/api\/v1\/sites\/[^/]+\/badge$/, "/api/v1/sites/:domain/badge"],
-  [/^\/api\/v1\/sites\/[^/]+$/, "/api/v1/sites/:domain"],
-  [/^\/api\/v1\/audits\/[^/]+\/report$/, "/api/v1/audits/:id/report"],
-  [/^\/api\/v1\/audits\/[^/]+$/, "/api/v1/audits/:id"],
-  [/^\/api\/v1\/reports\/[^/]+$/, "/api/v1/reports/:id"],
-  [/^\/badge\/[^/]+$/, "/badge/:domain"],
+  [/^\/api\/v1\/scans\/[^/]+\/cancel$/, "/api/v1/scans/:id/cancel"],
+  [/^\/api\/v1\/monitoring\/sites\/[^/]+\/verify$/, "/api/v1/monitoring/sites/:site_id/verify"],
+  [/^\/api\/v1\/monitoring\/sites\/[^/]+\/recovery$/, "/api/v1/monitoring/sites/:site_id/recovery"],
+  [/^\/api\/v1\/monitoring\/sites\/[^/]+\/policy$/, "/api/v1/monitoring/sites/:site_id/policy"],
+  [/^\/api\/v1\/monitoring\/sites\/[^/]+\/policies$/, "/api/v1/monitoring/sites/:site_id/policies"],
+  [/^\/api\/v1\/monitoring\/sites\/[^/]+\/history$/, "/api/v1/monitoring/sites/:site_id/history"],
+  [
+    /^\/api\/v1\/monitoring\/sites\/[^/]+\/runs\/[^/]+\/diff$/,
+    "/api/v1/monitoring/sites/:site_id/runs/:run_id/diff",
+  ],
+  [/^\/api\/v1\/monitoring\/sites\/[^/]+\/status$/, "/api/v1/monitoring/sites/:site_id/status"],
+  [/^\/api\/v1\/monitoring\/sites\/[^/]+\/channels$/, "/api/v1/monitoring/sites/:site_id/channels"],
+  [
+    /^\/api\/v1\/monitoring\/sites\/[^/]+\/channels\/[^/]+\/rotate-secret$/,
+    "/api/v1/monitoring/sites/:site_id/channels/:channel_id/rotate-secret",
+  ],
+  [
+    /^\/api\/v1\/monitoring\/sites\/[^/]+\/channels\/[^/]+$/,
+    "/api/v1/monitoring/sites/:site_id/channels/:channel_id",
+  ],
+  [
+    /^\/api\/v1\/monitoring\/sites\/[^/]+\/outcome-imports\/search-console$/,
+    "/api/v1/monitoring/sites/:site_id/outcome-imports/search-console",
+  ],
+  [
+    /^\/api\/v1\/monitoring\/sites\/[^/]+\/outcome-imports\/crawler-log$/,
+    "/api/v1/monitoring/sites/:site_id/outcome-imports/crawler-log",
+  ],
+  [
+    /^\/api\/v1\/monitoring\/sites\/[^/]+\/outcome-imports\/[^/]+$/,
+    "/api/v1/monitoring/sites/:site_id/outcome-imports/:batch_id",
+  ],
+  [/^\/api\/v1\/monitoring\/sites\/[^/]+\/outcomes$/, "/api/v1/monitoring/sites/:site_id/outcomes"],
+  [
+    /^\/api\/v1\/monitoring\/sites\/[^/]+\/interventions$/,
+    "/api/v1/monitoring/sites/:site_id/interventions",
+  ],
+  [
+    /^\/api\/v1\/monitoring\/sites\/[^/]+\/interventions\/[^/]+$/,
+    "/api/v1/monitoring/sites/:site_id/interventions/:intervention_id",
+  ],
+  [
+    /^\/api\/v1\/monitoring\/sites\/[^/]+\/discoverability-observations$/,
+    "/api/v1/monitoring/sites/:site_id/discoverability-observations",
+  ],
+  [
+    /^\/api\/v1\/monitoring\/sites\/[^/]+\/discoverability-observations\/[^/]+$/,
+    "/api/v1/monitoring/sites/:site_id/discoverability-observations/:batch_id",
+  ],
+  [/^\/api\/v1\/monitoring\/sites\/[^/]+$/, "/api/v1/monitoring/sites/:site_id"],
+  [/^\/api\/v2\/scans\/[^/]+\/report$/, "/api/v2/scans/:domain/report"],
+  [/^\/api\/v2\/checkpoints\/[^/]+$/, "/api/v2/checkpoints/:id"],
+  [/^\/api\/v2\/methodology\/[^/]+\/scoring$/, "/api/v2/methodology/:version/scoring"],
+  [/^\/api\/v2\/methodology\/[^/]+$/, "/api/v2/methodology/:version"],
+  [/^\/api\/v2\/page-scans\/[^/]+$/, "/api/v2/page-scans/:id"],
+  [
+    /^\/api\/v2\/benchmarks\/state-of-agent-ready-web\/[^/]+$/,
+    "/api/v2/benchmarks/state-of-agent-ready-web/:version",
+  ],
+  [/^\/badge\/[^/]+$/, "/badge/:file"],
   [/^\/favicon\/[^/]+$/, "/favicon/:domain"],
-  [/^\/a2a\/[^/]+$/, "/a2a/:action"],
+  [/^\/og\/scan\/[^/]+$/, "/og/scan/:domain"],
+  [/^\/\.well-known\/agent-skills\/[^/]+\/skill\.md$/, "/.well-known/agent-skills/:name/SKILL.md"],
+  [/^\/pages\/[^/]+\/home$/, "/pages/:locale/home"],
+  [/^\/pages\/[^/]+\/compare$/, "/pages/:locale/compare"],
+  [/^\/pages\/[^/]+\/rankings$/, "/pages/:locale/rankings"],
+  [/^\/pages\/[^/]+\/rankings\/[^/]+$/, "/pages/:locale/rankings/:industry"],
+  [
+    /^\/pages\/[^/]+\/benchmarks\/state-of-agent-ready-web$/,
+    "/pages/:locale/benchmarks/state-of-agent-ready-web",
+  ],
+  [
+    /^\/pages\/[^/]+\/benchmarks\/state-of-agent-ready-web\/[^/]+$/,
+    "/pages/:locale/benchmarks/state-of-agent-ready-web/:version",
+  ],
+  [/^\/internal\/web\/scans\/[^/]+\/state$/, "/internal/web/scans/:id/state"],
+  [/^\/internal\/web\/page-scans\/[^/]+\/state$/, "/internal/web/page-scans/:id/state"],
+  [
+    /^\/internal\/web\/site-audits\/orders\/[^/]+\/state$/,
+    "/internal/web/site-audits/orders/:id/state",
+  ],
+  [
+    /^\/internal\/web\/site-audits\/orders\/[^/]+\/recheck$/,
+    "/internal/web/site-audits/orders/:id/recheck",
+  ],
+  [
+    /^\/internal\/web\/site-audits\/orders\/[^/]+\/retry$/,
+    "/internal/web/site-audits/orders/:id/retry",
+  ],
+  [
+    /^\/internal\/web\/site-audits\/orders\/[^/]+\/resume$/,
+    "/internal/web/site-audits/orders/:id/resume",
+  ],
+  [
+    /^\/internal\/web\/site-audits\/orders\/[^/]+\/access-link$/,
+    "/internal/web/site-audits/orders/:id/access-link",
+  ],
+  [
+    /^\/internal\/web\/site-audits\/orders\/[^/]+\/export\/[^/]+$/,
+    "/internal/web/site-audits/orders/:id/export/:format",
+  ],
+  [/^\/internal\/web\/site-audits\/orders\/[^/]+$/, "/internal/web/site-audits/orders/:id"],
+  [
+    /^\/a2a\/v1\/tasks\/[^/]+\/pushnotificationconfigs\/[^/]+$/,
+    "/a2a/v1/tasks/:id/pushNotificationConfigs/:configId",
+  ],
+  [
+    /^\/a2a\/v1\/tasks\/[^/]+\/pushnotificationconfigs$/,
+    "/a2a/v1/tasks/:id/pushNotificationConfigs",
+  ],
+  [/^\/a2a\/v1\/tasks\/[^/]+$/, "/a2a/v1/tasks/:id"],
+  [/^\/a2a\/v1\/.+$/, "/a2a/v1/*"],
 ];
 
 /**
@@ -219,6 +360,8 @@ export const captureApiRequestError = (defect: unknown, method: string, path: st
 };
 
 const ISOLATE_FLUSH_INTERVAL_MS = 30_000;
+const ROUTE_FLUSH_TIMEOUT_MS = 5_000;
+const ROUTE_USAGE_MAX_ROUTES = 200;
 
 /**
  * The isolate beacon of the API Worker, or null when coverage is off. Without a relay binding
@@ -233,25 +376,23 @@ export const apiCoverageBeacon = (
     return null;
   }
   const onRuntimeMismatch: NonNullable<BeaconConfig["onRuntimeMismatch"]> = (detail) => {
-    // Cloudflare Workers lack process.on and window.addEventListener; captureRequestError still works.
+    // Ignore missing global error hooks when Workers lack them; captureRequestError still works.
     if (detail.reason === "error-capture-unavailable") {
       return;
     }
     Effect.runSync(Effect.logError(`Fallow Cloud coverage is off in api-worker: ${detail.reason}`));
   };
-  const enhanced = withWallTime(
-    withErrorCapture(
-      withErrorBreakdown({
-        apiKey: settings.ingestKey,
-        commitSha: settings.commitSha,
-        projectId: settings.projectId,
-        endpoint: settings.endpoint,
-        coverageOrigin: "production",
-        runtimeSurface: "api-worker",
-        beforeSendError: sanitizeApiErrorGroup,
-        onRuntimeMismatch,
-      }),
-    ),
+  const enhanced = withErrorCapture(
+    withErrorBreakdown({
+      apiKey: settings.ingestKey,
+      commitSha: settings.commitSha,
+      projectId: settings.projectId,
+      endpoint: settings.endpoint,
+      coverageOrigin: "production",
+      runtimeSurface: "api-worker",
+      beforeSendError: sanitizeApiErrorGroup,
+      onRuntimeMismatch,
+    }),
   );
   const beacon = createCloudflareBeacon({
     apiKey: settings.ingestKey,
@@ -268,7 +409,6 @@ export const apiCoverageBeacon = (
     ...(enhanced.hasPendingErrors === undefined
       ? {}
       : { hasPendingErrors: enhanced.hasPendingErrors }),
-    ...(enhanced.wallTimeSource === undefined ? {} : { wallTimeSource: enhanced.wallTimeSource }),
     onRuntimeMismatch,
   });
   return {
@@ -292,49 +432,126 @@ type ApiRouteTracker = {
   readonly stop: () => void;
 };
 
+const sendRouteSample = (
+  settings: ApiCoverageSettings,
+  sample: RouteUsageSample,
+  flushTimeoutMs: number,
+): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const timestamp = DateTime.formatIso(yield* DateTime.now);
+    const request = yield* HttpClientRequest.post(`${settings.endpoint}/v1/ingest`).pipe(
+      HttpClientRequest.bearerToken(Redacted.make(settings.ingestKey)),
+      HttpClientRequest.bodyJson({
+        batch: [
+          {
+            projectId: settings.projectId,
+            environment: "production",
+            runtimeSurface: "api-worker",
+            commitSha: settings.commitSha,
+            timestamp,
+            coverageSource: "istanbul",
+            coverageOrigin: "production",
+            functions: [],
+            routeUsage: sample,
+          },
+        ],
+      }),
+    );
+    const client = yield* HttpClient.HttpClient;
+    yield* client.execute(request);
+  }).pipe(
+    Effect.provide(FetchHttpClient.layer),
+    Effect.timeoutOption(`${flushTimeoutMs} millis`),
+    Effect.ignore,
+  );
+
 /**
  * Tracks normalized API Worker route counts and 5xx responses without background timers, flushing
- * inside `ctx.waitUntil` at most once per 30 seconds per isolate.
+ * inside `ctx.waitUntil` at most once per 30 seconds per isolate with a bounded 5-second timeout.
+ * Each flush is an independent single-attempt request so a slow or failing ingest response cannot
+ * stall subsequent flushes in the isolate.
  */
-export const apiRouteUsage = (settings: ApiCoverageSettings | null): ApiRouteTracker | null => {
+export const apiRouteUsage = (
+  settings: ApiCoverageSettings | null,
+  flushTimeoutMs: number = ROUTE_FLUSH_TIMEOUT_MS,
+): ApiRouteTracker | null => {
   if (settings === null) {
     return null;
   }
-  const usage: RouteUsage = createRouteUsage({
-    apiKey: settings.ingestKey,
-    commitSha: settings.commitSha,
-    projectId: settings.projectId,
-    endpoint: settings.endpoint,
-    coverageOrigin: "production",
-    runtimeSurface: "api-worker",
-    flushIntervalMs: 0,
-    onRuntimeMismatch: (detail) => {
-      Effect.runSync(
-        Effect.logError(`Fallow Cloud route usage is off in api-worker: ${detail.reason}`),
-      );
-    },
-  });
-  usage.start();
+  const counts = new Map<string, RouteRequestCount>();
+  let otherRequests = 0;
+  let otherServerErrors = 0;
   let lastFlushAt: number | null = null;
+  let stopped = false;
+
+  const drain = (): RouteUsageSample | null => {
+    if (counts.size === 0 && otherRequests === 0) {
+      return null;
+    }
+    const sample: RouteUsageSample = {
+      routes: [...counts.values()],
+      otherRequests,
+      ...(otherServerErrors > 0 ? { otherServerErrors } : {}),
+      source: "server",
+    };
+    counts.clear();
+    otherRequests = 0;
+    otherServerErrors = 0;
+    return sample;
+  };
+
+  const increment = (verb: string, pattern: string, isServerError: number): void => {
+    const key = `${verb} ${pattern}`;
+    const existing = counts.get(key);
+    if (existing !== undefined) {
+      existing.requests += 1;
+      existing.serverErrors = (existing.serverErrors ?? 0) + isServerError;
+      return;
+    }
+    if (counts.size < ROUTE_USAGE_MAX_ROUTES) {
+      counts.set(key, {
+        route: pattern,
+        method: verb,
+        requests: 1,
+        serverErrors: isServerError,
+      });
+      return;
+    }
+    otherRequests += 1;
+    otherServerErrors += isServerError;
+  };
+
+  const maybeFlush = (context: CloudflareExecutionContext): void => {
+    const now = Effect.runSync(Clock.currentTimeMillis);
+    if (lastFlushAt !== null && now - lastFlushAt < ISOLATE_FLUSH_INTERVAL_MS) {
+      return;
+    }
+    lastFlushAt = now;
+    context.waitUntil(
+      Promise.resolve().then(() => {
+        const sample = drain();
+        return sample === null
+          ? Promise.resolve()
+          : Effect.runPromise(sendRouteSample(settings, sample, flushTimeoutMs));
+      }),
+    );
+  };
+
   return {
     record: (method, path, status, context) => {
+      if (stopped) {
+        return;
+      }
       const pattern = normalizeApiRoutePattern(path);
       if (pattern === null) {
         return;
       }
-      usage.trackRoute(pattern, method, status);
-      const now = Effect.runSync(Clock.currentTimeMillis);
-      if (lastFlushAt === null || now - lastFlushAt >= ISOLATE_FLUSH_INTERVAL_MS) {
-        lastFlushAt = now;
-        context.waitUntil(
-          Promise.resolve()
-            .then(() => usage.flush())
-            .catch(() => undefined),
-        );
-      }
+      increment(Str.toUpperCase(method), pattern, status >= 500 && status < 600 ? 1 : 0);
+      maybeFlush(context);
     },
     stop: () => {
-      usage.stop();
+      stopped = true;
+      counts.clear();
     },
   };
 };

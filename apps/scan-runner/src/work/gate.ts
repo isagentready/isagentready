@@ -14,6 +14,8 @@ import * as Semaphore from "effect/Semaphore";
 export interface WorkHooks {
   /** Runs before an accepted work item starts. */
   readonly onWorkStart?: Effect.Effect<void> | undefined;
+  /** Runs before `onWorkFinish` when an accepted work item dies with a defect. */
+  readonly onWorkError?: ((defect: unknown) => Effect.Effect<void>) | undefined;
   /** Starts after an accepted work item completes or exits. The answer does not wait for it. */
   readonly onWorkFinish?: Effect.Effect<void> | undefined;
 }
@@ -27,6 +29,7 @@ interface WorkGate {
 
 export const makeWorkGate = ({
   onWorkStart = Effect.void,
+  onWorkError,
   onWorkFinish = Effect.void,
 }: WorkHooks): Effect.Effect<WorkGate> =>
   Effect.map(Semaphore.make(1), (permit) => {
@@ -40,7 +43,16 @@ export const makeWorkGate = ({
     return {
       run: (work) =>
         permit.withPermitsIfAvailable(1)(
-          Effect.andThen(settled, onWorkStart.pipe(Effect.andThen(work), Effect.ensuring(send))),
+          Effect.andThen(
+            settled,
+            onWorkStart.pipe(
+              Effect.andThen(work),
+              Effect.tapDefect((defect) =>
+                onWorkError === undefined ? Effect.void : onWorkError(defect),
+              ),
+              Effect.ensuring(send),
+            ),
+          ),
         ),
       settled,
     };
