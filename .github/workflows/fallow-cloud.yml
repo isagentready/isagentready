@@ -1,0 +1,181 @@
+name: Fallow Cloud
+
+# Uploads static dead-code findings and Vitest test intelligence on pushes to main,
+# and evaluates pre-merge production guardrails on same-repository pull requests.
+# Fork pull requests skip cleanly without touching secrets or OIDC tokens.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: fallow-cloud-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  upload:
+    name: Static findings and test intelligence
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve Fallow Cloud token
+        id: auth
+        env:
+          FALLOW_SECRET_KEY: ${{ secrets.FALLOW_API_KEY }}
+          FALLOW_API_URL: https://api.fallow.cloud
+        run: |
+          set -euo pipefail
+          token="${FALLOW_SECRET_KEY}"
+          if [ -z "${token}" ] && [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] && [ -n "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]; then
+            oidc_json="$(curl --proto '=https' --tlsv1.2 --silent --show-error \
+              -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+              "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${FALLOW_API_URL}" || true)"
+            oidc_token="$(printf '%s' "${oidc_json}" | jq -r '.value // empty' 2>/dev/null || true)"
+            if [ -n "${oidc_token}" ]; then
+              broker_json="$(curl --proto '=https' --tlsv1.2 --silent --show-error \
+                -X POST "${FALLOW_API_URL}/v1/ci/fallow-token" \
+                -H "Content-Type: application/json" \
+                -d "$(jq -cn --arg token "${oidc_token}" '{oidcToken: $token}')" || true)"
+              token="$(printf '%s' "${broker_json}" | jq -r '.data.token // empty' 2>/dev/null || true)"
+            fi
+          fi
+          if [ -z "${token}" ]; then
+            echo "Fallow Cloud token unavailable (no FALLOW_API_KEY secret and GitHub App OIDC link not active); skipping upload."
+            echo "available=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          echo "::add-mask::${token}"
+          printf '%s' "${token}" > "${RUNNER_TEMP}/fallow-token"
+          chmod 600 "${RUNNER_TEMP}/fallow-token"
+          echo "available=true" >> "${GITHUB_OUTPUT}"
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.auth.outputs.available == 'true'
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.auth.outputs.available == 'true'
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        if: steps.auth.outputs.available == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate assets
+        if: steps.auth.outputs.available == 'true'
+        run: pnpm generate
+
+      - name: Collect unit test timings
+        if: steps.auth.outputs.available == 'true'
+        run: pnpm exec vp test run --tagsFilter '!scaling' --reporter=json --outputFile="${RUNNER_TEMP}/vitest-timings.json"
+
+      - name: Upload static findings to Fallow Cloud
+        if: steps.auth.outputs.available == 'true'
+        env:
+          FALLOW_API_URL: https://api.fallow.cloud
+        run: |
+          set -euo pipefail
+          export FALLOW_API_KEY
+          FALLOW_API_KEY="$(cat "${RUNNER_TEMP}/fallow-token")"
+          pnpm exec fallow coverage upload-static-findings \
+            --project-id="${GITHUB_REPOSITORY}" \
+            --git-sha="${GITHUB_SHA}" \
+            --ignore-upload-errors
+
+      - name: Upload test intelligence to Fallow Cloud
+        if: steps.auth.outputs.available == 'true'
+        env:
+          FALLOW_API_URL: https://api.fallow.cloud
+        run: |
+          set -euo pipefail
+          export FALLOW_API_KEY
+          FALLOW_API_KEY="$(cat "${RUNNER_TEMP}/fallow-token")"
+          pnpm exec fallow coverage upload-test-intelligence \
+            --timings "${RUNNER_TEMP}/vitest-timings.json" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --commit-sha "${GITHUB_SHA}" \
+            --ignore-upload-errors
+
+      - name: Clean up temporary token file
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/fallow-token"
+
+  guardrail:
+    name: Pre-merge production guardrail
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Evaluate Fallow Cloud guardrail
+        env:
+          FALLOW_SECRET_KEY: ${{ secrets.FALLOW_API_KEY }}
+          FALLOW_API_URL: https://api.fallow.cloud
+          BASE_REF: ${{ github.base_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          token="${FALLOW_SECRET_KEY}"
+          if [ -z "${token}" ] && [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] && [ -n "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]; then
+            oidc_json="$(curl --proto '=https' --tlsv1.2 --silent --show-error \
+              -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+              "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${FALLOW_API_URL}" || true)"
+            oidc_token="$(printf '%s' "${oidc_json}" | jq -r '.value // empty' 2>/dev/null || true)"
+            if [ -n "${oidc_token}" ]; then
+              broker_json="$(curl --proto '=https' --tlsv1.2 --silent --show-error \
+                -X POST "${FALLOW_API_URL}/v1/ci/fallow-token" \
+                -H "Content-Type: application/json" \
+                -d "$(jq -cn --arg token "${oidc_token}" '{oidcToken: $token}')" || true)"
+              token="$(printf '%s' "${broker_json}" | jq -r '.data.token // empty' 2>/dev/null || true)"
+            fi
+          fi
+          if [ -z "${token}" ]; then
+            echo "Fallow Cloud token unavailable; skipping pre-merge guardrail check."
+            exit 0
+          fi
+          echo "::add-mask::${token}"
+          files_json="$(git diff --name-only "origin/${BASE_REF}...HEAD" | head -n 200 | jq -R . | jq -s .)"
+          if [ "${files_json}" = "[]" ]; then
+            echo "No changed files to evaluate."
+            exit 0
+          fi
+          encoded_repo="$(printf '%s' "${GITHUB_REPOSITORY}" | jq -sRr @uri)"
+          payload="$(jq -cn \
+            --argjson files "${files_json}" \
+            --arg sha "${GITHUB_SHA}" \
+            --argjson pr "${PR_NUMBER}" \
+            '{stage: "pre_merge", intent: "modify", files: $files, commitSha: $sha, pullRequest: $pr}')"
+          response="$(curl --proto '=https' --tlsv1.2 --silent --show-error \
+            -X POST "${FALLOW_API_URL}/v1/coverage/${encoded_repo}/guardrail" \
+            -H "Authorization: Bearer ${token}" \
+            -H "Content-Type: application/json" \
+            -H "X-Fallow-Agent-Source: github_actions" \
+            -d "${payload}" || true)"
+          action="$(printf '%s' "${response}" | jq -r '.data.action // "UNAVAILABLE"' 2>/dev/null || echo "UNAVAILABLE")"
+          digest="$(printf '%s' "${response}" | jq -r '.data.evidence_digest // "none"' 2>/dev/null || echo "none")"
+          {
+            echo "## Fallow Cloud Guardrail"
+            echo ""
+            echo "- Action: \`${action}\`"
+            echo "- Evidence digest: \`${digest}\`"
+            printf '%s' "${response}" | jq -r '.data.reasons[]? | "- [\(.severity)] `\(.code)`: \(.message)"' 2>/dev/null || true
+          } >> "${GITHUB_STEP_SUMMARY}"
