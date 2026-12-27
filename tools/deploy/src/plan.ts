@@ -284,6 +284,35 @@ export const sourceMapsFailure = (
     ),
   });
 
+/** The arguments of `fallow coverage upload-static-findings` for the deployed SHA. */
+export const staticFindingsArgs = (projectId: string, sha: string): ReadonlyArray<string> => [
+  "coverage",
+  "upload-static-findings",
+  `--project-id=${projectId}`,
+  `--git-sha=${sha}`,
+];
+
+/** The message of a failed static-findings upload. */
+const staticFindingsFailureMessage = (
+  sha: string,
+  cause: { readonly message: string; readonly exitCode?: number | undefined },
+): string =>
+  `The static findings upload of ${sha} did not complete: ${uploadFailureDetail(cause)} The deploy continues. Upload the static findings again with a new deploy.`;
+
+/** The deploy error of a failed static-findings upload. */
+export const staticFindingsFailure = (
+  sha: string,
+  error: DeployError | PlatformError.PlatformError,
+): DeployError =>
+  new DeployError({
+    message: staticFindingsFailureMessage(
+      sha,
+      error._tag === "PlatformError"
+        ? { message: platformFailureText(error) }
+        : { message: error.message, exitCode: error.exitCode },
+    ),
+  });
+
 /** The command that waits until Fallow Cloud reports each setup step of this SHA as done. */
 export const waitCommand = (sha: string, projectId: string = FALLOW_PROJECT_ID): string =>
   `pnpm exec fallow coverage setup --cloud --wait --json --project-id=${projectId} --git-sha=${sha}`;

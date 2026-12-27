@@ -44,6 +44,8 @@ interface ScanRunnerOptions {
   readonly trainingExposure?: TrainingExposureChecker;
   /** Runs inside the single-scan permit before a scan starts. */
   readonly onWorkStart?: Effect.Effect<void>;
+  /** Runs before `onWorkFinish` when a scan dies with a defect. */
+  readonly onWorkError?: (defect: unknown) => Effect.Effect<void>;
   /** Runs one time inside the single-scan permit, after the terminal event or after an abnormal exit. */
   readonly onWorkFinish?: Effect.Effect<void>;
 }
@@ -202,6 +204,10 @@ export const makeScanRunner = (
             (options.onWorkStart ?? Effect.void).pipe(
               Effect.andThen(execute(request, (event) => Queue.offer(queue, event))),
               Effect.flatMap((last) => Queue.offer(queue, last)),
+              // Record defects before the uninterruptible flush so error groups ship in the same send.
+              Effect.tapDefect((defect) =>
+                options.onWorkError === undefined ? Effect.void : options.onWorkError(defect),
+              ),
               // Flush uninterruptibly after the terminal event, and on defect or interruption, so no
               // exit drops counts or CPU profiles. The host answers at the terminal event and
               // destroys the container when the stream ends.

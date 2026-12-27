@@ -6,16 +6,22 @@ import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
+import { gunzipSync } from "node:zlib";
 import { vi } from "vite-plus/test";
 import {
   apiCoverageBeacon,
   apiCoverageConfig,
   apiCoverageSettings,
+  apiRouteUsage,
+  captureApiRequestError,
   FALLOW_PROJECT_ID,
   gatedCoverageRelay,
   hasValidCoverageEnv,
+  normalizeApiRoutePattern,
+  sanitizeApiErrorGroup,
 } from "../src/config/apiCoverage.ts";
 import { workerCoverageBuild } from "../src/config/workerCoverage.ts";
+import { IsAgentReadyApi, PageScansApi } from "../src/http/Api.ts";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 /** Test values with the prefixes of ingest keys. They are not keys of Fallow Cloud. */
@@ -26,6 +32,24 @@ const ENDPOINT = "http://fallow.test";
 /** The repository root as `workerCoverage.ts` computes it. */
 const REPO_ROOT = decodeURIComponent(new URL("../../..", import.meta.url).pathname);
 const SOURCE = "export const counted = () => 1;\n";
+
+/** Decodes a fetch request body (string or Uint8Array, optionally gzip-compressed). */
+const decodeRequestBody = (init?: RequestInit): string => {
+  const raw =
+    typeof init?.body === "string"
+      ? Buffer.from(init.body)
+      : Buffer.from(init?.body instanceof Uint8Array ? init.body : []);
+  const gzip = new Headers(init?.headers).get("content-encoding") === "gzip";
+  return (gzip ? gunzipSync(raw) : raw).toString();
+};
+
+/** A fetch response that stays pending until its abort signal fires. */
+const abortableStallFetch = (signal?: AbortSignal | null): Promise<Response> =>
+  Effect.runPromise(
+    Effect.callback<Response, string>((resume) => {
+      signal?.addEventListener("abort", () => resume(Effect.fail("aborted")));
+    }),
+  );
 
 /** The output of the coverage plugin of `build` for one API Worker source file. */
 const transformWith = (
@@ -43,6 +67,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(globalThis, "__coverage__");
+  Reflect.deleteProperty(globalThis, "__fallow_wall_time__");
 });
 
 describe("workerCoverageBuild", () => {
@@ -389,6 +414,213 @@ describe("gatedCoverageRelay", () => {
       // Without the gate, the relay sends the stored batch at this time.
       yield* Effect.promise(() => relay.alarm());
       expect(sent.length).toBe(2);
+    }),
+  );
+});
+
+describe("API Worker error capture and route usage", () => {
+  it("sanitizes free-text error messages while keeping the error type and normalized route", () => {
+    const sanitized = sanitizeApiErrorGroup({
+      fingerprint: "fp-api-1",
+      type: "Error",
+      message: "Token secret123 failed for user@example.com on https://target.example/?q=1",
+      count: 1,
+      firstSeenAt: "2026-12-27T18:00:00.000Z",
+      lastSeenAt: "2026-12-27T18:00:00.000Z",
+      handled: false,
+      source: "framework",
+      route: "POST /api/v1/scan",
+      stack: [{ url: "apps/api/src/http/routes.ts", line: 42, column: 4 }],
+    });
+    expect(sanitized.message).toBe("Error");
+    expect(sanitized.route).toBe("POST /api/v1/scan");
+  });
+
+  it.live("sends sanitized request errors to ingest when captureApiRequestError is called", () =>
+    Effect.gen(function* () {
+      const ingestRequests: Array<{ readonly url: string; readonly body: string }> = [];
+      vi.stubGlobal("fetch", (input: string, init?: RequestInit): Promise<Response> => {
+        ingestRequests.push({ url: String(input), body: decodeRequestBody(init) });
+        return Promise.resolve(new Response(null, { status: 202 }));
+      });
+      installCounters({ "apps/api/src/sample.ts": 1 });
+      const { relay } = recordingRelay();
+      const beacon = apiCoverageBeacon(onSettings, relay);
+      expect(beacon).not.toBeNull();
+      captureApiRequestError(
+        new TypeError("Leaked email@example.com on https://private.example/secret"),
+        "GET",
+        "/api/v1/scan/private.example.com",
+      );
+      yield* drive((context) => beacon?.flush(context));
+      beacon?.stop();
+      expect(ingestRequests.length).toBeGreaterThan(0);
+      const body = ingestRequests[0]?.body ?? "";
+      expect(body).toContain('"type":"TypeError"');
+      expect(body).toContain('"message":"TypeError"');
+      expect(body).toContain('"route":"GET /api/v1/scan/:domain"');
+      expect(body).not.toContain("email@example.com");
+      expect(body).not.toContain("private.example");
+    }),
+  );
+
+  it("normalizes every registered API route without leaking domains, IDs, or tokens and drops unknown paths", () => {
+    const samples: ReadonlyArray<readonly [string, string]> = [
+      ["/health", "/health"],
+      ["/mcp", "/mcp"],
+      ["/openapi.json", "/openapi.json"],
+      ["/AGENTS.md", "/agents.md"],
+      ["/.well-known/agent-card.json", "/.well-known/agent-card.json"],
+      ["/.well-known/agent-skills/scan/SKILL.md", "/.well-known/agent-skills/:name/SKILL.md"],
+      ["/api/v1/scan", "/api/v1/scan"],
+      ["/api/v1/scan/private.example.com", "/api/v1/scan/:domain"],
+      ["/api/v1/scans/019abcdef/progress", "/api/v1/scans/:id/progress"],
+      ["/api/v1/scans/019abcdef/cancel", "/api/v1/scans/:id/cancel"],
+      ["/api/v1/rankings", "/api/v1/rankings"],
+      ["/api/v1/monitoring/sites", "/api/v1/monitoring/sites"],
+      ["/api/v1/monitoring/sites/site_123/verify", "/api/v1/monitoring/sites/:site_id/verify"],
+      [
+        "/api/v1/monitoring/sites/site_123/runs/run_99/diff",
+        "/api/v1/monitoring/sites/:site_id/runs/:run_id/diff",
+      ],
+      [
+        "/api/v1/monitoring/sites/site_123/channels/ch_1/rotate-secret",
+        "/api/v1/monitoring/sites/:site_id/channels/:channel_id/rotate-secret",
+      ],
+      [
+        "/api/v1/monitoring/sites/site_123/outcome-imports/search-console",
+        "/api/v1/monitoring/sites/:site_id/outcome-imports/search-console",
+      ],
+      [
+        "/api/v1/monitoring/sites/site_123/outcome-imports/batch_7",
+        "/api/v1/monitoring/sites/:site_id/outcome-imports/:batch_id",
+      ],
+      [
+        "/api/v1/monitoring/sites/site_123/discoverability-observations/batch_9",
+        "/api/v1/monitoring/sites/:site_id/discoverability-observations/:batch_id",
+      ],
+      ["/api/v2/rankings", "/api/v2/rankings"],
+      ["/api/v2/scans/private.example.com/report", "/api/v2/scans/:domain/report"],
+      ["/api/v2/checkpoints/ia.robots", "/api/v2/checkpoints/:id"],
+      ["/api/v2/methodology/2027-01/scoring", "/api/v2/methodology/:version/scoring"],
+      ["/api/v2/page-scans/ps_42", "/api/v2/page-scans/:id"],
+      [
+        "/api/v2/benchmarks/state-of-agent-ready-web/2026-04",
+        "/api/v2/benchmarks/state-of-agent-ready-web/:version",
+      ],
+      ["/badge/private.example.com.svg", "/badge/:file"],
+      ["/favicon/private.example.com", "/favicon/:domain"],
+      ["/og/scan/private.example.com", "/og/scan/:domain"],
+      ["/pages/en/rankings/saas", "/pages/:locale/rankings/:industry"],
+      ["/pages/nl/compare", "/pages/:locale/compare"],
+      ["/a2a/v1/tasks/task_7", "/a2a/v1/tasks/:id"],
+      [
+        "/a2a/v1/tasks/task_7/pushNotificationConfigs/cfg_2",
+        "/a2a/v1/tasks/:id/pushNotificationConfigs/:configId",
+      ],
+      ["/a2a/v1/message:send", "/a2a/v1/*"],
+      ["/billing/site-audits/webhook", "/billing/site-audits/webhook"],
+      ["/internal/web/scans/scan_9/state", "/internal/web/scans/:id/state"],
+      ["/internal/web/monitoring/view", "/internal/web/monitoring/view"],
+      [
+        "/internal/web/site-audits/orders/ord_1/export/pdf",
+        "/internal/web/site-audits/orders/:id/export/:format",
+      ],
+      ["/internal/tools/robots-txt-tester/fetch", "/internal/tools/robots-txt-tester/fetch"],
+    ];
+    for (const [input, expected] of samples) {
+      expect(normalizeApiRoutePattern(input)).toBe(expected);
+    }
+    const checkEndpoints = (
+      groups: Readonly<
+        Record<string, { readonly endpoints: Readonly<Record<string, { readonly path: string }>> }>
+      >,
+    ): void => {
+      for (const group of Rec.values(groups)) {
+        for (const endpoint of Rec.values(group.endpoints)) {
+          const concrete = Str.replace(/:[^/]+/g, "sample-value")(endpoint.path);
+          expect(normalizeApiRoutePattern(concrete)).toBe(endpoint.path);
+        }
+      }
+    };
+    checkEndpoints(IsAgentReadyApi.groups);
+    checkEndpoints(PageScansApi.groups);
+    expect(normalizeApiRoutePattern("/api/v1/unknown-random-probe/secret.com")).toBeNull();
+    expect(normalizeApiRoutePattern("/wp-login.php")).toBeNull();
+  });
+
+  it.live("tracks route counts and 5xx serverErrors and flushes on throttle without timers", () =>
+    Effect.gen(function* () {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(1_800_000_000_000);
+      const sent: Array<{ readonly url: string; readonly body: string }> = [];
+      vi.stubGlobal("fetch", (input: string, init?: RequestInit): Promise<Response> => {
+        sent.push({ url: String(input), body: decodeRequestBody(init) });
+        return Promise.resolve(new Response(null, { status: 202 }));
+      });
+      const routes = apiRouteUsage(onSettings);
+      expect(routes).not.toBeNull();
+      yield* drive((context) => {
+        routes?.record("GET", "/api/v1/scan/private.example.com", 200, context);
+        routes?.record("GET", "/api/v1/scan/other.example.com", 500, context);
+        routes?.record("GET", "/wp-login.php", 404, context);
+      });
+      expect(sent.length).toBe(1);
+      const firstBody = sent[0]?.body ?? "";
+      expect(firstBody).toContain('"routeUsage"');
+      expect(firstBody).toContain('"/api/v1/scan/:domain"');
+      expect(firstBody).toContain('"serverErrors":1');
+      expect(firstBody).not.toContain("private.example.com");
+      expect(firstBody).not.toContain("wp-login.php");
+
+      // Within 30s throttle window, no second flush is scheduled yet.
+      vi.setSystemTime(1_800_000_010_000);
+      yield* drive((context) => {
+        routes?.record("POST", "/api/v1/scan", 202, context);
+      });
+      expect(sent.length).toBe(1);
+
+      // After 30s, the next request flushes the buffered route counts.
+      vi.setSystemTime(1_800_000_031_000);
+      yield* drive((context) => {
+        routes?.record("POST", "/api/v1/scan", 202, context);
+      });
+      expect(sent.length).toBe(2);
+      routes?.stop();
+    }),
+  );
+
+  it.live("recovers cleanly after a timed-out ingest flush instead of wedging the isolate", () =>
+    Effect.gen(function* () {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(1_800_000_000_000);
+      let attempt = 0;
+      const recoveredBodies: Array<string> = [];
+      vi.stubGlobal("fetch", (_input: string, init?: RequestInit): Promise<Response> => {
+        attempt += 1;
+        if (attempt === 1) {
+          // Simulate a stalled ingest connection aborted by the flush timeout.
+          return abortableStallFetch(init?.signal);
+        }
+        recoveredBodies.push(decodeRequestBody(init));
+        return Promise.resolve(new Response(null, { status: 202 }));
+      });
+      const routes = apiRouteUsage(onSettings, 50);
+      yield* drive((context) => {
+        routes?.record("GET", "/health", 200, context);
+      });
+      expect(attempt).toBe(1);
+      expect(recoveredBodies).toEqual([]);
+
+      // After the throttle window, ingest is healthy again and subsequent flushes succeed.
+      vi.setSystemTime(1_800_000_031_000);
+      yield* drive((context) => {
+        routes?.record("GET", "/health", 200, context);
+      });
+      expect(attempt).toBe(2);
+      expect(recoveredBodies.length).toBe(1);
+      expect(recoveredBodies[0]).toContain('"/health"');
+      routes?.stop();
     }),
   );
 });

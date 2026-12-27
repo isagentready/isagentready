@@ -15,6 +15,7 @@ const auditRunnerProgram = Effect.gen(function* () {
   const runner = yield* makeAuditRunner({
     ...(fixtures ? { checkers: withTestHooks(defaultCheckers) } : {}),
     onWorkStart: coverage.beginWindow,
+    onWorkError: coverage.captureError,
     onWorkFinish: coverage.flush,
   }).pipe(Effect.provide(fetcherLayers(fixtures).layer));
   return AuditRunner.of({

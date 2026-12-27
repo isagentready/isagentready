@@ -15,13 +15,16 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { vi } from "vite-plus/test";
 import {
+  captureRunnerError,
   coverageBeacon,
   coverageContainerSettings,
   coverageSettings,
   FALLOW_PROJECT_ID,
   inventoryRemap,
   runnerCoverage,
+  sanitizeRunnerErrorGroup,
 } from "../src/fallowCloud/runnerCoverage.ts";
+import { makeWorkGate } from "../src/work/gate.ts";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 /** Test values with the prefixes of ingest keys. They are not keys of Fallow Cloud. */
@@ -419,13 +422,18 @@ describe("runnerCoverage", () => {
       const sent = recordFetch();
       const counted = yield* loadCountedModule;
       const coverage = runnerCoverage(onSettings, "scan-runner");
-      // A flush before the start sends nothing: the runner starts the beacon at `ready`.
-      yield* coverage.flush;
-      expect(sent).toEqual([]);
-      yield* coverage.start;
-      counted();
-      counted();
-      yield* coverage.flush;
+      yield* Effect.ensuring(
+        Effect.gen(function* () {
+          // A flush before the start sends nothing: the runner starts the beacon at `ready`.
+          yield* coverage.flush;
+          expect(sent).toEqual([]);
+          yield* coverage.start;
+          counted();
+          counted();
+          yield* coverage.flush;
+        }),
+        coverage.stop,
+      );
       expect(Arr.map(sent, (request) => request.url)).toEqual([`${ENDPOINT}/v1/ingest`]);
       const body = sent[0]?.body ?? "";
       // A shared file can hold code that runs only in a Worker, so a function there that did not
@@ -450,9 +458,14 @@ describe("runnerCoverage", () => {
       const sent = recordFetch();
       const counted = yield* loadModuleAt("apps/scan-runner/src/sample.ts");
       const coverage = runnerCoverage(onSettings, "scan-runner");
-      yield* coverage.start;
-      counted();
-      yield* coverage.flush;
+      yield* Effect.ensuring(
+        Effect.gen(function* () {
+          yield* coverage.start;
+          counted();
+          yield* coverage.flush;
+        }),
+        coverage.stop,
+      );
       expect(yield* observed(sent)).toEqual([
         "apps/scan-runner/src/sample.ts:counted:called:1",
         "apps/scan-runner/src/sample.ts:unused:never_called:0",
@@ -602,7 +615,12 @@ describe("runnerCoverage", () => {
     Effect.gen(function* () {
       vi.stubGlobal("fetch", hangingFetch);
       const counted = yield* loadCountedModule;
-      const coverage = runnerCoverage(onSettings, surface);
+      const hangSettings = coverageSettings({
+        FALLOW_INGEST_KEY: TEST_INGEST_KEY,
+        FALLOW_COMMIT_SHA: SHA,
+        FALLOW_API_URL: `http://fallow-hang-${surface}.test`,
+      });
+      const coverage = runnerCoverage(hangSettings, surface);
       yield* coverage.start;
       counted();
       const flush = yield* Effect.forkChild(coverage.flush, { startImmediately: true });
@@ -610,6 +628,119 @@ describe("runnerCoverage", () => {
       expect(flush.pollUnsafe()).toBeUndefined();
       yield* TestClock.adjust("1 second");
       yield* Fiber.join(flush);
+    }),
+  );
+
+  it.live("captures branch block usage from instrumented runner modules", () =>
+    Effect.gen(function* () {
+      const sent = recordFetch();
+      const result = yield* Effect.promise(() =>
+        fallowCoveragePlugin({ root: "/repo" }).transform.handler(
+          "export const choose = (flag) => { if (flag) { return 1; } else { return 2; } };\n",
+          "/repo/apps/scan-runner/src/branchSample.ts",
+        ),
+      );
+      loads += 1;
+      const source = `${result?.code ?? ""}\n// load ${loads}`;
+      const mod: unknown = yield* Effect.promise(
+        () => import(`data:text/javascript,${encodeURIComponent(source)}`),
+      );
+      const choose: unknown = typeof mod === "object" ? Reflect.get(mod ?? {}, "choose") : null;
+      const coverage = runnerCoverage(onSettings, "scan-runner");
+      yield* Effect.ensuring(
+        Effect.gen(function* () {
+          yield* coverage.start;
+          if (typeof choose === "function") {
+            choose(true);
+          }
+          yield* coverage.flush;
+        }),
+        coverage.stop,
+      );
+      expect(Arr.some(sent, (request) => Str.includes('"blocks"')(request.body))).toBe(true);
+    }),
+  );
+
+  it.live(
+    "captures and sanitizes runner error groups without leaking scanned domains or messages",
+    () =>
+      Effect.gen(function* () {
+        const sent = recordFetch();
+        const counted = yield* loadCountedModule;
+        const coverage = runnerCoverage(onSettings, "scan-runner");
+        yield* Effect.ensuring(
+          Effect.gen(function* () {
+            yield* coverage.start;
+            counted();
+            captureRunnerError(
+              new TypeError("Failed to fetch https://private.example.com/secret?token=abc"),
+              "scan-runner",
+            );
+            yield* coverage.flush;
+          }),
+          coverage.stop,
+        );
+        const errorPayloads = Arr.filter(sent, (request) => Str.includes('"errors"')(request.body));
+        expect(errorPayloads.length).toBeGreaterThan(0);
+        const body = errorPayloads[0]?.body ?? "";
+        expect(body).toContain('"type":"TypeError"');
+        expect(body).toContain('"message":"TypeError"');
+        expect(body).not.toContain("private.example.com");
+        expect(body).not.toContain("token=abc");
+      }),
+  );
+
+  it("sanitizes free-text messages and keeps only error type on runner error groups", () => {
+    const sanitized = sanitizeRunnerErrorGroup({
+      fingerprint: "fp-runner-1",
+      type: "RangeError",
+      message: "Unexpected byte on https://secret.example.org/?k=1",
+      count: 1,
+      firstSeenAt: "2026-12-27T18:00:00.000Z",
+      lastSeenAt: "2026-12-27T18:00:00.000Z",
+      handled: true,
+      source: "captured",
+      route: "scan-runner",
+      stack: [{ url: "apps/scan-runner/src/runtime.ts", line: 10, column: 2 }],
+    });
+    expect(sanitized.message).toBe("RangeError");
+    expect(sanitized.route).toBe("scan-runner");
+  });
+
+  it.live("records and flushes sanitized errors when a gated work item dies with a defect", () =>
+    Effect.gen(function* () {
+      const sent = recordFetch();
+      const counted = yield* loadCountedModule;
+      const coverage = runnerCoverage(onSettings, "tool-runner");
+      const gate = yield* makeWorkGate({
+        onWorkStart: coverage.beginWindow,
+        onWorkError: coverage.captureError,
+        onWorkFinish: coverage.flush,
+      });
+      yield* Effect.ensuring(
+        Effect.gen(function* () {
+          yield* coverage.start;
+          counted();
+          const exit = yield* Effect.exit(
+            gate.run(
+              Effect.die(
+                new TypeError("Failed fetching https://private.example.com/path?token=secret"),
+              ),
+            ),
+          );
+          expect(exit._tag).toBe("Failure");
+          yield* gate.settled;
+        }),
+        coverage.stop,
+      );
+      const errorPayloads = Arr.filter(sent, (request) => Str.includes('"errors"')(request.body));
+      expect(errorPayloads.length).toBeGreaterThan(0);
+      const body = errorPayloads[0]?.body ?? "";
+      expect(body).toContain('"type":"TypeError"');
+      expect(body).toContain('"message":"TypeError"');
+      expect(body).toContain('"route":"tool-runner"');
+      expect(body).not.toContain("private.example.com");
+      expect(body).not.toContain("token=secret");
     }),
   );
 });

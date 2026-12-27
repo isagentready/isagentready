@@ -7,7 +7,7 @@
   },
   "dependencies": {
     "@alchemy.run/cloudflare": "catalog:",
-    "@fallow-cli/beacon": "0.16.0",
+    "@fallow-cli/beacon": "0.18.0",
     "@isagentready/api": "workspace:*",
     "@isagentready/i18n": "workspace:*",
     "@isagentready/monitoring-page": "workspace:*",
@@ -35,7 +35,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
-    "oxc-coverage-instrument": "0.22.0",
+    "oxc-coverage-instrument": "0.23.0",
     "parse5": "catalog:",
     "playwright": "1.66.0",
     "remark-frontmatter": "5.0.0",

@@ -95,6 +95,8 @@ A gate job cannot read the jobs of other workflows. Branch protection on `main` 
 
 The "Self-scan" workflow scans `https://isagentready.com` once each week with `pnpm scan --min-grade`. It fails when the grade falls below the minimum grade.
 
+The "Fallow Cloud" workflow uploads static findings and Vitest test intelligence on pushes to `main` and runs an advisory pre-merge guardrail summary on same-repository pull requests. Fork pull requests skip it cleanly.
+
 A change to a score, a weight or a checkpoint needs a methodology version and a decision of the maintainer. Open an issue first. See [docs/features/methodology.md](docs/features/methodology.md).
 
 ## Deploys

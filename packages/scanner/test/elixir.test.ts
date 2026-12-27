@@ -129,6 +129,42 @@ describe("String.length/1 and String.slice/3", () => {
     }
     expect(performance.now() - started).toBeLessThan(25);
   });
+
+  it("matches Intl.Segmenter across tricky ASCII and non-ASCII grapheme boundaries", () => {
+    const reference = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+    const referenceLength = (text: string): number => Array.from(reference.segment(text)).length;
+    const cases = [
+      "",
+      "plain ascii",
+      "a\r\nb\r\n",
+      "e\u0301",
+      "ab\u0301cd",
+      "a\r\n\u0301b",
+      "\r\né\r\n",
+      "\u0600a",
+      "\u0600ab",
+      "\u0600a\u0301b",
+      "\u0600\r\nb",
+      "a\u0301b\u0301c\u0301",
+      `© 2026 ${String.fromCharCode(0x2014)} All rights reserved • café 👍🏽🇳🇱 👨‍👩‍👧‍👦`,
+      `prefix\r\n\u0600x\u0301\r\n${Str.repeat("ascii ", 50)}é${Str.repeat("tail", 20)}\r\n`,
+    ];
+    for (const sample of cases) {
+      expect(length(sample)).toBe(referenceLength(sample));
+    }
+  });
+
+  it("counts graphemes of large mostly-ASCII text with occasional non-ASCII symbols quickly", () => {
+    const chunk = "Welcome to our privacy policy for agents. Copyright © 2026 • Contact: café.\n";
+    const doc = Str.repeat(chunk, 2000);
+    // Warm up once, then verify 5 calls finish well under the old ~350 ms Intl.Segmenter cost.
+    expect(length(doc)).toBe(doc.length);
+    const started = performance.now();
+    for (let index = 0; index < 5; index += 1) {
+      expect(length(doc)).toBe(doc.length);
+    }
+    expect(performance.now() - started).toBeLessThan(50);
+  });
 });
 
 describe("Elixir map order", () => {

@@ -126,12 +126,12 @@ const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 export const graphemes = (value: string): ReadonlyArray<string> =>
   Array.from(segmenter.segment(value), (segment) => segment.segment);
 
-const countCrlf = (value: string): number => {
-  if (!Str.includes("\r\n")(value)) {
+const countCrlfRange = (value: string, start: number, end: number, hasCrlf: boolean): number => {
+  if (!hasCrlf || end - start <= 1) {
     return 0;
   }
   let count = 0;
-  for (let index = 0; index < value.length - 1; index += 1) {
+  for (let index = start; index < end - 1; index += 1) {
     if (value[index] === "\r" && value[index + 1] === "\n") {
       count += 1;
       index += 1;
@@ -140,16 +140,91 @@ const countCrlf = (value: string): number => {
   return count;
 };
 
-/** `String.length/1` counts grapheme clusters, not UTF-16 code units. */
-export const length = (value: string): number => {
-  if (isAscii(value)) {
-    return value.length - countCrlf(value);
-  }
+const countAsciiRange = (value: string, start: number, end: number, hasCrlf: boolean): number =>
+  end - start - countCrlfRange(value, start, end, hasCrlf);
+
+const countSegmented = (value: string): number => {
   let count = 0;
   for (const _segment of segmenter.segment(value)) {
     count += 1;
   }
   return count;
+};
+
+/**
+ * Expands a non-ASCII run one unit to the left (and past `\r` if that unit is `\n`) so
+ * combining marks or ZWJ cannot lose their ASCII base and CRLF pairs never split.
+ */
+const expandWindowStart = (value: string, start: number): number => {
+  if (start === 0) {
+    return 0;
+  }
+  const left = start - 1;
+  return left > 0 && value[left] === "\n" && value[left - 1] === "\r" ? left - 1 : left;
+};
+
+/**
+ * Expands a non-ASCII run one unit to the right (and past `\n` if that unit is `\r`) so
+ * UAX #29 Prepend characters keep their trailing ASCII character and CRLF pairs never split.
+ */
+const expandWindowEnd = (value: string, end: number): number => {
+  if (end >= value.length) {
+    return value.length;
+  }
+  const right = end + 1;
+  return right < value.length && value[end] === "\r" && value[right] === "\n" ? right + 1 : right;
+};
+
+/**
+ * BMP characters that are guaranteed by UAX #29 to be standalone single-grapheme clusters when
+ * combined only with each other (aside from CRLF): tab, LF, CR, printable ASCII (`U+0020..U+007E`),
+ * Latin-1/Extended/IPA/Modifiers (`U+00A0..U+02FF`, below combining marks at `U+0300`), common
+ * punctuation (`U+2010..U+2027`), and the Euro sign (`U+20AC`).
+ */
+const complexGrapheme = /[^\t\n\r\u0020-\u007e\u00a0-\u02ff\u2010-\u2027\u20ac]/;
+const MAX_MIXED_WINDOWS = 32;
+
+const countMixedGraphemes = (value: string, hasCrlf: boolean): number => {
+  const pattern = /[^\t\n\r\u0020-\u007e\u00a0-\u02ff\u2010-\u2027\u20ac]+/g;
+  let total = 0;
+  let asciiCursor = 0;
+  let windowStart = -1;
+  let windowEnd = -1;
+  let windows = 0;
+  for (let match = pattern.exec(value); match !== null; match = pattern.exec(value)) {
+    const nextStart = expandWindowStart(value, match.index);
+    const nextEnd = expandWindowEnd(value, match.index + match[0].length);
+    if (windowStart === -1) {
+      windowStart = nextStart;
+      windowEnd = nextEnd;
+    } else if (nextStart <= windowEnd) {
+      windowEnd = nextEnd;
+    } else {
+      windows += 1;
+      if (windows > MAX_MIXED_WINDOWS) {
+        return countSegmented(value);
+      }
+      total += countAsciiRange(value, asciiCursor, windowStart, hasCrlf);
+      total += countSegmented(Str.slice(windowStart, windowEnd)(value));
+      asciiCursor = windowEnd;
+      windowStart = nextStart;
+      windowEnd = nextEnd;
+    }
+  }
+  if (windowStart !== -1) {
+    total += countAsciiRange(value, asciiCursor, windowStart, hasCrlf);
+    total += countSegmented(Str.slice(windowStart, windowEnd)(value));
+    asciiCursor = windowEnd;
+  }
+  return total + countAsciiRange(value, asciiCursor, value.length, hasCrlf);
+};
+
+/** `String.length/1` counts grapheme clusters, not UTF-16 code units. */
+export const length = (value: string): number => {
+  const hasCrlf = Str.includes("\r\n")(value);
+  return !complexGrapheme.test(value)
+    ? countAsciiRange(value, 0, value.length, hasCrlf)
+    : countMixedGraphemes(value, hasCrlf);
 };
 
 const scanClusterWindow = (

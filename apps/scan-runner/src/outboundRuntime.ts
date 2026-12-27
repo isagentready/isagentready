@@ -24,7 +24,10 @@ const outboundRunnerProgram = Effect.gen(function* () {
   const serve = serveOutbound(service, transport.trustedAddresses);
   return OutboundRunner.of({
     ready: () => Effect.as(Effect.andThen(startCoverage, setup), true as const),
-    outbound: (call) => Effect.andThen(setup, serve(call)),
+    outbound: (call) =>
+      Effect.andThen(setup, serve(call)).pipe(
+        Effect.tapDefect((defect) => coverage.captureError(defect)),
+      ),
   });
 });
 

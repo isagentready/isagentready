@@ -36,6 +36,7 @@ A log line never holds a secret, a token, an e-mail address or a query string. T
 - The API Worker writes `MCP call refused` when a limit refuses `scan_website`, `compare_websites` or `scan_page`. The line holds the `tool` and the `bucket` (`burst`, `hourly` or `domain`), not the client address or the domain.
 - An error annotation holds a tag or a reason code, not the error message of a dependency. For an Effect `Cause`, spread `causeLogFields(cause)` from `apps/api/src/http/frame/defect.ts`. The oxlint rule `isagentready/no-raw-cause-log` rejects raw `cause` log annotations.
 - A secret error names the secret, never its value (`packages/monitoring/src/Secrets.ts`).
+- Fallow Cloud runtime telemetry (`apps/api/src/config/apiCoverage.ts` and `apps/scan-runner/src/fallowCloud/runnerCoverage.ts`) sends function counts, runner branch block ranges, sanitized error groups (free-text messages replaced with the error type), and normalized API route patterns with 5xx counts. Unknown API paths are dropped so probe traffic and dynamic parameters never leave the Worker.
 
 Tests: `packages/scanner/test/scanner.test.ts` ("writes no query string"), `apps/web/test/rendering.test.tsx` (the token is not in the URL), `apps/api/test/frame-parts.test.ts`, `apps/api/test/defect.test.ts`, `apps/api/test/site-audit-routes.test.ts` and `tooling/oxlint/test/no-raw-cause-log.test.ts`.
 

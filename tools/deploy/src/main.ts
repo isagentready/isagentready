@@ -62,6 +62,8 @@ import {
   resolveFallowProjectId,
   sourceMapsArgs,
   sourceMapsFailure,
+  staticFindingsArgs,
+  staticFindingsFailure,
   waitCommand,
   type DeployPlan,
 } from "./plan.ts";
@@ -149,6 +151,21 @@ const uploadInventory = (
     );
   }).pipe(Effect.mapError((error) => inventoryFailure(sha, error)));
 
+const uploadStaticFindings = (
+  plan: Extract<DeployPlan, { _tag: "WithCoverage" }>,
+  projectId: string,
+  sha: string,
+) =>
+  Effect.gen(function* () {
+    yield* Console.log(`Fallow Cloud: uploading static findings for ${sha}.`);
+    yield* run(
+      "fallow",
+      staticFindingsArgs(projectId, sha),
+      { FALLOW_API_URL: plan.endpoint },
+      INVENTORY_TIME_LIMIT,
+    );
+  }).pipe(Effect.mapError((error) => staticFindingsFailure(sha, error)));
+
 const uploadSourceMaps = (
   plan: Extract<DeployPlan, { _tag: "WithCoverage" }>,
   projectId: string,
@@ -184,10 +201,13 @@ const deployWithCoverage = (
     const sha = yield* commitSha(yield* git(["rev-parse", "HEAD"]));
     yield* Console.log(`Fallow Cloud: the deploy sends coverage for ${sha}.`);
     const inventory = yield* Effect.result(uploadInventory(plan, projectId, sha));
+    const staticFindings = yield* Effect.result(uploadStaticFindings(plan, projectId, sha));
     const startedAt = yield* DateTime.now;
     const deploy = yield* Effect.result(run("alchemy", ["deploy", ...deployArgs], alchemyEnv(sha)));
     if (Result.isFailure(deploy)) {
-      yield* Effect.forEach(Arr.getFailures([inventory]), (error) => Console.error(error.message));
+      yield* Effect.forEach(Arr.getFailures([inventory, staticFindings]), (error) =>
+        Console.error(error.message),
+      );
       return yield* deploy.failure;
     }
     const sourceMaps = plan.browserCoverage
@@ -200,7 +220,7 @@ const deployWithCoverage = (
       );
     }
     const verification = yield* Effect.result(verifyDeploy(target, startedAt));
-    const coverageFailures = Arr.getFailures([inventory, sourceMaps, registration]);
+    const coverageFailures = Arr.getFailures([inventory, staticFindings, sourceMaps, registration]);
     if (Result.isFailure(verification)) {
       yield* Effect.forEach(coverageFailures, (error) => Console.error(error.message));
       return yield* verification.failure;
