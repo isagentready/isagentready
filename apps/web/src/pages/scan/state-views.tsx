@@ -43,36 +43,27 @@ type ProgressCategory = {
   readonly label: () => string;
   /** The label below the segment of the progress bar. */
   readonly short: () => string;
-  readonly detail: () => string;
   readonly checkers: ReadonlyArray<string>;
 };
 
 /**
- * The four headline categories of methodology 2027-01 in the order of the report
- * (`version202701.categories`). The scanner runs `discovery` last, so the first step completes
- * last. A test keeps this order equal to the report order. The icon of each step comes from the
- * design system table (`categoryDesign`).
+ * The four headline categories of methodology 2027-01 in the order in which the scanner completes
+ * them, so the running step moves down the list. The scanner runs `discovery` last, so Access and
+ * discovery is the last step here and the first category of the report. A test runs the scanner
+ * and compares the order. The icon of each step comes from the design system table
+ * (`categoryDesign`).
  */
 const headlineProgressCategories = [
-  {
-    id: "access_discovery",
-    label: () => m.scanner_access_and_discovery_d295a9ee(),
-    short: () => stepDesign.find.label(),
-    detail: () => m.web_robots_txt_sitemaps_llms_txt_and_d79ab462(),
-    checkers: ["discovery"],
-  },
   {
     id: "readable_content",
     label: () => m.scanner_readable_content_6d4d8afe(),
     short: () => stepDesign.read.label(),
-    detail: () => m.web_fetchable_html_headings_and_structured_data_24b762ac(),
     checkers: ["structured_data", "semantics"],
   },
   {
     id: "interaction",
     label: () => m.scanner_interaction_26d58a69(),
     short: () => stepDesign.act.label(),
-    detail: () => m.web_labelled_forms_semantic_buttons_and_machine_713a1fd6(),
     checkers: ["semantics"],
   },
   {
@@ -80,23 +71,20 @@ const headlineProgressCategories = [
     label: () => m.scanner_agent_interfaces_dc97bf10(),
     // "Agentinterfaces" is wider than a quarter of the card on a phone.
     short: () => m.web_interfaces_decba8a3(),
-    detail: () => m.web_mcp_api_catalogs_and_agent_cards_b174a5d4(),
     checkers: ["agent_protocols", "security"],
+  },
+  {
+    id: "access_discovery",
+    label: () => m.scanner_access_and_discovery_d295a9ee(),
+    short: () => stepDesign.find.label(),
+    checkers: ["discovery"],
   },
 ] as const satisfies ReadonlyArray<ProgressCategory>;
 
 /** The steps of a page scan: a page has no Agent interfaces category. */
-const pageProgressCategories: ReadonlyArray<ProgressCategory> = [
-  { ...headlineProgressCategories[0], detail: m.web_robots_txt_for_this_page_and_6974d405 },
-  {
-    ...headlineProgressCategories[1],
-    detail: m.web_fetchable_html_headings_and_structured_data_1b167625,
-  },
-  {
-    ...headlineProgressCategories[2],
-    detail: m.web_labelled_forms_semantic_buttons_and_machine_1588e8f5,
-  },
-];
+const pageProgressCategories: ReadonlyArray<ProgressCategory> = headlineProgressCategories.filter(
+  (category) => category.id !== "agent_interfaces",
+);
 
 const headlineCheckerLabels: ReadonlyMap<string, () => string> = new Map([
   ["structured_data", () => m.scanner_readable_content_6d4d8afe()],
@@ -152,8 +140,6 @@ type ProgressStep = {
   readonly icon: string | undefined;
   /** The label below the segment of the progress bar. */
   readonly short?: string | undefined;
-  /** What the step checks and how much it counts. */
-  readonly detail?: string | undefined;
 };
 
 /** Marks a step done only after every checker feeding it finishes, with at most one step active. */
@@ -173,7 +159,6 @@ const headlineStepStatuses = (
     return {
       label: category.label(),
       short: category.short(),
-      detail: category.detail(),
       status,
       icon: categoryDesign(category.id).icon,
     };
@@ -372,9 +357,9 @@ const StepRow = ({
     <li className="flex w-full gap-[18px]">
       <div className="flex w-8 shrink-0 flex-col items-center" aria-hidden="true">
         <StepMarker status={step.status} position={position} />
-        {!last && <span className="mt-1.5 min-h-[34px] w-0.5 grow rounded-[2px] bg-border" />}
+        {!last && <span className="my-1.5 min-h-4 w-0.5 grow rounded-[2px] bg-border" />}
       </div>
-      <div className={cx("min-w-0 flex-1", !last && "pb-[22px]")}>
+      <div className={cx("min-w-0 flex-1", !last && "pb-4")}>
         <div className="flex items-start justify-between gap-3 pt-1">
           <span
             className={cx(
@@ -386,16 +371,13 @@ const StepRow = ({
           </span>
           <span
             className={cx(
-              "shrink-0 rounded-full px-[9px] py-1 font-mono text-[10px] font-semibold uppercase leading-[13px] tracking-[0.06em]",
+              "mt-0.5 shrink-0 rounded-full px-[9px] py-1 font-mono text-[10px] font-semibold uppercase leading-[13px] tracking-[0.06em]",
               (stepLooks[step.status] ?? waitingLook).pill,
             )}
           >
             {stepStatusText(step.status)}
           </span>
         </div>
-        {step.detail !== undefined && (
-          <p className="mt-0.5 text-sm leading-[150%] text-muted">{step.detail}</p>
-        )}
       </div>
     </li>
   );

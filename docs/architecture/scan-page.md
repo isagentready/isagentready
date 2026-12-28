@@ -204,7 +204,7 @@ A snapshot reads the document of its scan ID. Only the latest page links to the 
 
 WebMCP Audit shows the frozen Agent interfaces category and protocol checkpoints from the panels. The link to the full report retains the scan ID and locale.
 
-During a new scan, the page shows the checker IDs from the progress messages. Completion loads the report and moves keyboard focus to the result heading.
+During a new scan, the page maps the checker IDs from the progress messages to steps. The steps follow the order in which the scanner completes the categories: Readable content, Interaction, Agent interfaces, Access and discovery. A page scan has no Agent interfaces step. The scanner runs `discovery` last, so this order differs from the report, which starts with Access and discovery. Readable content and Interaction complete together, because both wait for the `semantics` checker. Completion loads the report and moves keyboard focus to the result heading.
 
 ## Differences from Phoenix
 
