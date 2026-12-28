@@ -1,12 +1,18 @@
 /**
  * Accessibility rules that only a layout shows, in Chromium with the stylesheet of the site: the
  * consent banner does not cover the focus (WCAG 2.4.11), a narrow page does not scroll sideways
- * (1.4.10), a target is 24 pixels high (2.5.8), the scan field has its focus ring outside, and the
- * scan details start below the start of the title.
+ * (1.4.10), a target is 24 pixels high (2.5.8), the scan field has its focus ring outside and does
+ * not clip its selection, and the scan details start below the start of the title.
  */
 import type { SideResult } from "@isagentready/rankings-page/compare-model";
 import { buildScanPage } from "@isagentready/scan-page/build";
 import { ScanForm } from "@isagentready/ui/features/scan-form";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterContextProvider,
+} from "@tanstack/react-router";
 import { chromium, type Browser, type Page } from "playwright";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -16,6 +22,7 @@ import { dependencies } from "../../../packages/scan-page/test/dependencies.ts";
 import { currentScan, pageInput } from "../../../packages/scan-page/test/fixtures.ts";
 import { Stages } from "../src/pages/compare/stages.tsx";
 import { MetaBar } from "../src/pages/meta-bar.tsx";
+import { ScanField, ScanPill } from "../src/pages/scan-field.tsx";
 import { MoreRows } from "../src/pages/scan/more-rows.tsx";
 import { PageHeader } from "../src/pages/scan/page-scan/page-header.tsx";
 import { ReportHeader } from "../src/pages/scan/report-header.tsx";
@@ -252,6 +259,37 @@ describe.each(["pill", "dark"] as const)("the %s scan field", (variant) => {
     const text = await page.locator("form").innerText();
     await page.close();
     expect(text).not.toContain("⌘");
+  });
+});
+
+const router = createRouter({
+  routeTree: createRootRoute(),
+  history: createMemoryHistory({ initialEntries: ["/en"] }),
+});
+
+const scanCopy = { placeholder: "yourwebsite.com", buttonText: "Scan now" };
+const entryCopy = { ...scanCopy, locale: "en", origin: { type: "about" } } as const;
+
+describe.each([
+  ["light pill", () => <ScanForm {...scanCopy} variant="pill" />],
+  ["dark pill", () => <ScanForm {...scanCopy} variant="dark" />],
+  ["about page field", () => <ScanField {...entryCopy} size="md" />],
+  ["dark block pill", () => <ScanPill {...entryCopy} />],
+])("the selection in the %s", (_name, form) => {
+  it.each([390, 1440])("keeps its square corners at %i px", async (width) => {
+    const page = await open(
+      <RouterContextProvider router={router}>{form()}</RouterContextProvider>,
+      width,
+    );
+    // A radius clips the selection, and it also takes the corner out of the hit area.
+    const corners = await page.locator("[data-url-input]").evaluate((input) => {
+      const box = input.getBoundingClientRect();
+      return [box.top + 0.5, box.bottom - 0.5].map(
+        (y) => document.elementFromPoint(box.left + 0.5, y) === input,
+      );
+    });
+    await page.close();
+    expect(corners).toEqual([true, true]);
   });
 });
 
