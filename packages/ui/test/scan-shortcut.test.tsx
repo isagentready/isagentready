@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/** Cmd+K and Ctrl+K open a scan field on each page, as the hint in the field says. */
+/** Cmd+K and Ctrl+K open a scan field on each page. */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vite-plus/test";

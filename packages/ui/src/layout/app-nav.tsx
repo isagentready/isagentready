@@ -71,7 +71,7 @@ const dispatchToSubNav = (type: string, focusTarget: string | null): void => {
 };
 
 /**
- * Cmd+K and Ctrl+K move the focus to the scan field of the page, as the hint in the field says.
+ * Cmd+K and Ctrl+K move the focus to the scan field of the page.
  * A page without that field shows the scan field of the navigation.
  */
 const useScanShortcut = (): void => {

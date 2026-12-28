@@ -109,15 +109,6 @@ const PillField = ({
         )}
         {...webmcpParamAttributes(toolName)}
       />
-      <span
-        className={cx(
-          "hidden shrink-0 items-center rounded-[6px] border px-2 lg:mr-1 py-1 font-mono text-[11px] font-medium leading-[14px] tracking-[0.04em] text-muted lg:inline-flex",
-          dark ? "border-border" : "border-[var(--field-border)]",
-        )}
-        aria-hidden="true"
-      >
-        ⌘K
-      </span>
     </div>
   );
 };
