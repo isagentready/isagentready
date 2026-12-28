@@ -2,10 +2,11 @@
  * Browser runtime coverage configuration, CSP and Document-Policy headers, consent gating,
  * lifecycle controller, payload sanitization, baseline resets and Vite build gating (issue #244).
  */
+import { createBrowserBeacon } from "@fallow-cli/beacon/browser";
 import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { isBrowserCoverageBuild } from "../scripts/browser-coverage-plugin.ts";
 import {
   installAnalytics,
@@ -17,6 +18,7 @@ import {
   browserBeaconConfig,
   createBrowserCoverageController,
   resetIstanbulCoverageCounters,
+  resetIstanbulWallTimeCounters,
   sanitizeBrowserErrorGroup,
 } from "../src/client/browser-coverage.ts";
 import { isPrivateTokenPath } from "../src/shell/analytics.tsx";
@@ -210,11 +212,13 @@ describe("browser coverage bindings and shell config", () => {
 });
 
 describe("browser coverage client lifecycle, sampling and sanitization", () => {
-  it("builds a beacon config with memory-only budget storage, blocks, script chunks and error breakdown", () => {
+  it("builds a beacon config with memory-only budget storage, blocks, wall time, script chunks and error breakdown", () => {
     const cfg = browserBeaconConfig(COVERAGE_CONFIG);
     expect(cfg.runtimeSurface).toBe("browser");
     expect(cfg.coverageOrigin).toBe("production");
     expect(cfg.commitSha).toBe(SHA);
+    expect(cfg.captureWallTime).toBe(true);
+    expect(Reflect.get(cfg, "wallTimeSource")).toBeDefined();
     expect(Reflect.get(cfg, "blockSource")).toBeDefined();
     expect(Reflect.get(cfg, "scriptChunkSource")).toBeDefined();
     expect(Reflect.get(cfg, "errorSource")).toBeDefined();
@@ -224,6 +228,108 @@ describe("browser coverage client lifecycle, sampling and sanitization", () => {
     expect(cfg.budgetStateStorage?.read("k")).toBe("v");
     void cfg.budgetStateStorage?.remove("k");
     expect(cfg.budgetStateStorage?.read("k")).toBeNull();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(globalThis, "__coverage__");
+    Reflect.deleteProperty(globalThis, "__fallow_wall_time__");
+  });
+
+  it("flushes browserWallTime deltas from globalThis.__fallow_wall_time__ only while allowed", async () => {
+    const bodies: Array<string> = [];
+    vi.stubGlobal("fetch", async (_input: string, init?: RequestInit) => {
+      bodies.push(typeof init?.body === "string" ? init.body : "");
+      return new Response(null, { status: 202 });
+    });
+    const coverageMap = {
+      "apps/web/src/example.ts": {
+        path: "apps/web/src/example.ts",
+        fnMap: {
+          "0": {
+            name: "renderCard",
+            decl: { start: { line: 1, column: 0 }, end: { line: 1, column: 10 } },
+            loc: { start: { line: 1, column: 0 }, end: { line: 3, column: 1 } },
+            line: 1,
+          },
+          "1": {
+            name: "unusedCard",
+            decl: { start: { line: 5, column: 0 }, end: { line: 5, column: 10 } },
+            loc: { start: { line: 5, column: 0 }, end: { line: 7, column: 1 } },
+            line: 5,
+          },
+        },
+        f: { "0": 2, "1": 0 },
+        statementMap: {},
+        s: {},
+        branchMap: {},
+        b: {},
+      },
+    };
+    vi.stubGlobal("window", {
+      __coverage__: coverageMap,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    });
+    vi.stubGlobal("document", {
+      visibilityState: "visible",
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    });
+    Reflect.set(globalThis, "__coverage__", coverageMap);
+    Reflect.set(globalThis, "__fallow_wall_time__", {
+      "apps/web/src/example.ts": {
+        path: "apps/web/src/example.ts",
+        hash: "h-browser-wall-1",
+        sampleRate: 1,
+        sampleEvery: 1,
+        f: {
+          "0": {
+            samples: 2,
+            totalMs: 14.5,
+            selfMs: 11,
+            maxTotalMs: 9.5,
+          },
+        },
+      },
+    });
+    let allowed = true;
+    const beacon = createBrowserBeacon(
+      browserBeaconConfig(COVERAGE_CONFIG, {
+        isAllowed: () => allowed,
+        origin: "https://isagentready.com",
+      }),
+    );
+    beacon.start();
+    await beacon.flush();
+    allowed = false;
+    Reflect.set(globalThis, "__fallow_wall_time__", {
+      "apps/web/src/example.ts": {
+        path: "apps/web/src/example.ts",
+        hash: "h-browser-wall-1",
+        sampleRate: 1,
+        sampleEvery: 1,
+        f: {
+          "0": {
+            samples: 5,
+            totalMs: 40,
+            selfMs: 30,
+            maxTotalMs: 12,
+          },
+        },
+      },
+    });
+    await beacon.flush();
+    beacon.stop();
+
+    expect(bodies.length).toBe(1);
+    const body = bodies[0] ?? "";
+    expect(body).toContain('"browserWallTime"');
+    expect(body).toContain('"filePath":"apps/web/src/example.ts"');
+    expect(body).toContain('"functionName":"renderCard"');
+    expect(body).toContain('"samples":2');
+    expect(body).not.toContain(PUB_KEY);
+    expect(body).not.toMatch(/https?:\/\//);
   });
 
   it("strips free-text error messages, routes and non-asset stack frames", () => {
@@ -364,6 +470,34 @@ describe("browser coverage client lifecycle, sampling and sanitization", () => {
     expect(coverage["apps/web/src/example.ts"].f).toEqual({ "0": 0, "1": 0 });
     expect(coverage["apps/web/src/example.ts"].s).toEqual({ "0": 0 });
     expect(coverage["apps/web/src/example.ts"].b).toEqual({ "0": [0, 0] });
+  });
+
+  it("resets accumulated Istanbul wall-time counters before enabling after a disabled period", () => {
+    const wallTime = {
+      "apps/web/src/example.ts": {
+        path: "apps/web/src/example.ts",
+        hash: "h-reset-1",
+        sampleRate: 1,
+        sampleEvery: 1,
+        f: {
+          "0": {
+            samples: 4,
+            totalMs: 25,
+            selfMs: 12,
+            maxTotalMs: 10,
+            histogram: [1, 2, 1],
+          },
+        },
+      },
+    };
+    resetIstanbulWallTimeCounters(wallTime);
+    expect(wallTime["apps/web/src/example.ts"].f["0"]).toEqual({
+      samples: 0,
+      totalMs: 0,
+      selfMs: 0,
+      maxTotalMs: 0,
+      histogram: [0, 0, 0],
+    });
   });
 
   it("handles consent versioning, storage clear (key null), expiry and DNT/GPC", () => {

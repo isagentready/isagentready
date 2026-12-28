@@ -22,6 +22,7 @@ import {
 import { captureRequestError, stopErrorCapture, withErrorCapture } from "@fallow-cli/beacon/errors";
 import { withErrorBreakdown } from "@fallow-cli/beacon/errors-breakdown";
 import type { RouteRequestCount, RouteUsageSample } from "@fallow-cli/beacon/routes";
+import { withWallTime } from "@fallow-cli/beacon/wall-time";
 import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
@@ -382,17 +383,20 @@ export const apiCoverageBeacon = (
     }
     Effect.runSync(Effect.logError(`Fallow Cloud coverage is off in api-worker: ${detail.reason}`));
   };
-  const enhanced = withErrorCapture(
-    withErrorBreakdown({
-      apiKey: settings.ingestKey,
-      commitSha: settings.commitSha,
-      projectId: settings.projectId,
-      endpoint: settings.endpoint,
-      coverageOrigin: "production",
-      runtimeSurface: "api-worker",
-      beforeSendError: sanitizeApiErrorGroup,
-      onRuntimeMismatch,
-    }),
+  const enhanced = withWallTime(
+    withErrorCapture(
+      withErrorBreakdown({
+        apiKey: settings.ingestKey,
+        commitSha: settings.commitSha,
+        projectId: settings.projectId,
+        endpoint: settings.endpoint,
+        coverageOrigin: "production",
+        runtimeSurface: "api-worker",
+        captureWallTime: true,
+        beforeSendError: sanitizeApiErrorGroup,
+        onRuntimeMismatch,
+      }),
+    ),
   );
   const beacon = createCloudflareBeacon({
     apiKey: settings.ingestKey,
@@ -405,6 +409,7 @@ export const apiCoverageBeacon = (
     // One push in each interval for each isolate, matching the 30-second minimum relay interval.
     minFlushIntervalMs: ISOLATE_FLUSH_INTERVAL_MS,
     neverCalledPaths: FETCH_ONLY_PATHS,
+    ...(enhanced.wallTimeSource === undefined ? {} : { wallTimeSource: enhanced.wallTimeSource }),
     ...(enhanced.errorSource === undefined ? {} : { errorSource: enhanced.errorSource }),
     ...(enhanced.hasPendingErrors === undefined
       ? {}
