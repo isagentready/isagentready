@@ -355,6 +355,48 @@ describe("apiCoverageBeacon", () => {
       expect(pushes.length).toBe(2);
     }),
   );
+
+  it.live("pushes wall-time deltas through FallowCoverageRelay without leaking secrets", () =>
+    Effect.gen(function* () {
+      const ingestBodies: Array<string> = [];
+      vi.stubGlobal("fetch", (_input: string, init?: RequestInit): Promise<Response> => {
+        ingestBodies.push(decodeRequestBody(init));
+        return Promise.resolve(new Response(null, { status: 202 }));
+      });
+      installCounters({ "apps/api/src/sample.ts": 2 });
+      Reflect.set(globalThis, "__fallow_wall_time__", {
+        "apps/api/src/sample.ts": {
+          path: "apps/api/src/sample.ts",
+          hash: "h-api-wall-1",
+          sampleRate: 1,
+          sampleEvery: 1,
+          f: {
+            "0": {
+              samples: 2,
+              totalMs: 9.5,
+              selfMs: 4.5,
+              maxTotalMs: 5.5,
+            },
+          },
+        },
+      });
+      const relay = memoryRelay();
+      const beacon = apiCoverageBeacon(onSettings, namespaceOf(relay));
+      expect(beacon).not.toBeNull();
+      yield* drive((context) => beacon?.flush(context));
+      beacon?.stop();
+      yield* Effect.promise(() => relay.alarm());
+      const wallTimeBodies = Arr.filter(ingestBodies, (body) => Str.includes('"wallTime"')(body));
+      expect(wallTimeBodies.length).toBe(1);
+      const body = wallTimeBodies[0] ?? "";
+      expect(body).toContain('"filePath":"apps/api/src/sample.ts"');
+      expect(body).toContain('"functionName":"counted"');
+      expect(body).toContain('"samples":2');
+      expect(body).toContain('"totalMs":9.5');
+      expect(body).not.toContain(TEST_SRV_KEY);
+      expect(body).not.toMatch(/https?:\/\//);
+    }),
+  );
 });
 
 /** A relay object on memory storage, as the Durable Object runs it. */

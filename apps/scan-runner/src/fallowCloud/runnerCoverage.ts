@@ -38,6 +38,7 @@ import {
   type InspectorApi,
 } from "@fallow-cli/beacon/profiler";
 import { loadSourceMapRemap } from "@fallow-cli/beacon/source-map-remap";
+import { withWallTime } from "@fallow-cli/beacon/wall-time";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
@@ -130,6 +131,7 @@ const baseBeaconConfig = (settings: CoverageSettings, surface: RunnerSurface): B
   coverageSource: "istanbul",
   runtimeSurface: surface,
   captureBlocks: true,
+  captureWallTime: true,
   ...SEND_PLANS[surface],
   // Only the runner files run in the containers alone. Other unhit functions go out as `untracked`.
   neverCalledPaths: [/^apps\/scan-runner\//],
@@ -154,11 +156,13 @@ export const coverageBeacon = (
   if (settings === null) {
     return null;
   }
-  const config = withErrorCapture(
-    withErrorBreakdown({
-      ...baseBeaconConfig(settings, surface),
-      ...(flushIntervalMs === undefined ? {} : { flushIntervalMs }),
-    }),
+  const config = withWallTime(
+    withErrorCapture(
+      withErrorBreakdown({
+        ...baseBeaconConfig(settings, surface),
+        ...(flushIntervalMs === undefined ? {} : { flushIntervalMs }),
+      }),
+    ),
   );
   const beacon = createNodeBeacon(config);
   return {
