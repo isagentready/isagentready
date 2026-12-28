@@ -14,7 +14,7 @@ import { isHighBand } from "./report-figures.ts";
 import { ReportHeader } from "./report-header.tsx";
 import { ReportHistory } from "./report-history.tsx";
 import { ActionPlan } from "./report-plan.tsx";
-import { Signals, signalsNote } from "./report-signals.tsx";
+import { Signals } from "./report-signals.tsx";
 import type { RescanTarget } from "./rescan-form.tsx";
 import { ScoreBuild, ScoredSummary } from "./report-summary.tsx";
 import { ScoreStrip, type Headline } from "./score-card.tsx";
@@ -150,11 +150,7 @@ export const ReportDetails = ({
           profiles={profilesOf(report, site)}
           className={compact ? "mt-4 lg:mt-[82px]" : "mt-12 lg:mt-[82px]"}
         />
-        <Signals
-          panels={report.panels}
-          note={signalsNote(report.overall_score)}
-          className="mt-16 lg:mt-[88px]"
-        />
+        <Signals panels={report.panels} className="mt-16 lg:mt-[88px]" />
       </>
     );
   return (

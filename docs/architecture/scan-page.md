@@ -185,7 +185,7 @@ The result view follows the Paper design of 2026-12. `apps/web/src/pages/scan/re
 | How the score is built | A disclosure with the journey strip, the points of each category as one bar, and the footnote about Find, Read and Act. It is closed for grades A and B. | `report-summary.tsx`, `JourneyStrip`, `EarnedBar` |
 | Action plan | The first issue on a dark card with its code, the estimated score and the check of the fix. Then the other issues with the score change of each. The view model sorts the issues on the change of the headline score, then on the checkpoint points. A stored report keeps its own order. | `report-plan.tsx`, `NextFixCard` |
 | Checkpoints | The profile filter and the result filter, then the categories under the headings Find, Read and Act. A category lists failed checkpoints first, then partial, passed, not applicable and not measured. | `report-checkpoints.tsx`, `ProfileFilter`, `SegmentedFilter`, `CategorySection`, `CheckpointRow` |
-| Signals we track, but never score | The four panels as cards. Each signal opens to show what the scan found. | `report-signals.tsx` |
+| Unscored signals | The four panels as cards. Each signal opens to show what the scan found. | `report-signals.tsx` |
 | Scan history | The earlier scans and the comparison with one of them | `report-history.tsx` |
 | Next steps | The prompt for a coding assistant, the skills, the exports, the PDF report and the badge | `next-steps.tsx` |
 

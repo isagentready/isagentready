@@ -110,10 +110,7 @@ const EstimatePanel = ({ estimate }: { readonly estimate: NextFixEstimate }): Re
       data-score-change=""
       className="flex w-full flex-col rounded-[18px] border border-border bg-base-300 p-[22px]"
     >
-      <p className="text-sm font-semibold leading-[18px] text-base-content">
-        {m.web_estimate_if_fixed_not_yet_measured_1c2276af()}
-      </p>
-      <p className="mt-4 flex items-center gap-3.5">
+      <p className="flex items-center gap-3.5">
         <span className={cx(number, "text-muted")}>
           <span className="sr-only">{`${m.web_now_838cadfd()} `}</span>
           {estimate.before.score}

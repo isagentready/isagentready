@@ -1218,7 +1218,7 @@ describe("contract 4.0", () => {
     expect(html).toMatch(
       /<article[^>]*data-next-fix=""[\s\S]*?ph-arrow-square-out[\s\S]*?<\/article>/,
     );
-    expect(html).toMatch(/<h3[^>]*>Then \d+ more fix(es)?, ordered by potential gain<\/h3>/);
+    expect(html).toMatch(/<h3[^>]*>\d+ more fix(es)?<\/h3>/);
   });
 
   it("shows the AI skills command in the next steps and not in the report above them", () => {
@@ -1457,7 +1457,7 @@ describe("contract 4.0", () => {
     const model = page(pageInput(source, { site: "webmcpaudit" }));
     const html = details(model, null, "webmcpaudit");
     expect(html).not.toContain("weighted mean of the scored categories");
-    expect(html).not.toContain("Soft-404 hygiene (in Find)");
+    expect(html).not.toContain("data-steps-footnote");
     expect(html).toContain("methodology 2027-01");
   });
 
@@ -1546,10 +1546,10 @@ describe("contract 4.0", () => {
     const emptyHtml = render(withEmptyStepsAndNoPanels);
     expect(emptyHtml).toContain("Summary only fix.");
     expect(emptyHtml).not.toContain("data-fix-steps");
-    expect(emptyHtml).not.toContain("Signals we track, but never score");
+    expect(emptyHtml).not.toContain("Unscored signals");
 
     const populatedHtml = render(base);
-    expect(populatedHtml).toContain("Signals we track, but never score");
+    expect(populatedHtml).toContain("Unscored signals");
     expect(populatedHtml).toContain("data-fix-steps");
   });
 

@@ -12,7 +12,7 @@ import { ExportSection } from "./export-section.tsx";
 import { LeadForm, type LeadFormState } from "./lead-form.tsx";
 import { badgeUrl, scanUrl, type ScanPageSite } from "./paths.ts";
 import type { PageReport } from "./report-copy.ts";
-import { isHighBand, sectionHeading, sectionNote } from "./report-figures.ts";
+import { isHighBand, sectionHeading } from "./report-figures.ts";
 
 type Result = NonNullable<ScanPage["result"]>;
 
@@ -77,10 +77,7 @@ const FindingsPanel = ({
 }): ReactElement => (
   <aside className="flex min-w-0 flex-col rounded-[16px] bg-base-200 p-5 sm:p-6 lg:w-[400px] lg:shrink-0">
     <p className="text-[15px] font-bold leading-5 text-base-content">
-      {m.web_what_your_agent_reads_from_this_80cb9d92()}
-    </p>
-    <p className="mt-1 text-sm leading-5 text-muted">
-      {m.web_each_finding_comes_with_its_fix_15998e23()}
+      {m.web_what_your_agent_reads_2e941c44()}
     </p>
     <ul className="mt-4 flex flex-col border-t border-border">
       {findings.slice(0, shownFindings).map((finding) => (
@@ -176,7 +173,7 @@ const AgentPanel = ({
           {title}
         </h3>
         <p className="mt-3 max-w-[520px] text-base leading-[155%] text-muted">
-          {m.web_connect_isagentready_once_your_agent_fixes_eccd4687()}
+          {m.web_your_agent_reads_this_report_fixes_9e303138()}
         </p>
         <p className="mt-8 text-[15px] font-bold leading-5 text-base-content">
           {m.web_connect_isagentready_once_fcb76d8a()}
@@ -307,7 +304,7 @@ const StepCards = ({
       )}
       <StepCard
         title={m.web_no_mcp_client_ab86e924()}
-        text={m.web_copy_a_one_off_prompt_with_ff5b0ed7()}
+        text={m.web_copy_a_one_off_prompt_for_c782d0d3()}
       >
         <ExportSection page={page} locale={locale} site={site} />
       </StepCard>
@@ -371,14 +368,6 @@ const headingOf = (result: Result, site: ScanPageSite): string =>
     ? m.web_keep_it_at_score_49bac5c5({ score: result.overall_score })
     : m.default_next_steps_94bfe0ed();
 
-/** The line next to the heading: what the agent can fix, else what the visitor can do. */
-const introOf = (findings: number, hasBadge: boolean): string => {
-  if (findings > 0) return m.web_let_your_coding_assistant_fix_what_73f305cf();
-  return hasBadge
-    ? m.web_export_the_report_share_it_or_f11e0d4a()
-    : m.web_export_the_report_or_share_it_e739fb5b();
-};
-
 /** `next_steps/1`. A report without findings shows no agent panel. */
 export const NextSteps = ({
   page,
@@ -399,14 +388,9 @@ export const NextSteps = ({
   const hasBadge = page.badge_available && site !== "webmcpaudit";
   return (
     <section id="next-steps" aria-labelledby="next-steps-heading" className={className}>
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
-        <h2 id="next-steps-heading" className={sectionHeading}>
-          {headingOf(result, site)}
-        </h2>
-        <p className={cx(sectionNote, "lg:w-[380px] lg:shrink-0")}>
-          {introOf(findings.length, hasBadge)}
-        </p>
-      </div>
+      <h2 id="next-steps-heading" className={sectionHeading}>
+        {headingOf(result, site)}
+      </h2>
       <div className="mt-6 flex flex-col gap-4 lg:mt-10">
         {findings.length > 0 && <AgentPanel findings={findings} domain={page.domain} />}
         <StepCards page={page} locale={locale} site={site} hasBadge={hasBadge} />

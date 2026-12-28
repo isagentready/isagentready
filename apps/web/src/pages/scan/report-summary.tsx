@@ -30,7 +30,6 @@ import {
   allCheckpoints,
   categoryOutcome,
   categoryPoints,
-  checkpointLine,
   passedJourney,
   pointsText,
 } from "./report-figures.ts";
@@ -190,7 +189,7 @@ const ScoreNotes = ({ report }: { readonly report: PageReport }): ReactElement =
       <p data-steps-footnote="">
         {weight !== 100 &&
           `${m.web_scored_category_weights_weight_rescale_to_5adc2f1e({ weight })} `}
-        {m.web_find_read_and_act_group_the_6f7a7ff6()}
+        {m.web_find_read_and_act_group_the_00c4a88d()}
       </p>
     </div>
   );
@@ -227,9 +226,6 @@ export const ScoreBuild = ({
         />
         {m.web_how_the_score_is_built_a7ac4262()}
       </h3>
-      <span className="text-[13px] leading-[18px] text-muted">
-        {m.web_supplemental_panels_never_affect_this_number_396eb2d8()}
-      </span>
     </summary>
     <div className="border-t border-border pt-[22px] pb-5 sm:pb-7">
       <JourneyStrip
@@ -304,14 +300,9 @@ export const ScoredSummary = ({
       {headline.site && (
         <>
           <div className="mt-12 flex flex-col gap-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <h3 className="font-display text-2xl font-bold leading-[30px] tracking-[-0.01em] text-base-content">
-                {m.web_headline_categories_538bd999()}
-              </h3>
-              <p data-checkpoint-total="" className="text-[13px] leading-[18px] text-muted">
-                {checkpointLine(report)}
-              </p>
-            </div>
+            <h3 className="font-display text-2xl font-bold leading-[30px] tracking-[-0.01em] text-base-content">
+              {m.web_headline_categories_538bd999()}
+            </h3>
             <CategoryTiles
               label={m.web_category_scores_196989e2()}
               tiles={categoryTiles(report)}

@@ -3,10 +3,9 @@ import { m } from "@isagentready/i18n";
 import type { PageScanView } from "@isagentready/scan-page/page-scan";
 import { AsyncCopyButton } from "@isagentready/ui/core/async-copy-button";
 import type { ReactElement } from "react";
-import { cx } from "../cx.ts";
 import { StepCard } from "../next-steps.tsx";
 import { pageScanPath } from "../paths.ts";
-import { sectionHeading, sectionNote } from "../report-figures.ts";
+import { sectionHeading } from "../report-figures.ts";
 import { loadPageScanPrompt } from "../server-functions.ts";
 
 const linkClass =
@@ -81,16 +80,9 @@ export const PageNextSteps = ({
   const path = pageScanPath(locale, page.domain, page.scan.id);
   return (
     <section id="next-steps" aria-labelledby="next-steps-heading" className="mt-16 lg:mt-[88px]">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
-        <h2 id="next-steps-heading" className={sectionHeading}>
-          {m.default_next_steps_94bfe0ed()}
-        </h2>
-        {prompt && (
-          <p className={cx(sectionNote, "lg:w-[380px] lg:shrink-0")}>
-            {m.web_give_the_findings_to_your_coding_965b7923()}
-          </p>
-        )}
-      </div>
+      <h2 id="next-steps-heading" className={sectionHeading}>
+        {m.default_next_steps_94bfe0ed()}
+      </h2>
       <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:mt-10">
         {prompt && <PromptCard page={page} locale={locale} />}
         <StepCard

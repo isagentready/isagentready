@@ -104,21 +104,6 @@ export const allCheckpoints = (
   report: Pick<ReportResults, "categories">,
 ): ReadonlyArray<PageCheckpoint> => report.categories.flatMap((category) => category.checkpoints);
 
-/** The line with the number of checkpoints and their results. */
-export const checkpointLine = (report: Pick<ReportResults, "categories">): string => {
-  const checkpoints = allCheckpoints(report);
-  const counts = countResults(checkpoints);
-  return m.web_count_checkpoint_results_9bd07178({
-    count: checkpoints.length,
-    results: listText([
-      ...(["pass", "partial", "fail"] as const).map((status) =>
-        countTexts[status]({ count: counts[status] }),
-      ),
-      ...resultTexts(counts, ["skip", "not_measured"]),
-    ]),
-  });
-};
-
 /** The text under a category: what failed, or that every check passed. */
 export const categoryOutcome = (checkpoints: ReadonlyArray<PageCheckpoint>): string => {
   const open = resultTexts(countResults(checkpoints), ["fail", "partial"]);

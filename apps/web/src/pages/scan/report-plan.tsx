@@ -195,7 +195,7 @@ export const ActionPlan = ({
       {rest.length > 0 && (
         <div className="mt-4 rounded-[20px] border border-border bg-base-200 px-4 pt-4 pb-2.5 sm:px-[26px] sm:pt-[22px]">
           <h3 className="border-b border-border pb-[18px] text-[20px] font-bold leading-6 text-base-content">
-            {m.web_then_count_more_fix_ordered_by_e16eb473({ count: rest.length })}
+            {m.web_count_more_fix_bd42c761({ count: rest.length })}
           </h3>
           {rest.slice(0, shownRows).map(row)}
           {hidden.length > 0 && (

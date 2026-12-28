@@ -23,7 +23,6 @@ import {
 import {
   allCheckpoints,
   categoryPoints,
-  checkpointLine,
   countResults,
   resultTexts,
   sectionHeading,
@@ -93,7 +92,7 @@ const categorySummary = (
   }
   const counts = countResults(checkpoints);
   if (counts.pass === checkpoints.length) {
-    return m.web_count_pass_all_checks_passed_e875ef4e({ count: counts.pass });
+    return m.web_all_count_passed_0b7e38fc({ count: counts.pass });
   }
   return [
     m.web_count_pass_00422012({ count: counts.pass }),
@@ -188,10 +187,7 @@ const profileOption = (id: string, profile: Profile): ProfileOption => {
   return {
     id,
     label: profileLabel(id),
-    note:
-      profile.state === "not_applicable"
-        ? m.web_no_applicable_checks_74fb475e()
-        : m.web_purpose_profile_c02e2f0e(),
+    note: profile.state === "not_applicable" ? m.web_no_applicable_checks_74fb475e() : null,
     value:
       available && profile.score !== null
         ? String(profile.score)
@@ -205,23 +201,20 @@ const profileOption = (id: string, profile: Profile): ProfileOption => {
 
 /** What the pressed profile does, or why a profile cannot filter the results. */
 const profileNote = (report: ProfileReport, lens: string | null, domain: string): string => {
-  const score = report.overall_score ?? 0;
   if (lens !== null) {
-    return m.web_profile_highlights_the_count_check_in_bb6829e5({
+    return m.web_showing_count_check_in_profile_5cd874b9({
       profile: profileLabel(lens),
       count: inProfile(report, allCheckpoints(report), lens).length,
-      score,
     });
   }
   const missing = Object.entries(report.profiles).find(
     ([, profile]) => profile.state === "not_applicable",
   );
   return missing === undefined
-    ? m.web_select_a_profile_to_see_only_332ed486({ score })
-    : m.web_profile_has_no_applicable_checks_on_5965174d({
+    ? m.web_select_a_profile_to_filter_checkpoints_f6daadfb()
+    : m.web_profile_has_no_applicable_checks_on_a00e7560({
         profile: profileLabel(missing[0]),
         domain,
-        score,
       });
 };
 
@@ -420,10 +413,7 @@ export const DetailedResults = ({
   return (
     <section id="category-results" className={className}>
       <div className="flex flex-col gap-4 sm:gap-[22px]">
-        <div className="flex flex-col gap-2 max-sm:px-1 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
-          <h2 className={sectionHeading}>{m.web_every_checkpoint_with_evidence_3f71f0f5()}</h2>
-          <p className="text-[13px] leading-[18px] text-muted">{checkpointLine(report)}</p>
-        </div>
+        <h2 className={`${sectionHeading} max-sm:px-1`}>{m.web_checkpoints_7542a476()}</h2>
         {profiles !== null ? (
           <Profiles report={profiles} domain={domain} view={view}>
             {filter}
