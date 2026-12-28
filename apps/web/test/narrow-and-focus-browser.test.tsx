@@ -1,19 +1,26 @@
 /**
  * Accessibility rules that only a layout shows, in Chromium with the stylesheet of the site: the
  * consent banner does not cover the focus (WCAG 2.4.11), a narrow page does not scroll sideways
- * (1.4.10), a target is 24 pixels high (2.5.8), and the scan field has its focus ring outside.
+ * (1.4.10), a target is 24 pixels high (2.5.8), the scan field has its focus ring outside, and the
+ * scan details start below the start of the title.
  */
 import type { SideResult } from "@isagentready/rankings-page/compare-model";
+import { buildScanPage } from "@isagentready/scan-page/build";
 import { ScanForm } from "@isagentready/ui/features/scan-form";
 import { chromium, type Browser, type Page } from "playwright";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { buildCss, siteStylesheetEntry } from "../../../packages/ui/test/build-css.ts";
+import { dependencies } from "../../../packages/scan-page/test/dependencies.ts";
+import { currentScan, pageInput } from "../../../packages/scan-page/test/fixtures.ts";
 import { Stages } from "../src/pages/compare/stages.tsx";
 import { MetaBar } from "../src/pages/meta-bar.tsx";
 import { MoreRows } from "../src/pages/scan/more-rows.tsx";
+import { PageHeader } from "../src/pages/scan/page-scan/page-header.tsx";
+import { ReportHeader } from "../src/pages/scan/report-header.tsx";
 import { AnalyticsConsent, trackConsentHeight } from "../src/shell/analytics.tsx";
+import { pageScanView } from "./fixtures/page-scans.ts";
 
 let css = "";
 let browser: Browser | null = null;
@@ -207,24 +214,100 @@ describe("the narrow layouts", () => {
   });
 });
 
-describe("the scan field", () => {
-  it.each([390, 1440])("has one focus ring around its visible edge at %i px", async (width) => {
+/** Runs in the page: each element of the form with an outline, its width and if it is tall. */
+const focusRings = (): ReadonlyArray<ReadonlyArray<string | boolean>> =>
+  [...document.querySelectorAll("form *")]
+    .filter((element) => getComputedStyle(element).outlineStyle === "solid")
+    .map((element) => [
+      element.tagName,
+      getComputedStyle(element).outlineWidth,
+      element.getBoundingClientRect().height >= 54,
+    ]);
+
+describe.each(["pill", "dark"] as const)("the %s scan field", (variant) => {
+  it.each([390, 1440])(
+    "moves one focus ring from the field to the button at %i px",
+    async (width) => {
+      const page = await open(
+        <ScanForm variant={variant} placeholder="yourwebsite.com" buttonText="Scan now" />,
+        width,
+      );
+      await page.keyboard.press("Tab");
+      await settle(page);
+      const field = await page.evaluate(focusRings);
+      await page.keyboard.press("Tab");
+      await settle(page);
+      const button = await page.evaluate(focusRings);
+      await page.close();
+      expect(field).toEqual([["DIV", "2px", true]]);
+      expect(button).toEqual([["BUTTON", "2px", true]]);
+    },
+  );
+
+  it("shows no keyboard hint at 1440 px", async () => {
     const page = await open(
-      <ScanForm variant="pill" placeholder="yourwebsite.com" buttonText="Scan now" />,
-      width,
+      <ScanForm variant={variant} placeholder="yourwebsite.com" buttonText="Scan now" />,
+      1440,
     );
-    await page.locator("input").focus();
-    await settle(page);
-    const rings = await page.evaluate(() =>
-      [...document.querySelectorAll("form *")]
-        .filter((element) => getComputedStyle(element).outlineStyle === "solid")
-        .map((element) => [
-          element.tagName,
-          getComputedStyle(element).outlineWidth,
-          element.getBoundingClientRect().height >= 54,
-        ]),
-    );
+    const text = await page.locator("form").innerText();
     await page.close();
-    expect(rings).toEqual([["DIV", "2px", true]]);
+    expect(text).not.toContain("⌘");
+  });
+});
+
+const siteHeader = (): ReactElement => {
+  const model = buildScanPage(dependencies, pageInput(currentScan()));
+  return model.kind === "scan" && model.result !== null ? (
+    <ReportHeader
+      page={model}
+      result={model.result}
+      locale="en"
+      site="isagentready"
+      rescan={null}
+    />
+  ) : (
+    expect.unreachable("expected a completed scan")
+  );
+};
+
+const pageHeader = (): ReactElement => (
+  <PageHeader
+    page={pageScanView({})}
+    locale="en"
+    rescan={{ action: "/en/scan", url: "https://example.com/" }}
+  />
+);
+
+describe.each([
+  ["site", siteHeader],
+  ["page", pageHeader],
+])("the header of a %s scan", (_kind, header) => {
+  it.each([390, 768, 1440])("starts the scan details below the title at %i px", async (width) => {
+    const page = await open(header(), width);
+    // The left edge of a row, with the favicon or the icon that comes before its text.
+    const starts = await page.evaluate(() => {
+      const title = document.querySelector("h1");
+      const details = [...document.querySelectorAll("#result-header p")].find((element) =>
+        /scanned/i.test(element.textContent),
+      );
+      const items = [...document.querySelectorAll("#result-header *")].filter(
+        (element) =>
+          element.getBoundingClientRect().width > 1 &&
+          (element === title || !element.contains(title)) &&
+          (element === details || !element.contains(details ?? null)),
+      );
+      return [title, details].map((text) => {
+        const row = text?.getBoundingClientRect() ?? new DOMRect();
+        return Math.min(
+          ...items
+            .map((element) => element.getBoundingClientRect())
+            .filter((box) => box.top < row.bottom && box.bottom > row.top)
+            .map((box) => box.left),
+        );
+      });
+    });
+    await page.close();
+    expect(starts[0]).toBeGreaterThan(0);
+    expect(starts[1]).toBe(starts[0]);
   });
 });

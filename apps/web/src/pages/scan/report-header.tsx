@@ -72,7 +72,7 @@ const MetaLine = ({
       ? "."
       : `, ${m.web_scanned_date_at_time_2c050627({ date: moment.day, time: moment.time })}`;
   return (
-    <div className="mt-2 flex items-start gap-2 max-sm:px-1 sm:mt-4 sm:pl-[74px] lg:col-span-2">
+    <div className="mt-2 flex items-start gap-2 max-sm:px-1 sm:mt-4 lg:col-span-2">
       <span
         className="ph-globe-bold mt-1 size-3.5 shrink-0 text-muted max-sm:hidden"
         aria-hidden="true"
