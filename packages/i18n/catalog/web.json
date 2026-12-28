@@ -1544,20 +1544,6 @@
       }
     },
     {
-      "id": "web_find_read_and_act_group_the_6f7a7ff6",
-      "context": null,
-      "msgid": "Find, Read and Act group the scored categories by the step of the agent that most of their checkpoints test. Soft-404 hygiene (in Find) and aria-hidden misuse (in Act) test reading.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "Find, Read and Act group the scored categories by the step of the agent that most of their checkpoints test. Soft-404 hygiene (in Find) and aria-hidden misuse (in Act) test reading."
-        ],
-        "nl": [
-          "Vinden, Lezen en Handelen groeperen de gescoorde categorieën naar de stap van de agent die de meeste van hun checkpoints testen. Soft-404-hygiëne (bij Vinden) en misbruik van aria-hidden (bij Handelen) testen het lezen."
-        ]
-      }
-    },
-    {
       "id": "web_let_agents_in_then_rescan_eac1fbfe",
       "context": null,
       "msgid": "Let agents in, then rescan",
@@ -5028,22 +5014,6 @@
       }
     },
     {
-      "id": "web_count_checkpoint_results_9bd07178",
-      "context": null,
-      "msgid": "%{count} checkpoint: %{results}.",
-      "plural": "%{count} checkpoints: %{results}.",
-      "translations": {
-        "en": [
-          "%{count} checkpoint: %{results}.",
-          "%{count} checkpoints: %{results}."
-        ],
-        "nl": [
-          "%{count} checkpoint: %{results}.",
-          "%{count} checkpoints: %{results}."
-        ]
-      }
-    },
-    {
       "id": "web_count_pass_00422012",
       "context": null,
       "msgid": "%{count} pass",
@@ -5124,34 +5094,6 @@
         ],
         "nl": [
           "Alle controles geslaagd."
-        ]
-      }
-    },
-    {
-      "id": "web_count_pass_all_checks_passed_e875ef4e",
-      "context": null,
-      "msgid": "%{count} pass. All checks passed.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "%{count} pass. All checks passed."
-        ],
-        "nl": [
-          "%{count} geslaagd. Alle controles geslaagd."
-        ]
-      }
-    },
-    {
-      "id": "web_supplemental_panels_never_affect_this_number_396eb2d8",
-      "context": null,
-      "msgid": "Supplemental panels never affect this number.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "Supplemental panels never affect this number."
-        ],
-        "nl": [
-          "Aanvullende panelen veranderen dit getal nooit."
         ]
       }
     },
@@ -5268,20 +5210,6 @@
       }
     },
     {
-      "id": "web_estimate_if_fixed_not_yet_measured_1c2276af",
-      "context": null,
-      "msgid": "Estimate if fixed, not yet measured",
-      "plural": null,
-      "translations": {
-        "en": [
-          "Estimate if fixed, not yet measured"
-        ],
-        "nl": [
-          "Schatting na de oplossing, nog niet gemeten"
-        ]
-      }
-    },
-    {
       "id": "web_run_this_after_you_deploy_428b31fa",
       "context": null,
       "msgid": "Run this after you deploy.",
@@ -5324,34 +5252,6 @@
       }
     },
     {
-      "id": "web_every_checkpoint_with_evidence_3f71f0f5",
-      "context": null,
-      "msgid": "Every checkpoint, with evidence",
-      "plural": null,
-      "translations": {
-        "en": [
-          "Every checkpoint, with evidence"
-        ],
-        "nl": [
-          "Elk checkpoint, met bewijs"
-        ]
-      }
-    },
-    {
-      "id": "web_purpose_profile_c02e2f0e",
-      "context": null,
-      "msgid": "Purpose profile",
-      "plural": null,
-      "translations": {
-        "en": [
-          "Purpose profile"
-        ],
-        "nl": [
-          "Doelprofiel"
-        ]
-      }
-    },
-    {
       "id": "web_clear_profile_094b82e1",
       "context": null,
       "msgid": "Clear profile",
@@ -5362,34 +5262,6 @@
         ],
         "nl": [
           "Profiel wissen"
-        ]
-      }
-    },
-    {
-      "id": "web_profile_has_no_applicable_checks_on_5965174d",
-      "context": null,
-      "msgid": "%{profile} has no applicable checks on %{domain}, so it cannot filter the results. The headline score stays %{score}.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "%{profile} has no applicable checks on %{domain}, so it cannot filter the results. The headline score stays %{score}."
-        ],
-        "nl": [
-          "%{profile} heeft geen toepasselijke controles op %{domain} en kan de resultaten dus niet filteren. De totaalscore blijft %{score}."
-        ]
-      }
-    },
-    {
-      "id": "web_select_a_profile_to_see_only_332ed486",
-      "context": null,
-      "msgid": "Select a profile to see only its checks. The headline score stays %{score}.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "Select a profile to see only its checks. The headline score stays %{score}."
-        ],
-        "nl": [
-          "Kies een profiel om alleen die controles te zien. De totaalscore blijft %{score}."
         ]
       }
     },
@@ -5574,48 +5446,6 @@
         ],
         "nl": [
           "Toon alle %{count} controles"
-        ]
-      }
-    },
-    {
-      "id": "web_signals_we_track_but_never_score_656c2572",
-      "context": null,
-      "msgid": "Signals we track, but never score",
-      "plural": null,
-      "translations": {
-        "en": [
-          "Signals we track, but never score"
-        ],
-        "nl": [
-          "Signalen die we volgen, maar nooit scoren"
-        ]
-      }
-    },
-    {
-      "id": "web_they_help_you_plan_ahead_and_d08b4b0f",
-      "context": null,
-      "msgid": "They help you plan ahead and never change the headline score.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "They help you plan ahead and never change the headline score."
-        ],
-        "nl": [
-          "Ze helpen je vooruit te plannen en veranderen de totaalscore nooit."
-        ]
-      }
-    },
-    {
-      "id": "web_they_help_you_plan_ahead_and_75e4b5d4",
-      "context": null,
-      "msgid": "They help you plan ahead and never change the headline %{score}.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "They help you plan ahead and never change the headline %{score}."
-        ],
-        "nl": [
-          "Ze helpen je vooruit te plannen en veranderen de totaalscore %{score} nooit."
         ]
       }
     },
@@ -6994,22 +6824,6 @@
       }
     },
     {
-      "id": "web_then_count_more_fix_ordered_by_e16eb473",
-      "context": null,
-      "msgid": "Then %{count} more fix, ordered by potential gain",
-      "plural": "Then %{count} more fixes, ordered by potential gain",
-      "translations": {
-        "en": [
-          "Then %{count} more fix, ordered by potential gain",
-          "Then %{count} more fixes, ordered by potential gain"
-        ],
-        "nl": [
-          "Daarna nog %{count} oplossing, op volgorde van mogelijke winst",
-          "Daarna nog %{count} oplossingen, op volgorde van mogelijke winst"
-        ]
-      }
-    },
-    {
       "id": "web_action_plan_347f564c",
       "context": null,
       "msgid": "Action plan",
@@ -7034,34 +6848,6 @@
         ],
         "nl": [
           "Houd je score op %{score}"
-        ]
-      }
-    },
-    {
-      "id": "web_let_your_coding_assistant_fix_what_73f305cf",
-      "context": null,
-      "msgid": "Let your coding assistant fix what is left. It reads this report itself, so it always works from the latest scan.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "Let your coding assistant fix what is left. It reads this report itself, so it always works from the latest scan."
-        ],
-        "nl": [
-          "Laat je codeerassistent oplossen wat er nog is. Hij leest dit rapport zelf en werkt dus altijd met de laatste scan."
-        ]
-      }
-    },
-    {
-      "id": "web_export_the_report_share_it_or_f11e0d4a",
-      "context": null,
-      "msgid": "Export the report, share it, or add the badge to your README.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "Export the report, share it, or add the badge to your README."
-        ],
-        "nl": [
-          "Exporteer het rapport, deel het of zet de badge in je README."
         ]
       }
     },
@@ -7118,20 +6904,6 @@
         ],
         "nl": [
           "Laat je agent de %{count} bevindingen oplossen"
-        ]
-      }
-    },
-    {
-      "id": "web_connect_isagentready_once_your_agent_fixes_eccd4687",
-      "context": null,
-      "msgid": "Connect IsAgentReady once. Your agent fixes each finding in your code, checks it, and asks for a rescan.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "Connect IsAgentReady once. Your agent fixes each finding in your code, checks it, and asks for a rescan."
-        ],
-        "nl": [
-          "Koppel IsAgentReady één keer. Je agent lost elke bevinding op in je code, controleert die en vraagt om een nieuwe scan."
         ]
       }
     },
@@ -7206,34 +6978,6 @@
       }
     },
     {
-      "id": "web_what_your_agent_reads_from_this_80cb9d92",
-      "context": null,
-      "msgid": "What your agent reads from this report",
-      "plural": null,
-      "translations": {
-        "en": [
-          "What your agent reads from this report"
-        ],
-        "nl": [
-          "Wat je agent uit dit rapport leest"
-        ]
-      }
-    },
-    {
-      "id": "web_each_finding_comes_with_its_fix_15998e23",
-      "context": null,
-      "msgid": "Each finding comes with its fix steps and a way to verify the fix.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "Each finding comes with its fix steps and a way to verify the fix."
-        ],
-        "nl": [
-          "Elke bevinding heeft herstelstappen en een manier om de oplossing te controleren."
-        ]
-      }
-    },
-    {
       "id": "web_prefer_skills_f8dd41ea",
       "context": null,
       "msgid": "Prefer skills?",
@@ -7272,20 +7016,6 @@
         ],
         "nl": [
           "Geen MCP-client?"
-        ]
-      }
-    },
-    {
-      "id": "web_copy_a_one_off_prompt_with_ff5b0ed7",
-      "context": null,
-      "msgid": "Copy a one-off prompt with the report. It does not update after a rescan.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "Copy a one-off prompt with the report. It does not update after a rescan."
-        ],
-        "nl": [
-          "Kopieer een eenmalige prompt met het rapport. Die verandert niet na een nieuwe scan."
         ]
       }
     },
@@ -7414,22 +7144,6 @@
         "nl": [
           "Nog %{count} oplossing",
           "Nog %{count} oplossingen"
-        ]
-      }
-    },
-    {
-      "id": "web_profile_highlights_the_count_check_in_bb6829e5",
-      "context": null,
-      "msgid": "%{profile} highlights the %{count} check in this profile. The headline score stays %{score}.",
-      "plural": "%{profile} highlights the %{count} checks in this profile. The headline score stays %{score}.",
-      "translations": {
-        "en": [
-          "%{profile} highlights the %{count} check in this profile. The headline score stays %{score}.",
-          "%{profile} highlights the %{count} checks in this profile. The headline score stays %{score}."
-        ],
-        "nl": [
-          "%{profile} toont de %{count} controle in dit profiel. De totaalscore blijft %{score}.",
-          "%{profile} toont de %{count} controles in dit profiel. De totaalscore blijft %{score}."
         ]
       }
     },
@@ -10774,20 +10488,6 @@
       }
     },
     {
-      "id": "web_export_the_report_or_share_it_e739fb5b",
-      "context": null,
-      "msgid": "Export the report or share it.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "Export the report or share it."
-        ],
-        "nl": [
-          "Exporteer het rapport of deel het."
-        ]
-      }
-    },
-    {
       "id": "web_links_to_url_b1506217",
       "context": null,
       "msgid": "Links to %{url}",
@@ -12432,20 +12132,6 @@
       }
     },
     {
-      "id": "web_give_the_findings_to_your_coding_965b7923",
-      "context": null,
-      "msgid": "Give the findings to your coding assistant, or download the report.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "Give the findings to your coding assistant, or download the report."
-        ],
-        "nl": [
-          "Geef de bevindingen aan je codeassistent of download het rapport."
-        ]
-      }
-    },
-    {
       "id": "web_fix_it_with_a_coding_assistant_de2695c0",
       "context": null,
       "msgid": "Fix it with a coding assistant",
@@ -12498,20 +12184,6 @@
         ],
         "nl": [
           "Markdown om te lezen of te delen, JSON voor je eigen tools."
-        ]
-      }
-    },
-    {
-      "id": "web_they_help_you_plan_ahead_and_b2d19234",
-      "context": null,
-      "msgid": "They help you plan ahead and never change the result of this page.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "They help you plan ahead and never change the result of this page."
-        ],
-        "nl": [
-          "Ze helpen je vooruit te plannen en veranderen het resultaat van deze pagina nooit."
         ]
       }
     },
@@ -12836,6 +12508,134 @@
         ],
         "nl": [
           "Dit is al het e-mailadres voor toegang tot deze site. Vul een ander adres in."
+        ]
+      }
+    },
+    {
+      "id": "web_unscored_signals_7f7aed1b",
+      "context": null,
+      "msgid": "Unscored signals",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Unscored signals"
+        ],
+        "nl": [
+          "Ongescoorde signalen"
+        ]
+      }
+    },
+    {
+      "id": "web_select_a_profile_to_filter_checkpoints_f6daadfb",
+      "context": null,
+      "msgid": "Select a profile to filter checkpoints.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Select a profile to filter checkpoints."
+        ],
+        "nl": [
+          "Kies een profiel om checkpoints te filteren."
+        ]
+      }
+    },
+    {
+      "id": "web_profile_has_no_applicable_checks_on_a00e7560",
+      "context": null,
+      "msgid": "%{profile} has no applicable checks on %{domain}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{profile} has no applicable checks on %{domain}."
+        ],
+        "nl": [
+          "%{profile} heeft geen toepasselijke controles op %{domain}."
+        ]
+      }
+    },
+    {
+      "id": "web_showing_count_check_in_profile_5cd874b9",
+      "context": null,
+      "msgid": "Showing %{count} check in %{profile}.",
+      "plural": "Showing %{count} checks in %{profile}.",
+      "translations": {
+        "en": [
+          "Showing %{count} check in %{profile}.",
+          "Showing %{count} checks in %{profile}."
+        ],
+        "nl": [
+          "Toont %{count} controle in %{profile}.",
+          "Toont %{count} controles in %{profile}."
+        ]
+      }
+    },
+    {
+      "id": "web_all_count_passed_0b7e38fc",
+      "context": null,
+      "msgid": "All %{count} passed",
+      "plural": null,
+      "translations": {
+        "en": [
+          "All %{count} passed"
+        ],
+        "nl": [
+          "Alle %{count} geslaagd"
+        ]
+      }
+    },
+    {
+      "id": "web_find_read_and_act_group_the_00c4a88d",
+      "context": null,
+      "msgid": "Find, Read and Act group the scored categories by agent step.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Find, Read and Act group the scored categories by agent step."
+        ],
+        "nl": [
+          "Vinden, Lezen en Handelen groeperen de gescoorde categorieën per stap van de agent."
+        ]
+      }
+    },
+    {
+      "id": "web_your_agent_reads_this_report_fixes_9e303138",
+      "context": null,
+      "msgid": "Your agent reads this report, fixes each finding in your code, and rescans.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Your agent reads this report, fixes each finding in your code, and rescans."
+        ],
+        "nl": [
+          "Je agent leest dit rapport, lost elke bevinding op in je code en scant opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "web_what_your_agent_reads_2e941c44",
+      "context": null,
+      "msgid": "What your agent reads",
+      "plural": null,
+      "translations": {
+        "en": [
+          "What your agent reads"
+        ],
+        "nl": [
+          "Wat je agent leest"
+        ]
+      }
+    },
+    {
+      "id": "web_copy_a_one_off_prompt_for_c782d0d3",
+      "context": null,
+      "msgid": "Copy a one-off prompt for this scan.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Copy a one-off prompt for this scan."
+        ],
+        "nl": [
+          "Kopieer een eenmalige prompt voor deze scan."
         ]
       }
     }

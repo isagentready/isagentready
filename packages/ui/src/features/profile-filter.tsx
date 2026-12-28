@@ -5,8 +5,8 @@ import { bandColor, type ScoreBand } from "../lib/helpers.tsx";
 export type ProfileOption = {
   readonly id: string;
   readonly label: string;
-  /** The line below the label, for example "Purpose profile" or the reason for no score. */
-  readonly note: string;
+  /** The line below the label, for example the reason for no score. */
+  readonly note: string | null;
   /** The score as text, for example "79", or the state of a profile without a score. */
   readonly value: string;
   readonly band: ScoreBand | null;
@@ -104,14 +104,16 @@ export const ProfileFilter = ({
             <span className="text-[13px] font-semibold leading-[18px] whitespace-nowrap sm:text-sm">
               {profile.label}
             </span>
-            <span
-              className={cx(
-                "text-xs leading-4 whitespace-nowrap max-sm:hidden",
-                state === "pressed" ? "text-[#a3aab9]" : "text-muted",
-              )}
-            >
-              {profile.note}
-            </span>
+            {profile.note !== null && (
+              <span
+                className={cx(
+                  "text-xs leading-4 whitespace-nowrap max-sm:hidden",
+                  state === "pressed" ? "text-[#a3aab9]" : "text-muted",
+                )}
+              >
+                {profile.note}
+              </span>
+            )}
           </span>
           <span
             className={cx(

@@ -39,11 +39,7 @@ const Results = ({
       view={view}
       className="mt-12 lg:mt-[82px]"
     />
-    <Signals
-      panels={report.panels}
-      note={m.web_they_help_you_plan_ahead_and_b2d19234()}
-      className="mt-16 lg:mt-[88px]"
-    />
+    <Signals panels={report.panels} className="mt-16 lg:mt-[88px]" />
   </>
 );
 
