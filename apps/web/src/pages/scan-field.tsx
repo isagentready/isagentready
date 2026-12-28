@@ -41,7 +41,7 @@ const sizes = {
 
 const fieldShape = [
   "[&>div]:sm:!gap-2.5 [&>div]:sm:!rounded-[12px]",
-  "[&>div>div]:!rounded-[12px] [&>div_button]:!rounded-[12px] [&_input]:!rounded-[8px]",
+  "[&>div>div]:!rounded-[12px] [&>div_button]:!rounded-[12px]",
   "[&_.ph-globe]:!size-[18px] [&>div_button]:sm:!gap-1.5 [&_.ph-arrow-right-bold]:sm:!size-[0.86em]",
 ].join(" ");
 

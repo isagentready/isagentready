@@ -105,7 +105,10 @@ const PillField = ({
         data-scan-shortcut=""
         className={cx(
           "min-w-0 w-full flex-1 bg-transparent -ml-1.5 sm:-ml-2 text-base text-base-content placeholder:text-muted sm:text-[19px]",
-          "rounded-full outline-none",
+          // No radius: the browser clips the selection to the corners of the input.
+          "outline-none",
+          // The autofill color of the browser fills the bare input. Here it stays behind the text.
+          "autofill:bg-clip-text autofill:caret-base-content autofill:[-webkit-text-fill-color:var(--color-base-content)]",
         )}
         {...webmcpParamAttributes(toolName)}
       />
