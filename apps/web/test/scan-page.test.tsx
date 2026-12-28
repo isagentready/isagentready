@@ -725,14 +725,20 @@ describe("contract 4.0", () => {
 
     expect(progressSubtitle(base, "site")).toBe("Checking Access and discovery...");
     expect(progressSteps(base, "site").map((step) => [step.label, step.status])).toEqual([
-      ["Access and discovery", "active"],
       ["Readable content", "done"],
       ["Interaction", "done"],
       ["Agent interfaces", "done"],
+      ["Access and discovery", "active"],
     ]);
     // Each step keeps the icon of its category on the report and in the rankings.
+    const iconOf = new Map(
+      version202701.categories.map((category) => [
+        headlineCategoryLabels[category.id],
+        categoryDesign(category.id).icon,
+      ]),
+    );
     expect(progressSteps(base, "site").map((step) => step.icon)).toEqual(
-      version202701.categories.map((category) => categoryDesign(category.id).icon),
+      progressSteps(base, "site").map((step) => iconOf.get(step.label)),
     );
 
     const nlResult = await paraglideMiddleware(
@@ -773,31 +779,12 @@ describe("contract 4.0", () => {
       timedOut: "Time-out bij Toegang en vindbaarheid",
       done: "Scan voltooid",
       steps: [
-        ["Toegang en vindbaarheid", "active"],
         ["Leesbare inhoud", "done"],
         ["Interactie", "done"],
         ["Agentinterfaces", "done"],
+        ["Toegang en vindbaarheid", "active"],
       ],
     });
-  });
-
-  it("lists the 2027-01 scan steps in the category order of the report", () => {
-    const rendered = progressSteps(
-      {
-        phase: "running",
-        checker: null,
-        message: null,
-        percent: 0,
-        queuePosition: 0,
-        error: null,
-        steps: {},
-        polling: false,
-      },
-      "site",
-    );
-    expect(rendered.map((step) => step.label)).toEqual(
-      version202701.categories.map((category) => headlineCategoryLabels[category.id]),
-    );
   });
 
   it("keeps at most one active 2027-01 scan step across the checker sequence", () => {
@@ -817,24 +804,24 @@ describe("contract 4.0", () => {
       { steps: {}, expected: ["pending", "pending", "pending", "pending"] },
       {
         steps: { structured_data: "active" },
-        expected: ["pending", "active", "pending", "pending"],
+        expected: ["active", "pending", "pending", "pending"],
       },
-      { steps: { structured_data: "done" }, expected: ["pending", "active", "pending", "pending"] },
+      { steps: { structured_data: "done" }, expected: ["active", "pending", "pending", "pending"] },
       {
         steps: { structured_data: "done", semantics: "active" },
-        expected: ["pending", "active", "pending", "pending"],
+        expected: ["active", "pending", "pending", "pending"],
       },
       {
         steps: { structured_data: "done", semantics: "done" },
-        expected: ["pending", "done", "done", "pending"],
+        expected: ["done", "done", "pending", "pending"],
       },
       {
         steps: { structured_data: "done", semantics: "done", agent_protocols: "active" },
-        expected: ["pending", "done", "done", "active"],
+        expected: ["done", "done", "active", "pending"],
       },
       {
         steps: { structured_data: "done", semantics: "done", agent_protocols: "done" },
-        expected: ["pending", "done", "done", "active"],
+        expected: ["done", "done", "active", "pending"],
       },
       {
         steps: {
@@ -843,7 +830,7 @@ describe("contract 4.0", () => {
           agent_protocols: "done",
           security: "active",
         },
-        expected: ["pending", "done", "done", "active"],
+        expected: ["done", "done", "active", "pending"],
       },
       {
         steps: {
@@ -852,7 +839,7 @@ describe("contract 4.0", () => {
           agent_protocols: "done",
           security: "done",
         },
-        expected: ["pending", "done", "done", "done"],
+        expected: ["done", "done", "done", "pending"],
       },
       {
         steps: {
@@ -862,7 +849,7 @@ describe("contract 4.0", () => {
           security: "done",
           discovery: "active",
         },
-        expected: ["active", "done", "done", "done"],
+        expected: ["done", "done", "done", "active"],
       },
       {
         steps: {
@@ -1806,10 +1793,10 @@ describe("progressSteps after a reconnect", () => {
         "site",
       ),
     ).toEqual([
-      ["Access and discovery", "pending"],
       ["Readable content", "pending"],
       ["Interaction", "pending"],
       ["Agent interfaces", "active"],
+      ["Access and discovery", "pending"],
     ]);
   });
 
@@ -1817,10 +1804,10 @@ describe("progressSteps after a reconnect", () => {
     expect(
       statuses(progress(null, { structured_data: "done", semantics: "active" }), "site"),
     ).toEqual([
-      ["Access and discovery", "pending"],
       ["Readable content", "active"],
       ["Interaction", "pending"],
       ["Agent interfaces", "pending"],
+      ["Access and discovery", "pending"],
     ]);
   });
 

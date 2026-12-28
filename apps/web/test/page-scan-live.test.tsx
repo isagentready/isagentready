@@ -93,7 +93,7 @@ it("follows the progress, reloads at the end, and moves the focus to the result"
       steps: { structured_data: "done", semantics: "active" },
     }),
   );
-  expect(container.textContent).toContain("Step 2 of 3: checking readable content");
+  expect(container.textContent).toContain("Step 1 of 3: checking readable content");
   expect(invalidate).not.toHaveBeenCalled();
 
   act(() =>

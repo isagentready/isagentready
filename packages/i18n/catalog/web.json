@@ -7850,62 +7850,6 @@
       }
     },
     {
-      "id": "web_robots_txt_sitemaps_llms_txt_and_d79ab462",
-      "context": null,
-      "msgid": "robots.txt, sitemaps, llms.txt and canonical URLs. Runs last, after the other checks. 35% of the score.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "robots.txt, sitemaps, llms.txt and canonical URLs. Runs last, after the other checks. 35% of the score."
-        ],
-        "nl": [
-          "robots.txt, sitemaps, llms.txt en canonieke URL's. Draait als laatste, na de andere controles. 35% van de score."
-        ]
-      }
-    },
-    {
-      "id": "web_fetchable_html_headings_and_structured_data_24b762ac",
-      "context": null,
-      "msgid": "Fetchable HTML, headings and structured data. 35% of the score.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "Fetchable HTML, headings and structured data. 35% of the score."
-        ],
-        "nl": [
-          "Ophaalbare HTML, koppen en gestructureerde data. 35% van de score."
-        ]
-      }
-    },
-    {
-      "id": "web_labelled_forms_semantic_buttons_and_machine_713a1fd6",
-      "context": null,
-      "msgid": "Labelled forms, semantic buttons and machine actions. 15% of the score.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "Labelled forms, semantic buttons and machine actions. 15% of the score."
-        ],
-        "nl": [
-          "Gelabelde formulieren, semantische knoppen en machine-acties. 15% van de score."
-        ]
-      }
-    },
-    {
-      "id": "web_mcp_api_catalogs_and_agent_cards_b174a5d4",
-      "context": null,
-      "msgid": "MCP, API catalogs and agent cards. Counts only when it applies. 15% of the score.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "MCP, API catalogs and agent cards. Counts only when it applies. 15% of the score."
-        ],
-        "nl": [
-          "MCP, API-catalogi en agentkaarten. Telt alleen mee als het van toepassing is. 15% van de score."
-        ]
-      }
-    },
-    {
       "id": "web_something_got_in_the_way_dafe9770",
       "context": null,
       "msgid": "Something got in the way.",
@@ -11792,34 +11736,6 @@
       }
     },
     {
-      "id": "web_robots_txt_for_this_page_and_6974d405",
-      "context": null,
-      "msgid": "robots.txt for this page and its robots meta tag.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "robots.txt for this page and its robots meta tag."
-        ],
-        "nl": [
-          "robots.txt voor deze pagina en de robots-metatag."
-        ]
-      }
-    },
-    {
-      "id": "web_fetchable_html_headings_and_structured_data_1b167625",
-      "context": null,
-      "msgid": "Fetchable HTML, headings and structured data of this page.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "Fetchable HTML, headings and structured data of this page."
-        ],
-        "nl": [
-          "Ophaalbare HTML, koppen en gestructureerde data van deze pagina."
-        ]
-      }
-    },
-    {
       "id": "web_page_scan_12181581",
       "context": null,
       "msgid": "Page scan",
@@ -12240,20 +12156,6 @@
         ],
         "nl": [
           "Scan de pagina opnieuw"
-        ]
-      }
-    },
-    {
-      "id": "web_labelled_forms_semantic_buttons_and_machine_1588e8f5",
-      "context": null,
-      "msgid": "Labelled forms, semantic buttons and machine actions of this page.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "Labelled forms, semantic buttons and machine actions of this page."
-        ],
-        "nl": [
-          "Gelabelde formulieren, semantische knoppen en machine-acties van deze pagina."
         ]
       }
     },
