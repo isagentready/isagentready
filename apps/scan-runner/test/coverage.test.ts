@@ -124,12 +124,14 @@ const observed = (sent: ReadonlyArray<Sent>) =>
 
 beforeEach(() => {
   Reflect.deleteProperty(globalThis, "__coverage__");
+  Reflect.deleteProperty(globalThis, "__fallow_wall_time__");
 });
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(globalThis, "__coverage__");
+  Reflect.deleteProperty(globalThis, "__fallow_wall_time__");
 });
 
 describe("coverageSettings", () => {
@@ -659,6 +661,52 @@ describe("runnerCoverage", () => {
       );
       expect(Arr.some(sent, (request) => Str.includes('"blocks"')(request.body))).toBe(true);
     }),
+  );
+
+  it.live(
+    "captures wall-time deltas from globalThis.__fallow_wall_time__ without leaking secrets or URLs",
+    () =>
+      Effect.gen(function* () {
+        const sent = recordFetch();
+        const counted = yield* loadModuleAt("apps/scan-runner/src/wallTimeSample.ts");
+        Reflect.set(globalThis, "__fallow_wall_time__", {
+          "apps/scan-runner/src/wallTimeSample.ts": {
+            path: "apps/scan-runner/src/wallTimeSample.ts",
+            hash: "h-wall-1",
+            sampleRate: 1,
+            sampleEvery: 1,
+            f: {
+              "0": {
+                samples: 3,
+                totalMs: 12.5,
+                selfMs: 8.25,
+                maxTotalMs: 6.5,
+              },
+            },
+          },
+        });
+        const coverage = runnerCoverage(onSettings, "scan-runner");
+        yield* Effect.ensuring(
+          Effect.gen(function* () {
+            yield* coverage.start;
+            counted();
+            yield* coverage.flush;
+          }),
+          coverage.stop,
+        );
+        const wallTimePayloads = Arr.filter(sent, (request) =>
+          Str.includes('"wallTime"')(request.body),
+        );
+        expect(wallTimePayloads.length).toBe(1);
+        const body = wallTimePayloads[0]?.body ?? "";
+        expect(body).toContain('"filePath":"apps/scan-runner/src/wallTimeSample.ts"');
+        expect(body).toContain('"functionName":"counted"');
+        expect(body).toContain('"samples":3');
+        expect(body).toContain('"selfMs":8.25');
+        expect(body).toContain('"totalMs":12.5');
+        expect(body).not.toContain(TEST_INGEST_KEY);
+        expect(body).not.toMatch(/https?:\/\//);
+      }),
   );
 
   it.live(

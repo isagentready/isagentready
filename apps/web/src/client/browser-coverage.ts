@@ -27,6 +27,7 @@ import {
   type SelfProfiler,
   type SelfProfilerHost,
 } from "@fallow-cli/beacon/self-profiler";
+import { withWallTime } from "@fallow-cli/beacon/wall-time";
 import type { BrowserCoverageConfig } from "../shell/context.ts";
 
 /** Fraction of consented sessions sampled for browser runtime coverage and client signals. */
@@ -99,6 +100,47 @@ export const resetIstanbulCoverageCounters = (coverage: unknown): void => {
     resetNumericMap(file["f"]);
     resetNumericMap(file["s"]);
     resetBranchMap(file["b"]);
+  }
+};
+
+const WALL_TIME_NUMERIC_FIELDS = ["samples", "totalMs", "selfMs", "maxTotalMs"] as const;
+
+const resetWallTimeEntry = (entry: unknown): void => {
+  if (!isRecord(entry)) {
+    return;
+  }
+  for (const field of WALL_TIME_NUMERIC_FIELDS) {
+    if (typeof entry[field] === "number") {
+      entry[field] = 0;
+    }
+  }
+  const histogram = entry["histogram"];
+  if (!Array.isArray(histogram)) {
+    return;
+  }
+  for (let index = 0; index < histogram.length; index += 1) {
+    if (typeof histogram[index] === "number") {
+      histogram[index] = 0;
+    }
+  }
+};
+
+/**
+ * Resets accumulated wall-time aggregates in `globalThis.__fallow_wall_time__` to zero so timing
+ * samples from before opt-in or while consent was withdrawn are never reported after enabling.
+ */
+export const resetIstanbulWallTimeCounters = (wallTime: unknown): void => {
+  if (!isRecord(wallTime)) {
+    return;
+  }
+  for (const key of Object.keys(wallTime)) {
+    const file = wallTime[key];
+    if (!isRecord(file) || !isRecord(file["f"])) {
+      continue;
+    }
+    for (const entry of Object.values(file["f"])) {
+      resetWallTimeEntry(entry);
+    }
   }
 };
 
@@ -252,26 +294,29 @@ export const browserBeaconConfig = (
       : typeof location === "undefined"
         ? null
         : location.origin;
-  return withBlockCapture(
-    withScriptChunks(
-      withErrorCapture(
-        withErrorBreakdown({
-          apiKey: config.apiKey,
-          projectId: config.projectId,
-          endpoint: config.endpoint,
-          commitSha: config.commitSha,
-          environment: "production",
-          coverageOrigin: "production",
-          runtimeSurface: "browser",
-          sampleRate: 1,
-          flushIntervalMs: FLUSH_INTERVAL_MS,
-          budgetStateStorage: options?.budgetStateStorage ?? createMemoryBudgetStorage(),
-          beforeSend: (payload) =>
-            isAllowed() ? filterBaselineChunks(payload, baselineScripts) : null,
-          beforeSendError: (group) =>
-            isAllowed() ? sanitizeBrowserErrorGroup(group, origin) : null,
-          onRuntimeMismatch: ignoreMismatch,
-        }),
+  return withWallTime(
+    withBlockCapture(
+      withScriptChunks(
+        withErrorCapture(
+          withErrorBreakdown({
+            apiKey: config.apiKey,
+            projectId: config.projectId,
+            endpoint: config.endpoint,
+            commitSha: config.commitSha,
+            environment: "production",
+            coverageOrigin: "production",
+            runtimeSurface: "browser",
+            captureWallTime: true,
+            sampleRate: 1,
+            flushIntervalMs: FLUSH_INTERVAL_MS,
+            budgetStateStorage: options?.budgetStateStorage ?? createMemoryBudgetStorage(),
+            beforeSend: (payload) =>
+              isAllowed() ? filterBaselineChunks(payload, baselineScripts) : null,
+            beforeSendError: (group) =>
+              isAllowed() ? sanitizeBrowserErrorGroup(group, origin) : null,
+            onRuntimeMismatch: ignoreMismatch,
+          }),
+        ),
       ),
     ),
   );
@@ -284,6 +329,7 @@ const startDefaultCollectors: BrowserCollectorsFactory = (config, session) => {
   const baselineScripts = session.resetBaseline ? currentScriptResourcePaths() : new Set<string>();
   if (session.resetBaseline) {
     resetIstanbulCoverageCounters(Reflect.get(globalThis, "__coverage__"));
+    resetIstanbulWallTimeCounters(Reflect.get(globalThis, "__fallow_wall_time__"));
   }
   const beaconConfig = browserBeaconConfig(config, {
     isAllowed,
