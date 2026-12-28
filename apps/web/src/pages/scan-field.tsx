@@ -21,9 +21,9 @@ type ScanFieldProps = {
  * The selectors of the button start at the `div` of the field: the hint below the field has a text
  * button of its own.
  *
- * The scheme and the keyboard hint of the home page form do not fit in a small field.
+ * The scheme of the home page form does not fit in a small field.
  */
-const withoutHints =
+const withoutScheme =
   "max-w-none [&>div>div>span[aria-hidden]:not(.ph-globe)]:!hidden [&_input]:sm:!ml-0";
 
 const sizes = {
@@ -57,7 +57,7 @@ export const ScanField = ({
     variant="pill"
     buttonText={buttonText}
     buttonTrailingIcon="ph-arrow-right-bold"
-    className={`${withoutHints} ${fieldShape} ${sizes[size]} ${size === "md" ? "[&>div]:sm:!shadow-none" : ""} ${className}`}
+    className={`${withoutScheme} ${fieldShape} ${sizes[size]} ${size === "md" ? "[&>div]:sm:!shadow-none" : ""} ${className}`}
   />
 );
 
@@ -68,7 +68,7 @@ export const ScanPill = ({ className = "", ...rest }: ScanFieldProps): ReactElem
     variant="dark"
     buttonTrailingIcon="hidden"
     className={[
-      withoutHints,
+      withoutScheme,
       "[&>div]:sm:!h-auto [&>div]:sm:!gap-2.5 [&>div]:sm:!py-[7px] [&>div]:sm:!pr-[7px] [&>div]:sm:!pl-[19px] [&>div]:sm:!shadow-none",
       "[&_.ph-globe]:sm:!hidden [&_input]:sm:!text-[15px] [&_input]:sm:!leading-5",
       "[&>div_button]:sm:!h-11 [&>div_button]:sm:!px-[18px] [&>div_button]:sm:!text-sm [&>div_button]:!font-bold",
