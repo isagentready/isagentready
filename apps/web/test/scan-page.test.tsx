@@ -1457,7 +1457,7 @@ describe("contract 4.0", () => {
     const model = page(pageInput(source, { site: "webmcpaudit" }));
     const html = details(model, null, "webmcpaudit");
     expect(html).not.toContain("weighted mean of the scored categories");
-    expect(html).not.toContain("Soft-404 hygiene (in Find)");
+    expect(html).not.toContain("data-steps-footnote");
     expect(html).toContain("methodology 2027-01");
   });
 
