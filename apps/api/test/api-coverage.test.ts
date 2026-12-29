@@ -5,6 +5,7 @@ import * as Arr from "effect/Array";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Rec from "effect/Record";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { gunzipSync } from "node:zlib";
 import { vi } from "vite-plus/test";
@@ -629,6 +630,51 @@ describe("API Worker error capture and route usage", () => {
       });
       expect(sent.length).toBe(2);
       routes?.stop();
+    }),
+  );
+
+  it.live("includes a valid distinct payloadId in each flushed route-usage batch", () =>
+    Effect.gen(function* () {
+      const PAYLOAD_ID_PATTERN = /^(?!.*\.\.)[a-zA-Z0-9._-]{1,128}$/;
+      const decodeIngestBatch = Schema.decodeEffect(
+        Schema.fromJsonString(
+          Schema.Struct({
+            batch: Schema.Array(
+              Schema.Struct({
+                payloadId: Schema.optional(Schema.String),
+              }),
+            ),
+          }),
+        ),
+      );
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(1_800_000_000_000);
+      const sentBodies: Array<string> = [];
+      vi.stubGlobal("fetch", (_input: string, init?: RequestInit): Promise<Response> => {
+        sentBodies.push(decodeRequestBody(init));
+        return Promise.resolve(new Response(null, { status: 202 }));
+      });
+      const routes = apiRouteUsage(onSettings);
+      expect(routes).not.toBeNull();
+
+      yield* drive((context) => {
+        routes?.record("GET", "/health", 200, context);
+      });
+      vi.setSystemTime(1_800_000_031_000);
+      yield* drive((context) => {
+        routes?.record("GET", "/health", 200, context);
+      });
+      routes?.stop();
+
+      expect(sentBodies.length).toBe(2);
+      const firstBatch = yield* decodeIngestBatch(sentBodies[0] ?? "");
+      const secondBatch = yield* decodeIngestBatch(sentBodies[1] ?? "");
+      const firstPayloadId = firstBatch.batch[0]?.payloadId;
+      const secondPayloadId = secondBatch.batch[0]?.payloadId;
+
+      expect(firstPayloadId).toMatch(PAYLOAD_ID_PATTERN);
+      expect(secondPayloadId).toMatch(PAYLOAD_ID_PATTERN);
+      expect(firstPayloadId).not.toBe(secondPayloadId);
     }),
   );
 
