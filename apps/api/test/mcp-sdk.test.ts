@@ -114,8 +114,9 @@ describe("the MCP endpoint with the official SDK client", () => {
         expect(metaOf("scan_website")).toMatchObject(view);
         expect(metaOf("get_scan_results")).toMatchObject(view);
         expect(metaOf("compare_websites")["ui"]).toBeUndefined();
+        expect(metaOf("get_comparison_results")["ui"]).toBeUndefined();
         const statusTexts = Arr.flatMap(
-          ["scan_website", "get_scan_results", "compare_websites"],
+          ["scan_website", "get_scan_results", "compare_websites", "get_comparison_results"],
           (name) => [
             metaOf(name)["openai/toolInvocation/invoking"],
             metaOf(name)["openai/toolInvocation/invoked"],
@@ -127,6 +128,8 @@ describe("the MCP endpoint with the official SDK client", () => {
           "Reading the report",
           "Report ready",
           "Comparing the sites",
+          "Comparison ready",
+          "Reading the comparison",
           "Comparison ready",
         ]);
         expect(Arr.every(statusTexts, isStatusText)).toBe(true);

@@ -1,7 +1,7 @@
 /**
  * The comparison that the app view shows, read from the result of
- * `compare_websites`. Each number is a field of the result. This module
- * computes no gap and no difference.
+ * `compare_websites` or `get_comparison_results`. Each number is a field of
+ * the result. This module computes no gap and no difference.
  */
 import type { ToolResult } from "../bridge.ts";
 import { type Fields, fieldsOf, integerOf, listOf, stringOf } from "../values.ts";
@@ -48,6 +48,7 @@ export type Sides = { readonly left: SideState; readonly right: SideState };
 type CompareResult =
   | { readonly kind: "ready"; readonly comparison: Comparison }
   | { readonly kind: "running"; readonly sides: Sides }
+  | { readonly kind: "not_found"; readonly sides: Sides }
   | Failure;
 
 /** `null`: the server tells that the site has no score. `undefined`: the answer lacks the score or its grade. */
@@ -134,10 +135,14 @@ const comparisonOf = (content: Fields): Comparison | null => {
 
 const sideOf = (value: unknown): SideState => {
   const status = fieldsOf(value)["status"];
-  return status === "completed" ? "ready" : status === "failed" ? "failed" : "running";
+  return status === "completed"
+    ? "ready"
+    : status === "running" || status === "pending"
+      ? "running"
+      : "failed";
 };
 
-/** The result of `compare_websites`. */
+/** The result of `compare_websites` or `get_comparison_results`. */
 const compareResultOf = (result: ToolResult): CompareResult => {
   if (result.isError) {
     return failureOf(result);
@@ -146,6 +151,12 @@ const compareResultOf = (result: ToolResult): CompareResult => {
   if (content["state"] === "running") {
     return {
       kind: "running",
+      sides: { left: sideOf(content["left"]), right: sideOf(content["right"]) },
+    };
+  }
+  if (content["state"] === "not_found") {
+    return {
+      kind: "not_found",
       sides: { left: sideOf(content["left"]), right: sideOf(content["right"]) },
     };
   }

@@ -460,6 +460,22 @@ const allTools = (): ReadonlyArray<ToolDefinition> => [
     hostMeta("Comparing the sites", "Comparison ready", false),
     mutationAnnotations,
   ),
+  tool(
+    "get_comparison_results",
+    "Read the comparison of two websites from their latest stored scans without starting a scan. Use compare_websites to start missing scans.",
+    objectSchema(
+      {
+        url_a: urlSchema("First full public website URL."),
+        url_b: urlSchema("Second full public website URL."),
+      },
+      ["url_a", "url_b"],
+    ),
+    "none",
+    "scans",
+    hostMeta("Reading the comparison", "Comparison ready", false),
+    readAnnotations,
+    ["mcp"],
+  ),
   ...checkpointTools(),
   ...ownerBearerTools(),
   ...browserSessionTools(),
@@ -574,6 +590,7 @@ const REPORT_TEXT_TOOLS: ReadonlyArray<string> = [
   "scan_website",
   "get_scan_results",
   "compare_websites",
+  "get_comparison_results",
   "scan_page",
   "get_page_results",
 ];
@@ -726,7 +743,7 @@ Scores from different methodology versions should not be presented as directly c
   {
     name: "compare-websites",
     description: "Compare two websites with methodology-safe readiness deltas.",
-    body: `Use \`compare_websites\` with two full public URLs. The tool starts missing scans and returns \`running\` until both results are available.
+    body: `Use \`compare_websites\` with two full public URLs. The tool starts missing scans and returns \`running\` until both results are available. Poll with \`get_comparison_results\` to read the comparison without starting a new scan.
 
 Only present a winner, score gap, category deltas, or checkpoint changes when \`comparable\` is true. When methodologies differ, explain that the stored results cannot be compared numerically and suggest fresh scans under one methodology.
 `,

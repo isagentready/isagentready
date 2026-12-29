@@ -46,7 +46,11 @@ import {
   pageBuilder,
   reportBuilder,
 } from "../reports/builder.ts";
-import { type ComparisonOutcome, fetchOrStartComparison } from "../scans/comparison.ts";
+import {
+  type ComparisonOutcome,
+  fetchComparison,
+  fetchOrStartComparison,
+} from "../scans/comparison.ts";
 import { initiateScans, type ScanWorkflows } from "../scans/initiation.ts";
 import type { PageScanWorkflows } from "../scans/pageInitiation.ts";
 import type { ProgressSink } from "../scans/pipeline.ts";
@@ -392,6 +396,7 @@ const comparisonResult = (outcome: ComparisonOutcome): Fields => {
     case "Refused":
       return reasonedToolError(outcome.message, { code: "invalid_url" });
     case "Running":
+    case "NotFound":
       return toolJson(outcome.state);
     case "Ready":
       return toolJson(outcome.comparison);
@@ -403,6 +408,10 @@ const comparisonResult = (outcome: ComparisonOutcome): Fields => {
     }
   }
 };
+
+/** `get_comparison_results`: read-only comparison from the latest stored scans. */
+const getComparisonResults = (urlA: string, urlB: string) =>
+  Effect.map(fetchComparison(urlA, urlB), comparisonResult);
 
 /**
  * `compare_websites`: `Comparison.fetch_or_start/3`. A comparison can start
@@ -524,6 +533,7 @@ const TOOLS: Readonly<Record<string, Tool>> = {
   get_rankings: (args) => getRankings(args),
   compare_websites: (args, context) =>
     compareWebsites(text(args, "url_a"), text(args, "url_b"), context),
+  get_comparison_results: (args) => getComparisonResults(text(args, "url_a"), text(args, "url_b")),
   open_scanner: openApp("open_scanner"),
   open_scanner_in_chat: openApp("open_scanner_in_chat"),
   get_monitoring_history: ownerTool("get_monitoring_history"),

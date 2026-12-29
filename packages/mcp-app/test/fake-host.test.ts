@@ -9,7 +9,7 @@ import { scorecardHtml } from "../src/views.ts";
 import recorded from "./fixtures/tool-results.json" with { type: "json" };
 
 /** A comparison has no card. */
-type CompareResults = "compared" | "notComparable" | "comparing";
+type CompareResults = "compared" | "notComparable" | "comparing" | "comparisonNotFound";
 
 /** The state of the card for each recorded result. */
 const CARD_STATES = {
