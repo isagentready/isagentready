@@ -12,6 +12,7 @@ const SITE = "https://isagentready.com";
 const READ = "tools/call get_scan_results";
 const SCAN = "tools/call scan_website";
 const COMPARE = "tools/call compare_websites";
+const READ_COMPARE = "tools/call get_comparison_results";
 const WAIT = { timeout: 10_000 };
 const axe = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 
@@ -49,18 +50,6 @@ interface Scenario {
   /** The other site of the comparison. The default is `fallow.tools`. */
   readonly other?: string;
 }
-
-/** Both scans are complete, so the view asks for a click after its first poll. */
-const comparing = fieldsOf(fieldsOf(results["comparing"])["structuredContent"]);
-const bothCompleted: HostReply = {
-  kind: "result",
-  result: {
-    structuredContent: {
-      ...comparing,
-      right: { ...fieldsOf(comparing["right"]), status: "completed" },
-    },
-  },
-};
 
 const SCENARIOS: Readonly<Record<string, Scenario>> = {
   report: { reply: result("v4"), state: "report" },
@@ -106,10 +95,10 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
     compare: result("comparing"),
     other: "docs.isagentready.com",
   },
-  "comparison with two reports": {
+  "comparison without a result": {
     reply: result("v4"),
-    state: "scanned",
-    compare: bothCompleted,
+    state: "unfinished",
+    compare: result("comparisonNotFound"),
     other: "docs.isagentready.com",
   },
   "comparison that fails": {
@@ -135,7 +124,7 @@ const setupOf = (
   hostContext: { theme: "light", locale: "en-US", ...hostContext },
   hostCapabilities: { openLinks: {} },
   resourceDomains: [SITE],
-  replies: { [READ]: reply, [SCAN]: reply, [COMPARE]: compare },
+  replies: { [READ]: reply, [SCAN]: reply, [COMPARE]: compare, [READ_COMPARE]: compare },
   before,
 });
 

@@ -93,6 +93,7 @@ This site implements several agent discovery surfaces that it reports, so it als
 - get_scan_results(domain, only_failing?): retrieve the latest cached scan for a domain
 - get_rankings(industry?, grade_range?, limit?): list ranked sites
 - compare_websites(url_a, url_b): start missing scans and compare methodology-compatible results
+- get_comparison_results(url_a, url_b): read the comparison of two websites from their latest stored scans without starting a scan
 - list_checkpoints(stage?, strength?, category?, ar?, version?, include_retired?): list checkpoint definitions
 - get_checkpoint(id, version?, domain?): one definition by stable or legacy id, with fix steps and a read-only verify command
 - get_methodology(version?, document?): the methodology spec, the scoring policy or the changelog

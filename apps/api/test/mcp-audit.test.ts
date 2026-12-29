@@ -173,6 +173,7 @@ const REPORT_TEXT_TOOLS = [
   "scan_website",
   "get_scan_results",
   "compare_websites",
+  "get_comparison_results",
   "scan_page",
   "get_page_results",
 ];
@@ -429,6 +430,10 @@ describe("MCP design and safety audit", () => {
             maxTextBytes: 16_384,
           },
           compare_websites: {
+            args: { url_a: "https://site.example.com", url_b: "https://other.example.com" },
+            maxTextBytes: 32_768,
+          },
+          get_comparison_results: {
             args: { url_a: "https://site.example.com", url_b: "https://other.example.com" },
             maxTextBytes: 32_768,
           },

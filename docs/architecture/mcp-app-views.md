@@ -107,8 +107,8 @@ A tool error with a `code` shows a text of the view, in the language of the pers
 ### The flow of a comparison
 
 1. The person gives two addresses and clicks "Scan and compare". The view calls `compare_websites`. This tool starts a scan for each site without a scan of the last hour, so the button has the word "Scan".
-2. While a scan runs, the view reads `get_scan_results` for that site only. The limits are the same as for one scan.
-3. When both reports are there, the view tells that, with the button "Scan and compare". The view does not call `compare_websites` again without this click, because the tool can start a scan when the hour of the first scan is over.
+2. While a scan runs, the view polls `get_comparison_results`. That tool is read-only and starts no scan. The limits are the same as for one scan.
+3. When both scans finish, `get_comparison_results` returns the comparison and the view renders it automatically without a second click. If a scan fails or has no result, the view names the unfinished site and offers "Scan both again".
 4. An answer without a score of a site or without the areas is an error.
 5. When the server compares no numbers, the view shows the reason and no gap. "Scan both again" is not there for a site without a score, because a new scan gives it no score.
 

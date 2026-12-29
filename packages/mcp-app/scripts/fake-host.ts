@@ -37,32 +37,40 @@ const cards = Object.entries(results)
  * The app view. It opens on Home, and each report that it reads is the recorded
  * one. For a comparison, open a report and select "Compare".
  */
-const apps = Object.entries(results).map(([name, result]): [string, FakeHostSetup] => [
-  `app ${name}`,
-  {
-    view: appHtml(SITE),
-    protocol: {
-      mode: "strict",
-      toolInput: {},
-      toolResult: { structuredContent: { entry: "global" } },
-    },
-    hostContext: { locale: name === "v4Dutch" ? "nl-NL" : "en-US" },
-    hostCapabilities: { openLinks: {} },
-    resourceDomains: [SITE],
-    replies: {
-      "tools/call get_scan_results": {
-        kind: "result",
-        result: fieldsOf(comparisons.includes(name) ? results["v4"] : result),
+const apps = Object.entries(results).map(([name, result]): [string, FakeHostSetup] => {
+  const isComparison = comparisons.includes(name);
+  const comparisonResult = fieldsOf(isComparison ? result : results["compared"]);
+  return [
+    `app ${name}`,
+    {
+      view: appHtml(SITE),
+      protocol: {
+        mode: "strict",
+        toolInput: {},
+        toolResult: { structuredContent: { entry: "global" } },
       },
-      "tools/call compare_websites": {
-        kind: "result",
-        result: fieldsOf(comparisons.includes(name) ? result : results["compared"]),
-        afterMs: 800,
+      hostContext: { locale: name === "v4Dutch" ? "nl-NL" : "en-US" },
+      hostCapabilities: { openLinks: {} },
+      resourceDomains: [SITE],
+      replies: {
+        "tools/call get_scan_results": {
+          kind: "result",
+          result: fieldsOf(isComparison ? results["v4"] : result),
+        },
+        "tools/call compare_websites": {
+          kind: "result",
+          result: comparisonResult,
+          afterMs: 800,
+        },
+        "tools/call get_comparison_results": {
+          kind: "result",
+          result: comparisonResult,
+        },
+        "tools/call scan_website": { kind: "result", result: fieldsOf(result), afterMs: 800 },
       },
-      "tools/call scan_website": { kind: "result", result: fieldsOf(result), afterMs: 800 },
     },
-  },
-]);
+  ];
+});
 
 const output = new URL("dist/fake-host.html", root);
 mkdirSync(new URL(".", output), { recursive: true });

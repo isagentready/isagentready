@@ -2,10 +2,11 @@
 /** The comparison and the text for the assistant. The test plays the host and the clock. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "@effect/vitest";
 import { type Fields, fieldsOf, listOf, stringOf } from "../src/values.ts";
-import { config, contentOf, resultFor, results, startHost } from "./support/app-host.ts";
+import { config, contentOf, results, startHost } from "./support/app-host.ts";
 
 const { en, nl } = config.copy;
 const COMPARE = "compare_websites";
+const READ_COMPARE = "get_comparison_results";
 const READ = "get_scan_results";
 
 type Host = ReturnType<typeof startHost>;
@@ -16,19 +17,12 @@ const toolError = (text: string, reason?: Fields): Fields => ({
   ...(reason === undefined ? {} : { _meta: { "io.isagentready/error": reason } }),
 });
 
-/** The answer of the read tool for a scan that runs. */
-const running: Fields = {
-  structuredContent: { ...contentOf("started"), state: "running", report_url: null },
+/** The comparison ready result for `isagentready.com` and `docs.isagentready.com`. */
+const comparedDocs = (): Fields => {
+  const content = contentOf("compared");
+  const docs = { ...fieldsOf(content["right"]), domain: "docs.isagentready.com" };
+  return { structuredContent: { ...content, right: docs } };
 };
-
-/** The report of a scan that ended `minutes` ago. */
-const reportOf = (domain: string, minutes: number): Fields => ({
-  structuredContent: {
-    ...contentOf("v4"),
-    domain,
-    scanned_at: new Date(Date.now() - minutes * 60_000).toISOString(),
-  },
-});
 
 const speakDutch = (host: Host): Promise<void> =>
   host.say({ method: "ui/notifications/host-context-changed", params: { locale: "nl" } });
@@ -255,29 +249,22 @@ describe("a comparison", () => {
     expect(blocked.all(".notice button")).toEqual([]);
   });
 
-  it("reads only the site that still runs, and compares after a click", async () => {
+  it("polls get_comparison_results and renders the comparison automatically when ready", async () => {
     const host = await withComparison(results["comparing"], "docs.isagentready.com");
     expect(host.all(".side-state")).toEqual([en.sideReady, en.scanning]);
     await vi.advanceTimersByTimeAsync(4000);
     expect(host.calls().at(-1)).toMatchObject({
-      name: READ,
-      args: { domain: "docs.isagentready.com" },
+      name: READ_COMPARE,
+      args: { url_a: "https://isagentready.com", url_b: "https://docs.isagentready.com" },
     });
-    await host.answer(running);
+    await host.answer(results["comparing"]);
     await vi.advanceTimersByTimeAsync(4000);
     expect(host.text(".elapsed")).toBe("0:08");
-    await host.answer(reportOf("docs.isagentready.com", 0));
-    expect([host.state(), host.text(".message h2")]).toEqual(["compare scanned", en.bothReady]);
-    expect(host.all(".side-state")).toEqual([en.sideReady, en.sideReady]);
-    // The tool can start a scan when the hour of the first scan is over. So the view does not call it.
-    await vi.advanceTimersByTimeAsync(7_200_000);
-    expect(names(host)).toEqual([READ, COMPARE, READ, READ]);
-    await clickButton(host, en.scanCompare);
-    expect(comparesOf(host)).toBe(2);
-    const content = contentOf("compared");
-    const docs = { ...fieldsOf(content["right"]), domain: "docs.isagentready.com" };
-    await host.answer({ structuredContent: { ...content, right: docs } });
+    await host.answer(comparedDocs());
     expect(host.state()).toBe("compare ready");
+    expect(host.all(".sides .site-name")).toEqual(["isagentready.com", "docs.isagentready.com"]);
+    expect(names(host)).toEqual([READ, COMPARE, READ_COMPARE, READ_COMPARE]);
+    expect(comparesOf(host)).toBe(1);
     await host.press("Escape");
     expect(host.state()).toBe("pair");
   });
@@ -290,7 +277,7 @@ describe("a comparison", () => {
       `isagentready.com: ${nl.sideReady}, docs.isagentready.com: ${nl.scanning}`,
     );
     await vi.advanceTimersByTimeAsync(4000);
-    await host.answer(resultFor("notFound", "docs.isagentready.com"));
+    await host.answer(results["comparisonNotFound"]);
     expect(host.status()).toContain(
       `isagentready.com: ${nl.sideReady}, docs.isagentready.com: ${nl.scanUnfinished}`,
     );
@@ -307,7 +294,7 @@ describe("a comparison", () => {
   it("names the site whose scan did not finish, and scans again after a click only", async () => {
     const host = await withComparison(results["comparing"], "docs.isagentready.com");
     await vi.advanceTimersByTimeAsync(4000);
-    await host.answer(resultFor("notFound", "docs.isagentready.com"));
+    await host.answer(results["comparisonNotFound"]);
     expect(host.state()).toBe("compare unfinished");
     expect(host.all(".side-state")).toEqual([en.sideReady, en.scanUnfinished]);
     await vi.advanceTimersByTimeAsync(400_000);
@@ -323,16 +310,14 @@ describe("a comparison", () => {
     await vi.advanceTimersByTimeAsync(30_000);
     expect(host.state()).toBe("compare running");
     await vi.advanceTimersByTimeAsync(4000);
-    expect(names(host)).toEqual([READ, COMPARE, READ, READ]);
+    expect(names(host)).toEqual([READ, COMPARE, READ_COMPARE]);
   });
 
-  it("shows both reports as ready after a timeout, also when one is old", async () => {
+  it("shows the comparison automatically after a timeout when both scans are ready", async () => {
     const host = await withComparison();
     await vi.advanceTimersByTimeAsync(34_000);
-    await host.answer(reportOf("isagentready.com", 1), 2);
-    await host.answer(reportOf("fallow.tools", 90), 3);
-    expect(host.state()).toBe("compare scanned");
-    expect(host.all(".side-state")).toEqual([en.sideReady, en.sideReady]);
+    await host.answer(results["compared"], 2);
+    expect(host.state()).toBe("compare ready");
     await vi.advanceTimersByTimeAsync(400_000);
     expect(comparesOf(host)).toBe(1);
   });
@@ -353,10 +338,10 @@ describe("a comparison", () => {
     expect(host.state()).toBe("compare running");
     await vi.advanceTimersByTimeAsync(4000);
     expect(host.calls().at(-1)).toMatchObject({
-      name: READ,
-      args: { domain: "docs.isagentready.com" },
+      name: READ_COMPARE,
+      args: { url_a: "https://isagentready.com", url_b: "https://docs.isagentready.com" },
     });
-    expect(names(host)).toEqual([READ, COMPARE, READ]);
+    expect(names(host)).toEqual([READ, COMPARE, READ_COMPARE]);
   });
 
   it("tells after 120 seconds that it is slow, and stops after 5 minutes", async () => {
@@ -365,7 +350,7 @@ describe("a comparison", () => {
       await vi.advanceTimersByTimeAsync(4000);
       // The line comes at 120 seconds: read 30.
       expect(host.text(".slow"), `read ${read}`).toBe(read < 30 ? "" : en.scanSlow);
-      await host.answer(running);
+      await host.answer(results["comparing"]);
     }
     expect(host.state()).toBe("compare running");
     await vi.advanceTimersByTimeAsync(4000);
@@ -374,10 +359,10 @@ describe("a comparison", () => {
     const count = host.calls().length;
     await vi.advanceTimersByTimeAsync(60_000);
     expect(host.calls()).toHaveLength(count);
-    // "Check again" only reads, and only the site without a report.
+    // "Check again" only reads with the read-only comparison tool.
     await clickButton(host, en.checkAgain);
     await vi.advanceTimersByTimeAsync(4000);
-    expect(names(host).slice(count)).toEqual([READ]);
+    expect(names(host).slice(count)).toEqual([READ_COMPARE]);
   });
 
   it("stops when the person leaves and at the teardown", async () => {
