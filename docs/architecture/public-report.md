@@ -112,6 +112,7 @@ The oracle file holds no production data: every scan, domain and text comes from
 9. **Unknown argument text is bounded.** `CheckpointQuery` repeats a bad argument in its error message. The port cuts it at 120 characters and escapes control characters.
 12. **No browser evidence.** The owner dropped the browser probe on 2026-12-03. Contracts 2 and 3.2 keep `browser_journeys`, because a published client reads it, but its `evidence` list is always empty. API v1 keeps `browser_tasks` as an empty list. The produced OpenAPI document marks both fields as deprecated. Contract 4.0 has no `browser_journeys` field, and the Markdown export has no browser journey section. Elixir lists the runs of the browser probe.
 13. **`null` stays in a nullable `enum` of the OpenAPI schemas.** Elixir removed `null` from the list and wrote only `nullable: true`. OpenAPI 3.0.3 refuses a `null` value that the `enum` does not list, so `toOpenApi` keeps it (#372).
+14. **A checkpoint definition has a scope.** The optional field `scope` (`page`, `origin` or `site`) says what the checkpoint judges under methodology `2027-01`. The Elixir schema has no such field.
 
 ## Untrusted text
 

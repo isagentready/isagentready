@@ -179,6 +179,7 @@ const definitionOf = (base: CheckpointCatalog, rule: VersionCheckpoint): Definit
     legacy_id: rule.id,
     category: rule.evidence,
     score_role: coarseRole(rule.role),
+    scope: rule.scope,
     applicability: applicabilityOf(rule),
     methodology_version: methodology202701,
     detail_url: `${detailPrefix(source)}${rule.stableId}`,

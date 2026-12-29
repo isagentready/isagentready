@@ -464,5 +464,40 @@
       "to": "The legacy id of a checkpoint, for example 1.1. A checkpoint that is new in 2027-01 has only a stable id, for example ia.semantic-structure. With stable_core, a core checkpoint. With another profile, a checkpoint of that profile. The methodology of the baseline scan must have the checkpoint."
     },
     "reason": "The policy input explains which id a required check takes. Only the text changes."
+  },
+  {
+    "difference": "paths > /api/v2/checkpoints > operations > GET > responses > 200 > checkpoints > items > added",
+    "value": ["scope"],
+    "reason": "New optional property of a checkpoint definition: what the checkpoint judges under methodology 2027-01 (page, origin or site)."
+  },
+  {
+    "difference": "paths > /api/v2/checkpoints/{id} > operations > GET > responses > 200 > added",
+    "value": ["scope"],
+    "reason": "New optional property of a checkpoint definition: what the checkpoint judges under methodology 2027-01 (page, origin or site)."
+  },
+  {
+    "difference": "paths > /api/v2/methodology > operations > GET > responses > 200 > checkpoints > items > added",
+    "value": ["scope"],
+    "reason": "New optional property of a checkpoint definition: what the checkpoint judges under methodology 2027-01 (page, origin or site)."
+  },
+  {
+    "difference": "paths > /api/v2/methodology/{version} > operations > GET > responses > 200 > checkpoints > items > added",
+    "value": ["scope"],
+    "reason": "New optional property of a checkpoint definition: what the checkpoint judges under methodology 2027-01 (page, origin or site)."
+  },
+  {
+    "difference": "components > schemas > CheckpointDefinition > added",
+    "value": ["scope"],
+    "reason": "New optional property of a checkpoint definition: what the checkpoint judges under methodology 2027-01 (page, origin or site)."
+  },
+  {
+    "difference": "components > schemas > CheckpointList > checkpoints > items > added",
+    "value": ["scope"],
+    "reason": "New optional property of a checkpoint definition: what the checkpoint judges under methodology 2027-01 (page, origin or site)."
+  },
+  {
+    "difference": "components > schemas > MethodologyDocument > checkpoints > items > added",
+    "value": ["scope"],
+    "reason": "New optional property of a checkpoint definition: what the checkpoint judges under methodology 2027-01 (page, origin or site)."
   }
 ]
