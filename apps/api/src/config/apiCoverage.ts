@@ -12,7 +12,7 @@
  *   `apiRouteUsage`) flush directly to ingest on a 30-second isolate throttle with a 5-second
  *   flush timeout so a stalled ingest request never holds `waitUntil` or wedges an isolate.
  */
-import type { BeaconConfig } from "@fallow-cli/beacon";
+import type { BeaconConfig, CoveragePayload } from "@fallow-cli/beacon";
 import {
   type CloudflareBeacon,
   type CloudflareExecutionContext,
@@ -26,11 +26,13 @@ import { withWallTime } from "@fallow-cli/beacon/wall-time";
 import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Str from "effect/String";
@@ -444,28 +446,29 @@ const sendRouteSample = (
 ): Effect.Effect<void> =>
   Effect.gen(function* () {
     const timestamp = DateTime.formatIso(yield* DateTime.now);
+    const payloadId = yield* (yield* SecureRandom.SecureRandom).uuidV4();
+    const payload = {
+      payloadId,
+      projectId: settings.projectId,
+      environment: "production",
+      runtimeSurface: "api-worker",
+      commitSha: settings.commitSha,
+      timestamp,
+      coverageSource: "istanbul",
+      coverageOrigin: "production",
+      functions: [],
+      routeUsage: sample,
+    } satisfies CoveragePayload;
     const request = yield* HttpClientRequest.post(`${settings.endpoint}/v1/ingest`).pipe(
       HttpClientRequest.bearerToken(Redacted.make(settings.ingestKey)),
       HttpClientRequest.bodyJson({
-        batch: [
-          {
-            projectId: settings.projectId,
-            environment: "production",
-            runtimeSurface: "api-worker",
-            commitSha: settings.commitSha,
-            timestamp,
-            coverageSource: "istanbul",
-            coverageOrigin: "production",
-            functions: [],
-            routeUsage: sample,
-          },
-        ],
+        batch: [payload],
       }),
     );
     const client = yield* HttpClient.HttpClient;
     yield* client.execute(request);
   }).pipe(
-    Effect.provide(FetchHttpClient.layer),
+    Effect.provide(Layer.merge(FetchHttpClient.layer, SecureRandom.layerWebCrypto)),
     Effect.timeoutOption(`${flushTimeoutMs} millis`),
     Effect.ignore,
   );
