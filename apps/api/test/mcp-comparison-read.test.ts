@@ -202,6 +202,32 @@ describe("get_comparison_results MCP tool", () => {
     ),
   );
 
+  it.live("finds an older websites row stored under its ASCII xn-- form for an IDN URL", () =>
+    run(
+      Effect.gen(function* () {
+        yield* completedScan("münchen.example.com", completeResult(["1.2", "2.3"]));
+        yield* completedScan("beta.example.com", completeResult(["1.2"]));
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`UPDATE websites SET domain = 'xn--mnchen-3ya.example.com' WHERE domain = 'münchen.example.com'`;
+        const before = yield* scanCount;
+
+        const result = yield* callTool("get_comparison_results", {
+          url_a: "https://münchen.example.com",
+          url_b: "https://beta.example.com",
+        });
+
+        expect(result["isError"]).toBeUndefined();
+        expect(result["structuredContent"]).toMatchObject({
+          state: "ready",
+          comparable: true,
+          left: { domain: "xn--mnchen-3ya.example.com" },
+          right: { domain: "beta.example.com" },
+        });
+        expect(yield* scanCount).toBe(before);
+      }),
+    ),
+  );
+
   it.live("refuses invalid URLs, private addresses, and identical domains with invalid_url", () =>
     run(
       Effect.gen(function* () {

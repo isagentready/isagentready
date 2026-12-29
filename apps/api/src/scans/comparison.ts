@@ -26,6 +26,7 @@ import {
 import type { ProgressSink } from "./pipeline.ts";
 import type { ScanActor, ScanQuota } from "./quota.ts";
 import { scanTarget } from "./target.ts";
+import { storedWebsiteDomain } from "./websiteDomain.ts";
 
 /** The comparison cannot start: the message is for the client. */
 interface ComparisonRefused {
@@ -123,8 +124,12 @@ export const fetchComparison = (
       return refused(domains.message);
     }
     const scanning = yield* Scanning;
+    const [leftDomain, rightDomain] = yield* Effect.all(
+      [storedWebsiteDomain(domains.a), storedWebsiteDomain(domains.b)],
+      { concurrency: "unbounded" },
+    );
     const [leftRow, rightRow] = yield* Effect.all(
-      [scanning.latestScanByDomain(domains.a), scanning.latestScanByDomain(domains.b)],
+      [scanning.latestScanByDomain(leftDomain), scanning.latestScanByDomain(rightDomain)],
       { concurrency: "unbounded" },
     );
     if (
@@ -133,7 +138,12 @@ export const fetchComparison = (
       Option.isSome(rightRow) &&
       rightRow.value.status === "completed"
     ) {
-      return yield* buildReadyComparison(leftRow.value.id, domains.a, rightRow.value.id, domains.b);
+      return yield* buildReadyComparison(
+        leftRow.value.id,
+        leftDomain,
+        rightRow.value.id,
+        rightDomain,
+      );
     }
     const left = latestSideState(domains.a, leftRow);
     const right = latestSideState(domains.b, rightRow);
