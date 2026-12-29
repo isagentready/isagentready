@@ -451,6 +451,26 @@
       }
     }
   },
+  "developerPageScans": {
+    "startCommand": "curl -sS -X POST https://isagentready.com/api/v2/page-scans -H 'Content-Type: application/json' -d '{\"url\": \"https://example.com/docs/\"}'",
+    "latestCommand": "curl -sS -G https://isagentready.com/api/v2/page-scans/latest --data-urlencode 'url=https://example.com/docs/'",
+    "en": {
+      "heading": "Scan one page",
+      "body": "Send the full URL of a page to get a report about that page. The report shows which checks pass, what to fix, and a command to check each fix. It does not change the result of the website.",
+      "poll": "The answer has a poll_url. Request it until the status is completed, and wait the Retry-After seconds between two requests. A page with a recent result gives its report at once.",
+      "latest": "Read the newest report of a page without a new scan:",
+      "mcp": "In an MCP client, call scan_page and then get_page_results with the same URL.",
+      "privacy": "A scan removes the query and the fragment from the URL. Everyone who knows the URL of the page can read its report. Do not send a URL with a token or a private link in its path."
+    },
+    "nl": {
+      "heading": "Eén pagina scannen",
+      "body": "Stuur de volledige URL van een pagina voor een rapport over die pagina. Het rapport toont welke controles slagen, wat je moet oplossen en een commando om elke oplossing te controleren. Het verandert het resultaat van de website niet.",
+      "poll": "Het antwoord bevat een poll_url. Vraag die op tot de status completed is en wacht tussen twee verzoeken het aantal seconden uit Retry-After. Een pagina met een recent resultaat geeft meteen het rapport.",
+      "latest": "Lees het nieuwste rapport van een pagina zonder nieuwe scan:",
+      "mcp": "Roep in een MCP-client scan_page aan en daarna get_page_results met dezelfde URL.",
+      "privacy": "Een scan verwijdert de query en het fragment uit de URL. Iedereen die de URL van de pagina kent, kan het rapport lezen. Stuur geen URL met een token of een privélink in het pad."
+    }
+  },
   "privacy": {
     "en": {
       "heading": "Privacy",
