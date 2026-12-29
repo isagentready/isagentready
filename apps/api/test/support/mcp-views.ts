@@ -55,6 +55,9 @@ const callTool = (name: string, args: Fields) => rpc("tools/call", { name, argum
 const compare = (left: string, right: string) =>
   callTool("compare_websites", { url_a: `https://${left}`, url_b: `https://${right}` });
 
+const readComparison = (left: string, right: string) =>
+  callTool("get_comparison_results", { url_a: `https://${left}`, url_b: `https://${right}` });
+
 const scanResults = (args: Fields) => callTool("get_scan_results", args);
 
 /** The HTML of version 2 of the scorecard, and one tool result for each state of a view. */
@@ -75,6 +78,7 @@ export const viewFixtures = Effect.gen(function* () {
         v3: yield* scanResults({ domain: "isagentready.com" }),
         blocked: yield* scanResults({ domain: "webmcpaudit.com", contract_version: "4.0" }),
         notFound: yield* scanResults({ domain: "docs.isagentready.com" }),
+        comparisonNotFound: yield* readComparison("isagentready.com", "docs.isagentready.com"),
         started: yield* callTool("scan_website", { url: "https://docs.isagentready.com" }),
         toolError: yield* scanResults({ ...current, contract_version: "9.9" }),
         compared: yield* compare("isagentready.com", "fallow.tools"),

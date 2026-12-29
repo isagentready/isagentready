@@ -10,7 +10,7 @@
 import type { QueryError, ScanDocumentError } from "@isagentready/db/Errors";
 import type { Benchmarks } from "@isagentready/db/Benchmarks";
 import type { ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
-import type { Scanning } from "@isagentready/db/Scanning";
+import { Scanning } from "@isagentready/db/Scanning";
 import { buildComparison } from "@isagentready/report/diff";
 import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -26,6 +26,7 @@ import {
 import type { ProgressSink } from "./pipeline.ts";
 import type { ScanActor, ScanQuota } from "./quota.ts";
 import { scanTarget } from "./target.ts";
+import { storedWebsiteDomain } from "./websiteDomain.ts";
 
 /** The comparison cannot start: the message is for the client. */
 interface ComparisonRefused {
@@ -36,6 +37,7 @@ interface ComparisonRefused {
 export type ComparisonOutcome =
   | { readonly _tag: "Ready"; readonly comparison: unknown }
   | { readonly _tag: "Running"; readonly state: Readonly<Record<string, unknown>> }
+  | { readonly _tag: "NotFound"; readonly state: Readonly<Record<string, unknown>> }
   | { readonly _tag: "Unavailable" }
   | ComparisonRefused;
 
@@ -64,6 +66,103 @@ const scanState = (domain: string, initiated: InitiatedScan) => ({
   status: initiated.scan.status,
   scan_id: initiated.scan.id,
 });
+
+const buildReadyComparison = (
+  leftId: string,
+  leftDomain: string,
+  rightId: string,
+  rightDomain: string,
+): Effect.Effect<
+  ComparisonOutcome,
+  QueryError | ScanDocumentError,
+  Scanning | ScanDocumentStore | Benchmarks
+> =>
+  Effect.gen(function* () {
+    const leftScan = yield* loadReadableScan(leftId);
+    const rightScan = yield* loadReadableScan(rightId);
+    if (Option.isNone(leftScan) || Option.isNone(rightScan)) {
+      yield* Effect.logError("Completed scan of a comparison without a document").pipe(
+        Effect.annotateLogs({ left: leftId, right: rightId }),
+      );
+      return { _tag: "Unavailable" } as const;
+    }
+    const builder = yield* reportBuilder;
+    return {
+      _tag: "Ready",
+      comparison: buildComparison(
+        builder,
+        { scan: leftScan.value.scan, domain: leftDomain },
+        { scan: rightScan.value.scan, domain: rightDomain },
+      ),
+    } as const;
+  });
+
+const isInProgressStatus = (status: string): boolean =>
+  status === "pending" || status === "running";
+
+const latestSideState = (
+  domain: string,
+  scan: Option.Option<{ readonly id: string; readonly status: string }>,
+) =>
+  Option.match(scan, {
+    onNone: () => ({ domain, status: "not_found", scan_id: null }),
+    onSome: (row) => ({ domain, status: row.status, scan_id: row.id }),
+  });
+
+/** Read-only comparison from the latest stored scans. Starts no scan and consumes no quota. */
+export const fetchComparison = (
+  urlA: string,
+  urlB: string,
+): Effect.Effect<
+  ComparisonOutcome,
+  QueryError | ScanDocumentError,
+  Scanning | ScanDocumentStore | Benchmarks
+> =>
+  Effect.gen(function* () {
+    const domains = domainsOf(urlA, urlB);
+    if (!("ok" in domains)) {
+      return refused(domains.message);
+    }
+    const scanning = yield* Scanning;
+    const [leftDomain, rightDomain] = yield* Effect.all(
+      [storedWebsiteDomain(domains.a), storedWebsiteDomain(domains.b)],
+      { concurrency: "unbounded" },
+    );
+    const [leftRow, rightRow] = yield* Effect.all(
+      [scanning.latestScanByDomain(leftDomain), scanning.latestScanByDomain(rightDomain)],
+      { concurrency: "unbounded" },
+    );
+    if (
+      Option.isSome(leftRow) &&
+      leftRow.value.status === "completed" &&
+      Option.isSome(rightRow) &&
+      rightRow.value.status === "completed"
+    ) {
+      return yield* buildReadyComparison(
+        leftRow.value.id,
+        leftDomain,
+        rightRow.value.id,
+        rightDomain,
+      );
+    }
+    const left = latestSideState(domains.a, leftRow);
+    const right = latestSideState(domains.b, rightRow);
+    if (isInProgressStatus(left.status) || isInProgressStatus(right.status)) {
+      return {
+        _tag: "Running",
+        state: { state: "running", left, right },
+      } as const;
+    }
+    return {
+      _tag: "NotFound",
+      state: {
+        state: "not_found",
+        left,
+        right,
+        message: `No completed comparison found for ${domains.a} and ${domains.b}. Use compare_websites to start missing scans.`,
+      },
+    } as const;
+  });
 
 /** `fetch_or_start/3`. A completed scan without a readable document is a defect. */
 export const fetchOrStartComparison = (
@@ -102,21 +201,10 @@ export const fetchOrStartComparison = (
         },
       } as const;
     }
-    const leftScan = yield* loadReadableScan(left.scan.id);
-    const rightScan = yield* loadReadableScan(right.scan.id);
-    if (Option.isNone(leftScan) || Option.isNone(rightScan)) {
-      yield* Effect.logError("Completed scan of a comparison without a document").pipe(
-        Effect.annotateLogs({ left: left.scan.id, right: right.scan.id }),
-      );
-      return { _tag: "Unavailable" } as const;
-    }
-    const builder = yield* reportBuilder;
-    return {
-      _tag: "Ready",
-      comparison: buildComparison(
-        builder,
-        { scan: leftScan.value.scan, domain: left.website.domain },
-        { scan: rightScan.value.scan, domain: right.website.domain },
-      ),
-    } as const;
+    return yield* buildReadyComparison(
+      left.scan.id,
+      left.website.domain,
+      right.scan.id,
+      right.website.domain,
+    );
   });

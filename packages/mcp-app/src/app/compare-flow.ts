@@ -1,13 +1,14 @@
 /**
  * The flow of a comparison. `compare_websites` starts a scan for each site
- * without a recent one. So each call of it follows a click on a button with the
- * word "Scan", also the call after the scans. While a scan runs, the flow reads
- * the reports, which starts nothing.
+ * without a recent one, so each call of it follows a click on a button with
+ * the word "Scan". While scans run, the flow polls `get_comparison_results`,
+ * which starts no scan and returns the comparison automatically once both
+ * scans finish.
  */
 import { addressOf, isSameSite } from "./address.ts";
-import { compareResultFor, type SideState, type Sides } from "./comparison.ts";
+import { compareResultFor, type Comparison, type Sides } from "./comparison.ts";
 import { compareEnd, obstacleText, sidesText, winnerText } from "./compare-view.ts";
-import { type Failure, noAnswer, type SiteResult } from "./report.ts";
+import { type Failure, noAnswer } from "./report.ts";
 import { isSlow, longerWait, newWait, runWait, type Shell } from "./scan-shell.ts";
 import { type WatchStep, watchScan } from "./scan-watch.ts";
 import {
@@ -23,8 +24,13 @@ import {
 } from "./state.ts";
 
 const COMPARE_TOOL = "compare_websites";
+const READ_COMPARE_TOOL = "get_comparison_results";
 
 const BOTH_RUNNING: Sides = { left: "running", right: "running" };
+
+type CompareEnd =
+  | { readonly kind: "ready"; readonly comparison: Comparison }
+  | { readonly kind: "unfinished"; readonly sides: Sides };
 
 const problemOf = (left: Site | null, right: Site | null): PairScreen["problem"] => {
   if (left === null) {
@@ -36,39 +42,10 @@ const problemOf = (left: Site | null, right: Site | null): PairScreen["problem"]
   return isSameSite(left.domain, right.domain) ? "same" : null;
 };
 
-interface SideRead {
-  readonly state: SideState;
-  /** `false`: no usable answer. The state is then the one before. */
-  readonly isAnswered: boolean;
-}
-
-const sideAfter = (before: SideState, result: SiteResult): SideRead => {
-  switch (result.kind) {
-    case "report":
-      return { state: "ready", isAnswered: true };
-    case "not_found":
-      return { state: "failed", isAnswered: true };
-    case "running":
-      return { state: "running", isAnswered: true };
-    case "failed":
-      return { state: before, isAnswered: false };
-  }
-};
-
 const running = (screen: CompareScreen, sides: Sides): CompareScreen => ({
   ...screen,
   phase: { kind: "running", slow: isSlow(screen), sides },
 });
-
-const isRunning = ({ left, right }: Sides): boolean => left === "running" || right === "running";
-
-const stepOf = (left: SideRead, right: SideRead): WatchStep<Sides> => {
-  const sides = { left: left.state, right: right.state };
-  if (!isRunning(sides)) {
-    return { kind: "end", end: sides };
-  }
-  return { kind: left.isAnswered && right.isAnswered ? "running" : "no_answer" };
-};
 
 interface CompareFlow {
   /** Checks the two addresses and compares the sites. Call it only for a click on a button with the word "Scan". */
@@ -119,52 +96,52 @@ export const compareFlow = (shell: Shell): CompareFlow => {
     }
   };
 
-  /** Reads one side, when its scan runs. `null`: the host ended the view. */
-  const readSide = async (
-    { domain }: Site,
-    before: SideState,
-    isShown: () => boolean,
-  ): Promise<SideRead | null> => {
-    if (before !== "running") {
-      return { state: before, isAnswered: true };
+  const stepFor = (
+    result: ReturnType<typeof compareResultFor>,
+    before: Sides,
+  ): WatchStep<CompareEnd> => {
+    switch (result.kind) {
+      case "ready":
+        return { kind: "end", end: result };
+      case "not_found":
+        return { kind: "end", end: { kind: "unfinished", sides: result.sides } };
+      case "running":
+        if (result.sides.left !== before.left || result.sides.right !== before.right) {
+          setSides(result.sides);
+        }
+        return { kind: "running" };
+      case "failed":
+        return { kind: "no_answer" };
     }
-    const result = await shell.readReport(domain, isShown);
-    return result === null ? null : sideAfter(before, result);
   };
 
-  const readSides = async (
+  /** Reads the comparison without starting a scan. `null`: the host ended the view or screen changed. */
+  const readComparison = async (
     screen: CompareScreen,
     isShown: () => boolean,
-  ): Promise<WatchStep<Sides> | null> => {
-    const sides = sidesNow();
-    if (sides === null) {
+  ): Promise<WatchStep<CompareEnd> | null> => {
+    const before = sidesNow();
+    if (before === null) {
       return null;
     }
-    const [left, right] = await Promise.all([
-      readSide(screen.left, sides.left, isShown),
-      readSide(screen.right, sides.right, isShown),
-    ]);
-    if (left === null || right === null || !isShown()) {
-      return null;
+    const reply = await shell.callTool(READ_COMPARE_TOOL, {
+      url_a: screen.left.url,
+      url_b: screen.right.url,
+    });
+    if (!reply.ok) {
+      return reply.failure.kind === "closed" ? null : { kind: "no_answer" };
     }
-    if (left.state !== sides.left || right.state !== sides.right) {
-      setSides({ left: left.state, right: right.state });
-    }
-    return stepOf(left, right);
+    return isShown() ? stepFor(compareResultFor(screen, reply.value), before) : null;
   };
 
-  /** Waits until both scans end. It does not call the tool again, because that can start a scan. */
+  /** Waits until the comparison is ready or a scan fails. Uses the read-only tool, so it starts no scan. */
   const wait = (screen: CompareScreen): void => {
     const { id } = current(shell.state());
     const isShown = (): boolean => current(shell.state()).id === id;
     shell.whileShown(
       watchScan({
-        read: () => readSides(screen, isShown),
-        onEnd: (end) =>
-          setPhase(screen, {
-            kind: end.left === "failed" || end.right === "failed" ? "unfinished" : "scanned",
-            sides: end,
-          }),
+        read: () => readComparison(screen, isShown),
+        onEnd: (end) => setPhase(screen, end),
         onNoAnswer: () => stopWait(screen),
       }),
     );
@@ -229,6 +206,9 @@ export const compareFlow = (shell: Shell): CompareFlow => {
       case "running":
         setSides(result.sides);
         wait(screen);
+        return;
+      case "not_found":
+        setPhase(screen, { kind: "unfinished", sides: result.sides });
         return;
       case "failed":
         refuse(screen, result);
