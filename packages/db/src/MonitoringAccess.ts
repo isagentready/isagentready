@@ -246,7 +246,7 @@ const make = Effect.gen(function* () {
    * - `fresh_manage` needs a fresh sign-in.
    *
    * Put these statements first in the batch of the action, for example in
-   * `changeSite(..., extra)`, `createPolicy({ authorization })` or
+   * `changeSite(..., authorization)`, `createPolicy({ authorization })` or
    * `deleteSite(siteId, authorization)`.
    */
   const authorizeOwnedSite = (

@@ -629,48 +629,41 @@ const withoutDocument = (row: ObservationDetail): AnalysisObservation => ({
   checkpoints: [],
 });
 
-/**
- * The step of one row: a readable document clears an old failed read; a
- * missing one waits until 24 hours after its first failed read, then leaves.
- */
-const documentStep = (
-  row: ObservationDetail,
-  read: ObservationRead | undefined,
-  now: number,
-): Effect.Effect<
-  { readonly kind: "none" | "leave" } | { readonly kind: "wait"; readonly since: number },
-  QueryError,
-  Benchmarks
-> =>
-  Effect.gen(function* () {
-    if (read?.kind !== "missing") {
-      if (row.document_missing_since !== null) {
-        // The document is readable again: a later miss starts a new 24 hours.
-        yield* (yield* Benchmarks).clearDocumentMissing(row.id);
-      }
-      return { kind: "none" };
+const missingChanges = (
+  rows: ReadonlyArray<ObservationDetail>,
+  reads: ReadonlyArray<ObservationRead>,
+): { readonly toClear: ReadonlyArray<string>; readonly toMark: ReadonlyArray<string> } => {
+  const toClear: Array<string> = [];
+  const toMark: Array<string> = [];
+  for (const [index, row] of rows.entries()) {
+    if (reads[index]?.kind !== "missing") {
+      if (row.document_missing_since !== null) toClear.push(row.id);
+    } else if (row.document_missing_since === null) {
+      toMark.push(row.id);
     }
-    const since = yield* firstFailedRead(row, now);
-    return now < since + documentMissingGraceMillis ? { kind: "wait", since } : { kind: "leave" };
-  });
+  }
+  return { toClear, toMark };
+};
 
-/** The time of the first failed read of a row: the recorded time, or now after it records it. */
-const firstFailedRead = (
-  row: ObservationDetail,
+const classifyMissing = (
+  rows: ReadonlyArray<ObservationDetail>,
+  reads: ReadonlyArray<ObservationRead>,
+  marked: ReadonlyMap<string, number>,
   now: number,
-): Effect.Effect<number, QueryError, Benchmarks> =>
-  row.document_missing_since === null
-    ? Effect.map(
-        Effect.flatMap(Effect.service(Benchmarks), (benchmarks) =>
-          benchmarks.markDocumentMissing(row.id),
-        ),
-        (marked) =>
-          Option.getOrElse(
-            Option.flatMap(marked, (detail) => Option.fromNullishOr(detail.document_missing_since)),
-            () => now,
-          ),
-      )
-    : Effect.succeed(row.document_missing_since);
+): { readonly left: ReadonlySet<string>; readonly waiting: MissingWait | null } => {
+  const left = new Set<string>();
+  let waiting: MissingWait | null = null;
+  for (const [index, row] of rows.entries()) {
+    if (reads[index]?.kind !== "missing") continue;
+    const since = row.document_missing_since ?? marked.get(row.id) ?? now;
+    if (now < since + documentMissingGraceMillis) {
+      waiting = latestWaiting(waiting, { row, since });
+    } else {
+      left.add(row.id);
+    }
+  }
+  return { left, waiting };
+};
 
 /**
  * The rule for a scan document that is missing for good (a deliberate
@@ -700,16 +693,11 @@ const resolveMissingDocuments = (
 > =>
   Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
-    const left = new Set<string>();
-    let waiting: { readonly row: ObservationDetail; readonly since: number } | null = null;
-    for (const [index, row] of wave.rows.entries()) {
-      const step = yield* documentStep(row, reads[index], now);
-      if (step.kind === "leave") {
-        left.add(row.id);
-      } else if (step.kind === "wait" && (waiting === null || step.since > waiting.since)) {
-        waiting = { row, since: step.since };
-      }
-    }
+    const benchmarks = yield* Benchmarks;
+    const { toClear, toMark } = missingChanges(wave.rows, reads);
+    yield* benchmarks.clearDocumentsMissing(toClear);
+    const marked = yield* benchmarks.markDocumentsMissing(toMark);
+    const { left, waiting } = classifyMissing(wave.rows, reads, marked, now);
     if (waiting !== null) {
       return yield* new ScanDocumentError({
         scanId: waiting.row.scan_id ?? waiting.row.id,
@@ -794,9 +782,7 @@ const precheckMissingObservations = (
       waiting = latestWaiting(waiting, waitingObservation(row, read, now));
     }
     if (waiting !== null) {
-      for (const id of recoveredIds) {
-        yield* benchmarks.clearDocumentMissing(id);
-      }
+      yield* benchmarks.clearDocumentsMissing(recoveredIds);
       return yield* new ScanDocumentError({
         scanId: waiting.row.scan_id ?? waiting.row.id,
         reason: "missing",

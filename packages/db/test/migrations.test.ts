@@ -39,6 +39,7 @@ describe("migrations", () => {
       "0019_ownership_failed_at.sql",
       "0020_drop_scans_updated_at_index.sql",
       "0021_report_request_attempts.sql",
+      "0022_indexes_and_triggers.sql",
     ]);
   });
 
@@ -131,6 +132,10 @@ describe("migrations", () => {
           "0021_report_request_attempts.sql",
           "sha256:c0a8b27279c3e3f8ceba15e6ecad3b54d71716b3de99a4ceea3ce19d4efc673a",
         ],
+        [
+          "0022_indexes_and_triggers.sql",
+          "sha256:235013f2e46d2dea8976957a85feaad257cc7241a55a9a26055bbf05ec6ebcdf",
+        ],
       ];
 
       const encoder = new TextEncoder();
@@ -151,6 +156,145 @@ describe("migrations", () => {
       expect(entries).toEqual(expectedMigrationDigests);
     }),
   );
+});
+
+describe("migration 0022", () => {
+  const apply = (db: DatabaseSync, keep: (name: string) => boolean): void =>
+    Arr.forEach(
+      Arr.filter(migrations, (migration) => keep(migration.name)),
+      (migration) => db.exec(migration.sql),
+    );
+
+  it("drops the unused scans index, indexes every foreign key, and covers sweep plans", () => {
+    const db = new DatabaseSync(":memory:");
+    db.exec("PRAGMA foreign_keys = ON");
+    apply(db, (name) => name < "0022");
+    db.exec(`
+      INSERT INTO websites (id, url, domain, inserted_at, updated_at)
+        VALUES ('w1', 'https://a.example', 'a.example', 10, 10);
+      INSERT INTO scans (id, website_id, status, inserted_at, updated_at)
+        VALUES ('s1', 'w1', 'pending', 20, 20);
+      INSERT INTO leads (id, email, email_key, source, inserted_at, updated_at)
+        VALUES ('l1', 'a@example.com', 'a@example.com', 'isagentready', 30, 30);
+      INSERT INTO report_requests (id, scan_id, lead_id, locale, status, inserted_at, updated_at, site, attempt)
+        VALUES ('r1', 's1', 'l1', 'en', 'pending', 40, 40, 'isagentready', 1);
+    `);
+    apply(db, (name) => name >= "0022");
+
+    expect(
+      db
+        .prepare("SELECT name FROM sqlite_schema WHERE type = 'index' AND name = ?")
+        .all("scans_latest_ranked_sort_index"),
+    ).toEqual([]);
+
+    const plan = (sql: string): ReadonlyArray<string> =>
+      Arr.map(db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(), (row) => String(row["detail"]));
+
+    expect(plan("DELETE FROM benchmark_cohorts WHERE id = 'c1'")).toContainEqual(
+      expect.stringContaining("benchmark_reports_cohort_id_index"),
+    );
+    expect(
+      plan(
+        "SELECT r.id, r.monitored_site_id FROM monitoring_runs AS r JOIN scans AS s ON s.id = r.scan_id WHERE r.status = 'awaiting_scan' AND s.status IN ('completed', 'failed', 'canceled') ORDER BY r.scheduled_for, r.id LIMIT 100",
+      ),
+    ).toContainEqual(expect.stringContaining("monitoring_runs_awaiting_scan_index"));
+    expect(
+      plan(
+        "SELECT d.id, c.kind, d.attempts FROM monitoring_deliveries AS d JOIN monitoring_channels AS c ON c.id = d.channel_id WHERE d.status = 'pending' ORDER BY d.inserted_at, d.id LIMIT 100",
+      ),
+    ).toContainEqual(expect.stringContaining("monitoring_deliveries_pending_index"));
+    expect(
+      plan(
+        "SELECT d.id, d.updated_at, d.updated_at <> d.inserted_at AS claimed FROM mcp_event_deliveries AS d WHERE d.status = 'pending' AND ((d.updated_at = d.inserted_at AND d.inserted_at <= 100) OR (d.updated_at > d.inserted_at AND d.updated_at <= 50) OR (d.updated_at < d.inserted_at AND 2 * d.inserted_at - d.updated_at - 1 <= 50)) ORDER BY d.inserted_at, d.id LIMIT 100",
+      ),
+    ).toContainEqual(expect.stringContaining("mcp_event_deliveries_pending_index"));
+    expect(
+      plan(
+        "SELECT o.id AS observation_id, o.report_id FROM benchmark_observations AS o JOIN benchmark_reports AS r ON r.id = o.report_id WHERE r.status = 'collecting' AND r.intended_rescan_at <= 100 AND o.status = 'pending' AND o.scan_id IS NULL ORDER BY r.intended_rescan_at, r.id, o.id LIMIT 100",
+      ),
+    ).toContainEqual(expect.stringContaining("benchmark_observations_pending_unscanned_index"));
+    expect(
+      plan(
+        "SELECT version FROM benchmark_reports WHERE status = 'collecting' AND intended_rescan_at <= 100 ORDER BY intended_rescan_at, id",
+      ),
+    ).toContainEqual(expect.stringContaining("benchmark_reports_collecting_index"));
+    expect(
+      plan(
+        "SELECT s.id FROM crawler_source_snapshots AS s LEFT JOIN outcome_daily_metrics AS m ON m.crawler_source_snapshot_id = s.id WHERE m.id IS NULL AND s.fetched_at < 100 ORDER BY s.fetched_at, s.id LIMIT 100",
+      ),
+    ).toContainEqual(expect.stringContaining("crawler_source_snapshots_fetched_at_id_index"));
+    expect(
+      plan(
+        "SELECT r.id FROM site_audit_runs AS r JOIN site_audit_orders AS o ON o.id = r.order_id WHERE r.status <> 'completed' AND (r.status = 'running' OR o.status = 'paid')",
+      ),
+    ).toContainEqual(expect.stringContaining("site_audit_runs_rescue_index"));
+
+    // Verify every foreign key in the schema has a covering leading index or primary key.
+    const tables = Arr.map(
+      db
+        .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+        .all(),
+      (row) => String(row["name"]),
+    );
+    const unindexed: Array<string> = [];
+    for (const table of tables) {
+      const fks = db.prepare(`PRAGMA foreign_key_list("${table}")`).all();
+      const grouped = new Map<number, Array<string>>();
+      for (const fk of fks) {
+        const id = Number(fk["id"]);
+        const cols = grouped.get(id) ?? [];
+        cols.push(String(fk["from"]));
+        grouped.set(id, cols);
+      }
+      if (grouped.size === 0) continue;
+      const pkCols = Arr.map(
+        Arr.filter(
+          db.prepare(`PRAGMA table_info("${table}")`).all(),
+          (col) => Number(col["pk"]) > 0,
+        ),
+        (col) => String(col["name"]),
+      );
+      const indexes = Arr.map(db.prepare(`PRAGMA index_list("${table}")`).all(), (ix) => {
+        const name = String(ix["name"]);
+        const cols = Arr.map(
+          Arr.filter(
+            db.prepare(`PRAGMA index_xinfo("${name}")`).all(),
+            (col) => Number(col["key"]) === 1,
+          ),
+          (col) => String(col["name"]),
+        );
+        const partial = Number(ix["partial"]) === 1;
+        const sqlText = String(
+          db.prepare("SELECT sql FROM sqlite_schema WHERE type = 'index' AND name = ?").get(name)?.[
+            "sql"
+          ] ?? "",
+        );
+        return { cols, partial, sqlText };
+      });
+      for (const fkCols of grouped.values()) {
+        const coveredByCols = (lead: ReadonlyArray<string>): boolean =>
+          lead.length >= fkCols.length &&
+          Arr.every(fkCols, (col) => lead.slice(0, fkCols.length).includes(col));
+        const hasIndex =
+          coveredByCols(pkCols) ||
+          Arr.some(
+            indexes,
+            (ix) =>
+              coveredByCols(ix.cols) &&
+              (!ix.partial ||
+                (fkCols.length === 1 &&
+                  new RegExp(`WHERE\\s+${fkCols[0]}\\s+IS\\s+NOT\\s+NULL\\s*$`, "iu").test(
+                    ix.sqlText,
+                  ))),
+          );
+        if (!hasIndex) {
+          unindexed.push(`${table}(${Arr.join(fkCols, ",")})`);
+        }
+      }
+    }
+    expect(unindexed).toEqual([]);
+    db.close();
+  });
 });
 
 describe("migration 0021", () => {
@@ -331,6 +475,7 @@ describe("migration 0010", () => {
     expect(names).toEqual([
       { name: "benchmark_observations" },
       { name: "benchmark_observations_cohort_entry_id_index" },
+      { name: "benchmark_observations_pending_unscanned_index" },
       { name: "benchmark_observations_published_delete" },
       { name: "benchmark_observations_published_insert" },
       { name: "benchmark_observations_published_update" },
