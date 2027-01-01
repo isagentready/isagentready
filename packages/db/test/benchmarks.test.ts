@@ -459,6 +459,36 @@ describe("Benchmarks scan documents that are missing", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  it.effect("marks and clears many missing observations in one batch", () =>
+    Effect.gen(function* () {
+      const benchmarks = yield* Benchmarks;
+      const { observations } = yield* collecting;
+      const firstId = observations[0]?.id ?? "";
+      const secondId = observations[1]?.id ?? "";
+      expect(yield* benchmarks.markDocumentsMissing([])).toEqual(new Map());
+      yield* benchmarks.clearDocumentsMissing([]);
+      yield* TestClock.setTime(100_000);
+      const firstBatch = yield* benchmarks.markDocumentsMissing([firstId]);
+      expect(firstBatch).toEqual(new Map([[firstId, 100_000]]));
+      yield* TestClock.setTime(200_000);
+      const secondBatch = yield* benchmarks.markDocumentsMissing([firstId, secondId, firstId]);
+      expect(secondBatch).toEqual(
+        new Map([
+          [firstId, 100_000],
+          [secondId, 200_000],
+        ]),
+      );
+      yield* benchmarks.failObservation(secondId, "failed", "scan_initiation_failed");
+      yield* benchmarks.clearDocumentsMissing([firstId, secondId]);
+      expect(
+        Option.map(yield* benchmarks.getObservation(firstId), (row) => row.document_missing_since),
+      ).toEqual(Option.some(null));
+      expect(
+        Option.map(yield* benchmarks.getObservation(secondId), (row) => row.document_missing_since),
+      ).toEqual(Option.some(200_000));
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("never leaves out an observation without a recorded failed read", () =>
     Effect.gen(function* () {
       const benchmarks = yield* Benchmarks;

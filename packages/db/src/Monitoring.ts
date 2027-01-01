@@ -378,8 +378,10 @@ const make = Effect.gen(function* () {
    * Changes a site when every field of the snapshot is unchanged, and
    * records the events, in one batch. `BatchConflict` means the site
    * changed after the read: read again and decide again.
-   * For an owned-site action, `extra` holds the statements of
-   * `MonitoringAccess.statements.authorizeOwnedSite`.
+   * For an owned-site action, `authorization` holds the statements of
+   * `MonitoringAccess.statements.authorizeOwnedSite` and runs before the
+   * update so authorization checks the pre-change row. `after` runs after the
+   * update in the same atomic batch.
    * Port of `update_site/3`, `activate_site/2`, `verify_locked_ownership/2`,
    * `record_exact_proof_failure` and `confirm_recovery_transaction/2`.
    */
@@ -387,16 +389,18 @@ const make = Effect.gen(function* () {
     snapshot: SiteSnapshot,
     changes: SiteChanges,
     events: ReadonlyArray<EventInput> = [],
-    extra: ReadonlyArray<Statement.Statement<Row>> = [],
+    authorization: ReadonlyArray<Statement.Statement<Row>> = [],
+    after: ReadonlyArray<Statement.Statement<Row>> = [],
   ): Effect.Effect<MonitoredSiteRow, BatchError> =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
       const eventInserts = yield* eventStatements(snapshot.id, events, now);
       const results = yield* db.checkedBatch("monitoring.changeSite", [
+        ...authorization,
         siteCompareAndSet(snapshot, changes, Math.max(now, snapshot.updated_at + 1)),
         db.assertChanged,
         ...eventInserts,
-        ...extra,
+        ...after,
         sql`SELECT * FROM monitored_sites WHERE id = ${snapshot.id}`,
       ]);
       return yield* db.decodeOne(
@@ -499,9 +503,8 @@ const make = Effect.gen(function* () {
                     SELECT 1 FROM monitoring_channels WHERE monitored_site_id = s.id
                       AND kind = 'email' AND status = 'verified'))
               WHERE id = 1`,
-          carryChannelEmails(sql, snapshot.id, now),
-          endSiteEmailChanges(sql, snapshot.id, now),
         ],
+        [carryChannelEmails(sql, snapshot.id, now), endSiteEmailChanges(sql, snapshot.id, now)],
       ),
     );
 
@@ -1498,17 +1501,15 @@ const make = Effect.gen(function* () {
   ): Effect.Effect<Option.Option<MonitoringOutboxRow>, QueryError> =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
-      yield* db.run(
-        "monitoring.retireOutbox",
+      const results = yield* db.batch("monitoring.retireOutbox", [
         sql`UPDATE monitoring_outbox SET claimed_at = NULL, updated_at = ${now}, sent_at = ${now}
             WHERE id = ${row.id} AND sent_at IS NULL AND attempts = ${row.attempts}
               AND json_extract(payload, '$.ownership_token_version') = ${version}`,
-      );
-      return yield* db.first(
-        "monitoring.retireOutbox",
-        MonitoringOutboxRow,
         sql`SELECT * FROM monitoring_outbox
             WHERE id = ${row.id} AND sent_at IS NULL AND attempts = ${row.attempts}`,
+      ]);
+      return Arr.head(
+        yield* db.decodeAll("monitoring.retireOutbox", MonitoringOutboxRow, results[1]),
       );
     });
 
@@ -1566,9 +1567,9 @@ const make = Effect.gen(function* () {
         MonitoredSiteRow,
         sql`SELECT * FROM monitored_sites WHERE (status = 'verified' AND ownership_expires_at > ${now}
               AND ((schedule IS NOT NULL AND next_run_at <= ${before})
-                OR (ownership_expires_at - ${recheckWindowMs} <= ${before}
-                  AND (ownership_checked_at IS NULL OR ownership_checked_at + ${recheckIntervalMs} <= ${before}))))
-              OR (status IN ('verified', 'paused') AND ownership_expires_at + ${expiryGraceMs} <= ${before})
+                OR (ownership_expires_at <= ${before + recheckWindowMs}
+                  AND (ownership_checked_at IS NULL OR ownership_checked_at <= ${before - recheckIntervalMs}))))
+              OR (status IN ('verified', 'paused') AND ownership_expires_at <= ${before - expiryGraceMs})
             ORDER BY CASE WHEN ownership_expires_at <= ${now} THEN ownership_expires_at + ${expiryGraceMs}
               ELSE min(coalesce(next_run_at + ${slotJitterMs}, ownership_expires_at),
                 max(ownership_expires_at - ${recheckWindowMs}, coalesce(ownership_checked_at + ${recheckIntervalMs}, 0)))

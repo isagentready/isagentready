@@ -790,6 +790,128 @@ const abortTriggerCases: ReadonlyArray<AbortTriggerCase> = [
       `);
     },
   },
+  {
+    trigger: "monitoring_pending_setups_email_key_update",
+    message: "email_key_required",
+    seed: (db) => {
+      seedWebsite(db);
+      db.exec(`
+        INSERT INTO monitoring_pending_setups (id, website_id, email, email_key, email_digest,
+          email_digest_key_id, locale, purpose, state, expires_at, inserted_at, updated_at)
+          VALUES ('ps1', 'w1', 'a@example.com', 'a@example.com', ${DIGEST_A}, 'k1',
+            'en', 'setup', 'awaiting_email', 9999, 1, 1);
+      `);
+    },
+    act: (db) => {
+      db.exec(`UPDATE monitoring_pending_setups SET email_key = '' WHERE id = 'ps1'`);
+    },
+  },
+  {
+    trigger: "monitoring_access_requests_email_key_update",
+    message: "email_key_required",
+    seed: (db) => {
+      seedWebsite(db);
+      seedMonitoredSite(db);
+      db.exec(`
+        INSERT INTO monitoring_access_requests (id, monitored_site_id, purpose, email, email_key,
+          email_digest, email_digest_key_id, token_digest, expires_at, inserted_at, updated_at)
+          VALUES ('ar1', 'm1', 'access', 'a@example.com', 'a@example.com', ${DIGEST_A}, 'k1',
+            ${DIGEST_B}, 9999, 1, 1);
+      `);
+    },
+    act: (db) => {
+      db.exec(`UPDATE monitoring_access_requests SET email_key = '' WHERE id = 'ar1'`);
+    },
+  },
+  {
+    trigger: "monitoring_pending_setups_digest_key_update",
+    message: "digest_key_id_required",
+    seed: (db) => {
+      seedWebsite(db);
+      db.exec(`
+        INSERT INTO monitoring_pending_setups (id, website_id, email, email_key, email_digest,
+          email_digest_key_id, locale, purpose, state, expires_at, inserted_at, updated_at)
+          VALUES ('ps1', 'w1', 'a@example.com', 'a@example.com', ${DIGEST_A}, 'k1',
+            'en', 'setup', 'awaiting_email', 9999, 1, 1);
+      `);
+    },
+    act: (db) => {
+      db.exec(`UPDATE monitoring_pending_setups SET email_digest_key_id = NULL WHERE id = 'ps1'`);
+    },
+  },
+  {
+    trigger: "monitoring_access_requests_digest_key_update",
+    message: "digest_key_id_required",
+    seed: (db) => {
+      seedWebsite(db);
+      seedMonitoredSite(db);
+      db.exec(`
+        INSERT INTO monitoring_access_requests (id, monitored_site_id, purpose, email, email_key,
+          email_digest, email_digest_key_id, token_digest, expires_at, inserted_at, updated_at)
+          VALUES ('ar1', 'm1', 'access', 'a@example.com', 'a@example.com', ${DIGEST_A}, 'k1',
+            ${DIGEST_B}, 9999, 1, 1);
+      `);
+    },
+    act: (db) => {
+      db.exec(`UPDATE monitoring_access_requests SET email_digest_key_id = NULL WHERE id = 'ar1'`);
+    },
+  },
+  {
+    trigger: "monitoring_browser_sessions_digest_key_update",
+    message: "digest_key_id_required",
+    seed: (db) => {
+      seedWebsite(db);
+      seedMonitoredSite(db);
+      db.exec(`
+        INSERT INTO monitoring_browser_sessions (id, monitored_site_id, email_digest,
+          email_digest_key_id, token_digest, authenticated_at, last_used_at, idle_expires_at,
+          expires_at, inserted_at, updated_at)
+          VALUES ('bs1', 'm1', ${DIGEST_A}, 'k1', ${DIGEST_B}, 1, 1, 10, 20, 1, 1);
+      `);
+    },
+    act: (db) => {
+      db.exec(`UPDATE monitoring_browser_sessions SET email_digest_key_id = NULL WHERE id = 'bs1'`);
+    },
+  },
+  {
+    trigger: "report_requests_failure_state_insert",
+    message: "report_request_failure_state_invalid",
+    seed: (db) => {
+      seedWebsite(db);
+      seedCompletedScan(db);
+      db.exec(`
+        INSERT INTO leads (id, email, email_key, source, inserted_at, updated_at)
+          VALUES ('l1', 'a@example.com', 'a@example.com', 'isagentready', 1, 1);
+      `);
+    },
+    act: (db) => {
+      db.exec(`
+        INSERT INTO report_requests (id, scan_id, lead_id, locale, status, inserted_at, updated_at,
+          failed_at, failure_reason)
+          VALUES ('rr1', 's1', 'l1', 'en', 'pending', 1, 1, 10, NULL);
+      `);
+    },
+  },
+  {
+    trigger: "report_requests_failure_state_update",
+    message: "report_request_failure_state_invalid",
+    seed: (db) => {
+      seedWebsite(db);
+      seedCompletedScan(db);
+      db.exec(`
+        INSERT INTO leads (id, email, email_key, source, inserted_at, updated_at)
+          VALUES ('l1', 'a@example.com', 'a@example.com', 'isagentready', 1, 1);
+        INSERT INTO report_requests (id, scan_id, lead_id, locale, status, inserted_at, updated_at)
+          VALUES ('rr1', 's1', 'l1', 'en', 'pending', 1, 1);
+      `);
+    },
+    act: (db) => {
+      db.exec(`
+        UPDATE report_requests SET status = 'completed', failed_at = 10, failure_reason = 'no_slot'
+        WHERE id = 'rr1';
+      `);
+    },
+  },
 ];
 
 describe("schema trigger abort coverage", () => {
@@ -1079,5 +1201,43 @@ describe("schema ranking projection and scan constraints", () => {
 
     db.exec(`DELETE FROM page_targets WHERE id = 't1'`);
     expect(db.prepare("SELECT count(*) AS n FROM page_scans").get()).toEqual({ n: 0 });
+  });
+
+  it("enforces paired failure columns and clean completed state on report_requests", () => {
+    const db = openDatabase();
+    seedWebsite(db);
+    seedCompletedScan(db);
+    db.exec(`
+      INSERT INTO leads (id, email, email_key, source, inserted_at, updated_at)
+        VALUES ('l1', 'a@example.com', 'a@example.com', 'isagentready', 1, 1);
+      INSERT INTO report_requests (id, scan_id, lead_id, locale, status, inserted_at, updated_at)
+        VALUES ('rr1', 's1', 'l1', 'en', 'pending', 1, 1);
+    `);
+
+    // Accept: paired failed_at and failure_reason on pending request.
+    db.exec(`
+      UPDATE report_requests SET failed_at = 10, failure_reason = 'render_failed' WHERE id = 'rr1';
+    `);
+    // Reject: clearing only one side of the failure pair.
+    expect(() => db.exec(`UPDATE report_requests SET failed_at = NULL WHERE id = 'rr1'`)).toThrow(
+      /report_request_failure_state_invalid/u,
+    );
+    expect(() =>
+      db.exec(`UPDATE report_requests SET failure_reason = NULL WHERE id = 'rr1'`),
+    ).toThrow(/report_request_failure_state_invalid/u);
+    // Reject: marking completed without clearing failure fields.
+    expect(() =>
+      db.exec(`UPDATE report_requests SET status = 'completed' WHERE id = 'rr1'`),
+    ).toThrow(/report_request_failure_state_invalid/u);
+    // Accept: completing while clearing both failure fields.
+    db.exec(`
+      UPDATE report_requests SET status = 'completed', failed_at = NULL, failure_reason = NULL
+      WHERE id = 'rr1';
+    `);
+    expect(
+      db
+        .prepare("SELECT status, failed_at, failure_reason FROM report_requests WHERE id = 'rr1'")
+        .get(),
+    ).toEqual({ status: "completed", failed_at: null, failure_reason: null });
   });
 });

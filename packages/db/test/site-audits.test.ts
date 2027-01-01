@@ -157,6 +157,16 @@ describe("SiteAudits runs", () => {
         "already_running",
       );
       expect(Option.isSome(yield* audits.updateProgress(run.id, { scanned: 3 }))).toBe(true);
+      expect(
+        Option.isNone(
+          yield* audits.updateProgress(run.id, { scanned: 4 }, { generation: 0, attempt: 2 }),
+        ),
+      ).toBe(true);
+      expect(
+        Option.isSome(
+          yield* audits.updateProgress(run.id, { scanned: 5 }, { generation: 0, attempt: 1 }),
+        ),
+      ).toBe(true);
       yield* TestClock.setTime(1_000);
       const done = yield* audits.finishRun(run.id, { status: "completed", reportSha256: report });
       expect(done.status).toBe("completed");

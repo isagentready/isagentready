@@ -384,28 +384,24 @@ const make = Effect.gen(function* () {
     Effect.gen(function* () {
       const page = Math.max(1, Math.min(options.page ?? 1, MAX_RANKING_PAGE));
       const perPage = options.perPage ?? 25;
-      const [totalRow, entries] = yield* Effect.all([
-        db.first(
-          "rankings.count",
-          Count,
-          sql`SELECT count(*) AS total FROM websites AS w WHERE ${filters(options)}`,
-        ),
-        db.all(
-          "rankings.summaries",
-          RankingSummary,
-          sql`SELECT s.id, w.domain, s.methodology_version, s.completed_at, s.ranking_overall_score,
-                s.ranking_letter_grade, s.ranking_profile_results, s.ranking_v1_profile_results,
-                s.document_sha256
-              FROM websites AS w
-              JOIN scans AS s ON s.id = w.latest_ranked_scan_id AND s.website_id = w.id
-              ${categoryJoin(options)}
-              WHERE ${filters(options)} AND s.status = 'completed'
-                AND s.ranking_overall_score IS NOT NULL
-              ORDER BY ${order(options)}
-              LIMIT ${perPage} OFFSET ${(page - 1) * perPage}`,
-        ),
+      const results = yield* db.batch("rankings.summaries", [
+        sql`SELECT count(*) AS total FROM websites AS w WHERE ${filters(options)}`,
+        sql`SELECT s.id, w.domain, s.methodology_version, s.completed_at, s.ranking_overall_score,
+              s.ranking_letter_grade, s.ranking_profile_results, s.ranking_v1_profile_results,
+              s.document_sha256
+            FROM websites AS w
+            JOIN scans AS s ON s.id = w.latest_ranked_scan_id AND s.website_id = w.id
+            ${categoryJoin(options)}
+            WHERE ${filters(options)} AND s.status = 'completed'
+              AND s.ranking_overall_score IS NOT NULL
+            ORDER BY ${order(options)}
+            LIMIT ${perPage} OFFSET ${(page - 1) * perPage}`,
       ]);
-      const total = Option.match(totalRow, { onNone: () => 0, onSome: (row) => row.total });
+      const total = Option.match(
+        Arr.head(yield* db.decodeAll("rankings.count", Count, results[0])),
+        { onNone: () => 0, onSome: (row) => row.total },
+      );
+      const entries = yield* db.decodeAll("rankings.summaries", RankingSummary, results[1]);
       return {
         entries,
         total,
@@ -474,22 +470,29 @@ const make = Effect.gen(function* () {
 
   /**
    * Port of `rankings_stats/1`. The average is rounded, as in Elixir. The
-   * caller gives the score colours of the ranking.
+   * caller gives the score colours of the ranking. Reads `ranking_score_counts`
+   * (at most 101 rows per industry) instead of scanning `websites`.
    */
   const stats = (
     colours: ColourBands,
     industry?: string,
   ): Effect.Effect<RankingStats, QueryError> =>
     Effect.gen(function* () {
+      if (industry === "") {
+        return { total: 0, avgScore: 0, green: 0, orange: 0, red: 0 };
+      }
       const row = yield* db.first(
         "rankings.stats",
         Stats,
-        sql`SELECT count(*) AS total, avg(w.latest_ranked_overall_score) AS avg_score,
-              sum(w.latest_ranked_overall_score >= ${colours.high[0]}) AS green,
-              sum(w.latest_ranked_overall_score >= ${colours.mid[0]}
-                AND w.latest_ranked_overall_score < ${colours.high[0]}) AS orange,
-              sum(w.latest_ranked_overall_score < ${colours.mid[0]}) AS red
-            FROM websites AS w WHERE ${filters({ industry })}`,
+        sql`SELECT coalesce(sum(websites), 0) AS total,
+              CASE WHEN coalesce(sum(websites), 0) > 0
+                THEN sum(score * websites) * 1.0 / sum(websites)
+                ELSE NULL END AS avg_score,
+              coalesce(sum(CASE WHEN score >= ${colours.high[0]} THEN websites ELSE 0 END), 0) AS green,
+              coalesce(sum(CASE WHEN score >= ${colours.mid[0]} AND score < ${colours.high[0]}
+                THEN websites ELSE 0 END), 0) AS orange,
+              coalesce(sum(CASE WHEN score < ${colours.mid[0]} THEN websites ELSE 0 END), 0) AS red
+            FROM ranking_score_counts WHERE industry = ${industry ?? ""}`,
       );
       return Option.match(row, {
         onNone: () => ({ total: 0, avgScore: 0, green: 0, orange: 0, red: 0 }),
@@ -503,12 +506,12 @@ const make = Effect.gen(function* () {
       });
     });
 
-  /** Port of `count_ranked_websites/0`. */
+  /** Port of `count_ranked_websites/0`. Reads `ranking_score_counts` (at most 101 rows). */
   const countRanked: Effect.Effect<number, QueryError> = Effect.map(
     db.first(
       "rankings.countRanked",
       Count,
-      sql`SELECT count(*) AS total FROM websites WHERE latest_ranked_scan_id IS NOT NULL`,
+      sql`SELECT coalesce(sum(websites), 0) AS total FROM ranking_score_counts WHERE industry = ''`,
     ),
     Option.match({ onNone: () => 0, onSome: (row) => row.total }),
   );

@@ -16,6 +16,7 @@ Artefacts:
 | `packages/db/migrations/0019_ownership_failed_at.sql` | `monitored_sites.ownership_failed_at`: the time of the last counted proof failure |
 | `packages/db/migrations/0020_drop_scans_updated_at_index.sql` | Drops `scans_updated_at_index`, which no query needs |
 | `packages/db/migrations/0021_report_request_attempts.sql` | `report_requests.attempt`, `failed_at`, and `failure_reason`: visible failure state and retry attempts |
+| `packages/db/migrations/0022_indexes_and_triggers.sql` | Drops unused `scans_latest_ranked_sort_index`, indexes `benchmark_reports.cohort_id`, adds partial and covering sweep indexes, and adds update triggers for `email_key`, `email_digest_key_id`, and `report_requests` failure state |
 | `packages/db/conversion/rebuild_projections.sql` | Computes the read model of the rankings (0011, 0013, 0015) from the rows; the data conversion ran it after its load |
 | `packages/db/queries/*.sql` | The main read queries, as named statements |
 | `packages/db/queries/fill.sql` | Synthetic data at production row counts |
@@ -1092,7 +1093,7 @@ The access flows read a session, a site and a request, decide in application cod
 | `issue_subject_request`, `issue_account_reauthentication_request` | `update_all`, insert | Same batch | B | As above |
 | `request_reauthentication/2`, `request_email_change/3`, `issue_sensitive_request` | Three `FOR UPDATE`, nested rate limit transaction, advisory lock | Rate limit Durable Object check. Batch: compare-and-set on the session (`revoked_at IS NULL AND idle_expires_at > now`), batch assertion, revoke, insert | DO, B+A | A revoked or expired session fails the assertion |
 | `save_site_to_workspace/2` | Three `FOR UPDATE`, upsert, nested transaction | `MonitoringAccessFlows.saveSiteToWorkspace`. Batch: compare-and-set on the session (live, fresh, site subject, access e-mail and digest still current), compare-and-set on the current ownership of the site, account upsert, membership insert that fails when another account owns the site, revoke of the site sessions, the account session INSERT | B+A | One transaction with a check of the read |
-| `with_locked_owned_site/3` (`update_owned_site`, `delete_owned_site`, `activate_owned_site`, `create_owned_policy`, `request_owned_recheck`) | Three `FOR UPDATE`, nested transactions | `MonitoringAccess.statements.authorizeOwnedSite` gives the compare-and-set on the session, its route (the site, or the owner membership of an account), its authority and the ownership. The caller passes it to the action: `changeSite(..., extra)`, `createPolicy({ authorization })` or `deleteSite(siteId, authorization)` | B+A | The authorization check and the write are one transaction |
+| `with_locked_owned_site/3` (`update_owned_site`, `delete_owned_site`, `activate_owned_site`, `create_owned_policy`, `request_owned_recheck`) | Three `FOR UPDATE`, nested transactions | `MonitoringAccess.statements.authorizeOwnedSite` gives the compare-and-set on the session, its route (the site, or the owner membership of an account), its authority and the ownership. The caller passes it to the action: `changeSite(..., authorization)`, `createPolicy({ authorization })` or `deleteSite(siteId, authorization)` | B+A | The authorization check and the write are one transaction |
 | `consume_request/2`, `consume_locked_request` | Many `FOR UPDATE`, nested transactions, upserts | `MonitoringAccessFlows.consume`. The application reads the request and its subject, checks the token and chooses the clause of `consume_destination/6`. One batch: `UPDATE monitoring_access_requests SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at > ?`, batch assertion, compare-and-set on the subject row, batch assertion, the writes of the clause, the session INSERT | B+A | A token is consumed once: the second consumer fails the first assertion |
 | `authorize_session/2`, `authorize_session_id/2`, `touch_session` | `FOR UPDATE`, conditional `update_all` | Read the session and its subject. `UPDATE monitoring_browser_sessions SET last_used_at = ?, idle_expires_at = ? WHERE id = ? AND revoked_at IS NULL AND idle_expires_at > ?` | C | The touch is one statement. A revoke between the read and the touch makes the touch change no row, and the request fails. |
 | `revoke_session/1`, `revoke_request`, `activate_request` | `update_all` | Same SQL | C | One statement |
@@ -1186,7 +1187,7 @@ SQLite has no index on a foreign key by default. A delete of a parent row scans 
 | `leads_email_key_index` (unique) | `find_or_create_lead` |
 | `scans_website_id_active_unique` (unique, partial) | One pending or running scan per website |
 | `scans_website_id_inserted_at_index` | Latest scan by domain, active or recent scan, sitemap, compare, history; foreign key to `websites` |
-| `scans_latest_ranked_sort_index` (partial) | The ranking projection triggers of `0002`. The triggers since `0013` use `scans_completed_by_website`. |
+| `scans_latest_ranked_sort_index` (dropped in `0022`) | Replaced by `scans_completed_by_website` in `0013` and dropped in `0022` |
 | `scans_completed_by_website` (partial) | The newest completed scan of a website, in the ranking views |
 | `scans_pending_headline_backfill` (partial) | The backfill of the ranking headlines |
 | `scans_lead_id_index` (partial) | Foreign key to `leads` |
@@ -1211,9 +1212,12 @@ SQLite has no index on a foreign key by default. A delete of a parent row scans 
 | `benchmark_cohorts_version_index`, `benchmark_reports_version_index` (unique) | Lookup by version |
 | `benchmark_cohort_entries_cohort_id_ordinal_index`, `..._cohort_id_website_id_index` (unique) | Cohort contract |
 | `benchmark_cohort_entries_website_id_index` | Foreign key to `websites` |
+| `benchmark_reports_cohort_id_index` | Foreign key to `benchmark_cohorts` (added in `0022`) |
+| `benchmark_reports_collecting_index` (partial) | `dueRescans` and `dueFinalizations` sweeps (added in `0022`) |
 | `benchmark_reports_published_index` (partial) | `latest_published_report` |
 | `benchmark_observations_report_id_cohort_entry_id_index` (unique) | One observation per entry; the rate build |
 | `benchmark_observations_cohort_entry_id_index`, `benchmark_observations_scan_id_index` (partial) | Foreign keys |
+| `benchmark_observations_pending_unscanned_index` (partial) | `dueRescans` sweep of pending unscanned observations (added in `0022`) |
 | `benchmark_checkpoint_rates` primary key | Checkpoint page |
 
 ### Monitoring, outcomes, discoverability, site audits
@@ -1223,8 +1227,12 @@ The unique indexes keep their PostgreSQL definitions and rules. Four indexes hav
 | Index | Query or rule that needs it |
 | --- | --- |
 | `monitoring_runs_scan_id_index`, `monitoring_runs_policy_id_index`, `monitoring_runs_baseline_scan_id_index`, `monitoring_policies_baseline_scan_id_index` | Foreign keys with `ON DELETE RESTRICT` to `scans` and `monitoring_policies` |
+| `monitoring_runs_awaiting_scan_index` (partial) | `awaitingRuns` cron sweep (added in `0022`) |
 | `monitoring_alerts_run_id_index` | Foreign key to `monitoring_runs`. The partial unique index on `(run_id, kind)` cannot serve a foreign key, because it leaves out `ownership_lost`. |
 | `monitoring_deliveries_channel_id_index` | Foreign key to `monitoring_channels` |
+| `monitoring_deliveries_pending_index`, `mcp_event_deliveries_pending_index` (partial) | `unsentDeliveries` cron sweep (added in `0022`) |
+| `crawler_source_snapshots_fetched_at_id_index` | `Outcomes.applyRetention` sweep (added in `0022`) |
+| `site_audit_runs_rescue_index` (partial) | `SiteAudits.rescueRuns` cron sweep (added in `0022`) |
 | `monitoring_events_timeline_index` | Dashboard events, order `occurred_at DESC, inserted_at DESC, id DESC` |
 | `monitoring_pending_setups_expires_at_index`, `monitoring_access_requests_expires_at_index` | Retention deletes |
 | `outcome_import_batches_timeline_index` | `Timeline.select_batches` (latest batch per source type) |
