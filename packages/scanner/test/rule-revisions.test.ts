@@ -78,6 +78,7 @@ describe("rule revisions", () => {
       "4.5",
       "5.7",
     ]);
+    expect([...checkpointsCorrectedBetween("2027-01", 12, 13)]).toEqual(["4.19"]);
     expect(checkpointsCorrectedBetween("2027-01", 1, 1).size).toBe(0);
     expect(checkpointsCorrectedBetween("2027-01", undefined, undefined).size).toBe(0);
   });
@@ -95,7 +96,7 @@ describe("rule revisions", () => {
   // Without it, monitoring reports the new result as a regression of the site.
   // Add the entry first. Then change the rules and the revision here.
   it("has the rules of the current revision", () => {
-    expect(ruleRevisionOf(currentMethodologyVersion)).toBe(12);
+    expect(ruleRevisionOf(currentMethodologyVersion)).toBe(13);
     expect(checkerRules202701).toMatchInlineSnapshot(`
       {
         "ap2Extension": "capabilities",

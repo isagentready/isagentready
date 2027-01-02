@@ -1225,6 +1225,124 @@ describe("4.19 Live OpenAPI verification", () => {
     }),
   );
 
+  it.effect.each<
+    readonly [
+      string,
+      ReadonlyArray<string> | undefined,
+      ReadonlyArray<string> | undefined,
+      string,
+      "pass" | "partial",
+    ]
+  >([
+    ["document produces mismatch", ["application/xml"], undefined, "application/json", "partial"],
+    ["document produces match", ["application/xml"], undefined, "application/xml", "pass"],
+    [
+      "document produces range match",
+      ["application/*"],
+      undefined,
+      "application/json; charset=utf-8",
+      "pass",
+    ],
+    ["document produces missing content-type", ["application/xml"], undefined, "", "partial"],
+    [
+      "operation produces overrides document with match",
+      ["application/xml"],
+      ["application/json"],
+      "application/json",
+      "pass",
+    ],
+    [
+      "operation produces overrides document with mismatch",
+      ["application/json"],
+      ["application/xml"],
+      "application/json",
+      "partial",
+    ],
+    ["no produces accepts any media type", undefined, undefined, "application/json", "pass"],
+    ["empty document produces accepts any media type", [], undefined, "application/json", "pass"],
+    [
+      "empty operation produces clears document produces",
+      ["application/xml"],
+      [],
+      "application/json",
+      "pass",
+    ],
+  ])(
+    "compares a Swagger 2.0 response with produces: %s",
+    ([_label, rootProduces, operationProduces, contentType, status]) =>
+      Effect.gen(function* () {
+        const live = makeLiveFetcher();
+        const url = `${base}/health`;
+        live.page(
+          url,
+          page(url, contentType === "" ? {} : { headers: { "content-type": contentType } }),
+        );
+        const operation: Record<string, JsonValue> = {
+          responses: { "200": { description: "Healthy" } },
+          ...(operationProduces === undefined ? {} : { produces: [...operationProduces] }),
+        };
+        const spec: JsonObject = {
+          swagger: "2.0",
+          ...(rootProduces === undefined ? {} : { produces: [...rootProduces] }),
+          paths: { "/health": { get: operation } },
+        };
+        const checkpoint = yield* openapi(live, spec);
+        expect(checkpoint).toMatchObject({
+          status,
+          score: status === "pass" ? 10 : 5,
+          reason_code: status === "pass" ? null : "openapi_live_response_status_not_documented",
+        });
+      }),
+  );
+
+  it.effect.each<
+    readonly [string, number, ReadonlyArray<string> | undefined, ReadonlyArray<string> | undefined]
+  >([
+    ["204 with document produces", 204, ["application/json"], undefined],
+    ["204 with operation produces", 204, undefined, ["application/json"]],
+    ["205 with document produces", 205, ["application/json"], undefined],
+  ])(
+    "skips Swagger 2.0 produces on bodyless success: %s",
+    ([_label, status, rootProduces, operationProduces]) =>
+      Effect.gen(function* () {
+        const live = makeLiveFetcher();
+        const url = `${base}/health`;
+        live.page(url, page(url, { status, headers: {} }));
+        const operation: Record<string, JsonValue> = {
+          responses: { [String(status)]: { description: "No content" } },
+          ...(operationProduces === undefined ? {} : { produces: [...operationProduces] }),
+        };
+        const spec: JsonObject = {
+          swagger: "2.0",
+          ...(rootProduces === undefined ? {} : { produces: [...rootProduces] }),
+          paths: { "/health": { get: operation } },
+        };
+        const checkpoint = yield* openapi(live, spec);
+        expect(checkpoint).toMatchObject({ status: "pass", score: 10, reason_code: null });
+      }),
+  );
+
+  it.effect("OpenAPI 3 ignores a stray produces field", () =>
+    Effect.gen(function* () {
+      const live = makeLiveFetcher();
+      const url = `${base}/health`;
+      live.page(url, page(url, { headers: { "content-type": "application/json" } }));
+      const checkpoint = yield* openapi(live, {
+        openapi: "3.0.4",
+        produces: ["application/xml"],
+        paths: {
+          "/health": {
+            get: {
+              produces: ["application/xml"],
+              responses: { "200": { description: "Healthy" } },
+            },
+          },
+        },
+      });
+      expect(checkpoint).toMatchObject({ status: "pass", score: 10, reason_code: null });
+    }),
+  );
+
   it.effect("OpenAPI safely skips when every GET needs input or authentication", () =>
     Effect.gen(function* () {
       const live = makeLiveFetcher();

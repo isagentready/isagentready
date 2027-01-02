@@ -185,6 +185,7 @@ interface OpenapiOperation {
   readonly path: string;
   readonly operationId: JsonValue | undefined;
   readonly responses: ReadonlyMap<string, JsonObject>;
+  readonly produces: ReadonlyArray<string> | undefined;
 }
 
 const parametersSafe = (
@@ -271,10 +272,23 @@ const swaggerServer = (
   return `${scheme}://${host === "" ? siteHost : host}${path}`;
 };
 
+/**
+ * The documented response media types of a Swagger 2.0 operation.
+ * Operation-level `produces` replaces document-level `produces`; an empty
+ * list clears the document-level list.
+ */
+const swaggerProduces = (spec: JsonObject, operation: JsonObject): ReadonlyArray<string> => {
+  const raw = hasKey(operation, "produces")
+    ? jsonField(operation, "produces")
+    : jsonField(spec, "produces");
+  return isJsonArray(raw) ? Arr.filter(raw, isNonEmpty) : [];
+};
+
 /** Cached parts of a safe GET operation that depend only on the resolved operation. */
 interface SafeGetOperation {
   readonly operationId: JsonValue | undefined;
   readonly responses: ReadonlyMap<string, JsonObject>;
+  readonly produces: ReadonlyArray<string> | undefined;
 }
 
 /** Per-document caches so shared pointers, path items, operations, security lists and servers run once. */
@@ -409,9 +423,12 @@ const safeOperationOf = (
       return undefined;
     }
     const responses = resolvedSuccessResponses(operation, spec, cache.pointers);
-    return responses === undefined
-      ? undefined
-      : { operationId: jsonField(operation, "operationId"), responses };
+    if (responses === undefined) {
+      return undefined;
+    }
+    const produces =
+      jsonField(spec, "swagger") === "2.0" ? swaggerProduces(spec, operation) : undefined;
+    return { operationId: jsonField(operation, "operationId"), responses, produces };
   });
 
 const operationOf = (
@@ -452,6 +469,7 @@ const operationOf = (
         path,
         operationId: safeOperation.operationId,
         responses: safeOperation.responses,
+        produces: safeOperation.produces,
       };
 };
 
@@ -539,9 +557,24 @@ const matchesMediaType = (documented: MediaType, actual: MediaType): boolean =>
     ([name, value]) => (actual.parameters.get(name) ?? value) === value,
   );
 
+const isBodylessSuccess = (status: number): boolean => status === 204 || status === 205;
+
+const documentedMediaTypes = (
+  documented: JsonObject,
+  produces: ReadonlyArray<string> | undefined,
+  status: number,
+): ReadonlyArray<string> => {
+  if (produces !== undefined) {
+    return isBodylessSuccess(status) ? [] : produces;
+  }
+  const content = fieldOr(documented, "content", {});
+  return isJsonObject(content) ? Arr.map(Rec.toEntries(content), ([key]) => key) : [];
+};
+
 const responseMatchesSpec = (
   response: PageResult,
   responses: ReadonlyMap<string, JsonObject>,
+  produces: ReadonlyArray<string> | undefined,
 ): boolean => {
   if (!isSuccessStatus(response.status)) {
     return false;
@@ -553,8 +586,7 @@ const responseMatchesSpec = (
   if (documented === undefined) {
     return false;
   }
-  const content = fieldOr(documented, "content", {});
-  const types = isJsonObject(content) ? Arr.map(Rec.toEntries(content), ([key]) => key) : [];
+  const types = documentedMediaTypes(documented, produces, response.status);
   if (types.length === 0) {
     return true;
   }
@@ -652,7 +684,7 @@ const runOpenapiRequest = (baseUrl: string, operation: OpenapiOperation): Probe<
     if (!sameOrigin(baseUrl, response.final_url)) {
       return openapiCheckpoint("fail", 0, operation, response, "cross_origin_redirect");
     }
-    return responseMatchesSpec(response, operation.responses)
+    return responseMatchesSpec(response, operation.responses, operation.produces)
       ? openapiCheckpoint("pass", 10, operation, response, null)
       : openapiCheckpoint("partial", 5, operation, response, "response_status_not_documented");
   });
