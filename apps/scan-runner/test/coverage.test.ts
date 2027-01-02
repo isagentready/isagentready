@@ -252,8 +252,8 @@ describe("coverageContainerSettings", () => {
     const settings = coverageContainerSettings({ FALLOW_COMMIT_SHA: SHA });
     expect(settings.env).toBeUndefined();
     expect(settings.build).toBeUndefined();
-    // The instrumenter stays out of the bundle and out of the image.
-    expect(settings.external).toEqual(["oxc-coverage-instrument"]);
+    // The instrumenters stay out of the bundle and out of the image.
+    expect(settings.external).toEqual(["@fallow-cli/instrument", "oxc-coverage-instrument"]);
     expect(settings.autoInstallExternals).toBe(false);
   });
 

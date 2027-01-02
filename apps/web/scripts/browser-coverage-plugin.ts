@@ -11,11 +11,14 @@
  * Assets never serves the hidden source maps publicly while `tools/deploy` uploads them to
  * Fallow Cloud.
  */
-import { fallowCoveragePlugin } from "@fallow-cli/beacon/coverage-plugin";
+import { fallowCoveragePlugin, wrapCoveragePlugin } from "@fallow-cli/beacon/coverage-plugin";
 import type { Plugin } from "vite-plus";
 
 const PUBLISHABLE_KEY_PREFIX = "fallow_pub_k1_";
 const COMMIT_SHA = /^[0-9a-f]{40}$/;
+
+/** Repository-relative path where compact mode writes the build-time coverage manifest. */
+export const BROWSER_COVERAGE_MANIFEST_PATH = ".fallow/coverage-manifest.json";
 
 /** The root of the repository as a POSIX path (deploy hosts run macOS or Linux). */
 const repositoryRoot = decodeURIComponent(new URL("../../..", import.meta.url).pathname);
@@ -49,25 +52,43 @@ export const isBrowserCoverageBuild = (variables: NodeJS.ProcessEnv): boolean =>
   COMMIT_SHA.test(variables["FALLOW_COMMIT_SHA"] ?? "");
 
 /**
- * Vite plugin that instruments only the `client` production build and hides `.map` files from
- * Cloudflare Workers Assets via `.assetsignore`.
+ * Vite plugin that instruments only the `client` production build in compact mode (function-only
+ * array counters with an external coverage manifest written outside public assets).
  */
-export const browserCoveragePlugin = (root: string = repositoryRoot): Plugin => {
-  const base = fallowCoveragePlugin({ root, ...BROWSER_COVERAGE_SCOPE });
-  return {
-    name: base.name,
-    apply: "build",
+export const browserCoveragePlugin = (
+  root: string = repositoryRoot,
+  manifestPath: string = BROWSER_COVERAGE_MANIFEST_PATH,
+): Plugin => {
+  const base = fallowCoveragePlugin({
+    root,
+    mode: "compact",
+    manifestPath,
+    surface: "browser",
+    environments: ["client"],
+    ...BROWSER_COVERAGE_SCOPE,
+  });
+  const wrapped = wrapCoveragePlugin(base, {
     applyToEnvironment: (environment) => environment.name === "client",
-    transform: base.transform,
-    generateBundle: function () {
-      this.emitFile({
-        type: "asset",
-        fileName: ".assetsignore",
-        source: "*.map\n",
-      });
-    },
+  });
+  return {
+    ...wrapped,
+    apply: "build",
   };
 };
+
+/** Emits `.assetsignore` in the client bundle so Cloudflare Workers Assets never serves `.map` files. */
+const browserCoverageAssetsIgnorePlugin = (): Plugin => ({
+  name: "isagentready:browser-coverage-assetsignore",
+  apply: "build",
+  applyToEnvironment: (environment) => environment.name === "client",
+  generateBundle() {
+    this.emitFile({
+      type: "asset",
+      fileName: ".assetsignore",
+      source: "*.map\n",
+    });
+  },
+});
 
 /** Optional Vite plugins and client build settings for browser coverage. */
 export const browserCoverageViteConfig = (
@@ -78,7 +99,7 @@ export const browserCoverageViteConfig = (
 } =>
   isBrowserCoverageBuild(variables)
     ? {
-        plugins: [browserCoveragePlugin()],
+        plugins: [browserCoveragePlugin(), browserCoverageAssetsIgnorePlugin()],
         environments: { client: { build: { sourcemap: "hidden" } } },
       }
     : { plugins: [] };
