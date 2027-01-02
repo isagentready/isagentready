@@ -3,7 +3,7 @@
  * two differ (`load-server` of TanStack Router). The request path comes from `getNormalizedURL`,
  * which parses it with the URL parser of the platform: Ada in workerd and in Node. Ada writes `^`
  * in a path as `%5E`. The router wrote the canonical path with a raw `^`, so each path with `^`
- * redirected to itself without end. `patches/@tanstack__router-core@1.171.39.patch` keeps `^`
+ * redirected to itself without end. `patches/@tanstack__router-core@1.173.1.patch` keeps `^`
  * escaped, as the router already does for `"`, `<`, `>`, `` ` ``, `{` and `}`.
  */
 import { createMemoryHistory, createRouter } from "@tanstack/react-router";
