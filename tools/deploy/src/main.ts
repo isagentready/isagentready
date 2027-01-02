@@ -11,7 +11,9 @@
  *    `inventory.ts` limits the function list to the runner bundles; caller edges and routes still
  *    cover the whole repository. A failed upload does not stop the deploy.
  * 3. Deploy with `FALLOW_COMMIT_SHA` set to `HEAD`. The runner containers send coverage for it.
- * 4. Register the deployment of `HEAD` with Fallow Cloud. A failed registration does not stop the
+ * 4. When browser coverage is enabled, upload the hidden client source maps and the compact
+ *    browser coverage manifest (`.fallow/coverage-manifest.json`) to Fallow Cloud.
+ * 5. Register the deployment of `HEAD` with Fallow Cloud. A failed registration does not stop the
  *    check after the deploy.
  *
  * A failed Fallow Cloud step does not stop the deploy or the check. When the deploy and the check

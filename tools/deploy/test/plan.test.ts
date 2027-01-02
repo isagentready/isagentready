@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as PlatformError from "effect/PlatformError";
 import * as Redacted from "effect/Redacted";
+import * as Str from "effect/String";
 import { describe, expect, it } from "vite-plus/test";
 import {
   alchemyEnv,
@@ -319,9 +320,46 @@ describe("BROWSER_COVERAGE_MANIFEST_PATH and coverageManifestFailure", () => {
     expect(BROWSER_COVERAGE_MANIFEST_PATH).toBe(".fallow/coverage-manifest.json");
   });
 
-  it("formats manifest upload failures cleanly without requiring a specific error class", () => {
-    expect(coverageManifestFailure(SHA, { code: "ENOENT" }).message).toBe(
-      `The browser coverage manifest upload of ${SHA} did not complete: The manifest upload request did not complete. Upload the coverage manifest again with a new deploy.`,
+  it("extracts an HTTP status code without leaking keys or raw response bodies", () => {
+    const authError = new Error(
+      "Failed to upload coverage manifest (401 Unauthorized): Bearer fallow_live_k1_SECRET",
     );
+    const authMessage = coverageManifestFailure(SHA, authError).message;
+    expect(authMessage).toBe(
+      `The browser coverage manifest upload of ${SHA} did not complete (status 401). Upload the coverage manifest again with a new deploy.`,
+    );
+    expect(authMessage).not.toContain("fallow_live_k1_");
+    expect(authMessage).not.toContain("SECRET");
+
+    const htmlError = new Error(
+      `Failed to upload coverage manifest (502 Bad Gateway): <html><body>${Str.repeat(500)("x")}</body></html>`,
+    );
+    const htmlMessage = coverageManifestFailure(SHA, htmlError).message;
+    expect(htmlMessage).toBe(
+      `The browser coverage manifest upload of ${SHA} did not complete (status 502). Upload the coverage manifest again with a new deploy.`,
+    );
+    expect(htmlMessage).not.toContain("<html>");
+    expect(htmlMessage).not.toContain("xxxxx");
+  });
+
+  it("extracts a safe Node error code without leaking raw paths or messages", () => {
+    const missing = Object.assign(
+      new Error("ENOENT: no such file or directory, open '/private/secret/path'"),
+      { code: "ENOENT" },
+    );
+    const message = coverageManifestFailure(SHA, missing).message;
+    expect(message).toBe(
+      `The browser coverage manifest upload of ${SHA} did not complete (ENOENT). Upload the coverage manifest again with a new deploy.`,
+    );
+    expect(message).not.toContain("/private/secret/path");
+  });
+
+  it("returns fixed text when no HTTP status or safe error code is present", () => {
+    const generic = new Error("unexpected token fallow_live_k1_SECRET");
+    const fixed = `The browser coverage manifest upload of ${SHA} did not complete. Upload the coverage manifest again with a new deploy.`;
+    expect(coverageManifestFailure(SHA, generic).message).toBe(fixed);
+    expect(coverageManifestFailure(SHA, generic).message).not.toContain("SECRET");
+    expect(coverageManifestFailure(SHA, null).message).toBe(fixed);
+    expect(coverageManifestFailure(SHA, { code: "not-a-node-code!" }).message).toBe(fixed);
   });
 });
