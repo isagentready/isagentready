@@ -557,12 +557,15 @@ const matchesMediaType = (documented: MediaType, actual: MediaType): boolean =>
     ([name, value]) => (actual.parameters.get(name) ?? value) === value,
   );
 
+const isBodylessSuccess = (status: number): boolean => status === 204 || status === 205;
+
 const documentedMediaTypes = (
   documented: JsonObject,
   produces: ReadonlyArray<string> | undefined,
+  status: number,
 ): ReadonlyArray<string> => {
   if (produces !== undefined) {
-    return produces;
+    return isBodylessSuccess(status) ? [] : produces;
   }
   const content = fieldOr(documented, "content", {});
   return isJsonObject(content) ? Arr.map(Rec.toEntries(content), ([key]) => key) : [];
@@ -583,7 +586,7 @@ const responseMatchesSpec = (
   if (documented === undefined) {
     return false;
   }
-  const types = documentedMediaTypes(documented, produces);
+  const types = documentedMediaTypes(documented, produces, response.status);
   if (types.length === 0) {
     return true;
   }
