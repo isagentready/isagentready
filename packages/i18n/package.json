@@ -17,7 +17,7 @@
     "convert:monitoring": "node scripts/convert-monitoring-copy.ts && node scripts/compile.ts"
   },
   "devDependencies": {
-    "@inlang/paraglide-js": "3.2.2",
+    "@inlang/paraglide-js": "3.5.1",
     "vite-plus": "catalog:"
   }
 }

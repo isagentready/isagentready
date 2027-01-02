@@ -37,10 +37,10 @@
     "@resvg/resvg-wasm": "2.6.2",
     "alchemy": "catalog:",
     "effect": "catalog:",
-    "oxc-coverage-instrument": "0.23.0"
+    "oxc-coverage-instrument": "0.25.0"
   },
   "devDependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
-    "playwright": "1.66.0"
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "playwright": "1.66.1"
   }
 }
