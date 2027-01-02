@@ -24,6 +24,6 @@
     "@isagentready/site-audits": "workspace:*",
     "@isagentready/tools": "workspace:*",
     "effect": "catalog:",
-    "oxc-coverage-instrument": "0.23.0"
+    "oxc-coverage-instrument": "0.25.0"
   }
 }
