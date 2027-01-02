@@ -470,7 +470,10 @@ export const coverageContainerSettings = (
   surface: RunnerSurface = "scan-runner",
 ): CoverageContainerSettings => {
   const settings = coverageSettings(variables);
-  const external = { external: ["oxc-coverage-instrument"], autoInstallExternals: false };
+  const external = {
+    external: ["@fallow-cli/instrument", "oxc-coverage-instrument"],
+    autoInstallExternals: false,
+  };
   if (settings === null) {
     return external;
   }

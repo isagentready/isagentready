@@ -11,7 +11,9 @@
  *    `inventory.ts` limits the function list to the runner bundles; caller edges and routes still
  *    cover the whole repository. A failed upload does not stop the deploy.
  * 3. Deploy with `FALLOW_COMMIT_SHA` set to `HEAD`. The runner containers send coverage for it.
- * 4. Register the deployment of `HEAD` with Fallow Cloud. A failed registration does not stop the
+ * 4. When browser coverage is enabled, upload the hidden client source maps and the compact
+ *    browser coverage manifest (`.fallow/coverage-manifest.json`) to Fallow Cloud.
+ * 5. Register the deployment of `HEAD` with Fallow Cloud. A failed registration does not stop the
  *    check after the deploy.
  *
  * A failed Fallow Cloud step does not stop the deploy or the check. When the deploy and the check
@@ -37,6 +39,7 @@
  * The bundle check then fails when this deploy built a new API bundle, so that bundle is not
  * accepted without a check.
  */
+import { uploadCoverageManifest } from "@fallow-cli/beacon/coverage-plugin";
 import * as Arr from "effect/Array";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
@@ -45,12 +48,15 @@ import * as FileSystem from "effect/FileSystem";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import { ChildProcess } from "effect/process";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import {
   alchemyEnv,
+  BROWSER_COVERAGE_MANIFEST_PATH,
   commitSha,
+  coverageManifestFailure,
   CoverageStepError,
   DEPLOYED_WITH_COVERAGE_FAILURE,
   DeployError,
@@ -181,6 +187,29 @@ const uploadSourceMaps = (
     );
   }).pipe(Effect.mapError((error) => sourceMapsFailure(sha, error)));
 
+const uploadBrowserCoverageManifest = (
+  plan: Extract<DeployPlan, { _tag: "WithCoverage" }>,
+  projectId: string,
+  sha: string,
+): Effect.Effect<void, DeployError> =>
+  Effect.gen(function* () {
+    yield* Console.log(`Fallow Cloud: uploading browser coverage manifest for ${sha}.`);
+    const uploaded = yield* Effect.tryPromise({
+      try: () =>
+        uploadCoverageManifest({
+          endpoint: plan.endpoint,
+          apiKey: Redacted.value(plan.apiKey),
+          repo: projectId,
+          gitSha: sha,
+          manifestPath: BROWSER_COVERAGE_MANIFEST_PATH,
+        }),
+      catch: (error) => coverageManifestFailure(sha, error),
+    });
+    yield* Console.log(
+      `Fallow Cloud: uploaded browser coverage manifest for ${sha} (${uploaded.fileCount} files, ${uploaded.functionCount} functions).`,
+    );
+  });
+
 /**
  * Deploys with coverage. The Fallow Cloud steps (inventory upload, client source maps,
  * registration) never stop the deploy or the check after it (issue #366). A failed deploy or a
@@ -213,6 +242,9 @@ const deployWithCoverage = (
     const sourceMaps = plan.browserCoverage
       ? yield* Effect.result(uploadSourceMaps(plan, projectId, sha))
       : Result.succeed(undefined);
+    const coverageManifest = plan.browserCoverage
+      ? yield* Effect.result(uploadBrowserCoverageManifest(plan, projectId, sha))
+      : Result.succeed(undefined);
     const registration = yield* Effect.result(registerDeployment(plan, projectId, sha));
     if (Result.isSuccess(registration)) {
       yield* Console.log(
@@ -220,7 +252,13 @@ const deployWithCoverage = (
       );
     }
     const verification = yield* Effect.result(verifyDeploy(target, startedAt));
-    const coverageFailures = Arr.getFailures([inventory, staticFindings, sourceMaps, registration]);
+    const coverageFailures = Arr.getFailures([
+      inventory,
+      staticFindings,
+      sourceMaps,
+      coverageManifest,
+      registration,
+    ]);
     if (Result.isFailure(verification)) {
       yield* Effect.forEach(coverageFailures, (error) => Console.error(error.message));
       return yield* verification.failure;

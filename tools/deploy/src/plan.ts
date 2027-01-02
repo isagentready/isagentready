@@ -284,6 +284,40 @@ export const sourceMapsFailure = (
     ),
   });
 
+/** Repository-relative path where compact browser coverage writes its build-time manifest. */
+export const BROWSER_COVERAGE_MANIFEST_PATH = ".fallow/coverage-manifest.json";
+
+const MANIFEST_HTTP_STATUS = /^Failed to upload coverage manifest \(([1-5]\d{2})\b/;
+const SAFE_NODE_ERROR_CODE = /^[A-Z][A-Z0-9_]{1,31}$/;
+
+const safeNodeErrorCode = (cause: unknown): string | null => {
+  const code = typeof cause === "object" && cause !== null ? Reflect.get(cause, "code") : null;
+  return typeof code === "string" && SAFE_NODE_ERROR_CODE.test(code) ? code : null;
+};
+
+const safeUploadErrorReason = (cause: Error): string | null => {
+  const status = MANIFEST_HTTP_STATUS.exec(cause.message)?.[1];
+  if (status !== undefined) {
+    return `status ${status}`;
+  }
+  return cause.name === "TimeoutError" || cause.name === "AbortError" ? cause.name : null;
+};
+
+const coverageManifestFailureReason = (cause: unknown): string | null =>
+  safeNodeErrorCode(cause) ?? (cause instanceof Error ? safeUploadErrorReason(cause) : null);
+
+/**
+ * The deploy error of a failed browser coverage manifest upload. Never copies `cause.message`
+ * verbatim, because upstream error text can echo credentials or unbounded server response bodies.
+ */
+export const coverageManifestFailure = (sha: string, cause: unknown): DeployError => {
+  const reason = coverageManifestFailureReason(cause);
+  const suffix = reason === null ? "" : ` (${reason})`;
+  return new DeployError({
+    message: `The browser coverage manifest upload of ${sha} did not complete${suffix}. Upload the coverage manifest again with a new deploy.`,
+  });
+};
+
 /** The arguments of `fallow coverage upload-static-findings` for the deployed SHA. */
 export const staticFindingsArgs = (projectId: string, sha: string): ReadonlyArray<string> => [
   "coverage",

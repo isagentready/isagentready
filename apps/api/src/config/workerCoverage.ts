@@ -3,8 +3,8 @@
  *
  * `worker.ts` loads this module only through a dynamic import inside its Alchemy Worker props
  * Effect, so workerd never imports or evaluates it at Worker startup. Keeping
- * `oxc-coverage-instrument` in `external` prevents the native instrumenter from entering the
- * Worker bundle whether coverage is on or off.
+ * `@fallow-cli/instrument` and `oxc-coverage-instrument` in `external` prevents the native
+ * instrumenter from entering the Worker bundle whether coverage is on or off.
  */
 import {
   fallowCoveragePlugin,
@@ -12,8 +12,13 @@ import {
 } from "@fallow-cli/beacon/coverage-plugin";
 import { hasValidCoverageEnv } from "./apiCoverage.ts";
 
-/** Alchemy's default workerd externals plus the build-time native coverage instrumenter. */
-const WORKER_EXTERNALS = ["lightningcss", "fsevents", "oxc-coverage-instrument"];
+/** Alchemy's default workerd externals plus the build-time native coverage instrumenters. */
+const WORKER_EXTERNALS = [
+  "lightningcss",
+  "fsevents",
+  "@fallow-cli/instrument",
+  "oxc-coverage-instrument",
+];
 
 /** The root of the repository as a POSIX path (deploy hosts run macOS or Linux). */
 const repositoryRoot = decodeURIComponent(new URL("../../../..", import.meta.url).pathname);

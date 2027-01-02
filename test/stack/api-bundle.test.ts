@@ -83,6 +83,7 @@ const assertLazyInitSplit = (
   for (const file of files) {
     expect(file.name).not.toContain("workerCoverage");
     expect(file.source).not.toContain("workerCoverageBuild");
+    expect(file.source).not.toContain("@fallow-cli/instrument");
     expect(file.source).not.toContain("oxc-coverage-instrument.darwin");
   }
   return { entrySource, runtimeSource };
