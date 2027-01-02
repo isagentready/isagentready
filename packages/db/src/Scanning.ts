@@ -182,7 +182,13 @@ const PUBLIC_HISTORY_MAX_LIMIT = 100;
 const inIdOrder = (
   ids: ReadonlyArray<string>,
   scans: ReadonlyArray<ScanRow>,
-): ReadonlyArray<ScanRow> => Arr.flatMap(ids, (id) => Arr.filter(scans, (scan) => scan.id === id));
+): ReadonlyArray<ScanRow> => {
+  const byId = new Map(Arr.map(scans, (scan) => [scan.id, scan] as const));
+  return Arr.flatMap(ids, (id) => {
+    const scan = byId.get(id);
+    return scan === undefined ? [] : [scan];
+  });
+};
 
 const make = Effect.gen(function* () {
   const db = yield* makeDatabase;
@@ -285,6 +291,9 @@ const make = Effect.gen(function* () {
     scanIds: ReadonlyArray<string>,
   ): Effect.Effect<ReadonlyArray<ScanRow>, QueryError> =>
     Effect.gen(function* () {
+      if (Arr.isReadonlyArrayEmpty(scanIds)) {
+        return [];
+      }
       const list = yield* db.json(scanIds);
       const scans = yield* db.all(
         "scanning.getScans",

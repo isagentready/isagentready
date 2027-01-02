@@ -106,6 +106,11 @@ const RateView = Schema.Struct({
 
 export type CheckpointRate = typeof RateView.Type;
 
+const MissingSinceRow = Schema.Struct({
+  id: Schema.String,
+  document_missing_since: Schema.Int,
+});
+
 /** The fixed failure pairs of `fail_observation/3`. */
 const FAILURES = [
   ["failed", "scan_initiation_failed"],
@@ -139,7 +144,7 @@ const make = Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
       const id = yield* random.uuidV4();
       const entryIds = yield* Effect.forEach(input.entries, () => random.uuidV4());
-      const entries = yield* db.json(
+      const entryChunks = yield* db.jsonChunks(
         Arr.map(Arr.zip(input.entries, entryIds), ([entry, entryId], index) => ({
           id: entryId,
           website_id: entry.websiteId,
@@ -159,16 +164,24 @@ const make = Effect.gen(function* () {
             VALUES (${id}, ${input.version}, '1', ${input.selectionCutoff}, ${input.cohortSeed},
               ${input.selectionAlgorithmVersion}, ${definition}, ${frameCounts}, ${limitations},
               ${input.entries.length}, ${now}, ${now})`,
-        sql`INSERT INTO benchmark_cohort_entries (id, cohort_id, website_id, frozen_domain,
-              frozen_industry, ordinal, selection_hash, inserted_at, updated_at)
-            SELECT j.value ->> 'id', ${id}, j.value ->> 'website_id', j.value ->> 'frozen_domain',
-              j.value ->> 'frozen_industry', j.value ->> 'ordinal', j.value ->> 'selection_hash',
-              ${now}, ${now}
-            FROM json_each(${entries}) AS j`,
+        ...Arr.map(
+          entryChunks,
+          (chunk) =>
+            sql`INSERT INTO benchmark_cohort_entries (id, cohort_id, website_id, frozen_domain,
+                  frozen_industry, ordinal, selection_hash, inserted_at, updated_at)
+                SELECT j.value ->> 'id', ${id}, j.value ->> 'website_id', j.value ->> 'frozen_domain',
+                  j.value ->> 'frozen_industry', j.value ->> 'ordinal', j.value ->> 'selection_hash',
+                  ${now}, ${now}
+                FROM json_each(${chunk}) AS j`,
+        ),
         sql`UPDATE benchmark_cohorts SET locked_at = ${now}, updated_at = ${now} WHERE id = ${id}
             RETURNING *`,
       ]);
-      return yield* db.decodeOne("benchmarks.createCohort", BenchmarkCohortRow, results[2]);
+      return yield* db.decodeOne(
+        "benchmarks.createCohort",
+        BenchmarkCohortRow,
+        Arr.last(results).pipe(Option.getOrUndefined),
+      );
     });
 
   /** The cohort with a version. */
@@ -219,7 +232,7 @@ const make = Effect.gen(function* () {
       const id = yield* random.uuidV4();
       // The entries of a locked cohort never change, so this read stays valid.
       const entries = yield* cohortEntries(input.cohortId);
-      const observationRows = yield* db.json(
+      const observationChunks = yield* db.jsonChunks(
         yield* Effect.forEach(entries, (entry) =>
           Effect.map(random.uuidV4(), (observationId) => ({
             id: observationId,
@@ -233,24 +246,30 @@ const make = Effect.gen(function* () {
             SELECT ${id}, id, ${input.version}, ${input.methodologyVersion}, ${input.profile},
               ${input.analysisVersion}, ${input.intendedRescanAt}, 'collecting', ${now}, ${now}
             FROM benchmark_cohorts WHERE id = ${input.cohortId} AND locked_at IS NOT NULL`,
-        sql`INSERT INTO benchmark_observations (id, report_id, cohort_entry_id, status, inserted_at, updated_at)
-            SELECT j.value ->> 'id', ${id}, j.value ->> 'entry_id', 'pending', ${now}, ${now}
-            FROM json_each(${observationRows}) AS j
-            WHERE EXISTS (SELECT 1 FROM benchmark_reports WHERE id = ${id})`,
+        ...Arr.map(
+          observationChunks,
+          (chunk) =>
+            sql`INSERT INTO benchmark_observations (id, report_id, cohort_entry_id, status, inserted_at, updated_at)
+                SELECT j.value ->> 'id', ${id}, j.value ->> 'entry_id', 'pending', ${now}, ${now}
+                FROM json_each(${chunk}) AS j
+                WHERE EXISTS (SELECT 1 FROM benchmark_reports WHERE id = ${id})`,
+        ),
         sql`SELECT * FROM benchmark_reports WHERE id = ${id}`,
         sql`SELECT o.* FROM benchmark_observations AS o
             JOIN benchmark_cohort_entries AS e ON e.id = o.cohort_entry_id
             WHERE o.report_id = ${id} ORDER BY e.ordinal`,
       ]);
-      if (changed(results[2]) === 0) {
+      const reportRows = results[results.length - 2];
+      const observationRows = results[results.length - 1];
+      if (changed(reportRows) === 0) {
         return Option.none();
       }
       return Option.some({
-        report: yield* db.decodeOne("benchmarks.createReport", BenchmarkReportRow, results[2]),
+        report: yield* db.decodeOne("benchmarks.createReport", BenchmarkReportRow, reportRows),
         observations: yield* db.decodeAll(
           "benchmarks.createReport",
           BenchmarkObservationRow,
-          results[3],
+          observationRows,
         ),
       });
     });
@@ -381,7 +400,7 @@ const make = Effect.gen(function* () {
         "benchmarks.dueFinalizations",
         Schema.Struct({ version: Schema.String }),
         sql`SELECT version FROM benchmark_reports
-            WHERE status = 'collecting' AND intended_rescan_at + ${finalizeDelayMillis} <= ${now}
+            WHERE status = 'collecting' AND intended_rescan_at <= ${now - finalizeDelayMillis}
             ORDER BY intended_rescan_at, id`,
       ),
       (rows) => Arr.map(rows, (row) => row.version),
@@ -396,12 +415,53 @@ const make = Effect.gen(function* () {
   ): Effect.Effect<Option.Option<ObservationDetail>, QueryError> =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
-      yield* db.run(
-        "benchmarks.markDocumentMissing",
+      const results = yield* db.batch("benchmarks.markDocumentMissing", [
         sql`UPDATE benchmark_observations SET document_missing_since = ${now}, updated_at = ${now}
             WHERE id = ${observationId} AND status = 'pending' AND document_missing_since IS NULL`,
+        sql`${detailSelect} WHERE o.id = ${observationId}`,
+      ]);
+      return Arr.head(
+        yield* db.decodeAll("benchmarks.markDocumentMissing", ObservationDetail, results[1]),
       );
-      return yield* getObservation(observationId);
+    });
+
+  /**
+   * Records the first missing-document read for many pending observations in
+   * one batch, and returns the stored timestamp for each marked row.
+   */
+  const markDocumentsMissing = (
+    observationIds: ReadonlyArray<string>,
+  ): Effect.Effect<ReadonlyMap<string, number>, QueryError> =>
+    Effect.gen(function* () {
+      if (Arr.isReadonlyArrayEmpty(observationIds)) {
+        return new Map();
+      }
+      const now = yield* Clock.currentTimeMillis;
+      const chunks = yield* db.jsonChunks(Arr.dedupe(observationIds));
+      const results = yield* db.batch("benchmarks.markDocumentsMissing", [
+        ...Arr.map(
+          chunks,
+          (chunk) =>
+            sql`UPDATE benchmark_observations SET document_missing_since = ${now}, updated_at = ${now}
+                WHERE id IN (SELECT value FROM json_each(${chunk}))
+                  AND status = 'pending' AND document_missing_since IS NULL`,
+        ),
+        ...Arr.map(
+          chunks,
+          (chunk) =>
+            sql`SELECT id, document_missing_since FROM benchmark_observations
+                WHERE id IN (SELECT value FROM json_each(${chunk}))
+                  AND document_missing_since IS NOT NULL`,
+        ),
+      ]);
+      const rows = yield* Effect.forEach(results.slice(chunks.length), (chunkRows) =>
+        db.decodeAll("benchmarks.markDocumentsMissing", MissingSinceRow, chunkRows),
+      );
+      return new Map(
+        Arr.flatMap(rows, (chunkRows) =>
+          Arr.map(chunkRows, (row) => [row.id, row.document_missing_since] as const),
+        ),
+      );
     });
 
   /**
@@ -415,6 +475,31 @@ const make = Effect.gen(function* () {
         "benchmarks.clearDocumentMissing",
         sql`UPDATE benchmark_observations SET document_missing_since = NULL, updated_at = ${now}
             WHERE id = ${observationId} AND status = 'pending' AND document_missing_since IS NOT NULL`,
+      );
+    });
+
+  /**
+   * Clears the first failed read for many pending observations whose scan
+   * documents became readable again, in one batch.
+   */
+  const clearDocumentsMissing = (
+    observationIds: ReadonlyArray<string>,
+  ): Effect.Effect<void, QueryError> =>
+    Effect.gen(function* () {
+      if (Arr.isReadonlyArrayEmpty(observationIds)) {
+        return;
+      }
+      const now = yield* Clock.currentTimeMillis;
+      const chunks = yield* db.jsonChunks(Arr.dedupe(observationIds));
+      yield* db.batch(
+        "benchmarks.clearDocumentsMissing",
+        Arr.map(
+          chunks,
+          (chunk) =>
+            sql`UPDATE benchmark_observations SET document_missing_since = NULL, updated_at = ${now}
+                WHERE id IN (SELECT value FROM json_each(${chunk}))
+                  AND status = 'pending' AND document_missing_since IS NOT NULL`,
+        ),
       );
     });
 
@@ -559,7 +644,9 @@ const make = Effect.gen(function* () {
     observations,
     getObservation,
     markDocumentMissing,
+    markDocumentsMissing,
     clearDocumentMissing,
+    clearDocumentsMissing,
     dueRescans,
     dueFinalizations,
     finalizeReport,

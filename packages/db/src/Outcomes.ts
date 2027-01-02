@@ -419,6 +419,9 @@ const make = Effect.gen(function* () {
     ids: ReadonlyArray<string>,
   ): Effect.Effect<ReadonlyArray<OutcomeImportBatchRow>, QueryError> =>
     Effect.gen(function* () {
+      if (Arr.isReadonlyArrayEmpty(ids)) {
+        return [];
+      }
       const list = yield* db.json(ids);
       return yield* db.all(
         "outcomes.batchesByIds",

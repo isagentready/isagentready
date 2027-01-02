@@ -395,10 +395,11 @@ const make = Effect.gen(function* () {
       });
     });
 
-  /** Port of `update_progress/2`. `None` means the run is not running. */
+  /** Port of `update_progress/2`. `None` means the run is not running or the claim is stale. */
   const updateProgress = (
     runId: string,
     progress: unknown,
+    claim?: RunClaim,
   ): Effect.Effect<Option.Option<SiteAuditRunRow>, QueryError> =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
@@ -407,7 +408,7 @@ const make = Effect.gen(function* () {
         "siteAudits.updateProgress",
         SiteAuditRunRow,
         sql`UPDATE site_audit_runs SET progress = ${text}, updated_at = ${now}
-            WHERE id = ${runId} AND status = 'running' RETURNING *`,
+            WHERE id = ${runId} AND status = 'running' AND ${claimedBy(claim)} RETURNING *`,
       );
     });
 
@@ -574,8 +575,8 @@ const make = Effect.gen(function* () {
    * The runs that the rescue looks at, the oldest write first: each running or
    * queued run, and the runs that failed after `failedSince` without a report.
    * Of the failed runs, it gives one group of `MAX_FAILED_RUNS`. Each `pass`
-   * takes the next group, so many failed runs do not hide one run. The query
-   * reads the full table one time: there is no index on the status.
+   * takes the next group, so many failed runs do not hide one run. The partial
+   * index `site_audit_runs_rescue_index` keeps completed runs out of the scan.
    */
   const rescueRuns = (
     failedSince: number,
@@ -586,14 +587,15 @@ const make = Effect.gen(function* () {
       SiteAuditRescueRow,
       // D1 binds a number as REAL, so a division needs a cast.
       // A queued run of an order that is not paid (a refund before the claim) never starts, and a
-      // failed run of such an order stays failed.
+      // failed run of such an order stays failed. `r.status <> 'completed'` matches the partial
+      // index `site_audit_runs_rescue_index`.
       sql`SELECT * FROM (
             SELECT r.*, (r.attempts < ${MAX_ATTEMPTS} AND o.status = 'paid') AS can_start,
               row_number() OVER (PARTITION BY r.status ORDER BY r.updated_at, r.id) - 1 AS place,
               count(*) OVER (PARTITION BY r.status) AS total
             FROM site_audit_runs AS r JOIN site_audit_orders AS o ON o.id = r.order_id
-            WHERE r.status = 'running' OR (o.status = 'paid' AND (r.status = 'queued'
-              OR (r.status = 'failed' AND r.report_sha256 IS NULL AND r.updated_at >= ${failedSince})))
+            WHERE r.status <> 'completed' AND (r.status = 'running' OR (o.status = 'paid' AND (r.status = 'queued'
+              OR (r.status = 'failed' AND r.report_sha256 IS NULL AND r.updated_at >= ${failedSince}))))
           ) WHERE status <> 'failed' OR CAST(place / ${MAX_FAILED_RUNS} AS INTEGER)
               = ${pass} % CAST((total + ${MAX_FAILED_RUNS - 1}) / ${MAX_FAILED_RUNS} AS INTEGER)
           ORDER BY updated_at, id`,

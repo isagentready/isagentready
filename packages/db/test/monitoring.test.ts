@@ -686,6 +686,28 @@ describe("Monitoring sites and channels", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  it.effect("evaluates authorization statements before applying site changes", () =>
+    Effect.gen(function* () {
+      const monitoring = yield* Monitoring;
+      const { siteId } = yield* activeSite;
+      const read = Option.getOrThrow(yield* monitoring.getSite(siteId));
+      // Rotating management_token_digest must authorize against the pre-change token digest.
+      const nextDigest = new Uint8Array(32).fill(9);
+      const updated = yield* monitoring.changeSite(
+        { id: read.id, updated_at: read.updated_at },
+        { management_token_digest: nextDigest },
+        [],
+        monitoring.statements.authorizeManagementToken(
+          siteId,
+          read.management_token_digest,
+          "current",
+          0,
+        ),
+      );
+      expect(updated.management_token_digest).toEqual(nextDigest);
+    }).pipe(Effect.provide(layer)),
+  );
+
   // A full row is assignable to the changes type. Only the allowed columns may change.
   it.effect("changes only the allowed columns of a site", () =>
     Effect.gen(function* () {
