@@ -72,8 +72,9 @@ afterEach(() => {
 });
 
 describe("workerCoverageBuild", () => {
-  it("keeps oxc-coverage-instrument and the default externals out of the bundle", () => {
+  it("keeps native coverage instrumenters and the default externals out of the bundle", () => {
     const external = workerCoverageBuild({}).build.input.external;
+    expect(external).toContain("@fallow-cli/instrument");
     expect(external).toContain("oxc-coverage-instrument");
     expect(external).toContain("lightningcss");
     expect(external).toContain("fsevents");

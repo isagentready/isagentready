@@ -14,7 +14,7 @@ All versions are exact. The catalog in `pnpm-workspace.yaml` pins the shared ver
 | `effect`, `@effect/platform-*`, `@effect/vitest`, `@effect/sql-d1` | 4.2.0 | A pnpm override sets `@effect/sql-d1`, which Alchemy depends on |
 | `@effect/tsgo` | 0.74.1 | Supports tsrs `7.1.0-beta.tsrs4` and oxlint 1.94.0 |
 | `alchemy`, `@alchemy.run/*` | 2.0.0-beta.87 | |
-| `fallow` | 4.1.0 | |
+| `fallow` | 4.2.0 | |
 | `@tanstack/react-start` | 1.170.0 | |
 | `react`, `react-dom` | 19.3.1 | |
 | `storybook`, `@storybook/react-vite` | 11.0.0 | `packages/ui`. Builds on the Vite of Vite+ |
@@ -105,7 +105,7 @@ A package with its own zone (`scanner`, `monitoring`, `report`, `scan-page`, `re
 
 A deliberate violation of each rule made fallow report a finding. This includes a file outside `src/`.
 
-Limits of fallow 4.1.0:
+Limits of fallow 4.2.0:
 
 - A rule pack can ban a list of imports. It cannot allow a list. The rule "imports only `effect` and `parse5`" therefore needs three mechanisms.
 - A specifier in a rule pack is not a glob. The rule pack cannot ban all `node:` modules with one entry.

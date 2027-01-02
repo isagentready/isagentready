@@ -6,8 +6,14 @@ import { createBrowserBeacon } from "@fallow-cli/beacon/browser";
 import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { isBrowserCoverageBuild } from "../scripts/browser-coverage-plugin.ts";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vite-plus/test";
+import {
+  browserCoveragePlugin,
+  isBrowserCoverageBuild,
+} from "../scripts/browser-coverage-plugin.ts";
 import {
   installAnalytics,
   type AnalyticsDocument,
@@ -588,5 +594,120 @@ describe("browser coverage client lifecycle, sampling and sanitization", () => {
         FALLOW_COMMIT_SHA: SHA,
       }),
     ).toBe(true);
+  });
+
+  it("resets compact-mode array counters while preserving file hashes", () => {
+    const coverage: Record<string, { hash: string; f: Array<number> }> = {
+      "apps/web/src/example.ts": {
+        hash: "0123456789abcdef",
+        f: [3, 0, 5],
+      },
+    };
+    resetIstanbulCoverageCounters(coverage);
+    expect(coverage["apps/web/src/example.ts"]).toEqual({
+      hash: "0123456789abcdef",
+      f: [0, 0, 0],
+    });
+  });
+
+  it("flushes compact externalFunctions deltas only while allowed", async () => {
+    const bodies: Array<string> = [];
+    vi.stubGlobal("fetch", async (_input: string, init?: RequestInit) => {
+      bodies.push(typeof init?.body === "string" ? init.body : "");
+      return new Response(null, { status: 202 });
+    });
+    const compactCoverage = {
+      "apps/web/src/example.ts": {
+        hash: "0123456789abcdef",
+        f: [2, 0],
+      },
+    };
+    vi.stubGlobal("window", {
+      __coverage__: compactCoverage,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    });
+    vi.stubGlobal("document", {
+      visibilityState: "visible",
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    });
+    Reflect.set(globalThis, "__coverage__", compactCoverage);
+
+    let allowed = true;
+    const beacon = createBrowserBeacon(
+      browserBeaconConfig(COVERAGE_CONFIG, {
+        isAllowed: () => allowed,
+        origin: "https://isagentready.com",
+      }),
+    );
+    beacon.start();
+    await beacon.flush();
+
+    allowed = false;
+    compactCoverage["apps/web/src/example.ts"].f[1] = 1;
+    await beacon.flush();
+    beacon.stop();
+
+    expect(bodies.length).toBe(1);
+    const body = bodies[0] ?? "";
+    expect(body).toContain('"externalFunctions"');
+    expect(body).toContain('"key":"apps/web/src/example.ts"');
+    expect(body).toContain('"hash":"0123456789abcdef"');
+    expect(body).not.toContain(PUB_KEY);
+    expect(body).not.toMatch(/https?:\/\//);
+  });
+
+  it("instruments client modules in compact mode and writes the coverage manifest", async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), "isagentready-compact-cov-"));
+    onTestFinished(() => {
+      rmSync(tempDir, { recursive: true, force: true });
+    });
+    const manifestPath = join(tempDir, "coverage-manifest.json");
+    const plugin = browserCoveragePlugin(tempDir, manifestPath);
+    const moduleId = join(tempDir, "apps/web/src/example.ts");
+    const context = { environment: { name: "client" } };
+
+    const invoke = (hook: unknown, args: ReadonlyArray<unknown>): unknown =>
+      typeof hook === "function" ? Reflect.apply(hook, context, args) : undefined;
+    const transform = plugin.transform;
+    const handler =
+      typeof transform === "object" && transform !== null
+        ? Reflect.get(transform, "handler")
+        : null;
+
+    invoke(plugin.buildStart, []);
+    const transformed: unknown = await invoke(handler, [
+      "export const renderCard = () => 1;\nexport const unusedCard = () => 2;\n",
+      moduleId,
+    ]);
+    expect(transformed).not.toBeNull();
+    const code =
+      typeof transformed === "object" && transformed !== null
+        ? String(Reflect.get(transformed, "code"))
+        : "";
+    expect(code).toContain("__coverage__");
+    expect(code).not.toContain("statementMap");
+    expect(code).not.toContain("branchMap");
+
+    await invoke(plugin.generateBundle, [
+      {},
+      { "assets/example.js": { type: "chunk", moduleIds: [moduleId] } },
+    ]);
+    invoke(plugin.closeBundle, []);
+
+    const manifest: unknown = JSON.parse(readFileSync(manifestPath, "utf8"));
+    expect(manifest).toMatchObject({
+      schemaVersion: 1,
+      kind: "fallow-coverage-manifest",
+      counters: "functions",
+      surface: "browser",
+      files: {
+        "apps/web/src/example.ts": {
+          path: "apps/web/src/example.ts",
+          functions: [expect.any(Array), expect.any(Array)],
+        },
+      },
+    });
   });
 });

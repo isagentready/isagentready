@@ -4,7 +4,9 @@ import * as Redacted from "effect/Redacted";
 import { describe, expect, it } from "vite-plus/test";
 import {
   alchemyEnv,
+  BROWSER_COVERAGE_MANIFEST_PATH,
   commitSha,
+  coverageManifestFailure,
   deployPlan,
   DeployError,
   deploysNothing,
@@ -309,5 +311,17 @@ describe("staticFindingsArgs and staticFindingsFailure", () => {
         new DeployError({ message: "fallow coverage ended with exit code 12.", exitCode: 12 }),
       ).message,
     ).toContain("ended with exit code 12 (authentication rejected).");
+  });
+});
+
+describe("BROWSER_COVERAGE_MANIFEST_PATH and coverageManifestFailure", () => {
+  it("uses the repository-relative compact manifest path outside public assets", () => {
+    expect(BROWSER_COVERAGE_MANIFEST_PATH).toBe(".fallow/coverage-manifest.json");
+  });
+
+  it("formats manifest upload failures cleanly without requiring a specific error class", () => {
+    expect(coverageManifestFailure(SHA, { code: "ENOENT" }).message).toBe(
+      `The browser coverage manifest upload of ${SHA} did not complete: The manifest upload request did not complete. Upload the coverage manifest again with a new deploy.`,
+    );
   });
 });

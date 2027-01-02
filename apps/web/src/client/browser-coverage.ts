@@ -57,13 +57,21 @@ const createMemoryBudgetStorage = (): BudgetStateStorage => {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
-const resetNumericMap = (map: unknown): void => {
-  if (!isRecord(map)) {
+const resetNumericCounters = (counters: unknown): void => {
+  if (Array.isArray(counters)) {
+    for (let index = 0; index < counters.length; index += 1) {
+      if (typeof counters[index] === "number") {
+        counters[index] = 0;
+      }
+    }
     return;
   }
-  for (const key of Object.keys(map)) {
-    if (typeof map[key] === "number") {
-      map[key] = 0;
+  if (!isRecord(counters)) {
+    return;
+  }
+  for (const key of Object.keys(counters)) {
+    if (typeof counters[key] === "number") {
+      counters[key] = 0;
     }
   }
 };
@@ -85,8 +93,9 @@ const resetBranchMap = (branches: unknown): void => {
 };
 
 /**
- * Resets accumulated Istanbul counters in `globalThis.__coverage__` to zero so activity that ran
- * before opt-in or while consent was withdrawn is never reported after enabling.
+ * Resets accumulated Istanbul counters in `globalThis.__coverage__` (both full-mode maps and
+ * compact-mode function counter arrays) to zero so activity that ran before opt-in or while
+ * consent was withdrawn is never reported after enabling.
  */
 export const resetIstanbulCoverageCounters = (coverage: unknown): void => {
   if (!isRecord(coverage)) {
@@ -97,8 +106,8 @@ export const resetIstanbulCoverageCounters = (coverage: unknown): void => {
     if (!isRecord(file)) {
       continue;
     }
-    resetNumericMap(file["f"]);
-    resetNumericMap(file["s"]);
+    resetNumericCounters(file["f"]);
+    resetNumericCounters(file["s"]);
     resetBranchMap(file["b"]);
   }
 };

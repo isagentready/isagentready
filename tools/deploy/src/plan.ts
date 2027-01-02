@@ -284,6 +284,20 @@ export const sourceMapsFailure = (
     ),
   });
 
+/** Repository-relative path where compact browser coverage writes its build-time manifest. */
+export const BROWSER_COVERAGE_MANIFEST_PATH = ".fallow/coverage-manifest.json";
+
+/** The deploy error of a failed browser coverage manifest upload. */
+export const coverageManifestFailure = (sha: string, cause: unknown): DeployError => {
+  const detail =
+    cause instanceof Error && Str.trim(cause.message) !== ""
+      ? Str.trim(cause.message)
+      : "The manifest upload request did not complete.";
+  return new DeployError({
+    message: `The browser coverage manifest upload of ${sha} did not complete: ${detail} Upload the coverage manifest again with a new deploy.`,
+  });
+};
+
 /** The arguments of `fallow coverage upload-static-findings` for the deployed SHA. */
 export const staticFindingsArgs = (projectId: string, sha: string): ReadonlyArray<string> => [
   "coverage",
